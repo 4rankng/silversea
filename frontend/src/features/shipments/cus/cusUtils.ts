@@ -123,13 +123,23 @@ export function formatAppointmentGroupLine(at: string, localDate?: string): stri
   return `${formattedLocalDate} ${time}`;
 }
 
+/**
+ * KB Ch.3 §3.7.4 — the lot row carries EXACTLY three dispatch labels,
+ * counted by BKS presence over the lot's live containers (SIL-1352; the
+ * backend counts — dispatchLabelPlatedContainers /
+ * dispatchLabelContainersWithoutPlate — never trip status, never the
+ * LCL≡1-mapped totalContainers): none plated → 'Chưa phân xe', some →
+ * 'Còn X cont chưa phân xe' (X = conts still without a BKS), all → 'Đã phân
+ * xe'. The retired copies ('Toàn bộ chờ phân xe' / 'N cont chờ phân xe' /
+ * 'Đã điều xe') named the carrier-readiness and issue flows and counted the
+ * mapped total — all three wrong for this cell.
+ */
 export function vehicleReadinessLabel(item: ShipmentCusWorkspaceListItem): string {
-  const { totalContainers, plateAssignedContainers, vehicleReadiness } = item.operational;
-  if (vehicleReadiness === 'READY') return 'Đã điều xe';
+  const { dispatchLabelPlatedContainers, dispatchLabelContainersWithoutPlate, vehicleReadiness } = item.operational;
   if (vehicleReadiness === 'NO_CONTAINERS') return 'Không áp dụng điều xe';
-  const waiting = Math.max(0, totalContainers - plateAssignedContainers);
-  if (waiting >= totalContainers) return 'Toàn bộ chờ phân xe';
-  return `${formatNumber(waiting)} cont chờ phân xe`;
+  if (dispatchLabelPlatedContainers === 0) return 'Chưa phân xe';
+  if (dispatchLabelContainersWithoutPlate === 0) return 'Đã phân xe';
+  return `Còn ${formatNumber(dispatchLabelContainersWithoutPlate)} cont chưa phân xe`;
 }
 
 /**

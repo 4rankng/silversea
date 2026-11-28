@@ -252,6 +252,23 @@ function buildOperationalSummary(
     ? null
     : support.assignmentsByShipment.get(row.shipment.id) ?? null;
   const lotIdentity = currentAssignmentIdentity(lotLevelAssignment);
+  // SIL-1352 (KB Ch.3 §3.7.4) — the row's 3-label dispatch law counts BKS
+  // presence over the lot's live container rows (canceled fulfillments never
+  // read — the assignment map drops them), regardless of carrier assignment
+  // state: a plate on an unassigned carrier is still a BKS on the cont. An
+  // LCL lot with no container rows folds its lot-level fulfillment in as the
+  // ONE unit (the same arm deriveVehicleReadiness reads).
+  let dispatchLabelPlatedContainers = 0;
+  let dispatchLabelContainersWithoutPlate = 0;
+  for (const container of containers) {
+    const { plateNumber } = currentAssignmentIdentity(support.assignmentsByContainer.get(container.id) ?? null);
+    if (plateNumber == null) dispatchLabelContainersWithoutPlate += 1;
+    else dispatchLabelPlatedContainers += 1;
+  }
+  if (containers.length === 0 && row.shipment.cargoMode !== CARGO_MODE.FCL) {
+    if (lotIdentity.plateNumber == null) dispatchLabelContainersWithoutPlate = 1;
+    else dispatchLabelPlatedContainers = 1;
+  }
   const vehicleReadiness = deriveVehicleReadiness({ containerIdentities, lotIdentity });
   const scheduleReadiness = deriveScheduleReadiness({
     cargoMode: row.shipment.cargoMode,
@@ -286,6 +303,8 @@ function buildOperationalSummary(
     plateAssignedContainers,
     missingCarrierContainers,
     missingPlateContainers,
+    dispatchLabelPlatedContainers,
+    dispatchLabelContainersWithoutPlate,
     orderIssuedContainers,
     transportDateEditable,
     deletable,

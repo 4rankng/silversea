@@ -199,6 +199,13 @@ export const shipmentCusWorkspaceOperationalSummarySchema = z.object({
   plateAssignedContainers: z.number().int().nonnegative(),
   missingCarrierContainers: z.number().int().nonnegative(),
   missingPlateContainers: z.number().int().nonnegative(),
+  // SIL-1352 (KB Ch.3 §3.7.4) — the row-label counters: BKS presence over the
+  // lot's live container rows (an LCL lot folds its lot-level fulfillment in
+  // as the ONE unit). The row's 3-label law ('Chưa phân xe' / 'Còn X cont
+  // chưa phân xe' / 'Đã phân xe') reads ONLY these two — never trip status
+  // and never the LCL≡1-mapped totalContainers.
+  dispatchLabelPlatedContainers: z.number().int().nonnegative(),
+  dispatchLabelContainersWithoutPlate: z.number().int().nonnegative(),
   // Live (non-canceled) trips rows — the same signal that gates the driver
   // notification, exposed so the CUS chip and the dispatch grid cannot drift.
   orderIssuedContainers: z.number().int().nonnegative(),

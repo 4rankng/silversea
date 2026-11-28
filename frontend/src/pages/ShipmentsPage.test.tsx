@@ -106,6 +106,8 @@ const row: ShipmentCusWorkspaceListItem = {
     orderIssuedContainers: 0,
     missingCarrierContainers: 0,
     missingPlateContainers: 0,
+    dispatchLabelPlatedContainers: 2,
+    dispatchLabelContainersWithoutPlate: 0,
     transportDateEditable: true,
     deletable: true,
   },
@@ -835,7 +837,7 @@ describe('ShipmentsPage — CUS closeout workspace', () => {
     expect(css).toMatch(/\.cus-note-internal\s*\{[^}]*-webkit-line-clamp:\s*1;/);
   });
 
-  it('counts only plate-complete containers as assigned in the dispatch-readiness label', async () => {
+  it('SIL-1352: the dispatch-readiness label reads the 3-label phân xe law (BKS counts)', async () => {
     const waitingForEveryPlate: ShipmentCusWorkspaceListItem = {
       ...row,
       id: 11,
@@ -846,8 +848,10 @@ describe('ShipmentsPage — CUS closeout workspace', () => {
         totalContainers: 2,
         assignedContainers: 2,
         plateAssignedContainers: 0,
-        orderIssuedContainers: 0,
         missingPlateContainers: 2,
+        dispatchLabelPlatedContainers: 0,
+        dispatchLabelContainersWithoutPlate: 2,
+        orderIssuedContainers: 0,
       },
     };
     const waitingForOnePlate: ShipmentCusWorkspaceListItem = {
@@ -860,17 +864,23 @@ describe('ShipmentsPage — CUS closeout workspace', () => {
         totalContainers: 2,
         assignedContainers: 2,
         plateAssignedContainers: 1,
-        orderIssuedContainers: 0,
         missingPlateContainers: 1,
+        dispatchLabelPlatedContainers: 1,
+        dispatchLabelContainersWithoutPlate: 1,
+        orderIssuedContainers: 0,
       },
     };
     apiGet.mockResolvedValue(listResponse([waitingForEveryPlate, waitingForOnePlate]));
 
     renderPage();
 
-    expect((await screen.findAllByText('Toàn bộ chờ phân xe')).length).toBe(1);
-    expect(screen.getByText('1 cont chờ phân xe')).toBeTruthy();
-    expect(screen.queryByText('0 cont chờ phân xe')).toBeNull();
+    // 0 of 2 conts with a BKS → 'Chưa phân xe'; 1 of 2 → 'Còn 1 cont chưa
+    // phân xe'. The retired copies ('Toàn bộ chờ phân xe' / 'N cont chờ phân
+    // xe') are gone.
+    expect((await screen.findAllByText('Chưa phân xe')).length).toBe(1);
+    expect(screen.getByText('Còn 1 cont chưa phân xe')).toBeTruthy();
+    expect(screen.queryByText('Toàn bộ chờ phân xe')).toBeNull();
+    expect(screen.queryByText('1 cont chờ phân xe')).toBeNull();
   });
 
   it('sends the direction filter and keeps the grouped dashboard columns fixed', async () => {
@@ -1124,7 +1134,7 @@ describe('ShipmentsPage — CUS closeout workspace', () => {
     await screen.findByRole('table');
     const record = within(masterRow());
     expect(record.getByTitle('Lịch đã quá hạn')).toBeTruthy();
-    expect(record.getByText('Đã điều xe')).toBeTruthy();
+    expect(record.getByText('Đã phân xe')).toBeTruthy();
     expect(record.getByText('Đã phát lệnh 1/2 cont')).toBeTruthy();
     expect(record.getByText('Sẵn sàng điều xe')).toBeTruthy();
   });

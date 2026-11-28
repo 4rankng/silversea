@@ -91,6 +91,9 @@ function makeTestShipment(overrides: {
       plateAssignedContainers: plated,
       missingCarrierContainers: missingCarrier,
       missingPlateContainers: 0,
+      // SIL-1352 — the 3-label counters ride plated/total here.
+      dispatchLabelPlatedContainers: plated,
+      dispatchLabelContainersWithoutPlate: Math.max(0, total - plated),
       orderIssuedContainers: issued,
       transportDateEditable: true,
       deletable: true,
@@ -222,13 +225,17 @@ describe('FB-043 (card 201026164000, regression #33) — shipments table uniform
     const rows = container.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(3);
 
-    // Row 1 (Unassigned): renders "Toàn bộ chờ phân xe", exactly 1 status line in .cus-schedule-status-row
+    // Row 1 (Unassigned): renders "Chưa phân xe" (0 of 2 conts have a BKS —
+    // SIL-1352's 3-label law), exactly 1 status line in .cus-schedule-status-row
     const r1Sched = rows[0].querySelector('td[data-label*="Lịch trình"] .cus-inline-trigger')!;
-    expect(within(r1Sched as HTMLElement).getByText('Toàn bộ chờ phân xe')).toBeTruthy();
+    expect(within(r1Sched as HTMLElement).getByText('Chưa phân xe')).toBeTruthy();
     expect(r1Sched.children).toHaveLength(2); // "Chưa chốt lịch" + .cus-schedule-status-row
 
-    // Row 2 (Plated): renders "Đã điều xe" in .cus-schedule-status-row
+    // Row 2 (Plated): the readiness label reads "Đã phân xe" (2/2 BKS) and
+    // the issue chip keeps its own "Đã điều xe" — SIL-1352 split the words,
+    // so both signals render side by side.
     const r2Sched = rows[1].querySelector('td[data-label*="Lịch trình"] .cus-inline-trigger')!;
+    expect(within(r2Sched as HTMLElement).getByText('Đã phân xe')).toBeTruthy();
     expect(within(r2Sched as HTMLElement).getByText('Đã điều xe')).toBeTruthy();
     expect(r2Sched.children).toHaveLength(2); // "Chưa chốt lịch" + .cus-schedule-status-row
 

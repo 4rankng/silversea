@@ -86,6 +86,8 @@ function minimalListItem(overrides: Record<string, unknown> = {}) {
       plateAssignedContainers: 0,
       missingCarrierContainers: 0,
       missingPlateContainers: 0,
+      dispatchLabelPlatedContainers: 0,
+      dispatchLabelContainersWithoutPlate: 0,
       orderIssuedContainers: 0,
       transportDateEditable: true,
       deletable: true,

@@ -184,13 +184,13 @@ export function CusShipmentRow({
     )}
     {/* FB-043 (regression #33): dispatch readiness and issue status share one
         status row (.cus-schedule-status-row) so they never stack as two
-        separate lines that stretch the row height. When all containers are plated
-        and none issued, both signals say "Đã điều xe" — deduplicate to one. */}
+        separate lines that stretch the row height. The old dedup dropped the
+        readiness label when both signals read "Đã điều xe"; SIL-1352 renamed
+        this cell's label to the 3-label phân xe law ('Chưa phân xe' / 'Còn X
+        cont chưa phân xe' / 'Đã phân xe'), so the two signals can no longer
+        collide and both render. */}
     <span className="cus-schedule-status-row">
-      {(!(item.operational.plateAssignedContainers > 0 && item.operational.orderIssuedContainers === 0)
-        || vehicleReadinessLabel(item) !== 'Đã điều xe') && (
-        <span>{vehicleReadinessLabel(item)}</span>
-      )}
+      <span>{vehicleReadinessLabel(item)}</span>
       <DispatchIssueStatusSummaryChip
         plated={item.operational.plateAssignedContainers}
         issued={item.operational.orderIssuedContainers}
