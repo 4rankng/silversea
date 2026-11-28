@@ -521,7 +521,21 @@ function DriverTripDetailContent() {
     && (trip.status === 'IN_TRANSIT' || acceptState === 'done')
     && !(runningUnaccepted && pairLocked);
   const showAcceptStickyBar = !closed && acceptState !== 'done' && !showCompleteStickyBar;
-  const acceptClickable = acceptState === 'available' && !accepting && !pairLocked;
+  // SIL-1319: the journey card's SIL-1346 gate, mirrored at the accept STEP —
+  // the sticky bar is reachable by deep link even when the card's CTA is
+  // disabled. Same reasons and recovery wording as the card's acceptGateHint;
+  // the accept write enforces the direction half again (assertOrderAcceptDirection).
+  const directionUndetermined = trip.tradeDirection !== 'IMPORT' && trip.tradeDirection !== 'EXPORT';
+  const factoryMissing = !(trip.fulfillment?.factoryShortName?.trim() || trip.fulfillment?.factoryName?.trim());
+  const acceptGateReasons = [
+    ...(directionUndetermined ? ['chưa xác định chiều chuyến (nhập/xuất)'] : []),
+    ...(factoryMissing ? ['chưa có tên nhà máy'] : []),
+  ];
+  const acceptGated = acceptGateReasons.length > 0;
+  const acceptGateHint = acceptGated
+    ? `Chưa thể nhận lệnh: ${acceptGateReasons.join(' và ')} — liên hệ điều phối viên để bổ sung.`
+    : null;
+  const acceptClickable = acceptState === 'available' && !accepting && !pairLocked && !acceptGated;
   const acceptButtonLabel = accepting ? 'Đang gửi…' : 'Nhận lệnh vận chuyển';
 
   return (
@@ -843,6 +857,14 @@ function DriverTripDetailContent() {
                 <span>{acceptButtonLabel}</span>
               </button>
             )}
+            {!pairLocked && acceptGateHint ? (
+              <p
+                className="driver-journey-card__locked driver-task-accept-sticky__locked"
+                data-testid="accept-gate-hint"
+              >
+                {acceptGateHint}
+              </p>
+            ) : null}
           </div>
         </div>
       )}

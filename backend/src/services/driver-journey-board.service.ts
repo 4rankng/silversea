@@ -4,7 +4,7 @@ import { db } from '../db';
 import * as s from '../db/schema';
 import { operationalName } from '../db/master-data-name';
 import { listDispatchTaskTags } from './dispatch-task-tags.service';
-import { readSnapshotDeliverySiteName, resolveDeliveryStage } from './delivery-stage';
+import { readSnapshotDeliverySiteName, readSnapshotPickupWarehouseName, resolveDeliveryStage } from './delivery-stage';
 import { driverBoardPairLocked } from './trip-pair-rules.service';
 import { getDriverCompletionEvidenceStatus } from './trip-pod.service';
 
@@ -377,8 +377,10 @@ export async function getDriverJourneyBoard(
       // One delivery-stage chain shared with the driver detail and the CUS
       // ledger cell (delivery-stage.ts); stage 2 names the empty-container
       // return depot when it differs from the delivery point.
+      const deliverySiteName = readSnapshotDeliverySiteName(row.siteSnapshot);
+      const pickupWarehouseName = readSnapshotPickupWarehouseName(row.siteSnapshot);
       const deliveryStage = resolveDeliveryStage(
-        readSnapshotDeliverySiteName(row.siteSnapshot),
+        deliverySiteName,
         row.deliveryLocation,
         row.containerDropoffPortName,
         row.tradeDirection,
@@ -447,10 +449,14 @@ export async function getDriverJourneyBoard(
       historyAt: row.completedAt?.toISOString() ?? row.plannedStartAt?.toISOString() ?? `${row.departureDate}T00:00:00+07:00`,
       // SIL-1091 (K3.103): the frozen snapshot leads its live join — a
       // master-data rename never leaks into a running trip's card.
-      factoryName: row.factoryName ?? (row.factoryNameSnapshot?.trim() || null) ?? row.containerFactoryName,
-      factoryShortName: (row.containerFactoryNameSnapshot?.trim() || null) ?? row.containerFactoryShortName ?? row.factoryName ?? (row.factoryNameSnapshot?.trim() || null),
+      // SIL-1319: the card runs the trip detail's FULL site-snapshot fallback
+      // chain (delivery-stage.ts readers) — a factory or pickup known only
+      // through the CUS site snapshot must not read as a name-less card while
+      // the detail screen names it (wire parity law, SIL-815 lineage).
+      factoryName: row.factoryName ?? (row.factoryNameSnapshot?.trim() || null) ?? deliverySiteName ?? row.containerFactoryName,
+      factoryShortName: (row.containerFactoryNameSnapshot?.trim() || null) ?? row.containerFactoryShortName ?? row.factoryName ?? (row.factoryNameSnapshot?.trim() || null) ?? deliverySiteName,
       factoryAddress: row.containerFactoryAddress,
-      loadingPortName: row.pickupLocation ?? row.containerPickupPortName,
+      loadingPortName: row.pickupLocation ?? pickupWarehouseName ?? row.containerPickupPortName,
       routeName: row.routeName,
       dropPortName: deliveryStage.deliveryName,
       // Trả-rỗng row is dead (ruling 2026-09-18): HẠ is the port itself, so

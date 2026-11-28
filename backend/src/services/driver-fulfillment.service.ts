@@ -47,6 +47,7 @@ import {
   type DriverCompletionEvidenceStatus,
   type DriverProgressEvent,
 } from './trip-pod.service';
+import { assertOrderAcceptDirection } from './delivery-stage';
 
 /**
  * Kết hợp sequencing gate (LoHangKepKetHop §3.3 / TC-GHEP-010): Lệnh 2 of an
@@ -206,7 +207,7 @@ export async function recordDriverFulfillmentProgress(args: {
       // Shipment is the aggregate lock root. Acquire it before the trip so
       // driver acknowledgement follows the same lock order as dispatch/POD
       // review and cannot deadlock against those workflows.
-      await tx.select({ id: s.shipments.id })
+      const [shipmentLock] = await tx.select({ id: s.shipments.id, tradeDirection: s.shipments.tradeDirection })
         .from(s.shipmentFulfillments)
         .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
         .where(eq(s.shipmentFulfillments.id, args.fulfillmentId))
@@ -220,6 +221,14 @@ export async function recordDriverFulfillmentProgress(args: {
       const next = nextDriverFulfillmentMilestone(recorded);
       if (next == null || eventType !== next) {
         throw new ApiError(409, buildDriverFulfillmentSequenceError(recorded, eventType));
+      }
+      // SIL-1319: the card's SIL-1346 gate, enforced at the accept WRITE —
+      // a deep-linking client cannot RECEIVE a directionless order around the
+      // disabled CTA. Only the accept TRANSITION is gated: a RUNNING trip's
+      // late ORDER_RECEIVED is bookkeeping and must never strand the flow.
+      // Same wording the driver already sees on the card.
+      if (eventType === DriverProgressEventType.ORDER_RECEIVED && ownedTrip.tripStatus === TripStatus.CREATED) {
+        assertOrderAcceptDirection(shipmentLock?.tradeDirection ?? null);
       }
       if (
         config.driverOpsPaperOrderGateEnabled

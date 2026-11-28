@@ -44,6 +44,7 @@
  * share the port-first chain.
  */
 
+import { ApiError } from '../errors';
 
 export interface DeliveryStage {
   /** Stage 1 — where the laden container comes down (Hạ / Cảng hạ). */
@@ -61,6 +62,28 @@ export function readSnapshotDeliverySiteName(snapshot: Record<string, unknown> |
   if (typeof site !== 'object' || site === null) return null;
   const name = (site as { name?: unknown }).name;
   return typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
+/** Read the site-snapshot's pickupWarehouse display name — same object-shape
+ *  rule as the deliverySite reader, one owner for both site names (SIL-1319:
+ *  the journey card and the trip detail must resolve the same chain). */
+export function readSnapshotPickupWarehouseName(snapshot: Record<string, unknown> | null | undefined): string | null {
+  if (typeof snapshot !== 'object' || snapshot === null) return null;
+  const site = snapshot.pickupWarehouse;
+  if (typeof site !== 'object' || site === null) return null;
+  const name = 'name' in site ? site.name : undefined;
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
+/** The accept write boundary's direction contract (SIL-1346 card gate, SIL-1319
+ *  step/write gate): a lệnh whose chiều chuyến is neither IMPORT nor EXPORT
+ *  cannot be received — accepting it strands the milestone flow on data the
+ *  driver cannot fix. The 409 wording is operator copy (save-error law
+ *  2026-10-05: business refusals surface their message verbatim). */
+export function assertOrderAcceptDirection(tradeDirection: string | null | undefined): void {
+  if (tradeDirection !== 'IMPORT' && tradeDirection !== 'EXPORT') {
+    throw new ApiError(409, 'Chưa xác định chiều chuyến (nhập/xuất) — liên hệ điều phối viên để bổ sung.');
+  }
 }
 
 /** Resolve the delivery-stage labels from the three raw sources. The chain

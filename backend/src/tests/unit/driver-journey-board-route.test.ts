@@ -31,3 +31,16 @@ test('SIL-946 — the card route label is the route SHORT name, not the address-
 test('SIL-946 — card and trip detail resolve the route label from the same helper', () => {
   assert.match(detail, /const ROUTE_OPERATIONAL_NAME = operationalName\(s\.routes\.shortName, s\.routes\.name\);/);
 });
+
+// SIL-1319 (QA card R4B-688-T4, 28/11): the card dropped the factory headline
+// while the detail screen named the site — the card mapping lacked the trip
+// detail's site-snapshot fallbacks. Card and detail must resolve factory and
+// pickup names through the SAME chain (delivery-stage.ts readers own the
+// snapshot reads).
+test('SIL-1319 — the card factory/pickup chains carry the trip detail\'s site-snapshot fallbacks', () => {
+  assert.match(board, /factoryName: row\.factoryName \?\? \(row\.factoryNameSnapshot\?\.trim\(\) \|\| null\) \?\? deliverySiteName \?\? row\.containerFactoryName,/);
+  assert.match(board, /factoryShortName: .* \?\? deliverySiteName,/);
+  assert.match(board, /loadingPortName: row\.pickupLocation \?\? pickupWarehouseName \?\? row\.containerPickupPortName,/);
+  assert.match(detail, /factoryName: shipmentRow\.factoryName \?\? shipmentFactorySnapshot \?\? deliverySiteName \?\? shipmentRow\.containerFactoryName,/);
+  assert.match(detail, /pickupLocation: shipmentRow\.pickupLocation \?\? pickupWarehouseName \?\? shipmentRow\.containerPickupPortName,/);
+});

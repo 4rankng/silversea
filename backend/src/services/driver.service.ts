@@ -16,7 +16,7 @@ import { getActiveTruckIdForDriver } from './truck-driver-assignment.service';
 import { getShipmentAccountingLockSummary } from './shipment-accounting-lock.service';
 import { listDispatchTaskTags } from './dispatch-task-tags.service';
 import { buildTripBreakdown } from './trip-completion-economics.service';
-import { readSnapshotDeliverySiteName, resolveDeliveryStage } from './delivery-stage';
+import { readSnapshotDeliverySiteName, readSnapshotPickupWarehouseName, resolveDeliveryStage } from './delivery-stage';
 import type { Tx } from './trip-shared';
 import {
   assertTripOwnedByDriver,
@@ -879,11 +879,7 @@ export async function getDriverFulfillmentDetail(
   // fulfillment type, but the snapshot always carries the human-readable
   // site names that CUS selected when creating the shipment. Fall back to
   // those so the driver never sees an em-dash for a real, known location.
-  const pickupWarehouseName = typeof siteSnapshot.pickupWarehouse === 'object'
-    && siteSnapshot.pickupWarehouse !== null
-    && typeof (siteSnapshot.pickupWarehouse as { name?: unknown }).name === 'string'
-    ? (siteSnapshot.pickupWarehouse as { name: string }).name
-    : null;
+  const pickupWarehouseName = readSnapshotPickupWarehouseName(siteSnapshot);
   const deliverySiteName = readSnapshotDeliverySiteName(siteSnapshot);
   // Khối 3 (spec): the yard/factory contact person belongs on the driver's
   // task screen. Same snapshot-vs-live precedence as the site names above:

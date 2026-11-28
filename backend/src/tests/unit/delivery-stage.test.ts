@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ApiError } from '../../errors';
 import {
+  assertOrderAcceptDirection,
   readSnapshotDeliverySiteName,
+  readSnapshotPickupWarehouseName,
   resolveDeliveryStage,
 } from '../../services/delivery-stage';
 
@@ -104,4 +107,32 @@ test('snapshot deliverySite name extraction trusts only an object with a non-bla
   assert.equal(readSnapshotDeliverySiteName({}), null);
   assert.equal(readSnapshotDeliverySiteName(null), null);
   assert.equal(readSnapshotDeliverySiteName(undefined), null);
+});
+
+test('SIL-1319: the pickupWarehouse reader applies the same object-shape rule as the deliverySite reader', () => {
+  assert.equal(readSnapshotPickupWarehouseName({ pickupWarehouse: { name: 'Kho Bắc Ninh' } }), 'Kho Bắc Ninh');
+  assert.equal(readSnapshotPickupWarehouseName({ pickupWarehouse: { name: '  Trimmed  ' } }), 'Trimmed');
+  assert.equal(readSnapshotPickupWarehouseName({ pickupWarehouse: { name: '   ' } }), null, 'blank name is missing');
+  assert.equal(readSnapshotPickupWarehouseName({ pickupWarehouse: 'Kho Bắc Ninh' }), null, 'string site is not an object');
+  assert.equal(readSnapshotPickupWarehouseName({}), null);
+  assert.equal(readSnapshotPickupWarehouseName(null), null);
+  assert.equal(readSnapshotPickupWarehouseName(undefined), null);
+});
+
+test('SIL-1319: the accept write refuses an order whose chiều chuyến is undetermined', () => {
+  assert.doesNotThrow(() => assertOrderAcceptDirection('IMPORT'));
+  assert.doesNotThrow(() => assertOrderAcceptDirection('EXPORT'));
+  for (const direction of [null, undefined, '', 'OTHER', 'import']) {
+    assert.throws(
+      () => assertOrderAcceptDirection(direction),
+      (error: unknown) => {
+        assert.ok(error instanceof ApiError, 'business refusal is an ApiError');
+        assert.equal(error.statusCode, 409);
+        assert.match(error.message, /Chưa xác định chiều chuyến/);
+        assert.match(error.message, /liên hệ điều phối viên/, 'the refusal names the recovery path');
+        return true;
+      },
+      `direction ${JSON.stringify(direction)} must refuse`,
+    );
+  }
 });

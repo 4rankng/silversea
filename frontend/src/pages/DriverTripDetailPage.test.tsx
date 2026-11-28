@@ -482,6 +482,42 @@ describe('DriverTripDetailPage', () => {
     expect(screen.queryByTestId('complete-sticky-bar')).toBeNull();
   });
 
+  it('SIL-1319: the accept step runs the card gate — a directionless, factory-less order cannot be received', async () => {
+    useDriverTaskDetailMock.mockReturnValue({
+      data: makeTaskDetail({
+        status: TripStatus.CREATED,
+        tradeDirection: null,
+        fulfillment: { ...makeTaskDetail().fulfillment!, factoryName: null, factoryShortName: null },
+      }),
+      isLoading: false, error: null, refetch: vi.fn(),
+    });
+    renderPage();
+
+    const acceptStickyBar = await screen.findByTestId('accept-sticky-bar');
+    expect(within(acceptStickyBar).getByRole('button', { name: /Nhận lệnh vận chuyển/ })).toBeDisabled();
+    // The gate names its reasons AND the recovery path — never a dead button
+    // with no explanation.
+    expect(screen.getByTestId('accept-gate-hint')).toHaveTextContent(
+      'Chưa thể nhận lệnh: chưa xác định chiều chuyến (nhập/xuất) và chưa có tên nhà máy — liên hệ điều phối viên để bổ sung.',
+    );
+  });
+
+  it('SIL-1319: the gate lifts when dispatch data is complete — the accept CTA runs again', async () => {
+    useDriverTaskDetailMock.mockReturnValue({
+      data: makeTaskDetail({
+        status: TripStatus.CREATED,
+        tradeDirection: 'IMPORT',
+        fulfillment: { ...makeTaskDetail().fulfillment!, factoryName: 'ASKEY-XƯỞNG 1', factoryShortName: 'ASKEY' },
+      }),
+      isLoading: false, error: null, refetch: vi.fn(),
+    });
+    renderPage();
+
+    const acceptStickyBar = await screen.findByTestId('accept-sticky-bar');
+    expect(within(acceptStickyBar).getByRole('button', { name: /Nhận lệnh vận chuyển/ })).toBeEnabled();
+    expect(screen.queryByTestId('accept-gate-hint')).toBeNull();
+  });
+
   // Offline queue and conflict recovery have been removed — the accept bar
   // now uses a direct API call.  Conflict-banner tests are no longer applicable.
 
@@ -2266,7 +2302,7 @@ describe('other-running-trips soft notice (CR-011)', () => {
 
   it('a second RUNNING trip renders the soft notice, names it, links it — accept stays enabled', async () => {
     boardItems = [runningBoardItem()];
-    useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED }), isLoading: false, error: null, refetch: vi.fn() });
+    useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED, tradeDirection: 'IMPORT' }), isLoading: false, error: null, refetch: vi.fn() });
     useDriverTaskProgressMock.mockReturnValue({ data: { items: [] }, isLoading: false, refetch: vi.fn() });
     renderPage();
     const notice = await screen.findByTestId('active-trips-soft-notice');
@@ -2311,7 +2347,7 @@ describe('other-running-trips soft notice (CR-011)', () => {
 
   it('an ordinary accept failure stays a plain error toast — no blocking banner ever', async () => {
     boardItems = [];
-    useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED }), isLoading: false, error: null, refetch: vi.fn() });
+    useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED, tradeDirection: 'IMPORT' }), isLoading: false, error: null, refetch: vi.fn() });
     useDriverTaskProgressMock.mockReturnValue({ data: { items: [] }, isLoading: false, refetch: vi.fn() });
     const progress = vi.spyOn(driverClient, 'recordProgress')
       .mockRejectedValueOnce(new ApiError(500, {}, 'Máy chủ bận'));
