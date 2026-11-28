@@ -82,24 +82,104 @@
    card's compact detail affordance pinned to the card's top-right corner.
    It must not reserve an otherwise empty full-width card band, and it must
    not vanish — the corner cue is what tells the reader the row opens detail
-   (the entire row remains the action). */
-@container (max-width: 1100px) {
-  .expense-record-table tbody tr:not(:has(td[colspan])) {
-    position: relative;
-    border-radius: 0;
-    box-shadow: none;
-    border-inline: 0;
+   (the entire row remains the action).
+   SIL-1336 (audit 28/11): the pin belongs to the CARD face only. The shared
+   record-table band fires on CONTAINER width (≤1100px wrap — at 1440 the
+   sidebar leaves this table a ~1095px wrap, inside that window), so an
+   unscoped pin would corner-crook a desktop TABLE row; the ≤1024px media
+   gate makes card mode and the pin one face. */
+@media (max-width: 1024px) {
+  @container (max-width: 1100px) {
+    .expense-record-table tbody tr:not(:has(td[colspan])) {
+      position: relative;
+      border-radius: 0;
+      box-shadow: none;
+      border-inline: 0;
+    }
+    .expense-record-table tbody tr td.expense-record-table__action {
+      position: absolute;
+      top: 4px;
+      inset-inline-end: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 7px;
+      border: 0;
+    }
   }
-  .expense-record-table tbody tr td.expense-record-table__action {
-    position: absolute;
-    top: 4px;
-    inset-inline-end: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    min-height: 28px;
-    padding: 7px;
+}
+
+/* SIL-1336 (audit 28/11): desktop >1024px is ALWAYS the tabular face (không
+   card). The shared band above fires on CONTAINER width, and at 1440 the
+   sidebar leaves this table a ~1095px wrap — inside the band's ≤1100px
+   window, so the band hijacked every desktop ≤1440 face (data-label cells,
+   chevron band). This restore re-asserts the table geometry from a 1025px
+   VIEWPORT up wherever the band would otherwise match. Specificity (0,3,x)
+   outranks every band rule (0,2,x), so the restore cannot be order-flipped.
+   Below the floor the shared band stays the face (phone/tablet record cards)
+   with the corner chevron above. */
+@media (min-width: 1025px) {
+  .expense-record-table-wrap .record-table.expense-record-table {
+    display: table;
+  }
+
+  .expense-record-table-wrap .record-table.expense-record-table colgroup {
+    display: table-column-group;
+  }
+
+  .expense-record-table-wrap .record-table.expense-record-table thead {
+    display: table-header-group;
+  }
+
+  .expense-record-table-wrap .record-table.expense-record-table tbody {
+    display: table-row-group;
+    gap: 0;
+  }
+
+  .expense-record-table-wrap .record-table.expense-record-table tbody tr {
+    display: table-row;
+    gap: 0;
     border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .expense-record-table-wrap .record-table.expense-record-table tbody td {
+    display: table-cell;
+    min-width: 0;
+    /* Base .record-table tbody td metrics — the band's 5px card padding and
+       its border resets must not survive into the tabular face. */
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* The card band's inline label eyebrow has no table meaning. */
+  .expense-record-table-wrap .record-table.expense-record-table tbody td::before {
+    content: none;
+  }
+
+  /* Money law returns on the tabular face: right-aligned atomic figures (the
+     band drops .num's law so card labels ride the value's line — SIL-990). */
+  .expense-record-table-wrap .record-table.expense-record-table tbody td.num {
+    text-align: right;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  /* The action cell returns to its right-hand column cell — no full-width
+     band row, no corner pin in table mode (the pin is card-band-only above). */
+  .expense-record-table-wrap .record-table.expense-record-table tbody tr td.record-table__action,
+  .expense-record-table-wrap .record-table.expense-record-table tbody tr td.expense-record-table__action {
+    position: static;
+    display: table-cell;
+    grid-column: auto;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
   }
 }
