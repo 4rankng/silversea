@@ -42,6 +42,12 @@ const FINANCE_EXPLICIT_EVENTS = [
   'PROFIT_DISTRIBUTED',
   'TRIP_EXPENSE_APPROVED',
   'TRIP_EXPENSE_REJECTED',
+  // SIL-888 — the accountant's inline Số tiền / Số HĐ edit on the Chi phí Ops
+  // board writes EXPENSE_ACCOUNTING_UPDATED (and its reject twin) with the
+  // hydrated before/after — QA saw the edit succeed and the audit feed stay
+  // silent because no domain arm listed the domain.
+  'EXPENSE_ACCOUNTING_UPDATED',
+  'EXPENSE_ACCOUNTING_REJECTED',
 ];
 
 const AUTH_EVENTS = [
@@ -86,6 +92,13 @@ const FINANCE_ENTITY_TYPES = [
   // ledger: they group under the finance tab.
   'deposit_refund_tracker',
   'accounting',
+  // SIL-888 — the expense-accounting domain: the service row rides entity
+  // 'expense_accounting_source' and the request-level row (POST
+  // /api/expense-accounting/entries/:kind/:id/update) rides entity
+  // 'expense-accounting' — neither matched ANY arm, so the accountant feed
+  // dropped exactly the rows that name WHO moved the amount/invoice.
+  'expense_accounting_source',
+  'expense-accounting',
 ];
 
 const FINANCE_PATH_PREFIXES = [
@@ -109,6 +122,10 @@ const FINANCE_PATH_PREFIXES = [
   // /api/accounting/deposits/:id/dates) stayed outside the finance domain
   // even with its entity listed.
   '/api/accounting',
+  // SIL-888 — same arm for the expense-accounting request-level rows: path
+  // /api/expense-accounting/... never matched '/api/expenses' ('expenses' ≠
+  // 'expense-accounting'), so the middleware row stayed outside the domain.
+  '/api/expense-accounting',
 ];
 
 // SIL-851 — lot-domain audit rows (shipments + the CUS workspace writes on a
@@ -163,17 +180,20 @@ function isShipmentLotDomainRow(entityType: string | null, path: string): boolea
   return SHIPMENT_AUDIT_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
-// SIL-1012 — deposit-tracker rows keep their FULL payload for the accountant
-// (the same ruling shape as SIL-851's lot-domain exception): the service row
-// stores the amount edit as payload.before/after and the request-level row
-// rides /api/accounting/deposits — redacting them down to the event envelope
-// would hide exactly the old→new the feed exists to name.
-const DEPOSIT_TRACKER_AUDIT_ENTITY_TYPES = ['deposit_refund_tracker'];
-const DEPOSIT_TRACKER_AUDIT_PATH_PREFIXES = ['/api/accounting/deposits'];
+// SIL-1012 + SIL-888 — rows keep their FULL payload for the accountant (the
+// same ruling shape as SIL-851's lot-domain exception): the service row
+// stores the edit as payload.before/after and the request-level row rides
+// the request path — redacting them down to the event envelope would hide
+// exactly the old→new the feed exists to name. SIL-1012 added the
+// deposit-tracker domain (màn cược); SIL-888 adds the expense-accounting
+// domain (the inline Số tiền / Số HĐ edit on the Chi phí Ops board stores
+// the hydrated before/after sources).
+const ACCOUNTANT_FULL_PAYLOAD_ENTITY_TYPES = ['deposit_refund_tracker', 'expense_accounting_source'];
+const ACCOUNTANT_FULL_PAYLOAD_PATH_PREFIXES = ['/api/accounting/deposits', '/api/expense-accounting'];
 
-function isDepositTrackerDomainRow(entityType: string | null, path: string): boolean {
-  if (entityType !== null && DEPOSIT_TRACKER_AUDIT_ENTITY_TYPES.includes(entityType)) return true;
-  return DEPOSIT_TRACKER_AUDIT_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
+function isAccountantFullPayloadDomainRow(entityType: string | null, path: string): boolean {
+  if (entityType !== null && ACCOUNTANT_FULL_PAYLOAD_ENTITY_TYPES.includes(entityType)) return true;
+  return ACCOUNTANT_FULL_PAYLOAD_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
 function accountantAssignmentCondition(userId: number): SQL {
@@ -504,7 +524,7 @@ export async function queryAuditLogs(params: AuditQueryParams) {
       // rows keep the redaction; ipAddress stays accountant-hidden in both.
       const accountantLotDomain = accountantView && isShipmentLotDomainRow(i.entityType, path);
       const accountantFullPayload = accountantLotDomain
-        || (accountantView && isDepositTrackerDomainRow(i.entityType, path));
+        || (accountantView && isAccountantFullPayloadDomainRow(i.entityType, path));
       const category = classifyAuditCategory({
         action,
         entityType: i.entityType,
