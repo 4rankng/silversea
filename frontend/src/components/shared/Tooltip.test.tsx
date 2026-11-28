@@ -6,13 +6,13 @@
  *  - the bubble is the real `.tooltip-content` span (aria-hidden — the control's
  *    own aria-label carries the accessible name), never the data-tip pseudo;
  *  - on hover/focus the bubble CLAMPS inside the viewport through daisyUI's
- *    `--tt-trans` hook: a trigger docked near the right edge (the /shipments
+ *    `--d-tt-trans` hook: a trigger docked near the right edge (the /shipments
  *    drawer's [Khóa lô], clipped mid-sentence at 1440px) shifts its bubble
  *    left; the left edge mirrors; a mid-pane trigger stays centered; a bubble
  *    wider than its space pins its left edge;
- *  - left/right-side tips never take the horizontal clamp (their --tt-trans
+ *  - left/right-side tips never take the horizontal clamp (their --d-tt-trans
  *    centers on the vertical axis);
- *  - the tail stays on the trigger: tokens.css re-declares --tt-trans on the
+ *  - the tail stays on the trigger: tokens.css re-declares --d-tt-trans on the
  *    ::after so the arrow does not ride the bubble away from the control.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -80,7 +80,7 @@ describe('Tooltip — the bubble clamps inside the viewport (SIL-1258)', () => {
     const { wrapper } = renderTip('Cần Kế toán xác nhận lại số liệu trước khi khóa lô.');
     stubRects(900, 32, 300);
     fireEvent.mouseEnter(wrapper!);
-    expect(wrapper?.style.getPropertyValue('--tt-trans')).toBe('calc(-50% - 54px)');
+    expect(wrapper?.style.getPropertyValue('--d-tt-trans')).toBe('calc(-50% - 54px)');
   });
 
   it('a trigger docked near the LEFT edge shifts its bubble right of center', () => {
@@ -88,14 +88,14 @@ describe('Tooltip — the bubble clamps inside the viewport (SIL-1258)', () => {
     const { wrapper } = renderTip('Cần Kế toán xác nhận lại số liệu trước khi khóa lô.');
     stubRects(20, 32, 300);
     fireEvent.mouseEnter(wrapper!);
-    expect(wrapper?.style.getPropertyValue('--tt-trans')).toBe('calc(-50% + 126px)');
+    expect(wrapper?.style.getPropertyValue('--d-tt-trans')).toBe('calc(-50% + 126px)');
   });
 
   it('a mid-pane trigger keeps the centered bubble', () => {
     const { wrapper } = renderTip('Chọn ít nhất một lô.');
     stubRects(450, 32, 300);
     fireEvent.mouseEnter(wrapper!);
-    expect(wrapper?.style.getPropertyValue('--tt-trans')).toBe('');
+    expect(wrapper?.style.getPropertyValue('--d-tt-trans')).toBe('');
   });
 
   it('a bubble wider than its space pins its left edge — the sentence start stays readable', () => {
@@ -104,25 +104,44 @@ describe('Tooltip — the bubble clamps inside the viewport (SIL-1258)', () => {
     const { wrapper } = renderTip('Câu dài hơn cả màn hình.');
     stubRects(496, 32, 1200);
     fireEvent.mouseEnter(wrapper!);
-    expect(wrapper?.style.getPropertyValue('--tt-trans')).toBe('calc(-50% + 100px)');
+    expect(wrapper?.style.getPropertyValue('--d-tt-trans')).toBe('calc(-50% + 100px)');
   });
 
   it('keyboard focus runs the same clamp', () => {
     const { wrapper } = renderTip('Cần Kế toán xác nhận lại số liệu trước khi khóa lô.');
     stubRects(900, 32, 300);
     fireEvent.focus(wrapper!);
-    expect(wrapper?.style.getPropertyValue('--tt-trans')).toBe('calc(-50% - 54px)');
+    expect(wrapper?.style.getPropertyValue('--d-tt-trans')).toBe('calc(-50% - 54px)');
   });
 
   it('left/right-side tips never take the horizontal clamp — their hook centers on the other axis', () => {
     const { wrapper } = renderTip('Cần Kế toán xác nhận lại số liệu trước khi khóa lô.', 'right');
     stubRects(900, 32, 300);
     fireEvent.mouseEnter(wrapper!);
-    expect(wrapper?.style.getPropertyValue('--tt-trans')).toBe('');
+    expect(wrapper?.style.getPropertyValue('--d-tt-trans')).toBe('');
   });
 
   it('the tail stays on the trigger while the bubble slides', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../../styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(css).toMatch(/\.d-tooltip::after \{[^}]*--tt-trans: -50%;/);
+    expect(css).toMatch(/\.d-tooltip::after \{[^}]*--d-tt-trans: -50%;/);
+  });
+
+  it('the shift hook carries daisyUI\'s `d-` prefix — the unprefixed --tt-trans is a dead variable', () => {
+    // daisyUI's `prefix: "d-"` (tokens.css @plugin block) prefixes not just
+    // the classes but the tooltip's own hooks: the COMPILED transform reads
+    // var(--d-tt-trans, -50%). r1 wrote the unprefixed --tt-trans — the
+    // wrapper carried the clamp while the bubble's computed matrix stayed at
+    // the -50% fallback (live-measured in the drawer), so the tooltip kept
+    // clipping at 1440 and the owner reopened. The prefixed name is the
+    // contract in BOTH the component and the tail override; the bare name
+    // must never return.
+    const tsx = readFileSync(resolve(import.meta.dirname, 'Tooltip.tsx'), 'utf8');
+    const css = readFileSync(resolve(import.meta.dirname, '../../styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(tsx).toContain("'--d-tt-trans'");
+    expect(css).toMatch(/--d-tt-trans: -50%;/);
+    // The bare name as CODE (the style key / the declaration) — prose in
+    // comments may still reference it to explain the trap.
+    expect(tsx, 'unprefixed hook name is a silent no-op').not.toContain("'--tt-trans'");
+    expect(css, 'unprefixed hook name is a silent no-op').not.toMatch(/--tt-trans:/);
   });
 });

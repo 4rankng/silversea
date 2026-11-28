@@ -76,12 +76,15 @@
 .d-badge.d-badge-soft.d-badge-info    { background: var(--info-soft);    color: var(--info-text); }
 
 /* SIL-1258 — the tooltip tail stays anchored on the trigger while the bubble
-   slides (Tooltip.tsx clamps edge-docked bubbles through `--tt-trans`). Both
-   bubble and tail read that variable from the wrapper; re-declaring it on the
-   pseudo keeps the arrow pointing at the control. Left/right sides pass the
-   default anyway, so their vertical centering is untouched. */
+   slides (Tooltip.tsx clamps edge-docked bubbles through `--d-tt-trans`).
+   daisyUI's `prefix: "d-"` renames the component classes AND the tooltip's
+   own hooks (--tt-trans → --d-tt-trans); both bubble and tail read the
+   prefixed variable from the wrapper — the unprefixed --tt-trans r1 wrote
+   was a dead name the compiled transform never consumed. Re-declaring it on
+   the pseudo keeps the arrow pointing at the control. Left/right sides pass
+   the default anyway, so their vertical centering is untouched. */
 .d-tooltip::after {
-  --tt-trans: -50%;
+  --d-tt-trans: -50%;
 }
 
 /* ============================================================================
