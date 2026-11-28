@@ -150,6 +150,16 @@ function PortForm({ saving, item, zoneOptions, onsave, oncancel, onDelete, delet
         oncancel={oncancel}
         ondelete={onDelete}
         deleting={deleting}
+        // SIL-1354 (K4.60 §4.3.6): a referenced port must never delete — the
+        // button disables with the counted blast radius as the reason (the
+        // BE DELETE answers the same 409, so a failed usage load cannot
+        // widen the gate).
+        deleteDisabled={!!usage && (usage.tripCount > 0 || usage.containerCount > 0)}
+        deleteDisabledReason={
+          usage && (usage.tripCount > 0 || usage.containerCount > 0)
+            ? `Cảng còn ${usage.truncated ? `≥${usage.tripCount}` : usage.tripCount} chuyến · ${usage.containerCount} container đang tham chiếu — không thể xóa.`
+            : undefined
+        }
         onsave={() => {
           if (!name.trim()) return;
           onsave({

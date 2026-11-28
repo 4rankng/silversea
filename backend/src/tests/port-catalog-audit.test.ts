@@ -347,3 +347,79 @@ describe('Port catalog audit + blast radius (K4.61 / SIL-1046)', () => {
     assert.ok(String(opsNote.message).includes('1 chuyến'), 'the Ops summary counts the live trips');
   });
 });
+
+// SIL-1354 (K4.60 §4.3.6) — xóa cảng còn tham chiếu phải bị CHẶN: Cảng Mipec
+// biến mất dưới 99 chuyến vì DELETE chỉ xoá hàng mà không hỏi blast radius.
+// Cả hai nhánh được pin: còn tham chiếu → 409 + đếm rõ (chuyến/container),
+// không tham chiếu → xóa như cũ.
+describe('Port delete guard (SIL-1354 / K4.60 §4.3.6)', () => {
+  async function deletePort(id: number, updatedAt: string): Promise<Response> {
+    return fetch(`${baseUrl}/api/ports/${id}`, {
+      method: 'DELETE',
+      headers: {
+        'content-type': 'application/json',
+        'Idempotency-Key': nextIdempotencyKey(),
+        'If-Unmodified-Since': updatedAt,
+      },
+    });
+  }
+
+  test('DELETE refuses a referenced port with 409 and the counted blast radius', async () => {
+    // portId carries the seeded live reference: 1 trip (TRP-PORT-AUDIT-1)
+    // hauling 1 container lifting here.
+    const res = await deletePort(portId, await currentPortVersion());
+    const text = await res.text();
+    assert.equal(res.status, 409, `a referenced port must refuse deletion: ${res.status} ${text}`);
+    const body = JSON.parse(text) as { error?: string };
+    assert.ok((body.error ?? '').includes('Cảng Tân Vũ'), `the refusal names the port: ${body.error}`);
+    assert.ok((body.error ?? '').includes('1 chuyến'), `the refusal counts the trips: ${body.error}`);
+    assert.ok((body.error ?? '').includes('1 container'), `the refusal counts the containers: ${body.error}`);
+
+    const still = await fetch(`${baseUrl}/api/ports/${portId}`);
+    assert.equal(still.status, 200, 'the refused delete must leave the port alive');
+  });
+
+  test('a container-only reference also blocks (no trip needed)', async () => {
+    const [portRow] = await sql`
+      insert into ports (name, code, address, short_name, updated_at)
+      values ('Cảng Chỉ Cont', 'CONLY', 'Cont-only', 'Cont', now())
+      returning id`;
+    const [customer] = await sql`insert into customers (name) values ('Khách cont-only') returning id`;
+    const [shipment] = await sql`
+      insert into shipments (customer_id, cargo_mode, shipment_code, status, created_by)
+      values (${customer.id}, 'FCL', 'PORT-CONLY-1', 'PENDING_DATE', ${adminUserId})
+      returning id`;
+    const [container] = await sql`
+      insert into shipment_containers (shipment_id, container_number, dropoff_port_id, updated_at)
+      values (${shipment.id}, 'CONLY00001', ${portRow.id}, now())
+      returning id`;
+
+    const res = await deletePort(portRow.id, (await (await fetch(`${baseUrl}/api/ports/${portRow.id}`)).json() as { updatedAt: string }).updatedAt);
+    const text = await res.text();
+    assert.equal(res.status, 409, `a container-only reference must block: ${res.status} ${text}`);
+    const body = JSON.parse(text) as { error?: string };
+    assert.ok((body.error ?? '').includes('0 chuyến'), `the refusal states the zero trips: ${body.error}`);
+    assert.ok((body.error ?? '').includes('1 container'), `the refusal counts the container: ${body.error}`);
+
+    await sql`delete from shipment_containers where id = ${container.id}`;
+    await sql`delete from shipments where id = ${shipment.id}`;
+    await sql`delete from customers where id = ${customer.id}`;
+    await sql`delete from ports where id = ${portRow.id}`;
+  });
+
+  test('DELETE still removes a reference-free port', async () => {
+    const [fresh] = await sql`
+      insert into ports (name, code, address, short_name, updated_at)
+      values ('Cảng Rảnh', 'FREE0', 'Không tham chiếu', 'Rảnh', now())
+      returning id`;
+    const read = await fetch(`${baseUrl}/api/ports/${fresh.id}`);
+    if (read.status !== 200) throw new Error(`fresh port read should succeed: ${read.status} ${await read.text()}`);
+    const { updatedAt } = await read.json() as { updatedAt: string };
+
+    const del = await deletePort(fresh.id, updatedAt);
+    if (del.status !== 200) throw new Error(`reference-free port delete should succeed: ${del.status} ${await del.text()}`);
+
+    const gone = await fetch(`${baseUrl}/api/ports/${fresh.id}`);
+    assert.equal(gone.status, 404, 'the deleted port must leave the catalog');
+  });
+});

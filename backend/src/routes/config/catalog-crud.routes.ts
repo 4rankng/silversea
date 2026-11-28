@@ -845,7 +845,37 @@ router.use('/ports', createCrudRouter(s.ports, portSchema, { materialWritePath: 
     if (!before) return;
     await notifyPortReferences(tx, before, item as unknown as Record<string, unknown>);
   },
-  beforeDelete: (id, _req, tx) => H.lockCatalogDelete(tx, 'port', id),
+  // SIL-1354 (K4.60 §4.3.6): a port is catalog data — deleting one that live
+  // rows still reference silently rewrote history (Cảng Mipec went 404 under
+  // 99 trips). The guard answers the same question as the usage read: any
+  // live trip/container still lifting or dropping here refuses the delete
+  // with 409 + the counted blast radius; a reference-free port deletes as
+  // before. Discontinuation of a referenced port is an owner decision, not
+  // an admin button.
+  beforeDelete: async (id, _req, tx) => {
+    const [port] = await tx.select({ name: s.ports.name })
+      .from(s.ports)
+      .where(and(eq(s.ports.id, id), isNull(s.ports.deletedAt)))
+      .limit(1);
+    if (!port) throw new ApiError(404, 'Cảng không tồn tại.');
+    const [containerCount] = await tx.select({ count: sql<number>`count(*)` })
+      .from(s.shipmentContainers)
+      .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentContainers.shipmentId))
+      .where(and(
+        or(
+          eq(s.shipmentContainers.pickupPortId, id),
+          eq(s.shipmentContainers.dropoffPortId, id),
+        ),
+        isNull(s.shipments.deletedAt),
+      ));
+    const { trips, truncated } = await portReferenceTrips(tx, id, false);
+    const containers = Number(containerCount?.count ?? 0);
+    if (containers > 0 || trips.length > 0) {
+      const tripLabel = truncated ? `≥${trips.length}` : `${trips.length}`;
+      throw new ApiError(409, `Không thể xóa cảng/bãi "${port.name}" vì còn dữ liệu tham chiếu: ${tripLabel} chuyến, ${containers} container. Chỉ xóa cảng chưa có dữ liệu tham chiếu.`);
+    }
+    await H.lockCatalogDelete(tx, 'port', id);
+  },
 }));
 
 /**

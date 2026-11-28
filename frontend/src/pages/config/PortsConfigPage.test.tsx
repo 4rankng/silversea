@@ -276,4 +276,87 @@ describe('PortsConfigPage zone taxonomy block', () => {
     expect(screen.getByText('≥200')).toBeTruthy();
     expect(screen.queryByText(/^200$/)).toBeNull();
   });
+
+  // SIL-1354 (K4.60 §4.3.6): a port with live references must not offer
+  // deletion — the modal's delete anchor disables with the counted blast
+  // radius as the hint, steering the operator away from the Cảng Mipec
+  // accident (99 trips deep, no recovery).
+  it('disables the delete anchor with a counted hint when the port is referenced', async () => {
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path.split('?')[0] === '/ports') {
+        return {
+          items: [{
+            id: 5, code: 'VNTV', name: 'Cảng Tân Vũ', shortName: 'Tân Vũ',
+            address: 'Bạch Đằng, Hải Phòng', dispatchZone: 'HAI_PHONG',
+          }],
+          total: 1, page: 1, pageSize: 50,
+        };
+      }
+      if (path === '/ports/5/usage') {
+        return {
+          port: { id: 5, name: 'Cảng Tân Vũ' },
+          containerCount: 159,
+          tripCount: 99,
+          activeTrips: 64,
+          truncated: false,
+          trips: [{ id: 1, tripCode: 'TRP-202610-0050', status: 'IN_TRANSIT', driverId: 9, driverName: null }],
+        };
+      }
+      if (path === '/dispatch-zones/active') {
+        return { items: [{ code: 'HAI_PHONG', label: 'Cảng Hải Phòng', sortOrder: 20 }] };
+      }
+      throw new Error(`unexpected GET ${path}`);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chỉnh sửa cảng / bãi thứ 1' }));
+
+    const deleteButton = await screen.findByRole('button', { name: /xóa cấu hình này/i }) as HTMLButtonElement;
+    expect(deleteButton.disabled).toBe(true);
+    expect(screen.getByText(/99 chuyến · 159 container đang tham chiếu/)).toBeTruthy();
+    // A dead-looking button must say why (tooltip mirrors the inline hint).
+    expect(deleteButton.getAttribute('title')).toContain('đang tham chiếu');
+  });
+
+  // The guard narrows ONLY the referenced branch: an unreferenced port keeps
+  // its working delete flow (confirm → DELETE), so cleanup of mistyped
+  // catalog rows stays possible.
+  it('keeps the delete flow enabled for an unreferenced port', async () => {
+    const apiDeleteMock = vi.mocked(api.delete);
+    apiDeleteMock.mockResolvedValue({ ok: true } as never);
+    apiGetMock.mockImplementation(async (path: string) => {
+      if (path.split('?')[0] === '/ports') {
+        return {
+          items: [{
+            id: 5, code: 'FREE', name: 'Cảng Rảnh', shortName: 'Rảnh',
+            address: null, dispatchZone: null, updatedAt: '2026-11-28T10:00:00.000Z',
+          }],
+          total: 1, page: 1, pageSize: 50,
+        };
+      }
+      // beforeEach's usage default already answers zero references.
+      if (/^\/ports\/\d+\/usage$/.test(path)) {
+        return { port: { id: 5, name: 'Cảng Rảnh' }, containerCount: 0, tripCount: 0, activeTrips: 0, truncated: false, trips: [] };
+      }
+      if (path === '/dispatch-zones/active') {
+        return { items: [{ code: 'LACH_HUYEN', label: 'Lạch Huyện', sortOrder: 10 }] };
+      }
+      throw new Error(`unexpected GET ${path}`);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chỉnh sửa cảng / bãi thứ 1' }));
+
+    const deleteButton = await screen.findByRole('button', { name: /xóa cấu hình này/i }) as HTMLButtonElement;
+    expect(deleteButton.disabled).toBe(false);
+    expect(screen.queryByText(/đang tham chiếu/)).toBeNull();
+
+    fireEvent.click(deleteButton);
+    // The danger confirm (CrudTable's delete contract) opens…
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa' }));
+    // …and the delete fires against the port endpoint.
+    await waitFor(() => {
+      expect(apiDeleteMock).toHaveBeenCalledWith('/ports/5', expect.anything());
+    });
+  });
 });
