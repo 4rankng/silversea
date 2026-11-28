@@ -296,6 +296,22 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
       : (code.startsWith('40') || code.startsWith('45')) ? 'CONT40'
       : null;
   }, [row.pricing?.containerTypeCode]);
+  // SIL-1356 (K9.11, KB Ch.9 §9.6) — the revenue preview's class key: FCL
+  // folds the container type (above); an LCL lot owns no container line, so
+  // its lane keys the lot's own sourcing class — the SAME key the merge
+  // popup and setLclLotRevClass resolve with (KB Ch.6 §6.3). Without it the
+  // ask never fired and the dialog printed the stored 0 even on signed
+  // lanes. A REV-merge MEMBER (order > 1) never asks: Lô 1 carries 100% of
+  // the group's cước thu, members read the law's 0₫ — seeding the lane
+  // price here would fake group money onto the member row.
+  const revenuePreviewClass = useMemo(() => {
+    if (row.cargoMode === 'LCL') {
+      const group = row.lcl?.group;
+      if (group != null && group.dimension === 'REV' && (group.order ?? 1) > 1) return null;
+      return row.lcl?.sourcingVehicleClassCode?.trim() || null;
+    }
+    return previewSizeClass;
+  }, [row.cargoMode, row.lcl?.group, row.lcl?.sourcingVehicleClassCode, previewSizeClass]);
   const { data: vehicleClasses } = useVehicleSizeClasses();
   // The board keys container lanes by the LIGHT/HEAVY split (card _58: < 20t
   // light, ≥ 20t heavy, missing weight blocks) — the SAME law resolveContainerPriceClass
@@ -311,12 +327,12 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
   }, [previewSizeClass, draft.cargoWeight, vehicleClasses]);
   const freightPreviewInput = useMemo(() => {
     const pricing = row.pricing;
-    if (!open || !pricing?.customerId || !pricing.routeId || !previewSizeClass) return null;
+    if (!open || !pricing?.customerId || !pricing.routeId || !revenuePreviewClass) return null;
     const transportDate = row.time.deliveryDate;
     return transportDate
-      ? { customerId: pricing.customerId, routeId: pricing.routeId, vehicleSizeClassCode: previewSizeClass, transportDate }
+      ? { customerId: pricing.customerId, routeId: pricing.routeId, vehicleSizeClassCode: revenuePreviewClass, transportDate }
       : null;
-  }, [open, row.pricing, row.time.deliveryDate, previewSizeClass]);
+  }, [open, row.pricing, row.time.deliveryDate, revenuePreviewClass]);
   const carrierPriceInput = useMemo(() => {
     const pricing = row.pricing;
     if (!open || !pricing?.routeId || !carrierClassId) return null;
@@ -1463,7 +1479,14 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
               grouped
               autoComplete="off"
               controlSize="sm"
-              value={draft.plannedRevenue}
+              /* SIL-1356 (K9.11) — the revenue twin of the SIL-931 cost law:
+                 a stored 0 is "chưa định giá", never a price. When the seed
+                 cannot fire (no class/customer/route/date — an unclassed LCL
+                 lot, a REV member) the fake "0 đ" sat in the field; render
+                 empty — the help/seed laws name the gap. Real money
+                 (FCL 4.462.000₫, a seeded AUTO total) renders unchanged. */
+              value={draft.plannedRevenue === 0 ? '' : draft.plannedRevenue}
+              placeholder="—"
               suffix="đ"
               onChange={(n) => { setDraft((current) => ({ ...current, plannedRevenue: n })); setError(null); }}
               disabled={saving}
