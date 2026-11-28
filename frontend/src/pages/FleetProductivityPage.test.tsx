@@ -205,7 +205,7 @@ describe('FleetProductivityPage', () => {
     expect(await screen.findByText('Biển số xe')).toBeTruthy();
     expect(screen.getByText('Lái xe chính')).toBeTruthy();
     expect(await screen.findByText('TỔNG CỘNG TOÀN ĐỘI')).toBeTruthy();
-    expect(screen.getByText('Xuất Excel')).toBeTruthy();
+    expect(await screen.findByText('Xuất Excel (theo tháng)')).toBeTruthy();
   });
 
   it('handles monthly excel export click through the authenticated blob download (card 346)', async () => {
@@ -228,7 +228,7 @@ describe('FleetProductivityPage', () => {
     // Wait for monthly table to load so the export button becomes enabled
     expect(await screen.findByText('Biển số xe')).toBeTruthy();
 
-    const exportBtn = screen.getByText('Xuất Excel');
+    const exportBtn = screen.getByText('Xuất Excel (theo tháng)');
     fireEvent.click(exportBtn);
 
     // The page derives the report period from the real clock — the test must
@@ -255,7 +255,7 @@ describe('FleetProductivityPage', () => {
     renderPage();
     fireEvent.click(screen.getByText('Từng xe trong 1 tháng'));
     expect(await screen.findByText('Biển số xe')).toBeTruthy();
-    fireEvent.click(screen.getByText('Xuất Excel'));
+    fireEvent.click(screen.getByText('Xuất Excel (theo tháng)'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Không xuất được báo cáo/);
     expect(anchorClickSpy).not.toHaveBeenCalled();

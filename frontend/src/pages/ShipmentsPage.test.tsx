@@ -1838,12 +1838,9 @@ describe('ShipmentsPage — CUS closeout workspace', () => {
     const drawer = await screen.findByRole('dialog');
     await waitFor(() => expectSharedLotFormInDrawer(drawer));
 
-    // Cancel (Huỷ) runs the shared form's OWN leave guard — the same law as
-    // the full edit page (a form carrying values confirms the discard) — and
-    // then closes the drawer. Never the old footer-Sửa navigation.
+    // Cancel (Huỷ) rides the shared form's OWN leave guard — SIL-1338 law: a
+    // PRISTINE form (nothing edited) closes the drawer directly, no confirm.
     fireEvent.click(within(drawer).getByRole('button', { name: 'Huỷ' }));
-    const leaveDialog = await screen.findByRole('dialog', { name: 'Bỏ thay đổi?' });
-    fireEvent.click(within(leaveDialog).getByRole('button', { name: 'Bỏ thay đổi và rời trang' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByTestId('shipment-edit-page')).toBeNull();
 

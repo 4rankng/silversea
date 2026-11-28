@@ -78,9 +78,10 @@ describe('invoice tracking — Chênh lệch renders one text node (numeric law)
     const textNodes = [...td.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
     expect(textNodes, 'Chênh lệch must be one text node').toHaveLength(1);
     expect(textNodes[0].textContent).toBe('4.000.000 ₫');
-    // The three Cột 5 money inputs mirror the wire values (editable law).
-    expect((screen.getByLabelText('Số tiền thu — QATU0000001') as HTMLInputElement).value).toBe('12000000');
-    expect((screen.getByLabelText('Số tiền trả — QATU0000001') as HTMLInputElement).value).toBe('8000000');
+    // The three Cột 5 money inputs DISPLAY thousand-separated lúc nghỉ
+    // (SIL-1297 law — wire stays integer on edit).
+    expect((screen.getByLabelText('Số tiền thu — QATU0000001') as HTMLInputElement).value).toBe('12.000.000');
+    expect((screen.getByLabelText('Số tiền trả — QATU0000001') as HTMLInputElement).value).toBe('8.000.000');
     expect((screen.getByLabelText('Số tiền trả KH — QATU0000001') as HTMLInputElement).value).toBe('');
   });
 
