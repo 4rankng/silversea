@@ -38,6 +38,29 @@ export function revenueTrendDomain(revenue: number[], gross: number[]) {
   return { min: Math.floor(floor / step) * step, max: Math.ceil(peak / step) * step || step };
 }
 
+/** The font size every in-SVG value label renders at. */
+export const VALUE_LABEL_FONT_PX = 11;
+
+/** SIL-1360 — measured advance of the bold data-font label strings at 11px:
+ *  VND marks like '-27.254.642 ₫' average ≈0.51em per character (77.6px over
+ *  14 chars, measured live @390). The estimate is deliberately generous
+ *  (0.55em): estimate > real means the clamp keeps a wider berth — it can
+ *  never re-create the overlap the estimate guards against. */
+const VALUE_LABEL_ADVANCE_EM = 0.55;
+
+/** Estimated rendered width of an in-SVG value label (bold data font).
+ *  Exported as THE width-budget seam: the SIL-1360 geometry pin computes its
+ *  label boxes with this same estimator, so code and test cannot drift. */
+export function valueLabelWidth(text: string, fontSizePx: number = VALUE_LABEL_FONT_PX): number {
+  return text.length * fontSizePx * VALUE_LABEL_ADVANCE_EM;
+}
+
+/** Narrow canvases cannot hold a full-bleed VND mark edge to edge (SIL-1360):
+ *  at 390/360 the QA repro measured '157.800.000 ₫'-class marks ON the y-axis
+ *  captions at the left edge (overlap −28.8px against '-30tr₫') and past the
+ *  viewport at the right edge (394.7px in a 390px window). */
+const LABEL_CLAMP_MAX_W = 640;
+
 export function RevenueTrendChart({
   months,
   revenue,
@@ -114,7 +137,29 @@ export function RevenueTrendChart({
       ? fixed.replace('.', ',').replace(/,?0+$/, '')
       : fixed;
   });
-  const fmtTip = formatTooltip ?? ((v: number) => `${v.toFixed(1).replace('.', ',')} Tr`);
+  // The chart's own default mark: vi decimal comma at the 'Tr' unit.
+  const fmtTipDefault = (v: number) => `${v.toFixed(1).replace('.', ',')} Tr`;
+  const fmtTip = formatTooltip ?? fmtTipDefault;
+  // SIL-1360 — value-label layer only (chart data untouched): narrow canvases
+  // mark compactly — the same business value at the chart's own 'Tr' unit —
+  // and clamp the mark inside a text-safe band, so it can neither sit on the
+  // y-axis captions (left edge) nor overhang the viewport (right edge). Wide
+  // canvases — the 1440 acceptance width and up — render exactly as before:
+  // fmtTip at X(i), unclamped. The tooltip and the <desc> keep fmtTip at
+  // every width, so the exact business amounts stay on the surface.
+  const labelClamped = W < LABEL_CLAMP_MAX_W;
+  const fmtLabel = labelClamped ? fmtTipDefault : fmtTip;
+  const labelX = (i: number) => {
+    const x = X(i);
+    if (!labelClamped) return x;
+    // One shared center for the revenue/gross pair of a month, sized to the
+    // wider mark, so the two labels of a point stay aligned on it.
+    const half = Math.max(
+      valueLabelWidth(fmtLabel(revenue[i] ?? 0)),
+      valueLabelWidth(fmtLabel(gross[i] ?? 0)),
+    ) / 2;
+    return Math.min(Math.max(x, mL + half), W - 2 - half);
+  };
   const chartTitle = title ?? 'Xu hướng doanh thu và lợi nhuận gộp';
   const lastIndex = Math.max(0, Math.min(months.length, revenue.length, gross.length) - 1);
 
@@ -199,13 +244,13 @@ export function RevenueTrendChart({
 
         {/* Value labels on the current month (and every point of a single-month slice) */}
         {months.map((_, i) => labeledIdx.has(i) && revenue[i] !== undefined && (
-          <text key={`rev-label-${i}`} x={X(i)} y={Y(revenue[i]) - 9} textAnchor="middle" fontFamily="var(--font-data)" fontSize="11" fontWeight="700" fill="#005A2D" pointerEvents="none">
-            {fmtTip(revenue[i])}
+          <text key={`rev-label-${i}`} x={labelX(i)} y={Y(revenue[i]) - 9} textAnchor="middle" fontFamily="var(--font-data)" fontSize={VALUE_LABEL_FONT_PX} fontWeight="700" fill="#005A2D" pointerEvents="none">
+            {fmtLabel(revenue[i])}
           </text>
         ))}
         {months.map((_, i) => labeledIdx.has(i) && gross[i] !== undefined && (
-          <text key={`gp-label-${i}`} x={X(i)} y={Y(gross[i]) + 16} textAnchor="middle" fontFamily="var(--font-data)" fontSize="11" fontWeight="700" fill="var(--info-text)" pointerEvents="none">
-            {fmtTip(gross[i])}
+          <text key={`gp-label-${i}`} x={labelX(i)} y={Y(gross[i]) + 16} textAnchor="middle" fontFamily="var(--font-data)" fontSize={VALUE_LABEL_FONT_PX} fontWeight="700" fill="var(--info-text)" pointerEvents="none">
+            {fmtLabel(gross[i])}
           </text>
         ))}
 
