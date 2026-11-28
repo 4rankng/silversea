@@ -166,8 +166,9 @@ describe('SIL-1346 — hero nguồn tiền, đã-thanh-toán-đủ, ẩn dòng 0
     expect(screen.getAllByText('(đã tính)')).toHaveLength(2);
     expect(screen.getByText('(đã trả)')).toBeTruthy();
     expect(screen.getByText('(chưa trả)')).toBeTruthy();
-    // The hero itself keeps the ledger-balance answer for an open balance.
-    expect(screen.getByText('Lương chưa thanh toán')).toBeTruthy();
+    // SIL-1321: the hero answers the driver's question — thu nhập chưa thanh
+    // toán = incurred − paid — with the ledger balance kept as a labelled fact.
+    expect(screen.getByText('Thu nhập chưa thanh toán')).toBeTruthy();
   });
 
   it('states Đã thanh toán đủ with a tick when earned equals paid, not a grey dash', () => {
@@ -180,6 +181,40 @@ describe('SIL-1346 — hero nguồn tiền, đã-thanh-toán-đủ, ẩn dòng 0
     expect(screen.getByText('Đã thanh toán đủ')).toBeTruthy();
     const icon = document.querySelector('.earnings-hero-bento__icon');
     expect(icon?.querySelector('svg')?.getAttribute('aria-label')).toBe('Đã thanh toán đủ');
+  });
+
+  it('SIL-1321: unpaid = incurred − paid — the road-only repro reads 920.000 đ unpaid beside a 0 đ ledger', () => {
+    // The QA repro (bqhuong 11/2026): FLAT_MONTHLY with no configured base,
+    // 920.000 đ tiền đường earned, 0 đ paid. The old hero showed the ledger
+    // balance (0 đ) and an unlabelled grey "—" box; the day-wage card showed
+    // raw zeros with no reason.
+    queries.useDriverEarnings.mockReturnValue({
+      data: {
+        ...earnings,
+        salaryMode: 'FLAT_MONTHLY',
+        baseSalary: '0',
+        netIncome: '0',
+        adjustment: 0,
+        penalties: '0',
+        productionSalary: '0',
+        roadAllowance: '920000',
+        paidOrAdvanced: '0',
+        payableBalance: '0',
+      },
+      isLoading: false,
+    });
+    render(<DriverEarningsPage />);
+    expect(screen.getByText('Thu nhập chưa thanh toán')).toBeTruthy();
+    // Hero AND summary carry the driver's answer: 920.000 incurred − 0 paid.
+    expect(document.querySelector('.earnings-hero-bento__amount')?.textContent).toContain('920.000');
+    expect(screen.getByText('Còn chưa thanh toán').parentElement?.textContent).toContain('920.000');
+    // The ledger balance stays visible as its own labelled fact — never the
+    // headline number.
+    expect(screen.getByText(/Số dư sổ lương \(kế toán\): 0 đ/)).toBeTruthy();
+    // No orphan grey dash: the hero is the positive unpaid state.
+    expect(document.querySelector('.earnings-hero-bento--positive')).toBeTruthy();
+    // Zero day-wage rows say WHY (no configured base) instead of raw zeros.
+    expect(screen.getByText(/Chưa cấu hình lương cơ bản/)).toBeTruthy();
   });
 
   it('hides the 0 đ day-wage rows for a trip-based driver, keeping the chuyến money', () => {

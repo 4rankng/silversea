@@ -1,4 +1,4 @@
-import { TrendingUp, TrendingDown, AlertTriangle, Loader2, Calendar, Minus, CheckCircle2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, AlertTriangle, Loader2, Calendar, CheckCircle2 } from 'lucide-react';
 import { formatCurrency, formatNumber, formatDate } from '../lib/format';
 import { PageHeader } from '../components/UI';
 import { useSalaryPeriod, useDriverEarnings, useDriverPenalties, useDriverVehicleAlerts } from '../hooks/useQueries';
@@ -79,11 +79,7 @@ export default function DriverEarningsPage() {
   if (!earnings) return null;
 
   const netNum = parseFloat(earnings.netIncome);
-  const payableNum = parseFloat(earnings.payableBalance);
   const adjustmentNum = earnings.adjustment ?? 0;
-  // Surface color encodes money state: green only for a truly positive
-  // balance, bronze for negative, neutral for zero or missing data.
-  const payableState = payableNum > 0 ? 'positive' : payableNum < 0 ? 'negative' : 'zero';
   const penaltyNum = parseFloat(earnings.penalties);
   const tripIncomeNum = parseFloat(earnings.productionSalary) + parseFloat(earnings.roadAllowance);
   const adjustmentLabel = adjustmentNum >= 0 ? 'Thưởng công' : 'Trừ công';
@@ -93,24 +89,29 @@ export default function DriverEarningsPage() {
   // pick an accurate hero label.
   const paidOrAdvancedNum2 = parseFloat(earnings.paidOrAdvanced ?? '0');
   const incomeBeforePenalties = netNum + penaltyNum + tripIncomeNum;
-  const payableLabel = payableNum >= 0
-    ? 'Lương chưa thanh toán'
+  // SIL-1321 — 'chưa thanh toán' answers the DRIVER's question: thu nhập đã
+  // phát sinh trong kỳ trừ đã tạm ứng/đã thanh toán. The SIL-1346 audit
+  // reported the old formula (the accounting ledger balance) as a business
+  // rule question ("reported, not changed here"); SIL-1321's expected results
+  // resolve it — unpaid = incurred − paid. The ledger balance stays on the
+  // screen as its own labelled fact (Số dư sổ lương), never the headline.
+  const earnedNum = netNum + tripIncomeNum;
+  const unpaidNum = earnedNum - paidOrAdvancedNum2;
+  const payableState = unpaidNum > 0 ? 'positive' : unpaidNum < 0 ? 'negative' : 'zero';
+  const payableLabel = unpaidNum >= 0
+    ? 'Thu nhập chưa thanh toán'
     : (incomeBeforePenalties < paidOrAdvancedNum2
-        ? 'Số dư sổ lương'
+        ? 'Tạm ứng vượt thu nhập'
         : 'Khấu trừ vượt thu nhập');
 
-  // ── SIL-1346 (audit 28/11) — display honesty only, the formula is untouched ──
-  // The audit hero read "LƯƠNG CHƯA THANH TOÁN 0 đ" beside "Lương chuyến + đi
-  // đường: 920.000 đ" / "Đã tạm ứng/đa thanh toán: 0 đ" and did not add up,
-  // because 'chưa thanh toán' is the ledger balance (posted accounting rows),
-  // NOT earned − paid. Display repairs: (1) every summary line names its own
-  // source (đã tính / đã trả / chưa trả); (2) when what the period computed
-  // as earned equals what was paid, the hero states "Đã thanh toán đủ" with a
-  // tick instead of the grey "—" box. Whether 'chưa thanh toán' should equal
-  // earned − paid stays a business rule (reported, not changed here).
+  // ── SIL-1346 (audit 28/11) — display honesty ──
+  // Every summary line names its own source (đã tính / đã trả / chưa trả);
+  // when what the period computed as earned equals what was paid, the hero
+  // states "Đã thanh toán đủ" with a tick. With SIL-1321's formula a zero
+  // hero means exactly that settled state — the old grey "—" box carried no
+  // meaning and is gone.
   const tripBased = earnings.salaryMode === 'PER_TRIP';
   const showDayWageRows = !(tripBased && netNum === 0);
-  const earnedNum = netNum + tripIncomeNum;
   const paidInFull = earnedNum === paidOrAdvancedNum2;
   // The day-wage ledger card carries only zero rows for a trip-based driver —
   // an empty card frame reads as a data hole, so the card itself steps aside.
@@ -160,11 +161,11 @@ export default function DriverEarningsPage() {
         <div className="earnings-hero-bento__content">
           <p className="earnings-hero-bento__eyebrow">{paidInFull ? 'Đã thanh toán đủ' : payableLabel}</p>
           <div className="earnings-hero-bento__amount">
-            <span>{formatNumber(earnings.payableBalance)}</span>
+            <span>{formatNumber(unpaidNum)}</span>
             <span className="earnings-hero-bento__currency">đ</span>
           </div>
           <p className="earnings-hero-bento__note">
-            Số dư sổ lương hiện tại. Các khoản đã tạm ứng/đã thanh toán nằm trong phần tóm tắt bên dưới.
+            Thu nhập đã phát sinh trong kỳ trừ các khoản đã tạm ứng/đã thanh toán. Số dư sổ lương (kế toán): {formatNumber(earnings.payableBalance)} đ.
           </p>
         </div>
         <div className="earnings-hero-bento__icon">
@@ -172,9 +173,7 @@ export default function DriverEarningsPage() {
             ? <CheckCircle2 size={24} aria-label="Đã thanh toán đủ" />
             : payableState === 'positive'
               ? <TrendingUp size={24} />
-              : payableState === 'negative'
-                ? <TrendingDown size={24} />
-                : <Minus size={24} />
+              : <TrendingDown size={24} />
           }
         </div>
       </div>
@@ -212,8 +211,9 @@ export default function DriverEarningsPage() {
         <div className="earnings-equation">
           {/* SIL-1346: every line names its own money source — đã tính =
               computed for the period, đã trả = cash actually out, chưa trả =
-              the ledger balance — so "920.000 đã tính" beside "0 chưa trả"
-              reads as two different facts, not a broken sum. */}
+              what the period still owes (SIL-1321: incurred − paid) — so
+              "920.000 đã tính" beside "0 đã trả" reads as two facts that add
+              up to the total below, not a broken sum. */}
           {showDayWageRows && (
             <div className="earnings-equation__item">
               <span>Lương ngày công <span className="earnings-equation__source">(đã tính)</span></span>
@@ -230,7 +230,7 @@ export default function DriverEarningsPage() {
           </div>
           <div className={`earnings-equation__item earnings-equation__item--total ${payableState === 'negative' ? 'earnings-equation__item--danger' : payableState === 'positive' ? 'earnings-equation__item--success' : 'earnings-equation__item--zero'}`}>
             <span>Còn chưa thanh toán <span className="earnings-equation__source">(chưa trả)</span></span>
-            <strong>{formatNumber(earnings.payableBalance)} đ</strong>
+            <strong>{formatNumber(unpaidNum)} đ</strong>
           </div>
         </div>
       </div>
@@ -252,6 +252,16 @@ export default function DriverEarningsPage() {
               <div>
                 <dt>Lương cơ bản</dt>
                 <dd>{formatNumber(earnings.baseSalary)} đ</dd>
+              </div>
+            )}
+            {/* SIL-1321: zero day-wage rows with NO configured base read as a
+                broken calculation ("30 ngày công nhưng lương ngày 0 đ"). The
+                zeros are arithmetically right (0 rate × 30 công) — say WHY
+                instead of leaving the operator to guess. */}
+            {!tripBased && parseFloat(earnings.baseSalary) === 0 && (
+              <div className="earnings-ledger-list__note">
+                <dt>Ghi chú</dt>
+                <dd>Chưa cấu hình lương cơ bản — các dòng ngày công tính ra 0.</dd>
               </div>
             )}
             {adjustmentNum !== 0 && (
@@ -295,7 +305,7 @@ export default function DriverEarningsPage() {
             </div>
             <div className="earnings-ledger-list__note">
               <dt>Ghi chú</dt>
-              <dd>Số chưa thanh toán là số dư sổ lương, không phải tổng các dòng phía trên.</dd>
+              <dd>Số chưa thanh toán = thu nhập đã phát sinh trong kỳ − đã tạm ứng/đã thanh toán. Số dư sổ lương (kế toán) là số kế toán đã ghi, hiển thị ở thẻ trên.</dd>
             </div>
           </dl>
         </section>
