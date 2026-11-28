@@ -353,6 +353,11 @@
      the <table> itself would flatten the rows and break the grid. */
   max-height: 320px;
   overflow-y: auto;
+  /* Explicit horizontal rail (SIL-1358): when a name column outgrows the
+     phone canvas the surplus scrolls HERE, never clipped mid-word and never
+     a viewport bleed. Identical to the value overflow already computed from
+     the vertical rail — stated so the contract is readable. */
+  overflow-x: auto;
   overscroll-behavior: contain;
 }
 .ppc-assign-batch__bar {
@@ -391,6 +396,31 @@
 @media (pointer: coarse), (max-width: 767px) {
   .ppc-assign-batch__list label {
     min-height: var(--control-touch-h);
+  }
+}
+
+/* SIL-1358 — @390/360 the shared .tt-table fixed layout splits the phone
+   canvas in three equal shares (160px track → 102px of input inside the
+   'KẾ TOÁN PHỤ TRÁCH' cell) and the row combobox is a w-full <input> that
+   sizes to its CONTAINER, never to its name — so the assigned name printed
+   mid-word: 'Đoàn Phương Ly' (127px measured) in a 102px input
+   (scrollWidth 127 > clientWidth 102), 'Phạm Thị Hòa' (108px). The widget's
+   intrinsic width is ~0 (flex w-full/min-w-0 chain), so no content-sized
+   width can protect the name — the floor must be a px floor on the widget,
+   the SIL-1059 column-floor idiom, derived from the real names: the widest
+   accountant name ('Nguyễn Thị Minh Ngọc', 172.1px at the input's 16px
+   zoom-safe font) + the 46px input chrome (gaps, insets, chevron) = 218.1,
+   floored at 224px for render slack. table-layout: auto lets the NAME track
+   grow to that floor instead of painting over the 'Lưu' cell, and anything
+   wider than the canvas scrolls on the wrapper's own rail. Desktop keeps the
+   shared fixed equal shares (the vendor min(200px, 100%) widget cap at
+   1440 is exactly what ships today). */
+@media (max-width: 640px) {
+  .ppc-assign-existing .tt-table {
+    table-layout: auto;
+  }
+  .ppc-assign-existing .ppc-assign-name-select {
+    min-width: 224px;
   }
 }
 

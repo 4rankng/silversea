@@ -205,6 +205,7 @@ function AssignmentRow({ row, accountants, onSave }: {
           onChange={(event) => setPicked(event.target.value)}
           options={[{ value: '', label: '— Chưa gán —' }, ...accountants.map((accountant) => ({ value: String(accountant.id), label: accountant.fullName?.trim() || 'Chưa có tên kế toán' }))]}
           width="content"
+          wrapperClassName="ppc-assign-name-select"
         />
       </td>
       <td>
