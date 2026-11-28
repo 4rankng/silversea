@@ -178,6 +178,41 @@ describe('DocumentDebtPage board — SIL-1264 mobile card band', () => {
       .toMatch(/display:\s*none/);
   });
 
+  it('the eyebrow owns its line above the value — never an inline run (reopen QA 29/11)', () => {
+    const body = rule('.doc-debt__table tbody td::before').body;
+    expect(body).toMatch(/display:\s*block/);
+    // nowrap was measured to clip the long Lớp-2 label inside a half-column —
+    // the label wraps at spaces instead, words stay whole.
+    expect(body).not.toMatch(/white-space:\s*nowrap/);
+  });
+
+  // SIL-1264 reopen (390px, build d7468bdb) — the shipped card band still
+  // measured ~900–1132px: (1) the global `table { min-width: 900px }` rail
+  // (Table.css) outlived the swap and kept the TABLE BOX a wide board, and
+  // (2) the SIL-1189 floors (0,2,0) beat the band's `min-width: 0` (0,1,2).
+  // The band must kill the rail, and the floors must be BOARD law — scoped
+  // to a ≥1000px block so no floor rule survives below 999px.
+  it('the global table rail dies in the card band — the table box is canvas-width', () => {
+    const body = rule('.doc-debt__table').body;
+    expect(body).toMatch(/min-width:\s*0/);
+  });
+
+  it('the page column is the canvas, never the widest card content', () => {
+    expect(rule('.doc-debt').body).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  });
+
+  it('the floors are desktop-board law — every floor sits in the ≥1000px band, none below 999px', () => {
+    const desktopStart = css.indexOf('@media (min-width: 1000px)');
+    const mobileStart = css.indexOf('@media (max-width: 999px)');
+    expect(desktopStart).toBeGreaterThan(-1);
+    expect(mobileStart).toBeGreaterThan(desktopStart);
+    for (const [label] of COLUMN_FLOORS) {
+      const pos = css.indexOf(`[data-label='${label}'] { min-width`);
+      expect(pos, `floor for ${label} lives in the ≥1000px band`).toBeGreaterThan(desktopStart);
+      expect(pos, `floor for ${label} never reaches the card band`).toBeLessThan(mobileStart);
+    }
+  });
+
   it('the desktop floors still govern — the band adds a mobile answer, never replaces the board', () => {
     for (const [label, floor] of COLUMN_FLOORS) {
       const rule2 = rules.find((r) => r.selector === `.doc-debt__table [data-label='${label}']`);

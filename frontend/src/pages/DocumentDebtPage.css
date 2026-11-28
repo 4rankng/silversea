@@ -98,14 +98,24 @@
   line-height: 1.25;
 }
 
-.doc-debt__table [data-label='Số Bill/Booking'] { min-width: 110px; }
-.doc-debt__table [data-label='Khách hàng'] { min-width: 96px; }
-.doc-debt__table [data-label='Lớp 1 · e-POD'] { min-width: 118px; }
-.doc-debt__table [data-label='Lớp 2 · Bộ hồ sơ chứng từ gốc'] { min-width: 156px; }
-.doc-debt__table [data-label='Lớp 3 · Phiếu phơi'] { min-width: 118px; }
-.doc-debt__table [data-label='Người nhận'] { min-width: 92px; }
-.doc-debt__table [data-label='Ngày nhận thực tế'] { min-width: 116px; }
-.doc-debt__table [data-label='Thao tác'] { min-width: 76px; }
+/* SIL-1264 reopen (390px, build d7468bdb): the floors are BOARD law — auto
+   table layout — so they belong to the ≥1000px board band, NOT to the card
+   band. Unconditional, they leaked into the ≤999px record cards: each floor
+   rule (0,2,0) beats the card band's `tbody td { min-width: 0 }` (0,1,2),
+   every td stayed ≥ its floor and the 2-column card grid grew to ~900–1132px
+   against a 390px canvas — the "8 cột rộng 1132px, cắt giữa chữ" reopen.
+   Desktop ≥1000px reads the identical cascade as before; below 999px the
+   board never renders (the card band owns the row). */
+@media (min-width: 1000px) {
+  .doc-debt__table [data-label='Số Bill/Booking'] { min-width: 110px; }
+  .doc-debt__table [data-label='Khách hàng'] { min-width: 96px; }
+  .doc-debt__table [data-label='Lớp 1 · e-POD'] { min-width: 118px; }
+  .doc-debt__table [data-label='Lớp 2 · Bộ hồ sơ chứng từ gốc'] { min-width: 156px; }
+  .doc-debt__table [data-label='Lớp 3 · Phiếu phơi'] { min-width: 118px; }
+  .doc-debt__table [data-label='Người nhận'] { min-width: 92px; }
+  .doc-debt__table [data-label='Ngày nhận thực tế'] { min-width: 116px; }
+  .doc-debt__table [data-label='Thao tác'] { min-width: 76px; }
+}
 
 /* Single-token cells EXPAND, never break (no-truncation doctrine): the
    bill code and the received date are one token each — the global
@@ -187,6 +197,26 @@
    stays the prominent line. Desktop (≥1000px) is untouched — the floors,
    the lane scroll and the sticky-free header law above all keep governing. */
 @media (max-width: 999px) {
+  .doc-debt {
+    /* SIL-1264 reopen — the page grid has NO explicit template, so its single
+       auto column sized to the widest card's MAX-CONTENT (~900–1132px) and
+       pushed every row past the 390px canvas even after the td floors left:
+       the reopen's "bảng 8 cột rộng 1132px". One minmax(0,1fr) track makes
+       the column the canvas, never the content. Desktop keeps the implicit
+       track — the board band below never fires there. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doc-debt__table {
+    /* The shared rail (Table.css `table { min-width: 900px }`) outlived the
+       card swap: the board stopped rendering as a table but the TABLE BOX
+       itself stayed a 900px-wide board inside a 390px canvas — the "chỉ
+       thấy ~2,5 cột" reopen. Cards are natural-width blocks; the rail is
+       desktop-board law and dies with the band, the same undo responsive.css
+       performs for .record-table ≤1500px. */
+    min-width: 0;
+  }
+
   .doc-debt__scroll {
     /* The lane was only ever the wide board's overflow owner; the cards are
        natural-height blocks, so the lane hands scrolling back to the page. */
@@ -227,11 +257,19 @@
     white-space: normal;
   }
 
-  /* The eyebrow label rides the value's line — the shared record-table card
-     band's answer for a labelled fact (11px, bold, uppercase, tracked). */
+  /* The eyebrow label takes its OWN line above the value — the shared
+     record-table card band's answer for a labelled fact (QA 28/11: an inline
+     run fused label and value into one sentence). Reopen QA 29/11: inline,
+     the hyphen break opportunity shredded 'LỚP 1 · e-POD' to 'LỚP 1 · E- /
+     POD' and pushed the value past the card edge; on its own line the label
+     has the full card width, 'LỚP 1 · e-POD' fits whole, and the only wraps
+     left are at spaces (words whole). nowrap was tried and rejected by
+     measurement: 'LỚP 2 · BỘ HỒ SƠ CHỨNG TỰ GỐC' (≈230px) cannot fit a
+     half-column (~147px) and every label would clip at the cell edge. */
   .doc-debt__table tbody td::before {
-    display: inline;
-    margin: 0 6px 0 0;
+    display: block;
+    width: auto;
+    margin: 0 0 2px;
     color: var(--fg-3, #777);
     content: attr(data-label);
     font-size: 11px;
