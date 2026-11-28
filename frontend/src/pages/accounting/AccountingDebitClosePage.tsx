@@ -483,6 +483,15 @@ export default function AccountingDebitClosePage() {
     .join(' – ');
   const roundItems = roundsQuery.data?.items ?? [];
 
+  // SIL-1325 (K6.64) — the Chọn Debit popup's Lần default reads the rounds
+  // already closed for the SELECTION's customer (single-customer law of the
+  // dialog; a mixed selection cannot be scoped → the unfiltered list).
+  const settlementUsedRounds = useMemo(() => {
+    const customerIds = [...new Set(selectedRows.map((row) => row.customerId).filter((id): id is number => id != null))];
+    if (customerIds.length !== 1) return roundItems;
+    return roundItems.filter((round) => round.customerId === customerIds[0]);
+  }, [roundItems, selectedRows]);
+
   return (
     <div
       className="page-shell debit-page"
@@ -802,6 +811,7 @@ export default function AccountingDebitClosePage() {
         onSubmit={settlementMutation.mutateAsync}
         onClose={() => setSettlementOpen(false)}
         isPending={settlementMutation.isPending}
+        usedRounds={settlementUsedRounds}
       />
 
       {/* SIL-866 — the FB-094 consent modal and the DebitNotePreviewDialog

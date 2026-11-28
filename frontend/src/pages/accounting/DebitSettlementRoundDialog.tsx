@@ -66,9 +66,15 @@ interface DebitSettlementRoundDialogProps {
   onSubmit: (body: CreateSettlementRoundBody) => void | Promise<unknown>;
   onClose: () => void;
   isPending: boolean;
+  /** SIL-1325 (K6.64) — the (customer-scoped) đợt the pages already know:
+   *  the Lần default becomes the SMALLEST UNUSED lần of the (month, chiều)
+   *  instead of a blind Lần 1 (QA: Lần 1 đã dùng cho tháng/chiều đó mà hộp
+   *  vẫn mặc định Lần 1 → server 400 duplicate-lần). The server guard stays
+   *  the backstop. Absent → the historical Lần 1 default stands. */
+  usedRounds?: Array<{ roundNo: number; periodKey: string; direction: 'THU' | 'TRA' }>;
 }
 
-export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defaultDateTo, serverError, onSubmit, onClose, isPending }: DebitSettlementRoundDialogProps) {
+export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defaultDateTo, serverError, onSubmit, onClose, isPending, usedRounds }: DebitSettlementRoundDialogProps) {
   // A server 400/403/409 must be readable INSIDE the popup — the page-level
   // status line sits behind the overlay while the dialog stays open, and a
   // toast alone failed the SIL-970 repro (403 im lặng). The submit promise's
@@ -81,11 +87,31 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [roundNo, setRoundNo] = useState(1);
+  // SIL-1325 — a manual Lần pick must stand (never re-defaulted under the
+  // operator); reset per open with the rest of the seed.
+  const roundNoTouched = useRef(false);
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
   const [direction, setDirection] = useState<'THU' | 'TRA' | null>(null);
   const [vatRate, setVatRate] = useState<0 | 5 | 8 | 10 | null>(null);
   const [ghiChu, setGhiChu] = useState('');
+
+  // SIL-1325 (K6.64) — smallest Lần NOT yet used for (tháng, chiều): the
+  // duplicate-lần server guard (400) names exactly this pair, so the default
+  // reads the same key. No chiều yet → the lần must be unused in EITHER
+  // direction (both are still open). All 12 taken → the last slot.
+  const nextUnusedRoundNo = (forMonth: number, forYear: number, forDirection: 'THU' | 'TRA' | null): number => {
+    const key = `${forYear}-${String(forMonth).padStart(2, '0')}`;
+    const used = new Set(
+      (usedRounds ?? [])
+        .filter((round) => round.periodKey === key && (forDirection == null || round.direction === forDirection))
+        .map((round) => round.roundNo),
+    );
+    for (let candidate = 1; candidate <= 12; candidate++) {
+      if (!used.has(candidate)) return candidate;
+    }
+    return 12;
+  };
 
   // A freshly opened popup re-derives every field from the current selection —
   // never keeps the previous act's values.
@@ -125,12 +151,22 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
     setDirection(null);
     setVatRate(null);
     setGhiChu('');
-    setRoundNo(1);
+    roundNoTouched.current = false;
     setSubmitError(null);
     // dateKeys is derived from rows; see the ref guard above for why a change
     // while open does not re-seed.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-seed once per open; dateKeys/default* intentionally excluded so in-open changes cannot re-seed (ref guard above)
   }, [isOpen]);
+
+  // SIL-1325 (K6.64) — the Lần default follows (tháng, chiều): reopening on
+  // a month whose Lần 1 is taken lands on the next unused slot, and picking
+  // the chiều re-keys the default to that direction — UNTIL the operator
+  // picks a Lần by hand (touched law above).
+  useEffect(() => {
+    if (!isOpen || roundNoTouched.current) return;
+    setRoundNo(nextUnusedRoundNo(month, year, direction));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nextUnusedRoundNo closes over usedRounds only; month/year/direction are the re-keys
+  }, [isOpen, direction, month, year, usedRounds]);
 
   const scopedRows = useMemo(
     () => rows.filter((row) => row.ngay != null && tickedDates.has(row.ngay)),
@@ -301,7 +337,7 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
               label="Lần"
               size="md"
               value={String(roundNo)}
-              onChange={(event) => setRoundNo(Number(event.target.value))}
+              onChange={(event) => { roundNoTouched.current = true; setRoundNo(Number(event.target.value)); }}
               options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `Lần ${i + 1}` }))}
             />
             <UuiSelectField

@@ -243,16 +243,17 @@ export function DebitMergePage() {
 
   const settlementMutation = useMutation({
     mutationFn: createSettlementRound,
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
       setSettlementOpen(false);
-      setSelectedIds(new Set());
+      // SIL-1325 (K6.64) — the selection STAYS: the next step of the chain
+      // (Khóa lô → Chọn Debit → Xuất) runs on exactly these ticked lots, so
+      // clearing them forced a re-tick after every chốt (the toolbar's
+      // "Đã chọn N lô" vanished and [Xuất Debit Note] locked).
       refreshBoard();
-      // QA 28/11 finding 03 — the just-closed đợt must reach the export
-      // picker immediately: invalidate the rounds list the Xuất Debit Note
-      // preview reads (the chot-debit board already did this; this page's
-      // chain Khóa lô → Chọn Debit → Xuất opened the picker on a stale list
-      // until a reload).
-      void queryClient.invalidateQueries({ queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY });
+      // SIL-1325 (K6.64) — the just-closed đợt reaches the export picker IN
+      // THIS SESSION: the rounds list is refetched NOW (no reload, no stale
+      // snapshot) and preselected in the preview via initialRoundId below.
+      await queryClient.refetchQueries({ queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY }, { cancelRefetch: true });
       justClosedRound.current = created.id;
       toast({ kind: 'success', message: 'Đã chốt đợt Chọn Debit.' });
     },
@@ -320,9 +321,22 @@ export function DebitMergePage() {
     () => [...new Set(selectedRows.map((row) => row.customerId).filter((id): id is number => id != null))],
     [selectedRows],
   );
+
+  // SIL-1325 (K6.64) — the Chọn Debit popup's Lần default reads the rounds
+  // already closed for THIS customer (single-customer law of the dialog; a
+  // mixed selection cannot be scoped, so the unfiltered list stands).
+  const settlementUsedRounds = useMemo(() => {
+    const items = roundsQuery.data?.items ?? [];
+    if (selectedCustomerIds.length !== 1) return items;
+    return items.filter((round) => round.customerId === selectedCustomerIds[0]);
+  }, [roundsQuery.data, selectedCustomerIds]);
   function requestExportDebitNote() {
     if (selectedRows.length === 0 || exportingNote) return;
     setPreviewError(null);
+    // SIL-1325 (K6.64) — every preview open re-reads the đợt list: a chốt
+    // made on the chot-debit board (or inside the 15s-stale window) reaches
+    // the picker without a reload; the dialog preselects when it lands.
+    void queryClient.invalidateQueries({ queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY });
     if (unlockedSelectedRows.length > 0) setLockConfirmOpen(true);
     else setExportPreviewOpen(true);
   }
@@ -588,6 +602,7 @@ export function DebitMergePage() {
         onSubmit={settlementMutation.mutateAsync}
         onClose={() => setSettlementOpen(false)}
         isPending={settlementMutation.isPending}
+        usedRounds={settlementUsedRounds}
       />
 
       {/* SIL-866 — FB-094 consent, moved with the button: explicit consent
