@@ -146,8 +146,14 @@ describe('SIL-499 onescreen wide band', () => {
     // more width. Definite `flex: 1 1 0` gives the control the lane's whole
     // remainder; the :not() exclusion keeps validation lanes on their own
     // full-width line (flex: 1 1 100%).
+    // Owner reopen: r1's first arm `.csc-searchable-field > .csc-uui-field`
+    // never matched — react-aria wraps the field group in its own
+    // .react-aria-ComboBox between the two (the DOM-chain pin in
+    // ShipmentCreateIdentitySection.test.tsx holds CSS and DOM together),
+    // so the lane stayed at the 87px label sliver and the input measured
+    // 54px again @1440. The arm targets the real flex child now.
     expect(CSS).toMatch(
-      /#shipment-section-identity \.csc-searchable-field > \.csc-uui-field,\s*\n\s*#shipment-section-identity \.csc-text-field-with-warning > \.csc-uui-field,\s*\n\s*#shipment-section-identity \.ds-uui-select__control \{[^}]*flex: 1 1 0;/,
+      /#shipment-section-identity \.csc-searchable-field > \.react-aria-ComboBox,\s*\n\s*#shipment-section-identity \.csc-text-field-with-warning > \.csc-uui-field,\s*\n\s*#shipment-section-identity \.ds-uui-select__control \{[^}]*flex: 1 1 0;/,
     );
     expect(CSS).toMatch(
       /#shipment-section-identity \.csc-uui-field > :not\(label, \[slot='description'\], \[slot='errorMessage'\], \.ds-uui-select__hint, \.ds-uui-select__error, \.csc-field-warning\),[^{]*\{[^}]*flex: 1 1 0;/,

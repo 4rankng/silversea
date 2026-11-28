@@ -166,14 +166,20 @@
     /* shorthand beats the kit's `gap-1.5`/`gap: 6px` utilities at this specificity */
     gap: 2px 10px;
   }
-  #shipment-section-identity .csc-searchable-field > .csc-uui-field,
+  #shipment-section-identity .csc-searchable-field > .react-aria-ComboBox,
   #shipment-section-identity .csc-text-field-with-warning > .csc-uui-field,
   #shipment-section-identity .ds-uui-select__control {
-    /* SIL-1255 (id 1532): definite basis — `flex: 1 1 auto` let the ComboBox
-       chain's under-reporting intrinsic width (the house "65px sliver" class)
-       set the lane and crush the input to its padding box (54px Hãng tàu /
-       67px Khách hàng, name cut). Basis 0: the control takes the lane's WHOLE
-       remainder whatever the intrinsic reports. */
+    /* SIL-1255 (id 1532, reopen): definite basis — `flex: 1 1 auto` let the
+       ComboBox chain's under-reporting intrinsic width (the house "65px
+       sliver" class) set the lane and crush the input to its padding box
+       (54px Hãng tàu / 67px Khách hàng, name cut). Basis 0: the control
+       takes the lane's WHOLE remainder whatever the intrinsic reports.
+       Reopen: the searchable chain's flex child is react-aria's OWN wrapper
+       — DOM: .csc-searchable-field > .react-aria-ComboBox > .csc-uui-field
+       — so the first arm must target that wrapper; the r1 arm
+       `> .csc-uui-field` never matched (the wrapper sits between), the
+       lane stayed at the 87px label sliver and the label-beside row
+       crushed the trigger to 2px → 54px input @1440 (live-measured). */
     flex: 1 1 0;
     min-width: 0;
   }

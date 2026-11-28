@@ -112,3 +112,26 @@ describe('SIL-788 — Nhận diện lô band map (Khách hàng·XNK → Bill·H�
     expect(container.querySelector('.csc-declaration-strip')).toBeNull();
   });
 });
+
+describe('SIL-1255 (reopen) — searchable chain DOM matches the onescreen flex lane', () => {
+  it('puts react-aria\'s own ComboBox wrapper between .csc-searchable-field and .csc-uui-field for both searchable fields', () => {
+    // The ≥1280 onescreen sheet sizes the searchable lane with
+    // `.csc-searchable-field > .react-aria-ComboBox { flex: 1 1 0 }`.
+    // r1 targeted `> .csc-uui-field`, which is never a DIRECT child of the
+    // lane (react-aria's wrapper sits between): the arm dead-matched, the
+    // lane stayed at the 87px label sliver and the input measured 54px
+    // @1440 again. This pin holds the CSS arm and the real DOM chain
+    // together — if react-aria or the adapter changes the nesting, the
+    // onescreen arm must move with it instead of silently dead-matching.
+    renderSection({ tradeDirection: 'EXPORT' } as Partial<ShipmentCreateFormState>);
+    for (const fieldId of ['shipment-customer', 'shipment-shipping-line']) {
+      const lane = document.querySelector(`[data-field-id="${fieldId}"] .csc-searchable-field`);
+      expect(lane, fieldId).toBeTruthy();
+      const wrapper = Array.from(lane!.children).find((child) => child.classList.contains('react-aria-ComboBox'));
+      expect(wrapper, `${fieldId}: react-aria ComboBox wrapper is the lane's flex child`).toBeTruthy();
+      const fieldGroup = wrapper!.querySelector(':scope > .csc-uui-field');
+      expect(fieldGroup, `${fieldId}: .csc-uui-field is the wrapper's direct child`).toBeTruthy();
+      expect(fieldGroup!.querySelector(':scope > label'), `${fieldId}: label rides the field group`).toBeTruthy();
+    }
+  });
+});
