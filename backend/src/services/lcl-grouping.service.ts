@@ -950,16 +950,30 @@ async function loadVehicleClass(tx: Tx, vehicleSizeClassId: number) {
  * same string. `formula` itself is never persisted (by design — the reader
  * rebuilds it from trace ids); it is required by `ResolvedFreightRate` only.
  */
-async function insertRevMergeSnapshot(tx: Tx, shipmentId: number, amount: number, note: string, sharePct = 0): Promise<number> {
+async function insertRevMergeSnapshot(
+  tx: Tx,
+  shipmentId: number,
+  amount: number,
+  note: string,
+  sharePct = 0,
+  // SIL-1355 (K8.19, KB Ch.9 §9.6 / Ch.6 §6.3) — Lô 1's own pre-merge phụ phí
+  // nhiên liệu + its fuel trace ids. The merge re-prices the CƯỚC face only:
+  // writing surcharge 0 with all-zero fuel trace ids made the boards' Phụ ps
+  // channel read UNSET (SIL-1081's computed gate: 0₫ counts only with real
+  // fuel trace ids) and 320.000₫ vanish from the receivable. Members (2..N)
+  // never carry — their whole face is the cited 0₫.
+  carrySurcharge?: { surcharge: number; fuelNormId: number; fuelPricePeriodId: number },
+): Promise<number> {
+  const surcharge = carrySurcharge?.surcharge ?? 0;
   const synthesized: Omit<ResolvedFreightRate, 'formula' | 'formulaText'> = {
     freight: amount,
-    surcharge: 0,
-    total: amount,
+    surcharge,
+    total: amount + surcharge,
     fuelDelta: 0,
-    fuelPricePeriodId: 0,
+    fuelPricePeriodId: carrySurcharge?.fuelPricePeriodId ?? 0,
     rateTermsId: 0,
     pricingTableId: 0,
-    fuelNormId: 0,
+    fuelNormId: carrySurcharge?.fuelNormId ?? 0,
     billedKm: 0,
     liters: 0,
     sharePct,
@@ -983,6 +997,41 @@ async function latestShipmentLevelSnapshotAmount(tx: Tx, shipmentId: number): Pr
     .orderBy(s.freightRateSnapshots.id);
   const latest = rows.at(-1);
   return latest ? Number(latest.totalAmount) : null;
+}
+
+/** SIL-1355 (K8.19) — the lot's latest trip-less snapshot row split into the
+ *  channels the boards read: the freight face plus the phụ-phí nhiên liệu
+ *  carry (the surcharge column AND its fuel trace ids — the Phụ ps channel
+ *  treats a 0₫ surcharge with real fuel trace ids as a computed 0₫, never
+ *  "unset", so a 0₫-surcharge row keeps displaying 0 after the merge). The
+ *  fresh REV merge re-prices Lô 1's CƯỚC face but must carry this row's phụ
+ *  phí through — dropping it made 320.000₫ vanish from the receivable.
+ *  Null when the lot owns no trip-less snapshot at all (nothing to carry). */
+async function latestShipmentLevelSnapshotCarry(
+  tx: Tx,
+  shipmentId: number,
+): Promise<{ freight: number; carry: { surcharge: number; fuelNormId: number; fuelPricePeriodId: number } } | null> {
+  const rows = await tx.select({
+    freightAmount: s.freightRateSnapshots.freightAmount,
+    surchargeAmount: s.freightRateSnapshots.surchargeAmount,
+    fuelNormId: s.freightRateSnapshots.fuelNormId,
+    fuelPricePeriodId: s.freightRateSnapshots.fuelPricePeriodId,
+  })
+    .from(s.freightRateSnapshots)
+    .where(and(
+      eq(s.freightRateSnapshots.shipmentId, shipmentId),
+      isNull(s.freightRateSnapshots.tripId),
+    ))
+    .orderBy(s.freightRateSnapshots.id);
+  const latest = rows.at(-1);
+  return latest == null ? null : {
+    freight: Number(latest.freightAmount),
+    carry: {
+      surcharge: Number(latest.surchargeAmount),
+      fuelNormId: latest.fuelNormId,
+      fuelPricePeriodId: latest.fuelPricePeriodId,
+    },
+  };
 }
 
 // ─── Spec 23/10 (261023110000) — REV "Tách nhóm" of a 100%/0₫ merged group ─
@@ -1867,6 +1916,12 @@ export async function mergeLclRevGroup(
       const amount = input.freightRevenue ?? (price != null
         ? computeFreightRate({ basePrice: price.price, sharePct, fuelPrice: 0, baseFuelPrice: 0, liters: 0 }).freight
         : null);
+      // SIL-1355 — Lô 1's own pre-merge money face (trip-less grain): the
+      // fresh merge re-prices the CƯỚC face but carries the lot's phụ phí
+      // nhiên liệu + fuel trace ids through. Index > 0 never reaches here
+      // (the member branch continues above); a Lô 1 with a live trip keeps
+      // its phụ phí on the trip channel untouched.
+      const principalFace = trip == null ? await latestShipmentLevelSnapshotCarry(tx, row.id) : null;
       if (amount == null) {
         // Lane miss and no manual: Lô 1 keeps its current money (MANUAL
         // semantics) but still receives the group stamp so F-2 cites why.
@@ -1880,11 +1935,13 @@ export async function mergeLclRevGroup(
           });
         } else {
           // Review L1 — a trip-less Lô 1 on a lane miss re-cites its current
-          // snapshot under the group note (money kept, reason fresh); a lot
-          // with no snapshot at all writes nothing (never a fabricated 0₫).
-          const current = await latestShipmentLevelSnapshotAmount(tx, row.id);
-          if (current != null) {
-            await insertRevMergeSnapshot(tx, row.id, current, `Ghép cước thu khách — Lô 1 giữ 100% cước thu nhóm (${vehicleClass.code})`);
+          // snapshot under the group note (money kept, reason fresh).
+          // SIL-1355: the re-cite keeps the cước/phụ-phí split (freight face
+          // + carried fuel trace ids) — the old collapse wrote the row's
+          // totalAmount as bare freight and zeroed the surcharge. A lot with
+          // no snapshot at all writes nothing (never a fabricated 0₫).
+          if (principalFace != null) {
+            await insertRevMergeSnapshot(tx, row.id, principalFace.freight, `Ghép cước thu khách — Lô 1 giữ 100% cước thu nhóm (${vehicleClass.code})`, 0, principalFace.carry);
           }
         }
         continue;
@@ -1904,7 +1961,7 @@ export async function mergeLclRevGroup(
           revenueOverrideReason: note,
         });
       } else {
-        await insertRevMergeSnapshot(tx, row.id, amount, note, sharePct);
+        await insertRevMergeSnapshot(tx, row.id, amount, note, sharePct, principalFace?.carry);
       }
     }
 

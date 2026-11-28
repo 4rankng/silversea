@@ -99,7 +99,7 @@ test('Cước thu Lô 1: nhập tay (freightRevenue) thắng auto bảng giá th
   assert.match(m, /const amount = input\.freightRevenue \?\? \(price != null\n?\s*\? computeFreightRate\(\{ basePrice: price\.price, sharePct,/);
   assert.match(m, /const price = input\.freightRevenue == null/); // manual skips the trace entirely
   assert.match(m, /sharePct: s\.freightRateTerms\.sharePct/); // the route's % chia sẻ
-  assert.match(m, /insertRevMergeSnapshot\(tx, row\.id, amount, note, sharePct\)/); // snapshot carries the applied %
+  assert.match(m, /insertRevMergeSnapshot\(tx, row\.id, amount, note, sharePct, principalFace\?\.carry\)/); // snapshot carries the applied % + Lô 1's own phụ phí (SIL-1355)
   assert.match(m, /revenue: String\(amount\)/); // the trip channel reads the same share-applied amount
   // Per-lot outputs share the same auto-vs-override law.
   const perLot = svc.slice(
