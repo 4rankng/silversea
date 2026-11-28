@@ -34,10 +34,30 @@ const ROUND = { id: 13, roundNo: 12, periodKey: '2026-11', direction: 'THU' as c
 
 // ─── 1. the pure variance builder ────────────────────────────────────────────
 
+/** SIL-1324 — a line's component pairs from (cước gốc, phụ phí dầu, chi phí
+ *  đã duyệt) per side; the builder stamps the VAT pair itself. */
+function lineComponents(sides: {
+  cuocGoc: [number | null, number | null];
+  phuPhiDau: [number | null, number | null];
+  chiPhiDuyet: [number | null, number | null];
+}) {
+  const pair = ([exp, closed]: [number | null, number | null]) => ({
+    export: exp,
+    closed,
+    diff: exp != null && closed != null ? exp - closed : null,
+  });
+  return {
+    cuocGoc: pair(sides.cuocGoc),
+    phuPhiDau: pair(sides.phuPhiDau),
+    chiPhiDuyet: pair(sides.chiPhiDuyet),
+    vat: { export: null, closed: null, diff: null },
+  };
+}
+
 describe('buildDebitRoundVarianceReport — the QA Lần 12 · 2026-11 shape', () => {
   const qaLines = [
-    { shipmentId: 901, billOrBooking: 'BL-2611-A', exportNet: 1_998_800, closedNet: 2_319_000 },
-    { shipmentId: 902, billOrBooking: 'BL-2611-B', exportNet: 2_000_000, closedNet: 2_319_000 },
+    { shipmentId: 901, billOrBooking: 'BL-2611-A', exportNet: 1_998_800, closedNet: 2_319_000, components: lineComponents({ cuocGoc: [1_600_000, 1_919_000], phuPhiDau: [0, 0], chiPhiDuyet: [398_800, 400_000] }) },
+    { shipmentId: 902, billOrBooking: 'BL-2611-B', exportNet: 2_000_000, closedNet: 2_319_000, components: lineComponents({ cuocGoc: [1_600_000, 1_919_000], phuPhiDau: [0, 0], chiPhiDuyet: [400_000, 400_000] }) },
   ];
 
   it('the mismatch localizes per LINE (bill, bases, diff, VAT) — not just the two aggregates', () => {
@@ -60,8 +80,8 @@ describe('buildDebitRoundVarianceReport — the QA Lần 12 · 2026-11 shape', (
     const report = buildDebitRoundVarianceReport({
       round: ROUND,
       lines: [
-        { shipmentId: 901, billOrBooking: 'BL-A', exportNet: 2_319_000, closedNet: 2_319_000 },
-        { shipmentId: 902, billOrBooking: 'BL-B', exportNet: 1_679_800, closedNet: 2_319_000 },
+        { shipmentId: 901, billOrBooking: 'BL-A', exportNet: 2_319_000, closedNet: 2_319_000, components: lineComponents({ cuocGoc: [2_319_000, 2_319_000], phuPhiDau: [0, 0], chiPhiDuyet: [0, 0] }) },
+        { shipmentId: 902, billOrBooking: 'BL-B', exportNet: 1_679_800, closedNet: 2_319_000, components: lineComponents({ cuocGoc: [1_279_800, 1_919_000], phuPhiDau: [0, 0], chiPhiDuyet: [400_000, 400_000] }) },
       ],
       closedBasis: 'CHOT_RECORDED',
     });
@@ -69,6 +89,9 @@ describe('buildDebitRoundVarianceReport — the QA Lần 12 · 2026-11 shape', (
     assert.equal(report.items[0]!.mismatch, false);
     assert.equal(report.items[1]!.mismatch, true);
     assert.equal(report.items[1]!.diff, -639_200);
+    // SIL-1324 — the drift names its COMPONENT: line 1 is clean, line 2's
+    // cước gốc carries the −639.200 → the FIRST divergence names it.
+    assert.deepEqual(report.firstMismatch, { shipmentId: 902, billOrBooking: 'BL-B', component: 'cuocGoc', diff: -639_200 });
   });
 
   it('the zero-variance control stays reconciled — a real 0₫ line is money, not a hole', () => {
@@ -77,8 +100,8 @@ describe('buildDebitRoundVarianceReport — the QA Lần 12 · 2026-11 shape', (
     const report = buildDebitRoundVarianceReport({
       round: { ...ROUND, amount: '120000' },
       lines: [
-        { shipmentId: 1603, billOrBooking: 'BL-120K', exportNet: 120_000, closedNet: 120_000 },
-        { shipmentId: 1604, billOrBooking: 'BL-ZERO', exportNet: 0, closedNet: 0 },
+        { shipmentId: 1603, billOrBooking: 'BL-120K', exportNet: 120_000, closedNet: 120_000, components: lineComponents({ cuocGoc: [120_000, 120_000], phuPhiDau: [0, 0], chiPhiDuyet: [0, 0] }) },
+        { shipmentId: 1604, billOrBooking: 'BL-ZERO', exportNet: 0, closedNet: 0, components: lineComponents({ cuocGoc: [0, 0], phuPhiDau: [0, 0], chiPhiDuyet: [0, 0] }) },
       ],
       closedBasis: 'CHOT_RECORDED',
     });
@@ -88,14 +111,16 @@ describe('buildDebitRoundVarianceReport — the QA Lần 12 · 2026-11 shape', (
     assert.equal(report.items[1]!.exportNet, 0);
     assert.equal(report.items[1]!.diff, 0);
     assert.equal(report.items[1]!.mismatch, false);
+    assert.equal(report.firstMismatch, null);
+    assert.deepEqual(report.componentTotals.cuocGoc, { export: 120_000, closed: 120_000, diff: 0 });
   });
 
   it('a missing basis is null — never a fabricated 0₫, and the sum refuses to add over holes', () => {
     const report = buildDebitRoundVarianceReport({
       round: ROUND,
       lines: [
-        { shipmentId: 901, billOrBooking: 'BL-A', exportNet: 3_998_800, closedNet: 4_638_000 },
-        { shipmentId: 902, billOrBooking: 'BL-B', exportNet: null, closedNet: null, basisError: 'Lô chưa khóa chi phí — chưa có nền số liệu khóa để đối chiếu.' },
+        { shipmentId: 901, billOrBooking: 'BL-A', exportNet: 3_998_800, closedNet: 4_638_000, components: lineComponents({ cuocGoc: [3_998_800, 4_638_000], phuPhiDau: [null, null], chiPhiDuyet: [null, null] }) },
+        { shipmentId: 902, billOrBooking: 'BL-B', exportNet: null, closedNet: null, basisError: 'Lô chưa khóa chi phí — chưa có nền số liệu khóa để đối chiếu.', components: lineComponents({ cuocGoc: [null, null], phuPhiDau: [null, null], chiPhiDuyet: [null, null] }) },
       ],
       closedBasis: 'BOARD_FALLBACK',
     });
@@ -105,6 +130,78 @@ describe('buildDebitRoundVarianceReport — the QA Lần 12 · 2026-11 shape', (
     assert.equal(report.totals.varianceNet, null);
     assert.equal(report.reconciled, false);
     assert.equal(report.items[1]!.basisError, 'Lô chưa khóa chi phí — chưa có nền số liệu khóa để đối chiếu.');
+    // Never summed over holes: the component aggregates null out too.
+    assert.equal(report.componentTotals.cuocGoc.export, null);
+  });
+});
+
+// ─── 1b. SIL-1324 (K2.173 §2.2.9) — the component table + first divergence ──
+
+describe('buildDebitRoundVarianceReport — SIL-1324 per-line components + firstMismatch', () => {
+  it('KHỚP: every component agrees — firstMismatch null, component totals sum, vat pair stamped', () => {
+    const report = buildDebitRoundVarianceReport({
+      // The SIL-1350 parity fixture: LG28-E2E-LCL1 — cước 1.200.000 + phụ phí
+      // dầu 320.000 = 1.520.000 on BOTH computations. VAT 0 keeps the vat
+      // pair a plain zero spread.
+      round: { ...ROUND, vatRate: 0, amount: '1520000' },
+      lines: [
+        { shipmentId: 1563, billOrBooking: 'LG28-E2E-LCL1', exportNet: 1_520_000, closedNet: 1_520_000, components: lineComponents({ cuocGoc: [1_200_000, 1_200_000], phuPhiDau: [320_000, 320_000], chiPhiDuyet: [0, 0] }) },
+      ],
+      closedBasis: 'CHOT_RECORDED',
+    });
+    assert.equal(report.reconciled, true);
+    assert.equal(report.firstMismatch, null);
+    assert.deepEqual(report.componentTotals.cuocGoc, { export: 1_200_000, closed: 1_200_000, diff: 0 });
+    assert.deepEqual(report.componentTotals.phuPhiDau, { export: 320_000, closed: 320_000, diff: 0 });
+    // The VAT pair rides the line's derived spread, never a caller copy.
+    assert.deepEqual(report.items[0]!.components.vat, { export: 0, closed: 0, diff: 0 });
+  });
+
+  it('LỆCH DÒNG: the first drifting component of the first line is named in KB order', () => {
+    const report = buildDebitRoundVarianceReport({
+      round: { ...ROUND, amount: '2420000' },
+      lines: [
+        // First line drifts at chi phí đã duyệt only; second line at cước gốc
+        // — the FIRST divergence is line 1's chi phí đã duyệt (KB order scans
+        // cước gốc → phụ phí dầu → chi phí đã duyệt → VAT → net per line).
+        { shipmentId: 1, billOrBooking: 'BL-A', exportNet: 1_200_000, closedNet: 1_320_000, components: lineComponents({ cuocGoc: [1_200_000, 1_200_000], phuPhiDau: [0, 0], chiPhiDuyet: [0, 120_000] }) },
+        { shipmentId: 2, billOrBooking: 'BL-B', exportNet: 506_714, closedNet: 1_100_000, components: lineComponents({ cuocGoc: [0, 593_286], phuPhiDau: [506_714, 506_714], chiPhiDuyet: [0, 0] }) },
+      ],
+      closedBasis: 'CHOT_RECORDED',
+    });
+    assert.deepEqual(report.firstMismatch, { shipmentId: 1, billOrBooking: 'BL-A', component: 'chiPhiDuyet', diff: -120_000 });
+    assert.equal(report.mismatchCount, 2);
+    assert.equal(report.reconciled, false);
+  });
+
+  it('LỆCH CH_TỔNG: lines all agree but the recorded total drifted — the net component names it', () => {
+    const report = buildDebitRoundVarianceReport({
+      // A legacy round whose recorded amount was corrected without the
+      // per-lot bases: every line matches, the aggregates don't.
+      round: { ...ROUND, amount: '4226800' },
+      lines: [
+        { shipmentId: 1, billOrBooking: 'BL-A', exportNet: 1_793_800, closedNet: 1_793_800, components: lineComponents({ cuocGoc: [1_793_800, 1_793_800], phuPhiDau: [null, null], chiPhiDuyet: [0, 0] }) },
+        { shipmentId: 2, billOrBooking: 'BL-B', exportNet: 1_793_800, closedNet: 1_793_800, components: lineComponents({ cuocGoc: [1_793_800, 1_793_800], phuPhiDau: [null, null], chiPhiDuyet: [0, 0] }) },
+      ],
+      closedBasis: 'BOARD_FALLBACK',
+    });
+    assert.equal(report.mismatchCount, 0);
+    assert.equal(report.totals.varianceNet, -639_200);
+    assert.deepEqual(report.firstMismatch, { shipmentId: 1, billOrBooking: 'BL-A', component: 'net', diff: -639_200 });
+    assert.equal(report.reconciled, false);
+  });
+
+  it('component totals never sum over holes (any unknown side nulls the aggregate)', () => {
+    const report = buildDebitRoundVarianceReport({
+      round: { ...ROUND, amount: '800000' },
+      lines: [
+        { shipmentId: 1, billOrBooking: 'BL-A', exportNet: 400_000, closedNet: 400_000, components: lineComponents({ cuocGoc: [400_000, 400_000], phuPhiDau: [null, 0], chiPhiDuyet: [0, 0] }) },
+        { shipmentId: 2, billOrBooking: 'BL-B', exportNet: 400_000, closedNet: 400_000, components: lineComponents({ cuocGoc: [400_000, 400_000], phuPhiDau: [0, null], chiPhiDuyet: [0, 0] }) },
+      ],
+      closedBasis: 'CHOT_RECORDED',
+    });
+    assert.deepEqual(report.componentTotals.phuPhiDau, { export: null, closed: null, diff: null });
+    assert.deepEqual(report.componentTotals.cuocGoc, { export: 800_000, closed: 800_000, diff: 0 });
   });
 });
 

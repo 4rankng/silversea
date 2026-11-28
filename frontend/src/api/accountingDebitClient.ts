@@ -264,6 +264,29 @@ export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNo
 // export block is preserved: Save/XLSX stay keyed to the preview passing,
 // which only happens after the record and the charges agree.
 
+// ─── SIL-1324 (K2.173 §2.2.9) — the per-line 4-component pairs ──────────────
+export type DebitRoundVarianceComponentId = 'cuocGoc' | 'phuPhiDau' | 'chiPhiDuyet' | 'vat' | 'net';
+
+export interface DebitRoundVarianceComponentPair {
+  /** Debit Note sẽ xuất — '—' (null) when the side has no number. */
+  export: number | null;
+  /** Đợt đã chốt (the ladder cells the chốt summed). */
+  closed: number | null;
+  diff: number | null;
+}
+
+export type DebitRoundVarianceComponents = Record<
+  'cuocGoc' | 'phuPhiDau' | 'chiPhiDuyet' | 'vat',
+  DebitRoundVarianceComponentPair
+>;
+
+export interface DebitRoundFirstMismatch {
+  shipmentId: number;
+  billOrBooking: string | null;
+  component: DebitRoundVarianceComponentId;
+  diff: number;
+}
+
 export interface DebitRoundVarianceItem {
   shipmentId: number;
   billOrBooking: string | null;
@@ -277,6 +300,9 @@ export interface DebitRoundVarianceItem {
   exportVat: number | null;
   closedVat: number | null;
   mismatch: boolean;
+  /** SIL-1324 — the line's cước gốc / phụ phí dầu / chi phí đã duyệt / VAT
+   *  pairs. Optional so a rolling deployment can lag the wire. */
+  components?: DebitRoundVarianceComponents;
   basisError?: string | null;
 }
 
@@ -293,6 +319,11 @@ export interface DebitRoundVarianceReport {
   };
   items: DebitRoundVarianceItem[];
   totals: { exportNet: number | null; closedTotal: number; varianceNet: number | null };
+  /** Per-component aggregates (never summed over holes). Optional so a
+   *  rolling deployment can lag the wire. */
+  componentTotals?: DebitRoundVarianceComponents;
+  /** K2.173 — the first divergence of the đợt (line + component + diff). */
+  firstMismatch?: DebitRoundFirstMismatch | null;
   mismatchCount: number;
   reconciled: boolean;
   closedBasis: 'CHOT_RECORDED' | 'BOARD_FALLBACK';

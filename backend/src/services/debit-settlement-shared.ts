@@ -107,6 +107,10 @@ export interface DebitRoundVarianceLineInput {
   /** Why the export basis is missing (lô chưa khóa / ô chưa có số / bản khóa
    *  không đọc được) — surfaced verbatim, never swallowed. */
   basisError?: string | null;
+  /** SIL-1324 — the line's 4-component pairs (cước gốc / phụ phí dầu /
+   *  chi phí đã duyệt / VAT), built by the caller who holds both bases'
+   *  component splits. */
+  components: DebitRoundVarianceComponents;
 }
 
 export interface DebitRoundVarianceLine extends DebitRoundVarianceLineInput {
@@ -115,6 +119,45 @@ export interface DebitRoundVarianceLine extends DebitRoundVarianceLineInput {
   exportVat: number | null;
   closedVat: number | null;
   mismatch: boolean;
+}
+
+// ─── SIL-1324 (K2.173 §2.2.9): the per-line 4-component reconciliation ──────
+// The net-level table localizes a drift to a LINE; the KB wants it localized
+// to the COMPONENT (cước gốc / phụ phí dầu / chi phí đã duyệt / VAT) of the
+// line. Each component carries both computations: what the Debit Note sẽ
+// xuất prints vs what the đợt đã chốt ladder reads — plus the resulting diff.
+// A missing side is `null`, never a fabricated 0₫ (the money-state law).
+export type DebitRoundVarianceComponentId = 'cuocGoc' | 'phuPhiDau' | 'chiPhiDuyet' | 'vat' | 'net';
+
+export interface DebitRoundVarianceComponentPair {
+  /** What the Debit Note sẽ xuất prints for this component (frozen THU:
+   *  the FREIGHT line / the frozen fee bucket's split; TRA: the live ladder
+   *  the bản kê prints). */
+  export: number | null;
+  /** What the đợt's ladder reads for this component (the same cells the
+   *  chốt summed; a CHOT_RECORDED round froze only the per-lot total, so
+   *  the component columns read the live ladder — the net row stays the
+   *  recorded gate). */
+  closed: number | null;
+  /** export − closed; null when either side is missing. */
+  diff: number | null;
+}
+
+export type DebitRoundVarianceComponents = Record<
+  'cuocGoc' | 'phuPhiDau' | 'chiPhiDuyet' | 'vat',
+  DebitRoundVarianceComponentPair
+>;
+
+/** The FIRST divergence of the đợt: the first line (input order) whose
+ *  component scan finds a nonzero diff, checked in the fixed order cước gốc
+ *  → phụ phí dầu → chi phí đã duyệt → VAT → net; a totals-only drift (a
+ *  legacy round whose recorded amount moved without its per-lot bases)
+ *  surfaces as the `net` component of the first line. */
+export interface DebitRoundFirstMismatch {
+  shipmentId: number;
+  billOrBooking: string | null;
+  component: DebitRoundVarianceComponentId;
+  diff: number;
 }
 
 export interface DebitRoundVarianceReport {
@@ -139,6 +182,11 @@ export interface DebitRoundVarianceReport {
     closedTotal: number;
     varianceNet: number | null;
   };
+  /** Per-component aggregates over the lines — the same never-sum-over-holes
+   *  law: a component with any unknown side sums to null. */
+  componentTotals: DebitRoundVarianceComponents;
+  /** K2.173 — the first divergence across the whole đợt (see the type). */
+  firstMismatch: DebitRoundFirstMismatch | null;
   mismatchCount: number;
   /** true ⇔ the export gate would pass: every line prints a basis and the
    *  sum equals the recorded total. The dialog keys its Save/XLSX unlock to
@@ -148,6 +196,35 @@ export interface DebitRoundVarianceReport {
    *  round recorded it, else the live board ladder (legacy rows) — labeled so
    *  a fallback line is never mistaken for a recorded figure. */
   closedBasis: 'CHOT_RECORDED' | 'BOARD_FALLBACK';
+}
+
+/** Component scan order for the first divergence: the ticket's fixed ladder,
+ *  the net row last (it is the gate, not the localization). */
+const FIRST_MISMATCH_ORDER: DebitRoundVarianceComponentId[] = ['cuocGoc', 'phuPhiDau', 'chiPhiDuyet', 'vat', 'net'];
+
+function firstNonZeroDiff(components: DebitRoundVarianceComponents, netDiff: number | null): { component: DebitRoundVarianceComponentId; diff: number } | null {
+  const pairs: Record<DebitRoundVarianceComponentId, number | null> = {
+    cuocGoc: components.cuocGoc.diff,
+    phuPhiDau: components.phuPhiDau.diff,
+    chiPhiDuyet: components.chiPhiDuyet.diff,
+    vat: components.vat.diff,
+    net: netDiff,
+  };
+  for (const component of FIRST_MISMATCH_ORDER) {
+    const diff = pairs[component];
+    if (diff != null && diff !== 0) return { component, diff };
+  }
+  return null;
+}
+
+function sumComponentPairs(items: DebitRoundVarianceLine[], key: keyof DebitRoundVarianceComponents): DebitRoundVarianceComponentPair {
+  // Never sum over holes: any line missing either side nulls the aggregate
+  // (the same law the exportNet total runs).
+  const complete = items.every((item) => item.components[key].export != null && item.components[key].closed != null);
+  if (!complete) return { export: null, closed: null, diff: null };
+  const exportSum = items.reduce((sum, item) => sum + (item.components[key].export ?? 0), 0);
+  const closedSum = items.reduce((sum, item) => sum + (item.components[key].closed ?? 0), 0);
+  return { export: exportSum, closed: closedSum, diff: exportSum - closedSum };
 }
 
 export function buildDebitRoundVarianceReport(input: {
@@ -172,6 +249,38 @@ export function buildDebitRoundVarianceReport(input: {
     ? items.reduce((sum, item) => sum + (item.exportNet ?? 0), 0)
     : null;
   const varianceNet = exportTotal == null ? null : exportTotal - closedTotal;
+  // SIL-1324 — the vat pair rides the line's derived VAT spread (the same
+  // per-line law the table prints), not a caller-provided copy.
+  for (const item of items) {
+    item.components.vat = {
+      export: item.exportVat,
+      closed: item.closedVat,
+      diff: item.exportVat != null && item.closedVat != null ? item.exportVat - item.closedVat : null,
+    };
+  }
+  const componentTotals: DebitRoundVarianceComponents = {
+    cuocGoc: sumComponentPairs(items, 'cuocGoc'),
+    phuPhiDau: sumComponentPairs(items, 'phuPhiDau'),
+    chiPhiDuyet: sumComponentPairs(items, 'chiPhiDuyet'),
+    vat: sumComponentPairs(items, 'vat'),
+  };
+  const firstLineMismatch = items.reduce<DebitRoundFirstMismatch | null>((found, item) => {
+    if (found != null) return found;
+    const hit = firstNonZeroDiff(item.components, item.diff);
+    return hit == null ? null : {
+      shipmentId: item.shipmentId,
+      billOrBooking: item.billOrBooking,
+      component: hit.component,
+      diff: hit.diff,
+    };
+  }, null);
+  // A totals-only drift (a legacy round whose recorded amount was corrected
+  // without its per-lot bases, so every line agrees but the aggregates don't)
+  // still names its point: the net component of the first line.
+  const firstMismatch: DebitRoundFirstMismatch | null = firstLineMismatch
+    ?? (varianceNet != null && varianceNet !== 0 && items.length > 0
+      ? { shipmentId: items[0]!.shipmentId, billOrBooking: items[0]!.billOrBooking, component: 'net', diff: varianceNet }
+      : null);
   return {
     round: {
       id: input.round.id,
@@ -185,6 +294,8 @@ export function buildDebitRoundVarianceReport(input: {
     },
     items,
     totals: { exportNet: exportTotal, closedTotal, varianceNet },
+    componentTotals,
+    firstMismatch,
     mismatchCount: items.filter((item) => item.mismatch).length,
     reconciled: varianceNet != null && varianceNet === 0 && items.every((item) => item.exportNet != null),
     closedBasis: input.closedBasis,

@@ -101,8 +101,20 @@ const RECONCILED_VARIANCE = {
 const MISMATCH_VARIANCE = {
   round: { id: 7, roundNo: 1, periodKey: '2026-09', direction: 'THU', vatRate: 8, closedAmount: 4638000, closedVat: 371040, closedGross: 5009040 },
   items: [
-    { shipmentId: 1, billOrBooking: 'BL-2611-A', exportNet: 1998800, closedNet: 2319000, diff: -320200, exportVat: 159904, closedVat: 185520, mismatch: true },
-    { shipmentId: 2, billOrBooking: 'BL-2611-B', exportNet: 2000000, closedNet: 2319000, diff: -319000, exportVat: 160000, closedVat: 185520, mismatch: true },
+    { shipmentId: 1, billOrBooking: 'BL-2611-A', exportNet: 1998800, closedNet: 2319000, diff: -320200, exportVat: 159904, closedVat: 185520, mismatch: true,
+      components: {
+        cuocGoc: { export: 1600000, closed: 1919000, diff: -319000 },
+        phuPhiDau: { export: 0, closed: 0, diff: 0 },
+        chiPhiDuyet: { export: 398800, closed: 400000, diff: -1200 },
+        vat: { export: 159904, closed: 185520, diff: -25616 },
+      } },
+    { shipmentId: 2, billOrBooking: 'BL-2611-B', exportNet: 2000000, closedNet: 2319000, diff: -319000, exportVat: 160000, closedVat: 185520, mismatch: true,
+      components: {
+        cuocGoc: { export: 1600000, closed: 1919000, diff: -319000 },
+        phuPhiDau: { export: 0, closed: 0, diff: 0 },
+        chiPhiDuyet: { export: 400000, closed: 400000, diff: 0 },
+        vat: { export: 160000, closed: 185520, diff: -25520 },
+      } },
   ],
   totals: { exportNet: 3998800, closedTotal: 4638000, varianceNet: -639200 },
   mismatchCount: 2,
@@ -467,13 +479,18 @@ describe('DebitNotePreviewDialog — FIN-01 line variance + controlled reconcili
     expect(historyBox).toHaveTextContent('4.638.000 ₫ → 3.998.800 ₫');
   });
 
-  it('the zero-variance control stays untouched: no variance section, saves enabled', async () => {
+  it('the zero-variance control stays untouched: the khớp evidence table renders, saves enabled', async () => {
     renderDialog();
     const dialog = await screen.findByRole('dialog', { name: 'Xem trước Debit Note' });
     fireEvent.click(within(dialog).getByRole('button', { name: /Đợt chốt \(Lần · Tháng · Năm\)/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Lần 1 · 2026-09 · Phải thu' }));
     await screen.findByRole('region', { name: 'Bảng tổng hợp Debit Note' });
-    // A reconciled đợt renders nothing extra and refuses nothing.
+    // SIL-1324 — a reconciled đợt NO LONGER renders silent: the khớp
+    // evidence region (per-line reconciliation table) is the export's
+    // audit proof, while the mismatch block stays absent.
+    const okRegion = screen.getByRole('region', { name: 'Đối soát từng dòng' });
+    expect(within(okRegion).getByText(/Đối soát từng dòng — khớp/)).toBeTruthy();
+    expect(within(okRegion).getAllByRole('row').length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByRole('region', { name: 'Đối chiếu chênh lệch theo lô' })).toBeNull();
     expect(screen.queryByText('Nhật ký đối chiếu')).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeEnabled();
@@ -508,5 +525,136 @@ describe('DebitNotePreviewDialog — FIN-01 line variance + controlled reconcili
     // The block holds: variance section still there, saves still disabled.
     expect(screen.getByRole('region', { name: 'Đối chiếu chênh lệch theo lô' })).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeDisabled();
+  });
+});
+
+// ─── SIL-1324 (K2.173 §2.2.9) — the per-line 4-component reconciliation ────
+// The preview must carry EXPORT EVIDENCE in both directions: khớp renders
+// the per-line component table (no silent export), lệch names the FIRST
+// divergence (line + component), and both save acts unlock ONLY on the
+// proven agreement. Cases pinned: khớp / lệch-ch_tổng (totals-only drift) /
+// lệch-dòng (a line's component drifts).
+describe('DebitNotePreviewDialog — SIL-1324 per-line 4-component reconciliation', () => {
+  /** A line with full component pairs on both computations. */
+  const lineWith = (shipmentId: number, bill: string, opts: {
+    exportNet: number; closedNet: number;
+    cuocGoc: [number | null, number | null];
+    phuPhiDau: [number | null, number | null];
+    chiPhiDuyet: [number | null, number | null];
+  }) => ({
+    shipmentId,
+    billOrBooking: bill,
+    exportNet: opts.exportNet,
+    closedNet: opts.closedNet,
+    diff: opts.exportNet - opts.closedNet,
+    exportVat: 0,
+    closedVat: 0,
+    mismatch: opts.exportNet !== opts.closedNet,
+    components: {
+      cuocGoc: { export: opts.cuocGoc[0], closed: opts.cuocGoc[1], diff: opts.cuocGoc[0] != null && opts.cuocGoc[1] != null ? opts.cuocGoc[0]! - opts.cuocGoc[1]! : null },
+      phuPhiDau: { export: opts.phuPhiDau[0], closed: opts.phuPhiDau[1], diff: opts.phuPhiDau[0] != null && opts.phuPhiDau[1] != null ? opts.phuPhiDau[0]! - opts.phuPhiDau[1]! : null },
+      chiPhiDuyet: { export: opts.chiPhiDuyet[0], closed: opts.chiPhiDuyet[1], diff: opts.chiPhiDuyet[0] != null && opts.chiPhiDuyet[1] != null ? opts.chiPhiDuyet[0]! - opts.chiPhiDuyet[1]! : null },
+      vat: { export: 0, closed: 0, diff: 0 },
+    },
+  });
+
+  const pickRound = async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Xem trước Debit Note' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Đợt chốt \(Lần · Tháng · Năm\)/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Lần 1 · 2026-09 · Phải thu' }));
+    await screen.findByRole('region', { name: 'Bảng tổng hợp Debit Note' });
+    return dialog;
+  };
+
+  it('case KHỚP: the evidence table shows both computations per line per component and the saves open', async () => {
+    roundVariance.mockResolvedValue({
+      round: { id: 7, roundNo: 1, periodKey: '2026-09', direction: 'THU', vatRate: 0, closedAmount: 1520000, closedVat: 0, closedGross: 1520000 },
+      items: [
+        lineWith(1, 'LG28-E2E-LCL1', {
+          exportNet: 1520000, closedNet: 1520000,
+          cuocGoc: [1200000, 1200000], phuPhiDau: [320000, 320000], chiPhiDuyet: [0, 0],
+        }),
+      ],
+      totals: { exportNet: 1520000, closedTotal: 1520000, varianceNet: 0 },
+      componentTotals: undefined,
+      firstMismatch: null,
+      mismatchCount: 0,
+      reconciled: true,
+      closedBasis: 'CHOT_RECORDED',
+      history: [],
+    });
+    renderDialog();
+    const dialog = await pickRound();
+    const okRegion = screen.getByRole('region', { name: 'Đối soát từng dòng' });
+    // Both computations render per component — the khớp is EVIDENCE, not a
+    // silent pass-through.
+    expect(within(okRegion).getByText('Cước gốc')).toBeTruthy();
+    expect(within(okRegion).getByText('Phụ phí dầu')).toBeTruthy();
+    expect(within(okRegion).getByText('Chi phí đã duyệt')).toBeTruthy();
+    expect(within(okRegion).getByText('VAT')).toBeTruthy();
+    expect(okRegion).toHaveTextContent('1.200.000 ₫');
+    expect(okRegion).toHaveTextContent('320.000 ₫');
+    // First-divergence line: a khớp đợt names none.
+    expect(within(okRegion).queryByText(/Điểm lệch đầu tiên/)).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Lưu và tải file XLSX' })).toBeEnabled();
+  });
+
+  it('case LỆCH CH_TỔNG: every line agrees but the recorded total drifted — the net component is the first divergence and the saves stay locked', async () => {
+    // Legacy round: the recorded amount was corrected without the per-lot
+    // bases — lines equal, aggregate off by 639.200.
+    roundVariance.mockResolvedValue({
+      round: { id: 7, roundNo: 1, periodKey: '2026-09', direction: 'THU', vatRate: 0, closedAmount: 4227800, closedVat: 0, closedGross: 4227800 },
+      items: [
+        lineWith(1, 'BL-2611-A', { exportNet: 1793800, closedNet: 1793800, cuocGoc: [1793800, 1793800], phuPhiDau: [null, null], chiPhiDuyet: [0, 0] }),
+        lineWith(2, 'BL-2611-B', { exportNet: 1793800, closedNet: 1793800, cuocGoc: [1793800, 1793800], phuPhiDau: [null, null], chiPhiDuyet: [0, 0] }),
+      ],
+      totals: { exportNet: 3587600, closedTotal: 4226800, varianceNet: -639200 },
+      firstMismatch: { shipmentId: 1, billOrBooking: 'BL-2611-A', component: 'net', diff: -639200 },
+      mismatchCount: 0,
+      reconciled: false,
+      closedBasis: 'BOARD_FALLBACK',
+      history: [],
+    });
+    renderDialog(true, [ROUND], null, true);
+    const dialog = await pickRound();
+    const varianceRegion = screen.getByRole('region', { name: 'Đối chiếu chênh lệch theo lô' });
+    expect(within(varianceRegion).getByText(/Điểm lệch đầu tiên: lô BL-2611-A — tổng trước thuế \(-639\.200 ₫\)/)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Lưu và tải file XLSX' })).toBeDisabled();
+  });
+
+  it('case LỆCH DÒNG: the first drifting component of the first line is named and highlighted', async () => {
+    roundVariance.mockResolvedValue({
+      round: { id: 7, roundNo: 1, periodKey: '2026-09', direction: 'THU', vatRate: 0, closedAmount: 2420000, closedVat: 0, closedGross: 2420000 },
+      items: [
+        lineWith(1, 'LG28-E2E-LCL1', {
+          exportNet: 1200000, closedNet: 1520000,
+          cuocGoc: [1200000, 1520000], phuPhiDau: [0, 0], chiPhiDuyet: [0, 0],
+        }),
+        lineWith(2, 'W4A-LCL-06', {
+          exportNet: 506714, closedNet: 900000,
+          cuocGoc: [0, 393286], phuPhiDau: [506714, 506714], chiPhiDuyet: [0, 0],
+        }),
+      ],
+      totals: { exportNet: 1706714, closedTotal: 2420000, varianceNet: -713286 },
+      firstMismatch: { shipmentId: 1, billOrBooking: 'LG28-E2E-LCL1', component: 'cuocGoc', diff: -320000 },
+      mismatchCount: 2,
+      reconciled: false,
+      closedBasis: 'CHOT_RECORDED',
+      history: [],
+    });
+    renderDialog(true, [ROUND], null, true);
+    const dialog = await pickRound();
+    const varianceRegion = screen.getByRole('region', { name: 'Đối chiếu chênh lệch theo lô' });
+    // The FIRST divergence: line 1's cước gốc — not the second line's.
+    expect(within(varianceRegion).getByText(/Điểm lệch đầu tiên: lô LG28-E2E-LCL1 — cước gốc \(-320\.000 ₫\)/)).toBeTruthy();
+    // Component rows render on both sides; the drifting cước gốc diff shows.
+    expect(varianceRegion).toHaveTextContent('Phụ phí dầu');
+    expect(varianceRegion).toHaveTextContent('506.714 ₫');
+    const diffRows = within(varianceRegion).getAllByRole('row').filter((row) => row.className.includes('debit-round-variance__row--component-diff'));
+    expect(diffRows.length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Lưu và tải file XLSX' })).toBeDisabled();
   });
 });

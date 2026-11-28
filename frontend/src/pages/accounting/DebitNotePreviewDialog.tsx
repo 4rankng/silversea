@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatCurrency } from '../../lib/format';
 import { Btn, Modal } from '../../components/UI';
@@ -9,6 +9,7 @@ import {
   getDebitRoundVariance,
   reconcileDebitRound,
   type DebitNoteRoundPreview,
+  type DebitRoundVarianceComponentId,
   type DebitRoundVarianceReport,
   type DebitSettlementRoundRow,
 } from '../../api/accountingDebitClient';
@@ -102,7 +103,88 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
     retry: false,
   });
   const variance: DebitRoundVarianceReport | null = varianceQuery.data ?? null;
-  const showVariance = variance != null && !variance.reconciled;
+  // SIL-1324 (K2.173 §2.2.9) — the reconciliation table ALWAYS renders while
+  // a đợt is picked (khớp renders the evidence table, lệch renders it under
+  // the alert); the export gate additionally demands the agreement: [Lưu] +
+  // [Lưu và tải file XLSX] stay locked until the variance read proves the
+  // two computations agree line by line (reconciled). A variance-read
+  // failure keeps the standing server gate (the preview's money law) — the
+  // dialog degrades to the pre-FIN-01 behavior rather than brick exports.
+  const exportProven = varianceQuery.isError || variance?.reconciled === true;
+
+  /** The ticket's fixed component ladder, in KB order. */
+  const COMPONENT_ROWS: Array<{ key: 'cuocGoc' | 'phuPhiDau' | 'chiPhiDuyet' | 'vat'; label: string }> = [
+    { key: 'cuocGoc', label: 'Cước gốc' },
+    { key: 'phuPhiDau', label: 'Phụ phí dầu' },
+    { key: 'chiPhiDuyet', label: 'Chi phí đã duyệt' },
+    { key: 'vat', label: 'VAT' },
+  ];
+  const COMPONENT_LABELS: Record<DebitRoundVarianceComponentId, string> = {
+    cuocGoc: 'cước gốc',
+    phuPhiDau: 'phụ phí dầu',
+    chiPhiDuyet: 'chi phí đã duyệt',
+    vat: 'VAT',
+    net: 'tổng trước thuế',
+  };
+
+  /** The per-line × per-component reconciliation table shared by both states
+   *  (lệch under the alert, khớp as the export evidence). The net row leads
+   *  each line (the export gate), the four components follow; a wire without
+   *  `components` (rolling deploy) degrades to the net row only. */
+  const varianceComponentTable = (report: DebitRoundVarianceReport) => (
+    <table className="debit-round-variance__table">
+      <thead>
+        <tr>
+          <th scope="col">Dòng</th>
+          <th scope="col">Thành phần</th>
+          <th scope="col">Debit Note sẽ xuất</th>
+          <th scope="col">Đợt đã chốt</th>
+          <th scope="col">Chênh lệch</th>
+        </tr>
+      </thead>
+      <tbody>
+        {report.items.map((item) => {
+          const componentRows = item.components == null ? [] : COMPONENT_ROWS;
+          return (
+            <Fragment key={item.shipmentId}>
+              <tr className={item.mismatch ? 'debit-round-variance__row--mismatch' : undefined}>
+                <th scope="rowgroup" rowSpan={componentRows.length > 0 ? componentRows.length + 1 : 1}>
+                  {item.billOrBooking ?? `#${item.shipmentId}`}
+                </th>
+                <td>Tổng trước thuế</td>
+                <td className="debit-round-variance__money" title={item.basisError ?? undefined}>{item.exportNet == null ? '—' : formatCurrency(item.exportNet)}</td>
+                <td className="debit-round-variance__money">{item.closedNet == null ? '—' : formatCurrency(item.closedNet)}</td>
+                <td className={`debit-round-variance__money${item.diff != null && item.diff !== 0 ? ' debit-round-variance__diff' : ''}`}>
+                  {item.diff == null ? '—' : formatCurrency(item.diff)}
+                </td>
+              </tr>
+              {componentRows.map((row) => {
+                const pair = item.components![row.key];
+                return (
+                  <tr key={row.key} className={pair.diff != null && pair.diff !== 0 ? 'debit-round-variance__row--component-diff' : undefined}>
+                    <td>{row.label}</td>
+                    <td className="debit-round-variance__money">{pair.export == null ? '—' : formatCurrency(pair.export)}</td>
+                    <td className="debit-round-variance__money">{pair.closed == null ? '—' : formatCurrency(pair.closed)}</td>
+                    <td className={`debit-round-variance__money${pair.diff != null && pair.diff !== 0 ? ' debit-round-variance__diff' : ''}`}>
+                      {pair.diff == null ? '—' : formatCurrency(pair.diff)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </Fragment>
+          );
+        })}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colSpan={2}>Tổng</td>
+          <td className="debit-round-variance__money">{report.totals.exportNet == null ? '—' : formatCurrency(report.totals.exportNet)}</td>
+          <td className="debit-round-variance__money">{formatCurrency(report.totals.closedTotal)}</td>
+          <td className="debit-round-variance__money debit-round-variance__diff">{report.totals.varianceNet == null ? '—' : formatCurrency(report.totals.varianceNet)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
 
   const queryClient = useQueryClient();
   const [reconcileError, setReconcileError] = useState<string | null>(null);
@@ -180,13 +262,16 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
           {error}
         </p>
       )}
-      {/* FIN-01 — the line-level variance table, directly under the mismatch
-          alert: WHICH line drifted (bill / export basis / recorded basis /
-          diff / VAT), mismatched rows highlighted, the round aggregates on
-          the footer, and the reason-gated reconciliation action for the
-          office trio. A reconciled đợt renders nothing here (the totals
-          agree) — the export gate above stays keyed to the preview alone. */}
-      {showVariance && (
+      {/* SIL-1324 (K2.173 §2.2.9) — the per-line 4-component reconciliation,
+          ALWAYS visible while a đợt is picked: lệch renders it under the
+          mismatch alert with the FIRST divergence named (and the office
+          trio's reconciliation act), khớp renders the SAME table as the
+          khớp evidence — no more silent export. Each line carries its four
+          components (cước gốc / phụ phí dầu / chi phí đã duyệt / VAT) on both
+          computations — Debit Note sẽ xuất vs đợt đã chốt — plus the net row
+          that stays the export gate. A missing side reads '—', never a
+          fabricated 0₫. */}
+      {variance != null && !variance.reconciled && (
         <div className="debit-round-variance" role="region" aria-label="Đối chiếu chênh lệch theo lô">
           <p className="debit-round-variance__summary" role="alert">
             Đợt ghi nhận tổng {formatCurrency(variance.totals.closedTotal)}, phí hiện cho{' '}
@@ -195,39 +280,13 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
             — {variance.mismatchCount > 0 ? `${variance.mismatchCount} lô lệch` : 'chưa tính được đủ số dòng'}
             {variance.closedBasis === 'BOARD_FALLBACK' ? ' · số "đã chốt" mỗi lô đọc từ bảng điều động hiện hành (đợt cũ chưa ghi số chốt theo lô)' : ''}.
           </p>
-          <table className="debit-round-variance__table">
-            <thead>
-              <tr>
-                <th scope="col">Số Bill</th>
-                <th scope="col">{variance.round.direction === 'TRA' ? 'Bảng hiện hành' : 'Tiền đã khóa'}</th>
-                <th scope="col">Tiền đã chốt</th>
-                <th scope="col">Chênh lệch</th>
-                <th scope="col">VAT</th>
-              </tr>
-            </thead>
-            <tbody>
-              {variance.items.map((item) => (
-                <tr key={item.shipmentId} className={item.mismatch ? 'debit-round-variance__row--mismatch' : undefined}>
-                  <td>{item.billOrBooking ?? `#${item.shipmentId}`}</td>
-                  <td className="debit-round-variance__money" title={item.basisError ?? undefined}>{item.exportNet == null ? '—' : formatCurrency(item.exportNet)}</td>
-                  <td className="debit-round-variance__money">{item.closedNet == null ? '—' : formatCurrency(item.closedNet)}</td>
-                  <td className={`debit-round-variance__money${item.diff != null && item.diff !== 0 ? ' debit-round-variance__diff' : ''}`}>
-                    {item.diff == null ? '—' : formatCurrency(item.diff)}
-                  </td>
-                  <td className="debit-round-variance__money">{item.exportVat == null ? '—' : formatCurrency(item.exportVat)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td>Tổng</td>
-                <td className="debit-round-variance__money">{variance.totals.exportNet == null ? '—' : formatCurrency(variance.totals.exportNet)}</td>
-                <td className="debit-round-variance__money">{formatCurrency(variance.totals.closedTotal)}</td>
-                <td className="debit-round-variance__money debit-round-variance__diff">{variance.totals.varianceNet == null ? '—' : formatCurrency(variance.totals.varianceNet)}</td>
-                <td className="debit-round-variance__money">{formatCurrency(variance.round.closedVat)}</td>
-              </tr>
-            </tfoot>
-          </table>
+          {variance.firstMismatch && (
+            <p className="debit-round-variance__first">
+              Điểm lệch đầu tiên: lô {variance.firstMismatch.billOrBooking ?? `#${variance.firstMismatch.shipmentId}`}
+              {' — '}{COMPONENT_LABELS[variance.firstMismatch.component]} ({formatCurrency(variance.firstMismatch.diff)}).
+            </p>
+          )}
+          {varianceComponentTable(variance)}
           {reconcileError && (
             <p className="debit-note" role="alert" style={{ margin: '8px 0 0', color: 'var(--err)' }}>{reconcileError}</p>
           )}
@@ -242,6 +301,14 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
               Chỉ Quản trị / Giám đốc / Kế toán đối chiếu được — liên hệ kế toán để xử lý chênh lệch.
             </p>
           )}
+        </div>
+      )}
+      {variance != null && variance.reconciled && (
+        <div className="debit-round-variance debit-round-variance--ok" role="region" aria-label="Đối soát từng dòng">
+          <p className="debit-round-variance__ok">
+            Đối soát từng dòng — khớp: Debit Note sẽ xuất ≡ đợt đã chốt ({variance.items.length} lô · 4 thành phần).
+          </p>
+          {varianceComponentTable(variance)}
         </div>
       )}
       {/* The audit trail: this đợt's reconciliation rows (who / why / when /
@@ -348,11 +415,14 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
         <Btn variant="secondary" size="sm" disabled={busy} onClick={onClose}>Hủy</Btn>
         {/* KB K10.46 §10.7.4 — the download button exports the preview as
-            XLSX and NEVER creates a Debit Note; only [Lưu] writes Công nợ. */}
-        <Btn variant="secondary" size="sm" disabled={busy || preview == null} onClick={() => onDownloadXlsx(preview!)}>
+            XLSX and NEVER creates a Debit Note; only [Lưu] writes Công nợ.
+            SIL-1324 — both acts additionally demand the reconciliation
+            evidence: the per-line table must prove the two computations
+            agree (reconciled) before anything issues. */}
+        <Btn variant="secondary" size="sm" disabled={busy || preview == null || !exportProven} onClick={() => onDownloadXlsx(preview!)}>
           {busy ? 'Đang xuất file…' : 'Lưu và tải file XLSX'}
         </Btn>
-        <Btn variant="primary" size="sm" disabled={busy || savePayload == null} onClick={() => onSaveOnly(savePayload!)}>
+        <Btn variant="primary" size="sm" disabled={busy || savePayload == null || !exportProven} onClick={() => onSaveOnly(savePayload!)}>
           {busy ? 'Đang lưu…' : 'Lưu'}
         </Btn>
       </div>

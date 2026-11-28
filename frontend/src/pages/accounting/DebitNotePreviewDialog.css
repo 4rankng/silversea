@@ -79,6 +79,32 @@
   white-space: nowrap;
 }
 
+/* ─── SIL-1324 (K2.173 §2.2.9) — the khớp evidence state and the per-line
+   component rows: the khớp banner reads success-ink, the first-divergence
+   callout reads error-ink, a component row carrying a nonzero diff highlights
+   like its line. ─── */
+.debit-round-variance--ok {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.debit-round-variance__ok {
+  margin: 0 0 6px;
+  color: var(--ok, var(--fg-1));
+  font-weight: var(--fw-semibold, 600);
+}
+
+.debit-round-variance__first {
+  margin: 0 0 6px;
+  color: var(--err);
+  font-weight: var(--fw-semibold, 600);
+}
+
+.debit-round-variance__row--component-diff td:nth-child(2) {
+  font-weight: var(--fw-semibold, 600);
+}
+
 .debit-round-variance__row--mismatch {
   background: color-mix(in srgb, var(--err) 7%, var(--surface));
 }
