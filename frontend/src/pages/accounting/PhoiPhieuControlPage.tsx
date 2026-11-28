@@ -527,7 +527,7 @@ export default function PhoiPhieuControlPage() {
           issued is dimmed and inert rather than looking pickable. */}
       <p className="ppc-selection-hint" role="status">
         {selectedCount === 0
-          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để chọn'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
+          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
           : `Đã chọn ${selectedCount} dòng`}
       </p>
       {rows.length > 0 && visibleRows.length === 0 && (
