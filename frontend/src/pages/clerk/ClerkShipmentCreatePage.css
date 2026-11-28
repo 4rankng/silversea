@@ -235,8 +235,8 @@
    per field: the combobox's native input (Khách hàng / Hãng tàu), the
    select's trigger button (Hình thức XNK), the text input (Số Bill). The
    combobox lost 42px inside its own row — SearchLg 16 + gap + wrapper
-   pl-2.5/pr-2. The identity comboboxes now render WITHOUT the decorative
-   glyph (hideSearchIcon → empty fragment, see uui-searchable-field.tsx),
+   pl-2.5/pr-2. The identity comboboxes render WITHOUT the decorative
+   glyph (empty-fragment icon contract, see uui-searchable-field.tsx),
    so these scoped rules drop the wrapper's inline reservation and move the
    text inset onto the input itself, exactly the plain input's geometry:
    native input = group − 2px borders = the text field's 556.5 @1307, and

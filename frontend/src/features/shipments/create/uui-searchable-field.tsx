@@ -100,20 +100,6 @@ interface USearchableFieldProps {
    */
   openApiRef?: { current: { open: () => void } | null };
   /**
-   * SIL-641 residual (id 745, QA fail 03/11): drop the decorative search
-   * glyph from the field's flex row. QA measures the INNER typing box ("ô
-   * nhập trong") of every identity field and they must read equal — the
-   * default SearchLg (16px + gaps + the wrapper's pl-2.5) reserved ~42px
-   * inside the combobox, so its native input measured 517 while the
-   * plain-text sibling measured 557 (Δ40/Δ42 across the two rows). Passing
-   * an empty fragment (not CSS display:none) removes the svg from the DOM,
-   * so the reservation is structurally gone and the absence is pin-able.
-   * House precedent for yielding the glyph: combobox.css already hides it
-   * in containers ≤192px ("Only the default decorative search glyph yields
-   * space"); the searchable affordance stays in the placeholder copy.
-   */
-  hideSearchIcon?: boolean;
-  /**
    * KB Ch.3 §3.1.6 (SIL-1077): replaces the "Không tìm thấy kết quả" row when
    * the catalog itself is EMPTY (options.length === 0) — the row then explains
    * the missing data instead of reading as a failed keyword search. An
@@ -146,7 +132,6 @@ export function USearchableField({
   hideLabel,
   createOption,
   openApiRef,
-  hideSearchIcon,
   emptyCatalogLabel,
 }: USearchableFieldProps) {
   const selected = options.find((option) => option.value === value);
@@ -512,7 +497,15 @@ export function USearchableField({
         popoverClassName={popoverClassName}
         {...(popoverPlacement ? { popoverPlacement } : {})}
         className="csc-uui-field csc-control-boundary"
-        {...(hideSearchIcon ? { icon: <></> } : {})}
+        // SIL-641 residual (id 745) + SIL-1318: the decorative SearchLg never
+        // rides this picker's closed trigger. It reserved ~42px inside the
+        // flex row so the inner typing box measured narrower than plain-text
+        // siblings (QA Δ42/Δ40, 03/11), and a magnifier promises search in a
+        // control that picks values (the searchable affordance lives in the
+        // popover and the placeholder copy). An empty fragment (not CSS
+        // display:none) removes the svg from the DOM, so the reservation is
+        // structurally gone and the absence is pin-able.
+        icon={<></>}
         {...(openApiRef ? { onReady: (api: { open: () => void }) => { openApiRef.current = api; } } : {})}
       >
         {/* FB-138 — a section item renders as a grouped block (Header +

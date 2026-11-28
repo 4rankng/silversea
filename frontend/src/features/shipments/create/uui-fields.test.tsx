@@ -54,6 +54,16 @@ describe('USearchableField — Lệnh chạy ngoài §4.2', () => {
     render(<USearchableField label="Nhà máy" hideLabel={hideLabel} value="" onChange={vi.fn()} options={CATALOG} searchable />);
     expect(screen.getByRole('combobox', { name: 'Nhà máy' })).toBeTruthy();
   });
+
+  it('SIL-1318: the closed picker trigger carries no decorative search glyph — no opt-in prop needed', () => {
+    // The magnifier promises search in a control that picks values (the
+    // searchable affordance lives in the popover). Default icon-less is the
+    // shared owner contract — red at HEAD before the class fix.
+    const { container } = render(<USearchableField label="Nhà máy" value="" onChange={vi.fn()} options={CATALOG} searchable />);
+    expect(container.querySelector('[data-combobox-search]')).toBeNull();
+    expect(container.querySelector('[data-default-search-icon]')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Nhà máy' })).toBeTruthy();
+  });
   beforeEach(() => {
     // react-aria's overlay refuses to mount the listbox in jsdom without a
     // sane viewport + trigger rect (idiom from base/select/combobox.test.tsx).
