@@ -176,18 +176,23 @@ describe('DispatchPlanCardList — dynamic action slot (C3L-02)', () => {
     expect(menu.textContent).toContain('Xóa lô');
   });
 
-  it('ĐÃ phát lệnh: slot là nút ⋯ duy nhất (không paper-plane); menu theo trip sống (SIL-708)', () => {
+  it('ĐÃ phát lệnh: send KHÓA phía trên ⋯ (SIL-1357 KB §9.4); menu theo trip sống (SIL-708)', () => {
     const onCancelDispatch = vi.fn();
     const issuedRow = row({ taskStatus: 'DISPATCHED', dispatch: { ...row().dispatch, tripId: 77, tripStatus: 'CREATED' } });
     renderCards([issuedRow], { onCancelDispatch });
     const slot = document.querySelector('.dpcard__action') as HTMLElement;
     const slotButtons = [...slot.querySelectorAll('button')];
-    expect(slotButtons).toHaveLength(1);
-    expect(slotButtons[0].className).toContain('dispatch-row-menu__trigger');
-    fireEvent.click(slotButtons[0]);
+    // SIL-1357 — "nút gửi phía trên, nút ⋯ phía dưới" holds on EVERY
+    // actionable card: an issued row locks the send button with the state
+    // reason instead of dropping it and breaking the stack.
+    expect(slotButtons).toHaveLength(2);
+    expect(slotButtons[0].getAttribute('aria-label')).toContain('Phát lệnh');
+    expect(slotButtons[0].getAttribute('aria-disabled')).toBe('true');
+    expect(slotButtons[1].className).toContain('dispatch-row-menu__trigger');
+    fireEvent.click(slotButtons[1]);
     const menu = screen.getByRole('menu', { name: 'Thao tác dòng · MSCU1234567' });
     expect(menu.textContent).toContain('Hủy phân xe');
-    fireEvent.click(menu.querySelector('[role="menuitem"]') as HTMLElement);
+    fireEvent.click([...menu.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Hủy phân xe') as HTMLElement);
     expect(onCancelDispatch).toHaveBeenCalledWith(issuedRow);
   });
 

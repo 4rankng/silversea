@@ -1470,11 +1470,15 @@ button.detailed-plan-grid__classification:focus-visible {
   white-space: nowrap;
 }
 
-/* Issue #13 (spec B) — the DYNAMIC ACTION SLOT: pinned to the head's right,
-   never squeezed (the paper-plane keeps the same 44px floor the ⋯ had). */
+/* Issue #13 (spec B) + SIL-1357 (KB §9.4 — "nút gửi phía trên, nút ⋯ phía
+   dưới"): the action slot is pinned to the head's right and stacks the
+   buttons VERTICALLY — the send button above, the ⋯ trigger below (desktop
+   rail parity). Never squeezed; each button keeps its 44px floor. */
 .dpcard__action {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 2px;
   flex: none;
   margin-left: auto;
 }
@@ -1651,6 +1655,18 @@ button.detailed-plan-grid__classification:focus-visible {
   color: var(--fg-2);
   font-size: var(--ops-table-meta-size);
   line-height: var(--ops-table-meta-line-height);
+}
+
+/* SIL-1357 (KB §9.4 "Cột Số tờ khai xuất hiện ở mọi bảng liệt kê container")
+   — the card's Số tờ khai line: its own wrapping run (a long value like
+   R89B12345678 wraps instead of cutting @390), outside the .dpcard__line
+   one-line ellipsis contract. */
+.dpcard__decl {
+  font-size: var(--ops-table-supporting-size);
+  line-height: var(--ops-table-supporting-line-height);
+  color: var(--fg-2);
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .dpcard__group {

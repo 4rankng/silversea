@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Layers, Link2, MoreHorizontal, PencilLine, Repeat, Trash2, Truck, Undo2, Unlink } from 'lucide-react';
+import { CheckCircle2, Layers, Link2, MoreHorizontal, PencilLine, Repeat, Send, Trash2, Truck, Undo2, Unlink } from 'lucide-react';
 import { costGroupOf, type DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient';
 import { useDropdownDismiss } from '../../../hooks/useDropdownDismiss';
 import { billBookingReference } from '../../../lib/business-reference';
@@ -60,7 +60,7 @@ const MENU_DANGER_BLOCK_H = 40;
  * external live trips so the old foot button could be removed without
  * losing the staff close flow.
  */
-export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInline, onAddLotsToGroup, onCancelDispatch, onUpdateExternalPlate, onOpenPair, onUnmergeLclGroup, onUnpairTrip, onDeleteLot, onCompleteExternalTrip, onStartLclMerge, onChangeVehicle, triggerless = false, openRequest, onOpenRequestConsumed }: {
+export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInline, onAddLotsToGroup, onCancelDispatch, onUpdateExternalPlate, onOpenPair, onUnmergeLclGroup, onUnpairTrip, onDeleteLot, onCompleteExternalTrip, onStartLclMerge, onChangeVehicle, triggerless = false, openRequest, onOpenRequestConsumed, cardVerbs }: {
   row: DispatchDetailPlanRow;
   /** Opens the row's plan editor (the grid routes it to the cell's signal). */
   onEditPlan: (row: DispatchDetailPlanRow) => void;
@@ -109,6 +109,24 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
   openRequest?: RowMenuOpenRequest | null;
   /** Clears the caller's pending signal once consumed. */
   onOpenRequestConsumed?: () => void;
+  /** SIL-1357 (KB §9.4/§9.10 — "hành động 'Hoàn thành' và Phát lệnh nằm trong
+   *  menu ⋯") — the phone-card verb pair, rendered where the desktop menu
+   *  keeps "Hoàn thành". Each verb is ALWAYS present on an actionable card
+   *  and either armed or locked with its state reason ("menu đủ" theo trạng
+   *  thái — never a hidden verb): "Phát lệnh" arms exactly when desktop's
+   *  send button arms, "Hoàn thành" exactly when the desktop item arms.
+   *  `onQuickIssue` delegates to the card's always-mounted send button so
+   *  the soft-confirm issue flow stays single-sourced. Desktop omits this
+   *  prop and its menu is unchanged. */
+  cardVerbs?: {
+    onQuickIssue: () => void;
+    quickIssueLockedReason: string | null;
+    /** SIL-694 host gate — false removes every "Hoàn thành" affordance. */
+    completeGranted: boolean;
+    /** null = no live external trip to close right now (renders locked). */
+    onComplete: (() => void) | null;
+    completeLockedReason: string | null;
+  } | null;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -201,7 +219,10 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
     && canReassignIssuedTrip(row);
 
   const identity = row.container.containerNumber?.trim() || billBookingReference(row.docs.billNumber);
-  const itemCount = 1 + (canChangeVehicle ? 1 : 0) + (canUnassignPlanned ? 1 : 0) + (canCompleteExternal ? 1 : 0) + (canUpdateExternalPlate ? 1 : 0) + (lclGroup ? 1 : 0) + (canPair ? 1 : 0) + (canUnpair ? 1 : 0) + (canStartLclMerge ? 1 : 0) + (canUnmergeGroup ? 1 : 0);
+  // SIL-1357 — the card verb pair shares the "Hoàn thành" slot with the
+  // desktop item: exactly one of the two renders there.
+  const cardCompleteShows = cardVerbs != null && cardVerbs.completeGranted;
+  const itemCount = 1 + (canChangeVehicle ? 1 : 0) + (canUnassignPlanned ? 1 : 0) + ((canCompleteExternal || cardCompleteShows) ? 1 : 0) + (canUpdateExternalPlate ? 1 : 0) + (lclGroup ? 1 : 0) + (canPair ? 1 : 0) + (canUnpair ? 1 : 0) + (canStartLclMerge ? 1 : 0) + (canUnmergeGroup ? 1 : 0) + (cardVerbs ? 1 : 0);
   const menuHeight = itemCount * MENU_ITEM_H + (onDeleteLot ? MENU_DANGER_BLOCK_H : 0) + 12;
 
   const placeAt = (anchor: { top: number; left: number; right: number; bottom: number } | null | undefined) => {
@@ -324,7 +345,56 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
           Cập nhật biển số
         </button>
       )}
-      {canCompleteExternal && (
+      {/* SIL-1357 (KB §9.4/§9.10 — "hành động 'Hoàn thành' và Phát lệnh nằm
+          trong menu ⋯") — the card's two KB verbs live in this slot: each is
+          always present on an actionable card, armed exactly when the
+          matching desktop control arms and locked with its state reason
+          otherwise ("menu đủ" theo trạng thái — never a hidden verb). The
+          desktop surface passes no cardVerbs and keeps the bare enabled
+          item. */}
+      {cardVerbs ? (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            aria-disabled={cardVerbs.quickIssueLockedReason ? true : undefined}
+            title={cardVerbs.quickIssueLockedReason ?? 'Phát lệnh ngay theo thông tin điều phối đã lưu'}
+            onClick={() => {
+              if (cardVerbs.quickIssueLockedReason) return;
+              setOpen(false);
+              cardVerbs.onQuickIssue();
+            }}
+          >
+            <Send size={14} aria-hidden="true" />
+            Phát lệnh
+          </button>
+          {cardVerbs.completeGranted && (cardVerbs.onComplete ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                cardVerbs.onComplete?.();
+              }}
+              title="Hoàn thành chuyến với xe ngoài — xe ngoài không dùng app nên điều vận/CUS chốt thay"
+            >
+              <CheckCircle2 size={14} aria-hidden="true" />
+              Hoàn thành
+            </button>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              aria-disabled="true"
+              title={cardVerbs.completeLockedReason ?? undefined}
+              onClick={() => undefined}
+            >
+              <CheckCircle2 size={14} aria-hidden="true" />
+              Hoàn thành
+            </button>
+          ))}
+        </>
+      ) : canCompleteExternal ? (
         <button
           type="button"
           role="menuitem"
@@ -337,7 +407,7 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
           <CheckCircle2 size={14} aria-hidden="true" />
           Hoàn thành
         </button>
-      )}
+      ) : null}
       {lclGroup && (
         <button
           type="button"

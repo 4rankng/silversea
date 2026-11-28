@@ -138,6 +138,19 @@ function cargoLine(row: DispatchDetailPlanRow): string {
   ].filter(Boolean).join(' · ');
 }
 
+/** SIL-1357 (KB §9.4 — "Cột Số tờ khai xuất hiện ở mọi bảng liệt kê container"):
+ *  the card's Số tờ khai readout on its own body line — the FCL container
+ *  line's declarationNumber, or the LCL lot's declaration list (the same read
+ *  the desktop cell serves). Missing → the named placeholder, never a dash. */
+function declarationLine(row: DispatchDetailPlanRow): string {
+  if (row.cargoMode === 'FCL') {
+    const value = row.container.declarationNumber?.trim();
+    return value ? `Số tờ khai: ${value}` : 'Chưa có tờ khai';
+  }
+  const lotNumbers = (row.docs.declarationNumbers ?? []).map((value) => value.trim()).filter(Boolean);
+  return lotNumbers.length > 0 ? `Số tờ khai: ${lotNumbers.join(', ')}` : 'Chưa có tờ khai';
+}
+
 /** Tuyến đi/trả as two short lines (FB-105 §3 LCL lift/drop swap law). */
 function routeSides(row: DispatchDetailPlanRow): { lift: string; drop: string } {
   if (row.cargoMode === 'LCL') {
@@ -191,11 +204,13 @@ function infoMetaLine(row: DispatchDetailPlanRow, lift: string, drop: string): s
 /** Owner redesign 23/10 + issue #13 (card 3-dòng, owner screenshots + Gemini
  *  consult 23/10 tối) — the <640px phone card list: one card per lô/tác vụ.
  *  Head = KHÁCH HÀNG + Bill/Booking + status chip (dot-leading, góc phải) +
- *  the DYNAMIC ACTION SLOT (bất kỳ lúc nào ≤1 nút): paper-plane khi chưa
- *  phát lệnh (1-tap Phát lệnh, tác vụ phụ qua tap card), ⋯ khi đã phát
- *  lệnh / chưa phân xe, KHÔNG nút khi hoàn thành (history đóng băng,
- *  DIS-09). Body = 3-dòng info hierarchy (BKS + Xe {class} / Tên · SĐT
- *  không bao giờ truncate / Loại lô · tuyến) + cargo · giờ · ghi chú.
+ *  the ACTION SLOT (SIL-1357, KB §9.4): the send button stacked ABOVE the
+ *  ⋯ trigger on every actionable card — the paper-plane arms khi chưa phát
+ *  lệnh (1-tap Phát lệnh, tác vụ phụ qua tap card), a non-issuable row keeps
+ *  it LOCKED with the state reason; KHÔNG nút khi hoàn thành (history đóng
+ *  băng, DIS-09). Body = 3-dòng info hierarchy (BKS + Xe {class} / Tên · SĐT
+ *  không bao giờ truncate / Loại lô · tuyến) + cargo · Số tờ khai · giờ ·
+ *  ghi chú.
  *  The plan editor mounts hidden per card (its Modal portals to body) so
  *  the menu's "Sửa điều phối" opens the exact same dialog the table serves. */
 export function DispatchPlanCardList({
@@ -209,6 +224,10 @@ export function DispatchPlanCardList({
   // consumes it and opens at the tap-time anchor rect).
   const [menuRequest, setMenuRequest] = useState<RowMenuOpenRequest | null>(null);
   const menuNonceRef = useRef(0);
+  // SIL-1357 — per-row handle to the slot send button: the ⋯ menu's "Phát
+  // lệnh" item delegates its tap here so the soft-confirm issue flow (and its
+  // confirm dialogs) stays single-sourced in the always-mounted button.
+  const sendTriggers = useRef(new Map<string, HTMLButtonElement>());
   // Review m3 — a signal whose row unmounts before its menu consumes it
   // (filter change / refetch in the same tick) must not linger: a later row
   // mounting under the same detailRowKey would auto-open its menu.
@@ -240,6 +259,27 @@ export function DispatchPlanCardList({
           && row.dispatch.tripId != null
           && row.taskStatus === 'DISPATCHED';
         const completed = row.taskStatus === 'COMPLETED';
+        // SIL-1357 (KB §9.4 "nút gửi phía trên, nút ⋯ phía dưới"; menu đủ theo
+        // trạng thái) — the send button and both KB menu verbs stay present on
+        // every actionable card; a state that can't run one locks it with the
+        // reason (the aria-described house pattern), never a hidden verb.
+        // Armed states match desktop exactly: "Phát lệnh" arms where the
+        // desktop rail send arms, "Hoàn thành" where the desktop menu item arms.
+        const quickIssueLockedReason = canQuickIssue
+          ? null
+          : issueStatus === 'ISSUED' || issueStatus === 'ACCEPTED'
+            ? 'Đã phát lệnh — Hủy phân xe để phát lệnh mới.'
+            // SIL-1157 (K4.71) — "Chưa phân xe" is the carrier-less state
+            // only; an OWN carrier picked but no vehicle yet reads its own
+            // reason (the card never prints "Chưa phân xe" there).
+            : row.dispatch.carrierName == null
+              ? 'Chưa phân xe — lưu điều phối trước khi phát lệnh.'
+              : 'Chưa chọn xe — lưu xe trong Sửa điều phối trước khi phát lệnh.';
+        const completeLockedReason = canCompleteExternal
+          ? null
+          : row.dispatch.tripId != null && row.taskStatus === 'DISPATCHED'
+            ? 'Chỉ hoàn thành được với chuyến xe ngoài — xe nhà chốt chuyến trên app tài xế.'
+            : 'Chưa phát lệnh — chưa có chuyến để hoàn thành.';
         const { lift, drop } = routeSides(row);
         const identity = row.container.containerNumber?.trim() || billBookingReference(row.docs.billNumber);
         const vehicleClass = row.cargoMode === 'LCL' ? costGroupOf(row.lcl?.group)?.vehicleClassCode : null;
@@ -391,19 +431,27 @@ export function DispatchPlanCardList({
                 </span>
               </div>
               <span className="dpcard__issue"><DispatchIssueStatusChip status={issueStatus} /></span>
-              {/* SIL-1260 (đợt quét UX-B 28/11) — the ⋯ trigger is VISIBLE on
-                  every actionable card, beside the paper-plane when issuable:
-                  Issue #13's "exactly one visible button" (triggerless ⋯,
-                  card-tap only) left the row verbs undiscoverable on the
-                  phone (QA counted 0 '…' buttons on the whole board) while
-                  the desktop rail shows both buttons (SIL-588). Completed
-                  cards stay bare — frozen history, exactly like the desktop
-                  row (the menu itself renders nothing for COMPLETED rows). */}
+              {/* SIL-1260 + SIL-1357 (KB §9.4 "nút gửi phía trên, nút ⋯ phía
+                  dưới") — every actionable card stacks the send button ABOVE
+                  the ⋯ trigger (desktop rail parity): the paper-plane arms
+                  when issuable, and a row that can't issue keeps the button
+                  LOCKED with its state reason so the stack never collapses.
+                  Completed cards stay bare — frozen history, exactly like the
+                  desktop row (the menu itself renders nothing for COMPLETED
+                  rows). */}
               {!completed && (
                 <div className="dpcard__action">
-                  {canQuickIssue && (
-                    <QuickIssueOrderButton row={row} onIssueOrder={onIssueOrder} variant="icon" onError={quickIssueOnError} />
-                  )}
+                  <QuickIssueOrderButton
+                    row={row}
+                    onIssueOrder={onIssueOrder}
+                    variant="icon"
+                    onError={quickIssueOnError}
+                    lockedReason={quickIssueLockedReason}
+                    buttonRef={(element) => {
+                      if (element) sendTriggers.current.set(rowKey, element);
+                      else sendTriggers.current.delete(rowKey);
+                    }}
+                  />
                   <DispatchRowActionsMenu
                     row={row}
                     onEditPlan={onEditPlan}
@@ -415,8 +463,16 @@ export function DispatchPlanCardList({
                     onOpenPair={onOpenPair}
                     onUnmergeLclGroup={onUnmergeLclGroup}
                     onDeleteLot={onDeleteLot}
-                    onCompleteExternalTrip={canCompleteExternal ? onCompleteExternalTrip : undefined}
                     onStartLclMerge={onStartLclMerge}
+                    cardVerbs={{
+                      onQuickIssue: () => { sendTriggers.current.get(rowKey)?.click(); },
+                      quickIssueLockedReason,
+                      completeGranted: onCompleteExternalTrip != null,
+                      onComplete: canCompleteExternal && onCompleteExternalTrip != null
+                        ? () => onCompleteExternalTrip(row)
+                        : null,
+                      completeLockedReason,
+                    }}
                     openRequest={menuRequest?.key === rowKey ? menuRequest : null}
                     onOpenRequestConsumed={() => setMenuRequest(null)}
                   />
@@ -442,6 +498,10 @@ export function DispatchPlanCardList({
             )}
             <div className="dpcard__body">
               <div className="dpcard__line dpcard__line--strong" title={cargoLine(row)}>{cargoLine(row)}</div>
+              {/* SIL-1357 (KB §9.4) — Số tờ khai on its own wrapping line (a
+                  long value wraps, never cuts @390 — outside the .dpcard__line
+                  one-line ellipsis contract). */}
+              <div className="dpcard__decl">{declarationLine(row)}</div>
               <div className="dpcard__line dpcard__line--muted" title={detailedScheduleLine(row)}>{detailedScheduleLine(row)}</div>
               {group && (group.dimension === 'REV' || !onOpenGroupMenu ? (
                 <span className="detailed-plan-grid__lcl-group-tag dpcard__group" title={lclGroupTagTitle(group)}>

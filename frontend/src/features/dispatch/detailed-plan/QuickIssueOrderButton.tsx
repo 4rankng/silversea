@@ -22,12 +22,24 @@ interface QuickIssueOrderButtonProps {
    *  shared toast); the inline role="alert" paragraph stays the default for
    *  hosts with a full-width context (the old foot geometry). */
   onError?: (message: string) => void;
+  /** SIL-1357 (KB §9.4) — the card's ⋯ menu "Phát lệnh" item delegates its
+   *  tap to this button so the soft-confirm issue flow stays single-sourced
+   *  (one useIssueOrder instance per row, its confirm dialogs mounted beside
+   *  the always-present slot button). */
+  buttonRef?: React.Ref<HTMLButtonElement>;
+  /** SIL-1357 (KB §9.4 "nút gửi phía trên, nút ⋯ phía dưới") — the card keeps
+   *  the send button in its stack on EVERY actionable card; a row that can't
+   *  issue right now (đã phát lệnh / chưa phân xe) locks it with the state
+   *  reason (the aria-described house pattern) instead of dropping the
+   *  button and breaking the stack. Desktop passes nothing — unchanged. */
+  lockedReason?: string | null;
 }
 
 /** Release a saved assignment immediately; planning times stay owned by CUS. */
-export function QuickIssueOrderButton({ row, onIssueOrder, variant = 'icon', onError }: QuickIssueOrderButtonProps) {
+export function QuickIssueOrderButton({ row, onIssueOrder, variant = 'icon', onError, buttonRef, lockedReason }: QuickIssueOrderButtonProps) {
+  const locked = lockedReason != null;
   const { issue, issuing, issueError, issueConfirmDialog } = useIssueOrder({
-    row, open: false, canIssue: true, onIssueOrder, onIssued: () => undefined,
+    row, open: false, canIssue: !locked, onIssueOrder, onIssued: () => undefined,
   });
   useEffect(() => {
     if (issueError && onError) onError(issueError);
@@ -37,15 +49,16 @@ export function QuickIssueOrderButton({ row, onIssueOrder, variant = 'icon', onE
     <div>
       {/* Sweep (card 20261008_1): the release used to disable silently while
           an issue was in flight — aria-described explanation (DisabledActionTip). */}
-      <DisabledActionTip id={`quick-issue-${row.fulfillmentId}`} reason={issuing ? 'Đang phát lệnh — vui lòng đợi.' : null}>
+      <DisabledActionTip id={`quick-issue-${row.fulfillmentId}`} reason={locked ? lockedReason : (issuing ? 'Đang phát lệnh — vui lòng đợi.' : null)}>
         <button
+          ref={buttonRef}
           type="button"
           className={`detailed-plan-grid__note-action${variant === 'icon' ? ' detailed-plan-grid__note-action--icon' : ''}`}
-          onClick={() => { if (issuing) return; void issue(); }}
-          aria-disabled={issuing || undefined}
+          onClick={() => { if (issuing || locked) return; void issue(); }}
+          aria-disabled={issuing || locked || undefined}
           aria-busy={issuing}
           aria-label={`${issuing ? 'Đang phát lệnh' : 'Phát lệnh'} · ${identity}`}
-          title="Phát lệnh ngay theo thông tin điều phối đã lưu"
+          title={locked ? lockedReason : 'Phát lệnh ngay theo thông tin điều phối đã lưu'}
         >
           {variant === 'labeled'
             ? (issuing ? 'Đang phát lệnh…' : 'Phát lệnh')
