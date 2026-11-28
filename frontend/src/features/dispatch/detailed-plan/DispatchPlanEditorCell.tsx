@@ -267,6 +267,11 @@ function vehicleBody(value: string): VehicleBody | null {
  */
 export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTrip, onIssueOrder, onEnsureFulfillment, autoOpenFulfillmentId, onAutoOpenConsumed, onChangeGroupTruck, openRequest, onOpenRequestConsumed, disabled = false }: DispatchPlanEditorCellProps) {
   const [open, setOpen] = useState(false);
+  // SIL-1244 round 2 — the race arm is the dialog-OPEN snapshot of
+  // driverAccepted: a grid refetch mid-edit (the driver's acceptance lands
+  // on the wire and flips the row) must not re-read the row at save time and
+  // silently disarm the backend's 'lái xe vừa nhận lệnh' probe.
+  const [driverAcceptedAtOpen, setDriverAcceptedAtOpen] = useState(false);
   const [draft, setDraft] = useState<PlanEditorDraft>(() => draftForRow(row));
   // DIS-10 / K4.19 (SIL-955) — the row ⋯ menu's 'Đổi nhà xe/BKS' opens the
   // same governed editor but names the vehicle intent: the caret lands on the
@@ -550,6 +555,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
   useEffect(() => {
     if (open || autoOpenFulfillmentId == null || row.fulfillmentId !== autoOpenFulfillmentId) return;
     setDraft(draftForRow(row));
+    setDriverAcceptedAtOpen(row.dispatch.driverAccepted === false);
     setOpen(true);
     onAutoOpenConsumed?.(autoOpenFulfillmentId);
   }, [autoOpenFulfillmentId, row, open, onAutoOpenConsumed]);
@@ -819,6 +825,9 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
     setCarrierSearch('');
     setVehicleSearch('');
     setError(null);
+    // SIL-1244 round 2 — the snapshot rides the open, not the save (see the
+    // state's comment at the top of the component).
+    setDriverAcceptedAtOpen(row.dispatch.driverAccepted === false);
     // DIS-10 / K4.19 (SIL-955): the menu's vehicle verb asks for the caret on
     // the Xe / biển số picker once the dialog is up.
     focusVehicleRef.current = options.focusVehicle === true;
@@ -1020,8 +1029,10 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
       // SIL-1244 (KB §2.3.5) — the dialog-load acceptance snapshot arms the
       // mid-edit reception race on the backend: opened before the driver's
       // ORDER_RECEIVED, saved after → refused with 'lái xe vừa nhận lệnh',
-      // content kept here for đối chiếu.
-      ...(row.dispatch?.driverAccepted === false ? { expectedDriverAccepted: false } : {}),
+      // content kept here for đối chiếu. Round 2: the snapshot is the
+      // OPEN-time capture (driverAcceptedAtOpen) — a mid-edit refetch that
+      // flips row.dispatch.driverAccepted no longer disarms the probe.
+      ...(driverAcceptedAtOpen ? { expectedDriverAccepted: false } : {}),
       operationalNotes: draft.operationalNotes,
     };
     const attemptSave = async (extra: { rigOverlapCompletedConfirmed?: boolean; kepWeightWarningConfirmed?: boolean; kepPairSplitConfirmed?: boolean }) => {

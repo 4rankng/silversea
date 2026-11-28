@@ -4,7 +4,7 @@
 import { db } from '../db';
 import { runInTx } from '../lib/tx';
 import * as s from '../db/schema';
-import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
+import { desc, eq, and, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { TripStatus, Role, DriverProgressEventType } from '@tingting/shared';
 import { ApiError } from '../errors';
 import { assertTripShipmentAccountingUnlocked } from './shipment-accounting-lock.service';
@@ -107,6 +107,72 @@ export async function tripHasDriverAcknowledgement(tx: Tx, tripId: number): Prom
     ))
     .limit(1);
   return row != null;
+}
+
+export interface FulfillmentAcceptanceSignal {
+  tripId: number;
+  driverName: string | null;
+  plateNumber: string | null;
+}
+
+/** SIL-1244 round 2 — the acceptance signal scoped to the WORK (fulfillment),
+ *  not one trip row. A fulfillment can hold several non-canceled trips
+ *  (trips-split history, card 347) and the acceptance may live on any of
+ *  them, so the plan save's single-trip probe can miss while the driver HAS
+ *  received the work. Resolves the newest ORDER_RECEIVED across the
+ *  fulfillment's live trips with the identity the editor's conflict message
+ *  names (OWN: roster driver name + tractor plate; EXTERNAL: carrier-info
+ *  driver name + plate). Null = nobody received this work. */
+export async function loadFulfillmentAcceptance(tx: Tx, fulfillmentId: number): Promise<FulfillmentAcceptanceSignal | null> {
+  const [row] = await tx.select({
+    tripId: s.trips.id,
+    carrierType: s.tripCarrierInfo.carrierType,
+    driverName: s.drivers.name,
+    truckPlate: s.trucks.licensePlate,
+    externalDriverName: s.tripCarrierInfo.externalDriverName,
+    externalPlateNumber: s.tripCarrierInfo.externalPlateNumber,
+  }).from(s.driverProgressEvents)
+    .innerJoin(s.trips, and(
+      eq(s.trips.id, s.driverProgressEvents.tripId),
+      ne(s.trips.status, TripStatus.CANCELED),
+      isNull(s.trips.deletedAt),
+    ))
+    .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
+    .leftJoin(s.drivers, eq(s.drivers.id, s.trips.driverId))
+    .leftJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+    .where(and(
+      eq(s.driverProgressEvents.eventType, DriverProgressEventType.ORDER_RECEIVED),
+      inArray(s.driverProgressEvents.tripId, tx.select({ id: s.trips.id }).from(s.trips).where(and(
+        eq(s.trips.fulfillmentId, fulfillmentId),
+        ne(s.trips.status, TripStatus.CANCELED),
+        isNull(s.trips.deletedAt),
+      ))),
+    ))
+    .orderBy(desc(s.driverProgressEvents.id))
+    .limit(1);
+  if (row == null) return null;
+  const external = (row.carrierType ?? 'OWN') === 'EXTERNAL';
+  return {
+    tripId: row.tripId,
+    driverName: external ? row.externalDriverName ?? null : row.driverName ?? null,
+    plateNumber: external ? row.externalPlateNumber ?? null : row.truckPlate ?? null,
+  };
+}
+
+/** The editor-facing conflict reason for a mid-edit acceptance (SIL-1244, KB
+ *  §2.3.5): names the event and, when known, WHO received the work (driver
+ *  name, plate) — never the generic post-issuance refusal. */
+export function driverAcceptedRaceMessage(acceptance: FulfillmentAcceptanceSignal): string {
+  let identity: string | null = null;
+  if (acceptance.driverName != null && acceptance.plateNumber != null) {
+    identity = `${acceptance.driverName} (biển ${acceptance.plateNumber})`;
+  } else if (acceptance.driverName != null) {
+    identity = acceptance.driverName;
+  } else if (acceptance.plateNumber != null) {
+    identity = `biển ${acceptance.plateNumber}`;
+  }
+  const subject = identity == null ? 'Lái xe' : `Lái xe ${identity}`;
+  return `${subject} vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.`;
 }
 
 /** Card 091026190520 (FB-081, option b): does this reassignment change WHO

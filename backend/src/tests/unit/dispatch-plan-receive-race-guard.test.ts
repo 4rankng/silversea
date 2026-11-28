@@ -14,6 +14,10 @@ import { atomicDispatchPlanEditSchema } from '@tingting/shared';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const serviceSource = readFileSync(join(here, '..', '..', 'services', 'dispatch-planning-detail-plan.service.ts'), 'utf8');
+// SIL-1244 round 2 — the probe + reason live on the trip-side acceptance-law
+// owner (trip-lifecycle-ops) so the fulfillment-wide signal and the message
+// cannot drift from Phát lại lệnh / reassignTrip.
+const acceptanceLawSource = readFileSync(join(here, '..', '..', 'services', 'trip-lifecycle-ops.service.ts'), 'utf8');
 
 const BASE_PLAN = {
   expectedFulfillmentVersion: 1,
@@ -30,11 +34,19 @@ describe('SIL-1244 — mid-edit reception race', () => {
     assert.equal('expectedDriverAccepted' in atomicDispatchPlanEditSchema.parse(BASE_PLAN), false);
   });
 
-  test('the plan-save guard arms only on an unaccepted snapshot and names the reception', () => {
+  test('the plan-save guard arms on the unaccepted snapshot OR a terminal trip and names the reception', () => {
     assert.ok(serviceSource.includes('input.expectedDriverAccepted === false'),
-      'the race check must key on the editor\'s unaccepted snapshot only');
-    assert.ok(serviceSource.includes('Lái xe vừa nhận lệnh công việc này trong lúc bạn đang sửa'),
+      'the race check must key on the editor\'s unaccepted snapshot');
+    assert.ok(serviceSource.includes('loadFulfillmentAcceptance(tx, fulfillment.id)'),
+      'the probe must scope the acceptance to the fulfillment, not one trip row');
+    assert.ok(acceptanceLawSource.includes('vừa nhận lệnh công việc này trong lúc bạn đang sửa'),
       'the refusal must tell the editor the work was just received');
+    assert.ok(acceptanceLawSource.includes('driverAcceptedRaceMessage'),
+      'the acceptance law file owns the conflict reason builder');
+    assert.ok(serviceSource.includes('driverAcceptedRaceMessage(acceptance)'),
+      'the plan save must speak the shared acceptance reason');
+    assert.ok(acceptanceLawSource.includes('driverName') && acceptanceLawSource.includes('plateNumber'),
+      'the reason names the driver/plate identity when known (SIL-1244 round 2)');
     // The race refusal must sit in front of the terminal-state refusals so the
     // editor never reads a generic post-issuance message for a mid-edit race.
     const raceGate = serviceSource.indexOf('input.expectedDriverAccepted === false');

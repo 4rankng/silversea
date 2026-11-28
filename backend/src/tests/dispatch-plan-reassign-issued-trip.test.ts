@@ -53,6 +53,10 @@ let ff5Id: number;
 let trip5Id: number;
 // lot S6: issued OWN trip, CREATED, not accepted — driverless-tractor wall
 let ff6Id: number;
+// lot S7: trip COMPLETED **with** an ORDER_RECEIVED — the round-2 repro end
+// state (accepted mid-edit, then completed): the acceptance reason, never the
+// generic issued-order refusal
+let ff7Id: number;
 
 let idemSeq = 0;
 function patchPlan(fulfillmentId: number, body: Record<string, unknown>, expectedVersions: { fulfillment: number; shipment: number }) {
@@ -180,6 +184,19 @@ before(async () => {
   await sql`
     insert into trips (customer_id, route_id, departure_date, shipment_id, fulfillment_id, truck_id, driver_id, trailer_id, status)
     values (${customer.id}, ${route.id}, '2026-11-28', ${s6.lotId}, ${ff6Id}, ${truckA.id}, ${driverD1Id}, ${trailerAId}, 'CREATED')`;
+
+  // S7 — SIL-1244 round 2 repro end state: the trip was issued, ACCEPTED
+  // (ORDER_RECEIVED) and completed inside the editor's open window. Own-fleet
+  // identity: roster driver 'Tài Xế Một' + tractor '29A-123.01'.
+  const s7 = await lot('S1236-G', 'DISPATCHED');
+  ff7Id = s7.ffId;
+  await sql`update shipment_fulfillments set planned_carrier_type = 'OWN', planned_vehicle_plate_number = '29A-123.01' where id = ${ff7Id}`;
+  const [trip7] = await sql`
+    insert into trips (customer_id, route_id, departure_date, shipment_id, fulfillment_id, truck_id, driver_id, trailer_id, status)
+    values (${customer.id}, ${route.id}, '2026-11-28', ${s7.lotId}, ${ff7Id}, ${truckA.id}, ${driverD1Id}, ${trailerAId}, 'COMPLETED')
+    returning id`;
+  await sql`insert into trip_carrier_info (trip_id, carrier_type) values (${trip7.id}, 'OWN')`;
+  await sql`insert into driver_progress_events (trip_id, driver_id, event_type, occurred_at) values (${trip7.id}, ${driverD1Id}, 'ORDER_RECEIVED', now())`;
 
   // Dynamic import is REQUIRED here: the router transitively imports db,
   // whose drizzle client binds DATABASE_URL at module init.
@@ -315,20 +332,40 @@ describe('SIL-1236 — plan save on an issued row (KB §2.3.5)', () => {
     assert.equal(carrierInfo.external_plate_number, '58X-1236.2');
   });
 
-  test('SIL-1244 mid-edit reception race: a snapshot from BEFORE the acceptance is refused with the "lái xe vừa nhận lệnh" reason and saves nothing', async () => {
+  test('SIL-1244 mid-edit reception race: a snapshot from BEFORE the acceptance is refused with the "lái xe vừa nhận lệnh" reason (named driver + plate) and saves nothing', async () => {
     // The dialog loaded ff2 while the driver had NOT acknowledged
     // (expectedDriverAccepted: false) but the ORDER_RECEIVED milestone landed
     // before 'Lưu thay đổi' — KB §2.3.5: the stale edit must not save AND the
     // editor must learn the work was just received (content kept in the
-    // dialog for đối chiếu), never a generic post-issuance refusal.
+    // dialog for đối chiếu), never a generic post-issuance refusal. Round 2:
+    // the reason names WHO received the work — the EXTERNAL trip's driver
+    // name + plate from the carrier info.
     const res = await patchPlan(ff2Id, {
       carrierType: 'EXTERNAL', externalCarrierId, plateNumber: '58X-1236.9', expectedDriverAccepted: false,
     }, { fulfillment: 2, shipment: 1 });
     assert.equal(res.status, 409);
     const body = await res.json() as { error: string };
-    assert.equal(body.error, 'Lái xe vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.');
+    // Plate is '58X-1236.2' here: the vehicle-only pass test above already
+    // re-plated trip2 (tests share the fixture's live state in order).
+    assert.equal(body.error, 'Lái xe Tài Xế Ngoài (biển 58X-1236.2) vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.');
     const [carrierInfo] = await sql`select external_plate_number from trip_carrier_info where trip_id = ${trip2Id}`;
     assert.equal(carrierInfo.external_plate_number, '58X-1236.2');
+  });
+
+  test('SIL-1244 round 2 — completed trip + driver accepted mid-edit: even WITHOUT the snapshot the editor hears the reception, never the generic refusal', async () => {
+    // The owner repro (build 9ebba0a5, lô 1560): dialog opened on a row with
+    // no live trip (chưa phát lệnh) → lệnh issued, driver accepted, trip ran
+    // to COMPLETED inside the edit window → the save answered the generic
+    // "sau khi đã phát hành lệnh điều xe" because the acceptance probe lived
+    // only in the snapshot-armed guard. S7 is that end state: COMPLETED trip
+    // WITH an ORDER_RECEIVED, save WITHOUT expectedDriverAccepted (old
+    // client / disarmed snapshot) → the acceptance reason with identity.
+    const res = await patchPlan(ff7Id, { carrierType: 'OWN', truckId: truckAId }, { fulfillment: 1, shipment: 1 });
+    assert.equal(res.status, 409);
+    const body = await res.json() as { error: string };
+    assert.equal(body.error, 'Lái xe Tài Xế Một (biển 29A-123.01) vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.');
+    const [trip] = await sql`select version from trips where fulfillment_id = ${ff7Id} and status = 'COMPLETED'`;
+    assert.equal(trip.version, 1, 'the refusal saves nothing');
   });
 
   test('a COMPLETED lot still refuses with the lot message', async () => {

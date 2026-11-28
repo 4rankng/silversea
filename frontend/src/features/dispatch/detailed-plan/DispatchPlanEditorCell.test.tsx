@@ -948,6 +948,40 @@ describe('DispatchPlanEditorCell — phát lệnh issue section', () => {
     expect(accepted.mock.calls[0]![1]).not.toHaveProperty('expectedDriverAccepted');
   });
 
+  it('SIL-1244 round 2: the race arm is the OPEN-time snapshot — a mid-edit refetch that flips driverAccepted must not disarm the save payload', async () => {
+    // The owner repro's FE half (build 9ebba0a5, lô 1560): round 1 read the
+    // snapshot from the LIVE row at save time, so the grid refetch that
+    // landed the driver's acceptance mid-edit flipped driverAccepted to true
+    // and silently disarmed the backend probe — the editor then read the
+    // generic post-issuance refusal. The snapshot is captured when the
+    // dialog OPENS and rides the save regardless of later refetches.
+    const result = {
+      fulfillmentVersion: 4, shipmentVersion: 6, classification: 'SINGLE', isCombined: false,
+      operationalNotes: null,
+      dispatch: { carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '15H-052.82' },
+      estimates: { plannedRevenue: null, plannedCarrierCost: null }, lotFullyPlated: false,
+    };
+    const dispatchBase = { carrierType: 'OWN' as const, carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '15H-052.82' };
+    const onAtomicSave = vi.fn().mockResolvedValue(result);
+    const initialRow = row({ dispatch: { ...dispatchBase, driverAccepted: false } });
+    const cellProps = (item: DispatchDetailPlanRow, open: boolean) => ({
+      row: item,
+      onAtomicSave: onAtomicSave as never,
+      onCompleteExternalTrip: vi.fn() as never,
+      onIssueOrder: vi.fn() as never,
+      onOpenRequestConsumed: vi.fn(),
+      openRequest: open ? { key: detailRowKey(item), nonce: 1 } : null,
+    });
+    const view = render(<DispatchPlanEditorCell {...cellProps(initialRow, true)} />);
+    await openDialog();
+    // The grid refetch mid-edit: the driver's acceptance landed, the row's
+    // acceptance flag flips true while the dialog stays open.
+    view.rerender(<DispatchPlanEditorCell {...cellProps(row({ dispatch: { ...dispatchBase, driverAccepted: true } }), false)} />);
+    fireEvent.click([...screen.getAllByRole('button')].find((b) => b.textContent?.includes('Lưu thay đổi'))!);
+    await waitFor(() => expect(onAtomicSave).toHaveBeenCalledTimes(1));
+    expect(onAtomicSave.mock.calls[0]![1]).toMatchObject({ expectedDriverAccepted: false });
+  });
+
   it('falls back to the generic save-failure text for non-409 rejections', async () => {
     const onAtomicSave = vi.fn().mockRejectedValue({ status: 500, message: 'Lỗi máy chủ' });
     renderCell(row(), { onAtomicSave });

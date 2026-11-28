@@ -17,7 +17,9 @@ import {
 import { loadLiveTripForFulfillment } from './dispatch-planning-commands.service';
 // SIL-1236 — the acceptance probe + the after-acknowledgement vehicle-only
 // law (the trip-side owners, reused verbatim so one law cannot drift).
-import { driverChangesAfterAcknowledgement, tripHasDriverAcknowledgement } from './trip-lifecycle-ops.service';
+// SIL-1244 round 2 — the fulfillment-wide acceptance probe + the race
+// message the editor's conflict path names.
+import { driverChangesAfterAcknowledgement, tripHasDriverAcknowledgement, loadFulfillmentAcceptance, driverAcceptedRaceMessage } from './trip-lifecycle-ops.service';
 import { upsertTripCarrierInfo } from './trip-composite.service';
 // SIL-666 round-2 — the trip-conflict scan obeys the trip-visibility law
 // owned beside the trip-claim SQL (dispatch-resource-availability.service).
@@ -1332,15 +1334,23 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
     // Điều vận đang sửa". The stale edit must not save AND the editor must
     // learn the work was just received (the dialog keeps the typed content
     // for đối chiếu) — never a generic post-issuance refusal.
-    if (input.expectedDriverAccepted === false) {
-      const [acknowledged] = await tx.select({ id: s.driverProgressEvents.id }).from(s.driverProgressEvents)
-        .where(and(eq(s.driverProgressEvents.tripId, liveTrip.id), eq(s.driverProgressEvents.eventType, 'ORDER_RECEIVED')))
-        .limit(1);
-      if (acknowledged) {
-        throw new ApiError(409, 'Lái xe vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.');
-      }
+    // SIL-1244 round 2 (owner FAIL REAL build 9ebba0a5, lô 1560) — the
+    // probe + reason live on the trip-side owner and name the driver/plate
+    // when known; the COMPLETED branch probes the same signal so a save
+    // without the snapshot (old client, or the FE row refetched mid-edit)
+    // still answers the acceptance, never the generic refusal.
+    const raceProbeArmed = input.expectedDriverAccepted === false
+      || liveTrip.status === TripStatus.COMPLETED;
+    const acceptance = raceProbeArmed
+      ? await loadFulfillmentAcceptance(tx, fulfillment.id)
+      : null;
+    if (acceptance != null && input.expectedDriverAccepted === false) {
+      throw new ApiError(409, driverAcceptedRaceMessage(acceptance));
     }
     if (liveTrip.status === TripStatus.COMPLETED) {
+      if (acceptance != null) {
+        throw new ApiError(409, driverAcceptedRaceMessage(acceptance));
+      }
       throw new ApiError(409, 'Không thể sửa kế hoạch sau khi đã phát hành lệnh điều xe.');
     }
     if (input.carrierType == null) {
