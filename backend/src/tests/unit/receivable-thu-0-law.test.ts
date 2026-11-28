@@ -4,9 +4,10 @@
 // thu khách, cả hai đều đọc theo khoản thu khách lúc đọc (read-side law):
 //   1. dòng trip_expenses (derivedTripReceivable) — khoản thu khách đã ghi
 //      (kể cả 0) thắng luật recharge theo giá vốn;
-//   2. dòng ops (opsChargeReceivableContribution) — chỉ nhóm GN/PS không hóa
-//      đơn (và dòng legacy không cost group) giữ sentinel round 11:
-//      0 = chưa thỏa thuận → tính theo tiền chi.
+//   2. dòng ops (opsChargeReceivableContribution) — explicit 0 là "khách
+//      không trả" trên MỌI nhóm (round 2: sentinel GN/PS round 11 retired,
+//      owner FAIL REAL build 9ebba0a5); chỉ dòng KHÔNG ghi khoản thu
+//      (charge null) mới tính theo tiền chi.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,22 +39,38 @@ describe('derivedTripReceivable — khoản thu khách 0 không cộng vào tổ
   });
 });
 
-describe('opsChargeReceivableContribution — 0 nghĩa gì tùy nhóm', () => {
-  it('explicit 0 ngoài nhóm GN/PS contributes nothing — chi phí của lô, không phải phải thu', () => {
-    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '0', amount: '50000', costGroup: 'DRIVER_SHIPMENT' }), null);
-    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'INVOICE_SERVICE', charge: '0', amount: '200000', costGroup: 'INVOICE_SERVICE' }), null);
-    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '0', amount: '100000', costGroup: 'DRIVER_ROAD' }), null);
+describe('opsChargeReceivableContribution — 0 nghĩa là khách không trả, mọi nhóm', () => {
+  it('explicit 0 contributes nothing trên MỌI nhóm — chi phí của lô, không phải phải thu (SIL-1243 round 2, lô 1563)', () => {
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '0', amount: '50000' }), null);
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'INVOICE_SERVICE', charge: '0', amount: '200000' }), null);
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '0', amount: '100000' }), null);
+    // Hai khoản QA repro lô LG28-C35-LCL1 (1563) trên build 9ebba0a5.
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '0', amount: '50000' }), null); // sửa tờ khai PS
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '0', amount: '200000' }), null); // phí lấy hóa đơn
   });
 
-  it('GN/PS + dòng legacy không cost group giữ round 11: 0 = chưa thỏa thuận → tính theo tiền chi', () => {
-    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'HAI_QUAN_LUONG_XANH', charge: '0', amount: '450000', costGroup: 'OPS_REGULAR' }), 450000);
-    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'CHON_VO', charge: '0', amount: '50000', costGroup: 'OPS_INCIDENTAL' }), 50000);
-    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'CHON_VO', charge: '0', amount: '50000' }), 50000);
+  it('GN/PS + dòng legacy không cost group đọc đúng luật mới: 0 = khách không trả; null = chưa nhập → tính theo tiền chi', () => {
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'HAI_QUAN_LUONG_XANH', charge: '0', amount: '450000' }), null);
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'CHON_VO', charge: '0', amount: '50000' }), null);
     assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'CHON_VO', charge: null, amount: '50000' }), 50000);
   });
 
+  it('parity tiền: tổng phải thu KHÔNG đổi khi thêm khoản 0₫ (repro lô 1563 — 2 khoản 250.000₫ không còn nhân dòng tiền)', () => {
+    // Lô có cước đã thỏa thuận 120.000₫ + 2 khoản thu khách 0₫ (50.000₫ sửa
+    // tờ khai, 200.000₫ phí lấy hóa đơn) đọc bằng lô chỉ có 120.000₫.
+    const withZero = [
+      { expenseTypeCode: 'OTHER', charge: '120000', amount: '50000' },
+      { expenseTypeCode: 'OTHER', charge: '0', amount: '50000' },
+      { expenseTypeCode: 'OTHER', charge: '0', amount: '200000' },
+    ].reduce((sum, row) => sum + (opsChargeReceivableContribution(row) ?? 0), 0);
+    const withoutZero = opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '120000', amount: '50000' }) ?? 0;
+    assert.equal(withZero, 120000);
+    assert.equal(withoutZero, 120000);
+    assert.equal(withZero, withoutZero);
+  });
+
   it('khoản thu đã thỏa thuận vào nguyên giá trị mọi nhóm; Lạch Huyện không bao giờ tính theo giá vốn', () => {
-    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '120000', amount: '50000', costGroup: 'DRIVER_SHIPMENT' }), 120000);
+    assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'OTHER', charge: '120000', amount: '50000' }), 120000);
     assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'ZONE_SURCHARGE', charge: '0', amount: '900000' }), null);
     assert.equal(opsChargeReceivableContribution({ expenseTypeCode: 'ZONE_SURCHARGE', charge: '300000', amount: '900000' }), 300000);
   });

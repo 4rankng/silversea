@@ -663,7 +663,6 @@ export async function getAccountingDebitBoard(query: {
       expenseTypeCode: row.expenseTypeCode,
       charge: row.customerChargeAmount,
       amount: row.amount,
-      costGroup: row.costGroup,
     });
     if (chargeContribution != null) {
       const entry = opsChargeByLot.get(lot) ?? { known: false, total: 0 };

@@ -52,13 +52,16 @@ export const ZONE_SURCHARGE_CODE = 'ZONE_SURCHARGE';
 
 /** One ops row's contribution to the receivable's ops-charge side (Tổng TC /
  *  Tổng thu). A negotiated charge joins as-is (negative included — existing
- *  semantics); an UN-negotiated fee rides the receivableForCost identity the
- *  chi-hộ cell money already uses: charge ?? paid, so the receivable counts
- *  the same fee money the fee cells show. Round 11 (QA build 2530c955): the
- *  advances writer stores **0 — not NULL** — when no customer charge was
- *  entered, so `charge != null` answered 0 and pending GN fees dropped out of
- *  Tổng TC. On this wire 0 IS the un-negotiated sentinel, so 0 falls through
- *  to the amount side. Lạch Huyện never falls back (its amount is the điều
+ *  semantics); an EXPLICIT 0 charge is "khách không trả" on EVERY family and
+ *  contributes nothing — SIL-1243 round 2 (owner FAIL REAL build 9ebba0a5, lô
+ *  LG28-C35-LCL1 1563: "Sửa tờ khai" 50.000₫ + "phí lấy hóa đơn" 200.000₫
+ *  charge 0 still billed), KB §2.2.7/§2.2.9 "thu khách 0 đồng không được cộng
+ *  vào tổng phải thu; phí lấy hóa đơn là chi phí của lô". The round-11 GN/PS
+ *  sentinel (0 = un-negotiated → rides the amount) is retired: 0₫ đọc lúc đọc
+ *  là 0₫. Only a NULL charge (never entered — rows predating the charge
+ *  column) keeps the receivableForCost identity the chi-hộ cell money
+ *  already uses: charge ?? paid, so the receivable counts the same fee money
+ *  the fee cells show. Lạch Huyện never falls back (its amount is the điều
  *  vận cost, never billed here), and a negative un-negotiated amount is
  *  absent (the builders' drop law). Returns null = the row contributes
  *  nothing and does not arm the side.
@@ -72,21 +75,11 @@ export function opsChargeReceivableContribution(row: {
   expenseTypeCode: string | null;
   charge: string | null;
   amount: string | null;
-  /** The source's expense-cost group — the 0-semantics discriminator (below). */
-  costGroup?: string | null;
 }): number | null {
   const charge = row.charge == null ? null : Number(row.charge);
   if (charge != null && Number.isFinite(charge) && charge !== 0) return charge;
+  if (charge === 0) return null; // SIL-1243 round 2 — khách không trả, mọi nhóm.
   if (row.expenseTypeCode === ZONE_SURCHARGE_CODE) return null;
-  // SIL-1243 (KB §2.2.7/§2.2.9) — 0 carries TWO wire meanings, split by the
-  // family: only the no-invoice GN/PS groups (OPS_REGULAR/OPS_INCIDENTAL) and
-  // legacy rows without a cost group keep round 11's un-negotiated sentinel
-  // (0 falls through to the amount side). Every other family stores the
-  // customer charge exactly as entered, so an explicit 0 is "khách không trả"
-  // — the amount is a LOT cost (e.g. phí lấy hóa đơn — "Chi phí hóa đơn nội
-  // bộ, không thu khách") and never joins the receivable.
-  const sentinelFamily = row.costGroup == null || row.costGroup === 'OPS_REGULAR' || row.costGroup === 'OPS_INCIDENTAL';
-  if (!sentinelFamily && charge === 0) return null;
   const amount = row.amount == null ? null : Number(row.amount);
   return amount != null && Number.isFinite(amount) && amount >= 0 ? amount : null;
 }

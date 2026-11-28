@@ -142,6 +142,9 @@ describe('SIL-896 round 11 — Tên phí and Tổng TC on the un-negotiated pend
   // instead of 31.513.200₫), and Phí GN OP TC read as one unnamed
   // 500.000₫ aggregate. Names live on the expense-type catalog row the
   // read already joins; the money lives on the recorded amount.
+  // SIL-1243 round 2 SUPERSEDES the money half: those 0-charge fees now
+  // stay OUT of Tổng TC by law (khách không trả) — only the Tên phí pins
+  // below still pin the round-8/11 writer shape.
 
   test('buildDebitMergeNoInvoice: the exact QA rows aggregate once per fee, each line named + sided', () => {
     const result = buildDebitMergeNoInvoice([
@@ -186,14 +189,15 @@ describe('SIL-896 round 11 — Tên phí and Tổng TC on the un-negotiated pend
     assert.equal(debitMergeFeeNameOf({ feeName: null, typeName: null }), null);
   });
 
-  test('receivable contribution: negotiated charge joins as-is (0 = un-negotiated on this wire → rides the amount); Lạch Huyện never falls back', () => {
-    // The two QA fees (staging ids 107/112, build 2530c955): NO negotiated
-    // charge entered, and the advances writer (receivableForCost) stores
-    // **0 — not NULL** — so the round-8 null-check answered 0 and their
-    // 500.000₫ dropped out of Tổng TC again (31.013.200₫ vs 31.513.200₫).
-    assert.equal(debitMergeOpsChargeContribution({ expenseTypeCode: 'HAI_QUAN_LUONG_XANH', charge: '0', amount: '450000' }), 450000);
-    assert.equal(debitMergeOpsChargeContribution({ expenseTypeCode: 'CHON_VO', charge: '0', amount: '50000' }), 50000);
-    // A truly null charge keeps the round-8 fallback.
+  test('receivable contribution: negotiated charge joins as-is; explicit 0 = khách không trả trên MỌI nhóm (SIL-1243 round 2); Lạch Huyện never falls back', () => {
+    // SIL-1243 round 2 (owner FAIL REAL build 9ebba0a5, lô LG28-C35-LCL1
+    // 1563: "Sửa tờ khai" 50.000₫ + "phí lấy hóa đơn" 200.000₫ charge 0 vẫn
+    // bị cộng vào tổng phải thu trên sentinel round-11 cũ): KB
+    // §2.2.7/§2.2.9 — thu khách 0 đồng KHÔNG vào tổng phải thu, kể cả khi
+    // advances writer lưu 0 thay vì NULL cho dòng chưa thỏa thuận.
+    assert.equal(debitMergeOpsChargeContribution({ expenseTypeCode: 'HAI_QUAN_LUONG_XANH', charge: '0', amount: '450000' }), null);
+    assert.equal(debitMergeOpsChargeContribution({ expenseTypeCode: 'CHON_VO', charge: '0', amount: '50000' }), null);
+    // A truly null charge keeps the round-8 fallback (chưa nhập khoản thu).
     assert.equal(debitMergeOpsChargeContribution({ expenseTypeCode: 'HQGS_GREEN', charge: null, amount: '450000' }), 450000);
     assert.equal(debitMergeOpsChargeContribution({ expenseTypeCode: 'CHON_VO', charge: null, amount: '50000' }), 50000);
     // A negotiated charge keeps its exact value (negatives included — the
@@ -210,16 +214,16 @@ describe('SIL-896 round 11 — Tên phí and Tổng TC on the un-negotiated pend
     assert.equal(debitMergeOpsChargeContribution({ expenseTypeCode: 'CHON_VO', charge: null, amount: null }), null);
   });
 
-  test('DoD arithmetic: Tổng TC = 31.513.200₫ on the QA lot shape (cước + chi-hộ + un-negotiated GN fees)', () => {
+  test('DoD arithmetic: Tổng TC = 31.013.200₫ on the QA lot shape (cước + chi-hộ; 0-charge GN fees ra khỏi tổng — SIL-1243 round 2)', () => {
     // ops-charge side = CSHT 2.500.000 (charged, pending) + nâng vỏ
-    // 7.603.200 (charged, approved) + the two un-negotiated GN fees'
-    // 450.000 + 50.000 — the builders' cell money, counted once.
-    const opsChargeKnownTotal = 2500000 + 7603200 + 450000 + 50000;
+    // 7.603.200 (charged, approved); the two GN fees' 450.000 + 50.000 giờ
+    // đọc charge 0 = khách không trả → contribute nothing (KB §2.2.7/§2.2.9).
+    const opsChargeKnownTotal = 2500000 + 7603200;
     assert.equal(debitMergeTongTcUnlocked({
       revenue: undefined,
       freightAuto: 20910000,
       psKnownTotal: null,
       opsChargeKnownTotal,
-    }), 31513200);
+    }), 31013200);
   });
 });
