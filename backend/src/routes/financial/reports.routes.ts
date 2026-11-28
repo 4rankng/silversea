@@ -131,6 +131,10 @@ router.get('/reports/receivables-aging', requireRoles(Role.ADMIN, Role.MANAGER, 
   const bucket = rawBucket && ['current', 'd30', 'd60', 'over90', 'overdue'].includes(rawBucket)
     ? (rawBucket as 'current' | 'd30' | 'd60' | 'over90' | 'overdue')
     : 'all';
+  // SIL-1322 (K6.43) — summary-band chip filter (contractual overdue / high
+  // risk); hand-parsed like search/asOfDate/bucket above.
+  const rawStatus = typeof req.query.status === 'string' ? req.query.status : undefined;
+  const status = rawStatus === 'overdue' || rawStatus === 'highRisk' ? rawStatus : undefined;
   // SIL-1087 (K2.79) — server-side "Bỏ xe công ty" recomputation (KB §7.10:
   // máy chủ tính lại, không phép trừ ở trình duyệt).
   const excludeOwnFleet = req.query.excludeOwnFleet === 'true' || req.query.excludeOwnFleet === '1';
@@ -138,7 +142,7 @@ router.get('/reports/receivables-aging', requireRoles(Role.ADMIN, Role.MANAGER, 
   // hand-parsed query surface (search/asOfDate/bucket) stays untouched.
   const sort = customerAgingSortQuerySchema.safeParse(req.query);
   if (!sort.success) throwValidation(sort.error);
-  res.json(await getCustomerAgingList({ search, asOfDate, page, limit, bucket, excludeOwnFleet, ...sort.data }));
+  res.json(await getCustomerAgingList({ search, asOfDate, page, limit, bucket, status, excludeOwnFleet, ...sort.data }));
 }));
 
 router.get('/reports/receivables-aging/export', requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT), asyncHandler(async (req: Request, res: Response) => {
@@ -149,10 +153,12 @@ router.get('/reports/receivables-aging/export', requireRoles(Role.ADMIN, Role.MA
     ? (rawBucket as 'current' | 'd30' | 'd60' | 'over90' | 'overdue')
     : 'all';
   // SIL-1087 (K2.79, KB §7.10) — the export rides the screen's ACTIVE filters
-  // (search + aging bucket + Bỏ xe công ty) so file and screen always agree;
-  // the tick being on is stated in the export title.
+  // (search + aging bucket + chip status + Bỏ xe công ty) so file and screen
+  // always agree; the tick being on is stated in the export title.
+  const rawStatus = typeof req.query.status === 'string' ? req.query.status : undefined;
+  const status = rawStatus === 'overdue' || rawStatus === 'highRisk' ? rawStatus : undefined;
   const excludeOwnFleet = req.query.excludeOwnFleet === 'true' || req.query.excludeOwnFleet === '1';
-  const data = await getCustomerAgingList({ search, asOfDate, bucket, excludeOwnFleet, page: 1, limit: 10000 });
+  const data = await getCustomerAgingList({ search, asOfDate, bucket, status, excludeOwnFleet, page: 1, limit: 10000 });
   const dateStr = formatLocalDate();
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', attachmentDisposition(`cong-no-phai-thu-${dateStr}.xlsx`));

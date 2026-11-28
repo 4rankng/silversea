@@ -59,8 +59,11 @@
   color: var(--ink-3);
 }
 
-/* Quiet count chips — status text, never controls (design law §1/§7): no
-   hover, no pointer, tone colours the text only. */
+/* SIL-1322 (KB §6.4 K6.43 — supersedes the "status text, never controls"
+   law): the two count chips are filter controls — press to narrow the table
+   to exactly the set the chip counts. The quiet chip skin stays; a button
+   needs the UA border killed, and the active state is an inset tone ring so
+   it reads on both the neutral and the warning chip. */
 .debt-band__chips {
   display: flex;
   flex-wrap: wrap;
@@ -72,6 +75,7 @@
   align-items: center;
   height: 20px;
   padding: 0 8px;
+  border: 0;
   border-radius: 6px;
   background: var(--surface-3);
   color: var(--ink-2);
@@ -79,12 +83,18 @@
   font-size: var(--fs-2xs);
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
+  transition: box-shadow 120ms var(--ease);
 }
 
 .debt-band__chip[data-tone='warning'] {
   background: var(--warning-soft);
   color: var(--warning-text);
 }
+
+.debt-band__chip:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
+.debt-band__chip.is-active { box-shadow: inset 0 0 0 1.5px currentColor; }
+.debt-band__chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .debt-band__aging {
   display: flex;
@@ -430,5 +440,5 @@
   .debt-data-card { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .debt-band, .debt-band__bucket { transition: none; }
+  .debt-band, .debt-band__bucket, .debt-band__chip { transition: none; }
 }

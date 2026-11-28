@@ -87,6 +87,15 @@ interface AgingBucket {
  */
 type BucketFilterMode = 'all' | 'current' | 'd30' | 'd60' | 'over90' | 'overdue';
 
+/**
+ * SIL-1322 (KB §6.4 K6.43) — the summary-band chip filters. `'overdue'` is the
+ * CONTRACTUAL overdue KPI (cột QUÁ HẠN, số ngày > 0 — never an aging band);
+ * `'highRisk'` is the "rủi ro cao" twin. One filter model at a time: pressing
+ * a chip replaces any aging-bucket view and vice versa, so the table always
+ * shows exactly the set the pressed chip counts.
+ */
+type StatusFilterMode = 'overdue' | 'highRisk';
+
 const AGING_BUCKETS: AgingBucket[] = [
   // SIL-599 + ruling SIL-580 R3 (29/10): the four bands are TUỔI NỢ — whole
   // days since the recording date, cut at 30/60/90 (computeFifoAging). The
@@ -113,7 +122,7 @@ function overdueBand(days: number): 'ok' | 'warn' | 'deep' | 'danger' {
 
 export default function DebtListPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Bucket filter can arrive via ?filter= (aging-card and overview due-group
   // deep links; `overdue` = any overdue portion).
   const urlBucket = searchParams.get('filter') === 'current' ? 'current'
@@ -122,6 +131,10 @@ export default function DebtListPage() {
     : searchParams.get('filter') === 'over90' ? 'over90'
     : searchParams.get('filter') === 'overdue' ? 'overdue'
     : undefined;
+  // SIL-1322: the chip filter round-trips through ?status= the same way.
+  const urlStatus: StatusFilterMode | undefined = searchParams.get('status') === 'overdue' ? 'overdue'
+    : searchParams.get('status') === 'highRisk' ? 'highRisk'
+    : undefined;
   // Server-side pagination + bucket filter + debounced search + column sort;
   // totals are full-set. Search input, page-reset-on-filter and caching live in
   // the hook. `?asOf=` (from the accounting overview due-group deep links)
@@ -129,7 +142,7 @@ export default function DebtListPage() {
   const urlAsOf = searchParams.get('asOf') ?? undefined;
   const table = useTableQueryState<
     CustomerAging,
-    { bucket?: 'current' | 'd30' | 'd60' | 'over90' | 'overdue'; asOfDate?: string; sortBy?: string; sortDir?: 'asc' | 'desc'; excludeOwnFleet?: boolean },
+    { bucket?: 'current' | 'd30' | 'd60' | 'over90' | 'overdue'; status?: StatusFilterMode; asOfDate?: string; sortBy?: string; sortDir?: 'asc' | 'desc'; excludeOwnFleet?: boolean },
     CustomerAgingResponse & { items: CustomerAging[] }
   >({
     endpoint: async (params) => {
@@ -138,7 +151,7 @@ export default function DebtListPage() {
     },
     queryKey: qk.financial.customerAgingAll,
     defaultPageSize: 25,
-    initialFilters: urlBucket || urlAsOf ? { bucket: urlBucket, asOfDate: urlAsOf } : {},
+    initialFilters: urlBucket || urlAsOf || urlStatus ? { bucket: urlBucket, status: urlStatus, asOfDate: urlAsOf } : {},
   });
   const { search: searchInput, setSearch: setSearchInput, page, setPage, query } = table;
   // SIL-1087 (K2.79, KB §7.10) — "Bỏ xe công ty": the tick is a filter bag
@@ -146,6 +159,7 @@ export default function DebtListPage() {
   // and no customer ever leaves the list.
   const excludeOwnFleet = table.filters.excludeOwnFleet === true;
   const filterMode: BucketFilterMode = (table.filters.bucket as BucketFilterMode | undefined) ?? 'all';
+  const statusFilter: StatusFilterMode | undefined = table.filters.status;
   // Card 061026172807: inside a bucket view each row carries its SHARE of that
   // bucket (the same value the bucket card sums), so the drill-down rows sum to
   // the card amount — the card sums band shares while the rows previously
@@ -188,6 +202,7 @@ export default function DebtListPage() {
       const params = new URLSearchParams();
       if (searchInput.trim()) params.set('search', searchInput.trim());
       if (filterMode !== 'all') params.set('bucket', filterMode);
+      if (statusFilter) params.set('status', statusFilter);
       if (urlAsOf) params.set('asOfDate', urlAsOf);
       if (excludeOwnFleet) params.set('excludeOwnFleet', 'true');
       const q = params.toString();
@@ -273,8 +288,27 @@ export default function DebtListPage() {
   const pctD60 = (totals.d60 / agingTotal) * 100;
   const pctOver90 = (totals.over90 / agingTotal) * 100;
 
+  // SIL-1322 (K6.43): the band chips and the aging buckets are ONE filter
+  // model — pressing one clears the other, and the URL round-trips the active
+  // mode (?filter= aging band, ?status= chip) so a refresh keeps the view.
+  const syncFilterUrl = (next: { bucket?: BucketFilterMode; status?: StatusFilterMode }) => {
+    const params = new URLSearchParams(searchParams);
+    if (next.bucket && next.bucket !== 'all') params.set('filter', next.bucket);
+    else params.delete('filter');
+    if (next.status) params.set('status', next.status);
+    else params.delete('status');
+    setSearchParams(params, { replace: true });
+  };
+  const applyStatusFilter = (next: StatusFilterMode | undefined) => {
+    table.setFilter('status', next);
+    table.setFilter('bucket', undefined);
+    syncFilterUrl({ status: next });
+  };
   const handleBucketClick = (bucket: AgingBucket) => {
-    table.setFilter('bucket', bucket.filterMode === 'all' ? undefined : bucket.filterMode);
+    const mode = bucket.filterMode === 'all' ? undefined : bucket.filterMode;
+    table.setFilter('bucket', mode);
+    table.setFilter('status', undefined);
+    syncFilterUrl({ bucket: mode });
   };
 
   return (
@@ -327,19 +361,29 @@ export default function DebtListPage() {
               : '—'}
           </span>
           <div className="debt-band__chips">
-            <span
-              className="debt-band__chip"
+            {/* SIL-1322 (K6.43) — the two counts are filter controls: pressing
+                one narrows the table to exactly the set it counts (contractual
+                overdue / high risk) and lights its active ring; pressing it
+                again (or "Tất cả") returns to the full list. */}
+            <button
+              type="button"
+              className={`debt-band__chip${statusFilter === 'overdue' ? ' is-active' : ''}`}
               data-tone={bandReady && totals.overdueCount > 0 ? 'warning' : undefined}
               title={OVERDUE_RULE_TIP}
+              aria-pressed={statusFilter === 'overdue'}
+              onClick={() => applyStatusFilter(statusFilter === 'overdue' ? undefined : 'overdue')}
             >
               {bandReady ? `${totals.overdueCount} quá hạn` : '—'}
-            </span>
-            <span
-              className="debt-band__chip"
+            </button>
+            <button
+              type="button"
+              className={`debt-band__chip${statusFilter === 'highRisk' ? ' is-active' : ''}`}
               data-tone={bandReady && totals.highRiskCount > 0 ? 'warning' : undefined}
+              aria-pressed={statusFilter === 'highRisk'}
+              onClick={() => applyStatusFilter(statusFilter === 'highRisk' ? undefined : 'highRisk')}
             >
               {bandReady ? `${totals.highRiskCount} rủi ro cao` : '—'}
-            </span>
+            </button>
           </div>
         </div>
         <div className="debt-band__aging" title={AGE_RULE_TIP}>
@@ -395,9 +439,10 @@ export default function DebtListPage() {
         {/* Card 20260927_152 — the shared bar owns the strip's layout, the
             search chrome and every control width; this surface has no secondary
             criterion, so the one status chip rides the quick-filter slot.
-            Cross-bucket "Quá hạn" / "Rủi ro cao" pills stay removed: per-bucket
-            filtering lives on the aging cards above, and mixing the two models
-            grouped d30+d60 against an amount-based criterion. */}
+            Cross-bucket "Quá hạn" / "Rủi ro cao" pills stay OFF this bar:
+            since SIL-1322 (K6.43) those criteria live on the summary-band
+            chips above (the card counts are their own filters), and the two
+            filter models never mix — one active mode at a time. */}
         <FilterBar
           search={{
             value: searchInput,
@@ -410,8 +455,12 @@ export default function DebtListPage() {
             <>
               <button
                 type="button"
-                className={`filter-chip${filterMode === 'all' ? ' is-active' : ''}`}
-                onClick={() => table.setFilter('bucket', undefined)}
+                className={`filter-chip${filterMode === 'all' && !statusFilter ? ' is-active' : ''}`}
+                onClick={() => {
+                  table.setFilter('bucket', undefined);
+                  table.setFilter('status', undefined);
+                  syncFilterUrl({});
+                }}
               >
                 <Users size={14} />
                 <span>Tất cả</span>

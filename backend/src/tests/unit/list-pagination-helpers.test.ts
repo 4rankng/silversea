@@ -4,6 +4,7 @@ import type { PayableSummary, Supplier } from '@tingting/shared';
 import {
   classifyAgingRisk,
   filterAgingByBucket,
+  filterAgingByStatus,
   summarizeAgingTotals,
   paginatePayablesSummary,
 } from '../../services/aging.service';
@@ -45,6 +46,37 @@ describe('filterAgingByBucket', () => {
   test('zero-outstanding rows are excluded from every named bucket', () => {
     const zero = [{ totalOutstanding: 0, aging: aging(5, 0, 0, 0) }];
     assert.equal(filterAgingByBucket(zero, 'current').length, 0);
+  });
+});
+
+describe('filterAgingByStatus', () => {
+  // SIL-1322 (K6.43) — each predicate is the twin of its summarizeAgingTotals
+  // counter, so pressing a chip whose label reads N lands on exactly N rows.
+  const rows = [
+    { totalOutstanding: 100, maxOverdueDays: 5, aging: aging(100, 0, 0, 0) },
+    { totalOutstanding: 200, maxOverdueDays: 45, aging: aging(50, 150, 0, 0) },
+    { totalOutstanding: 400, maxOverdueDays: 120, aging: aging(0, 0, 0, 400) },
+    { totalOutstanding: 0, maxOverdueDays: 30, aging: aging(5, 0, 0, 0) },
+  ];
+  test('no status returns every row', () => {
+    assert.equal(filterAgingByStatus(rows).length, 4);
+  });
+  test('overdue keeps only contractual-overdue rows with outstanding (maxOverdueDays > 0)', () => {
+    const kept = filterAgingByStatus(rows, 'overdue');
+    assert.equal(kept.length, 3);
+    for (const row of kept) {
+      assert.ok(row.totalOutstanding > 0 && row.maxOverdueDays > 0);
+    }
+  });
+  test('highRisk keeps only rows classifyAgingRisk calls high', () => {
+    const kept = filterAgingByStatus(rows, 'highRisk');
+    assert.equal(kept.length, 1);
+    assert.equal(classifyAgingRisk(kept[0].totalOutstanding, kept[0].aging), 'high');
+  });
+  test('the filtered row count equals the chip count from summarizeAgingTotals', () => {
+    const totals = summarizeAgingTotals(rows);
+    assert.equal(filterAgingByStatus(rows, 'overdue').length, totals.overdueCount);
+    assert.equal(filterAgingByStatus(rows, 'highRisk').length, totals.highRiskCount);
   });
 });
 

@@ -172,6 +172,25 @@ export function filterAgingByBucket<
   return rows.filter(hasBucket);
 }
 
+/** SIL-1322 (KB §6.4 K6.43) — the summary-band chip filters. `'overdue'` is the
+ *  CONTRACTUAL overdue KPI (cột QUÁ HẠN: maxOverdueDays > 0), never an aging
+ *  band; `'highRisk'` mirrors the "rủi ro cao" chip. Each predicate is the
+ *  exact twin of its `summarizeAgingTotals` counter, so pressing a chip whose
+ *  label reads N lands on exactly N rows. */
+export type AgingStatusFilter = 'overdue' | 'highRisk';
+
+export function filterAgingByStatus<
+  T extends { totalOutstanding: number; maxOverdueDays: number; aging: { current: number; d30: number; d60: number; over90: number } },
+>(rows: T[], status?: AgingStatusFilter): T[] {
+  if (status === 'overdue') {
+    return rows.filter(r => r.totalOutstanding > 0 && r.maxOverdueDays > 0);
+  }
+  if (status === 'highRisk') {
+    return rows.filter(r => classifyAgingRisk(r.totalOutstanding, r.aging) === 'high');
+  }
+  return rows;
+}
+
 /** Due-group card aggregate behind the overview's "Tổng quát về tiền" block.
  * `inTerm` = the not-yet-due portion (aging.current); `overdue` = the past-due
  * d30/d60/over90 portions — the bands are contractual due-status bands since
@@ -631,7 +650,7 @@ export async function getTopOverdueCustomer(): Promise<{ name: string; balance: 
   };
 }
 
-export async function getCustomerAgingList(opts: { search?: string; asOfDate?: string; page?: number; limit?: number; bucket?: AgingBucketFilter; sortBy?: CustomerAgingSortKey; sortDir?: AgingSortDir; excludeOwnFleet?: boolean } = {}): Promise<CustomerAgingListResult> {
+export async function getCustomerAgingList(opts: { search?: string; asOfDate?: string; page?: number; limit?: number; bucket?: AgingBucketFilter; status?: AgingStatusFilter; sortBy?: CustomerAgingSortKey; sortDir?: AgingSortDir; excludeOwnFleet?: boolean } = {}): Promise<CustomerAgingListResult> {
   // Container-number / name search: if provided, narrow customer IDs to those
   // whose customer name OR linked trips' containers (trip_containers or
   // trip_expenses.container_number) match the query. Matches the test guide's
@@ -729,11 +748,12 @@ export async function getCustomerAgingList(opts: { search?: string; asOfDate?: s
   // bucket filter is order-preserving, and pagination slices the sorted list.
   sortCustomerAgingRows(mapped, opts.sortBy, opts.sortDir);
   // Totals describe the whole (search-scoped) result set, independent of the
-  // bucket filter and page window, so the KPI strip stays stable while the
-  // user pages or narrows to one aging bucket.
+  // bucket/status filter and page window, so the KPI strip stays stable while
+  // the user pages or narrows to one aging bucket / chip filter.
   const totals = summarizeAgingTotals(mapped);
   const bucketed = filterAgingByBucket(mapped, opts.bucket ?? 'all');
-  const page = paginateAgingRows(bucketed, opts);
+  const scoped = filterAgingByStatus(bucketed, opts.status);
+  const page = paginateAgingRows(scoped, opts);
   const payload = {
     customers: page.rows,
     page: page.page,

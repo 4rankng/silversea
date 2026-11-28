@@ -225,10 +225,10 @@ export const financialClient = {
   postCommission: (data: { supplierId: number; amount: number; tripId?: number; note?: string }) =>
     api.post<{ ok: true }>(FINANCIAL.COMMISSIONS, data),
 
-  getCustomerAging: (params?: { search?: string; page?: number; limit?: number; bucket?: 'all' | 'current' | 'd30' | 'd60' | 'over90' | 'overdue'; asOfDate?: string; sortBy?: string; sortDir?: 'asc' | 'desc'; excludeOwnFleet?: boolean }) => {
+  getCustomerAging: (params?: { search?: string; page?: number; limit?: number; bucket?: 'all' | 'current' | 'd30' | 'd60' | 'over90' | 'overdue'; status?: 'overdue' | 'highRisk'; asOfDate?: string; sortBy?: string; sortDir?: 'asc' | 'desc'; excludeOwnFleet?: boolean }) => {
     const search = params?.search?.trim() || undefined;
     return api.get<CustomerAgingResponse>(
-      `${REPORTS.RECEIVABLES_AGING}${toQuery({ search, page: params?.page, limit: params?.limit, bucket: params?.bucket && params.bucket !== 'all' ? params.bucket : undefined, asOfDate: params?.asOfDate, sortBy: params?.sortBy, sortDir: params?.sortDir, excludeOwnFleet: params?.excludeOwnFleet ? 'true' : undefined })}`,
+      `${REPORTS.RECEIVABLES_AGING}${toQuery({ search, page: params?.page, limit: params?.limit, bucket: params?.bucket && params.bucket !== 'all' ? params.bucket : undefined, status: params?.status, asOfDate: params?.asOfDate, sortBy: params?.sortBy, sortDir: params?.sortDir, excludeOwnFleet: params?.excludeOwnFleet ? 'true' : undefined })}`,
     );
   },
 
