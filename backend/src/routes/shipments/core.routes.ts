@@ -7,7 +7,7 @@
 // (operational sites, shipping lines, pricing preview).
 
 import { Router } from 'express';
-import { Role, SHIPMENT_INTAKE_MUTATION_ROLES, ShipmentStatus } from '@tingting/shared';
+import { Role, SHIPMENT_INTAKE_MUTATION_ROLES, SHIPMENT_SITE_READ_ROLES, ShipmentStatus } from '@tingting/shared';
 import { z } from 'zod';
 import {
   cancelShipmentFulfillmentSchema,
@@ -476,7 +476,7 @@ coreRoutes.post(
 
 coreRoutes.get(
   '/operational-sites',
-  requireRoles(Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.CUS, Role.DISPATCHER),
+  requireRoles(...SHIPMENT_SITE_READ_ROLES),
   asyncHandler(async (req: Request, res: Response) => {
     // Card 261022093245: `?customerId=<id>` (customer-scoped, historical) or
     // `?scope=shared` (the shared Kho (CFS/Cảng) catalog across customers).

@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { canonicalShipmentStatus, DEFAULT_SHIPPING_LINES, localDateInBusinessZone, OperationalSiteType, Role, SHIPMENT_INTAKE_MUTATION_ROLES } from '@tingting/shared';
+import { canonicalShipmentStatus, DEFAULT_SHIPPING_LINES, localDateInBusinessZone, OperationalSiteType, Role, SHIPMENT_INTAKE_MUTATION_ROLES, SHIPMENT_SITE_READ_ROLES } from '@tingting/shared';
 import type { OperationalSiteInput, OperationalSiteUpdateInput } from '@tingting/shared';
 
 import { db } from '../db';
@@ -470,7 +470,7 @@ export function resolveOperationalSitesListQuery(
 }
 
 export async function listOperationalSitesForIntake(customerId: number, actor: AuthUser) {
-  if (![Role.ADMIN, Role.MANAGER, Role.CUS, Role.ACCOUNTANT, Role.DISPATCHER].includes(actor.role)) {
+  if (!SHIPMENT_SITE_READ_ROLES.includes(actor.role)) {
     throw new ApiError(403, 'Bạn không có quyền xem điểm vận hành.');
   }
   const [customer] = await db.select({ id: s.customers.id }).from(s.customers)
@@ -499,7 +499,7 @@ export async function listOperationalSitesForIntake(customerId: number, actor: A
  * Same read roles and ACCOUNTANT reduction as {@link listOperationalSitesForIntake}.
  */
 export async function listSharedWarehouseSitesForIntake(actor: AuthUser) {
-  if (![Role.ADMIN, Role.MANAGER, Role.CUS, Role.ACCOUNTANT, Role.DISPATCHER].includes(actor.role)) {
+  if (!SHIPMENT_SITE_READ_ROLES.includes(actor.role)) {
     throw new ApiError(403, 'Bạn không có quyền xem điểm vận hành.');
   }
   const sites = await db.select(OPERATIONAL_SITE_INTAKE_FIELDS)

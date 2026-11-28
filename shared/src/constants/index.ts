@@ -553,6 +553,17 @@ export const FINANCIAL_ROLES: readonly Role[] = [Role.ADMIN, Role.MANAGER, Role.
  */
 export const SHIPMENT_INTAKE_MUTATION_ROLES: readonly Role[] = [Role.ADMIN, Role.MANAGER, Role.CUS, Role.DISPATCHER] as const;
 
+/**
+ * Roles that may READ the intake operational-site dropdowns
+ * (GET /api/shipments/operational-sites — the lot customer's factories plus
+ * the shared warehouse catalog). Read-only authority: every write on the
+ * surface stays on SHIPMENT_INTAKE_MUTATION_ROLES. The lot review workspace
+ * (/shipments/:id) and the intake form fetch this list regardless of role, so
+ * an internal seat holding `shipments read` (OPS) must read it too — a 403
+ * here blanks the NHÀ MÁY column behind a red fetch banner.
+ */
+export const SHIPMENT_SITE_READ_ROLES: readonly Role[] = [Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.CUS, Role.DISPATCHER, Role.OPS] as const;
+
 /** Check whether a role belongs to the financial operations group. */
 export function isFinancialRole(role: Role | string | undefined): boolean {
   return !!role && (FINANCIAL_ROLES as readonly string[]).includes(role);
