@@ -39,7 +39,7 @@ import { lclTruckInternalFleetRefusal } from './dispatch-lcl-sourcing';
 import * as s from '../db/schema';
 import { loadPlannedDrivers } from './dispatch-planning-detail-plan-read.service';
 import { assertKepIssuingContainerClass, countDateOnlyTripClaims } from './dispatch-resource-availability.service';
-import { busyDayClaimOverlaps, busyRigWarnMessage, CLASSIFICATION_MISMATCH_SHARE_BLOCK_MESSAGE, classificationMismatchShareBlockMessage, finishedTripSlotBlockedMessage, KEP_PAIR_SPLIT_WARNING_CODE, KEP_PAIR_SPLIT_WARNING_MESSAGE, MIXED_DECLARATION_KEP_WARN_MESSAGE, RIG_OVERLAP_FINISHED_TRIP_CODE, rigConflictBusyMessage } from './trip-pair-rules.service';
+import { busyDayClaimOverlaps, busyRigWarnMessage, CLASSIFICATION_MISMATCH_SHARE_BLOCK_MESSAGE, classificationMismatchShareBlockMessage, finishedTripSlotBlockedMessage, KEP_PAIR_SPLIT_WARNING_CODE, KEP_PAIR_SPLIT_WARNING_MESSAGE, MIXED_DECLARATION_KEP_WARN_MESSAGE, RIG_OVERLAP_FINISHED_TRIP_CODE, rigConflictBusyMessage, sameDayRigOverlapWarnMessage } from './trip-pair-rules.service';
 import { findActiveKepPairPartnerByFulfillment, propagateKepPairRigToPartner } from './trip-pair-rig-sync.service';
 import { isStorablePlanClassification, LCL_ROW_CLASSIFICATION_REFUSAL_MESSAGE } from './dispatch-plan-classification';
 export {
@@ -1188,9 +1188,22 @@ if (planRowBlocked || tripConflicts.length > 0) {
     // of localDateInBusinessZone) before ::date, or morning trips (VN
     // 07:00–13:59) date to yesterday and the whole morning miss is silent.
     if (!isDeclaredPairRow) {
-      const sameDayTripClaims = await tx.select({ id: s.trips.id })
+      // SIL-1351 (KB Ch.3 §3.3.4) — the weak tier names WHICH rig holds the
+      // day: each claim contributes its trip code, driver, moóc (the trip's
+      // assigned trailer, else the tractor's declared one) and lot code, so
+      // the dispatcher confirms a same-day share knowing exactly what runs.
+      const sameDayTripClaims = await tx.select({
+        id: s.trips.id,
+        tripCode: s.trips.tripCode,
+        driverName: s.drivers.name,
+        trailerPlate: s.trailers.licensePlate,
+        truckTrailerPlate: s.trucks.trailerPlateNumber,
+        lotCode: s.shipments.shipmentCode,
+      })
         .from(s.trips)
         .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+        .leftJoin(s.drivers, eq(s.drivers.id, s.trips.driverId))
+        .leftJoin(s.trailers, eq(s.trailers.id, s.trips.trailerId))
         .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
         .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
         .where(and(
@@ -1217,7 +1230,16 @@ if (planRowBlocked || tripConflicts.length > 0) {
         ));
       if (sameDayTripClaims.length > 0) {
         throw new ApiError(409,
-          `Đầu xe ${plate} đã có ${sameDayTripClaims.length} chuyến khác trong cùng ngày phân công này (không trùng giờ chạy). Vẫn lưu?`,
+          sameDayRigOverlapWarnMessage(sameDayTripClaims.map((claim) => ({
+            plate,
+            trailerPlate: claim.trailerPlate ?? claim.truckTrailerPlate ?? null,
+            driverName: claim.driverName ?? null,
+            tripCode: claim.tripCode ?? null,
+            lotCode: claim.lotCode ?? null,
+            // The tier's WHERE pins every claim to the window's Vietnam
+            // business day — one label serves all clauses.
+            day: localDateInBusinessZone(windowStart),
+          }))),
           undefined,
           { code: 'RIG_OVERLAP_COMPLETED' });
       }

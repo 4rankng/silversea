@@ -2123,6 +2123,42 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
     expect(retryBody.rigOverlapCompletedConfirmed).toBe(true);
     await waitFor(() => expect(screen.queryByText(/Chỉnh sửa điều phối/)).toBeNull());
   });
+
+  // SIL-1351 (KB Ch.3 §3.3.4) — the weak same-day tier's confirm box must
+  // name the holding rig's FULL identity (đầu xe + moóc + tài xế + the
+  // chuyến/lô/ngày already running it), not just the tractor plate: the
+  // dispatcher confirms a shared rig knowing exactly what holds it. The box
+  // renders the server copy verbatim, so this pins the whole message end to
+  // end — the snapshot of the hộp xác nhận.
+  it('the same-day identity warn shows the full rig identity and still confirms once', async () => {
+    const apiError = Object.assign(
+      new Error('Đầu xe 15H-209.51 (moóc 15RM-077.01, tài xế Phí Xuân Hoàn) đang chạy chuyến TRP-202611-0488 của lô P2-R9-QA ngày 29/11 (không trùng giờ chạy). Vẫn lưu?'),
+      { status: 409, raw: { code: 'RIG_OVERLAP_COMPLETED' } },
+    );
+    const onAtomicSave = vi.fn()
+      .mockRejectedValueOnce(apiError)
+      .mockResolvedValue({
+        fulfillmentVersion: 5,
+        shipmentVersion: 7,
+        classification: 'SINGLE',
+        isCombined: false,
+        operationalNotes: null,
+        dispatch: { carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '15H-209.51' },
+        estimates: { plannedRevenue: null, plannedCarrierCost: null },
+        lotFullyPlated: false,
+      });
+    renderCell(row({ plannedEndAt: '2026-11-28T01:00:00.000Z' }), { onAtomicSave });
+    await openDialog();
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
+    const confirmDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
+    expect(confirmDialog).toHaveAccessibleDescription(
+      'Đầu xe 15H-209.51 (moóc 15RM-077.01, tài xế Phí Xuân Hoàn) đang chạy chuyến TRP-202611-0488 của lô P2-R9-QA ngày 29/11 (không trùng giờ chạy). Vẫn lưu?',
+    );
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(onAtomicSave).toHaveBeenCalledTimes(2));
+    const retryBody = onAtomicSave.mock.calls[1][1] as { rigOverlapCompletedConfirmed?: boolean };
+    expect(retryBody.rigOverlapCompletedConfirmed).toBe(true);
+  });
 });
 
 // Card 091026164540: the fleet list returns non-ACTIVE tractors (deletedAt

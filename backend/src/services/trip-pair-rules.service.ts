@@ -408,12 +408,73 @@ export function isMixedDeclarationKepCandidate(
 }
 
 /** SIL-1079 (KB Ch.4 §4.1.6 K4.27 + Ch.3 §3.3.1) — the 409 payload code and
- *  verbatim warning when Phát lệnh meets the clamp being assembled: the
- *  share is the dispatcher's deliberate arrangement, so the issue gate
- *  refuses once with the family's confirm contract instead of the bare
- *  'trùng lịch kế hoạch' dead end. */
+ *  the identity-less fallback copy for the clamp-forming warn: SIL-1351 builds
+ *  the dispatcher-facing message from the holder's rig identity
+ *  (kepFormingOverlapWarnMessage) and falls back to this only when the holder
+ *  trip row itself cannot be read. The share is the dispatcher's deliberate
+ *  arrangement, so the issue gate refuses once with the family's confirm
+ *  contract instead of the bare 'trùng lịch kế hoạch' dead end. */
 export const KEP_FORMING_OVERLAP_WARN_MESSAGE =
   "Đầu xe đã có một lô 20 feet khác chạy cùng xe, tài xế trong cùng ngày với khung giờ trùng lặp — ghép Kẹp sẽ dùng chung xe này. Vẫn lưu?";
+
+/** SIL-1351 (KB Ch.3 §3.3.4) — the identity facts ONE rig-holding trip
+ *  contributes to an overlap warning. The dispatcher confirming a shared rig
+ *  must see which đầu xe / moóc / tài xế and which chuyến + lô already hold
+ *  the truck — a bare plate (or no plate at all) made the confirm a guess. */
+export interface RigHolderClaim {
+  plate: string;
+  /** Moóc plate: the holder trip's assigned trailer, else the tractor's
+   *  declared one (trucks.trailer_plate_number). */
+  trailerPlate: string | null;
+  driverName: string | null;
+  tripCode: string | null;
+  lotCode: string | null;
+  /** Vietnam business day (YYYY-MM-DD) the holder claims. */
+  day: string | null;
+}
+
+/** The clauses print trimmed values or omit the part entirely — one law for
+ *  every nullable identity field. */
+function nonEmpty(value: string | null | undefined): value is string {
+  return value != null && value.trim() !== '';
+}
+
+function rigHolderIdentityClause(claim: RigHolderClaim): string {
+  const identityParts: string[] = [];
+  if (nonEmpty(claim.trailerPlate)) identityParts.push(`moóc ${claim.trailerPlate.trim()}`);
+  if (nonEmpty(claim.driverName)) identityParts.push(`tài xế ${claim.driverName.trim()}`);
+  const identity = identityParts.length > 0
+    ? `Đầu xe ${claim.plate} (${identityParts.join(', ')})`
+    : `Đầu xe ${claim.plate}`;
+  const usageParts: string[] = [];
+  if (nonEmpty(claim.tripCode) && nonEmpty(claim.lotCode)) {
+    usageParts.push(`chuyến ${claim.tripCode.trim()} của lô ${claim.lotCode.trim()}`);
+  } else if (nonEmpty(claim.tripCode)) {
+    usageParts.push(`chuyến ${claim.tripCode.trim()}`);
+  } else if (nonEmpty(claim.lotCode)) {
+    usageParts.push(`lô ${claim.lotCode.trim()}`);
+  }
+  // dd/MM from the YYYY-MM-DD business day; a malformed day omits the date
+  // instead of printing a broken label.
+  const [claimYear, claimMonth, claimDate] = (claim.day ?? '').split('-');
+  if (claimYear && claimMonth && claimDate) usageParts.push(`ngày ${claimDate}/${claimMonth}`);
+  return usageParts.length > 0 ? `${identity} đang chạy ${usageParts.join(' ')}` : identity;
+}
+
+/** SIL-1351 — the weak same-day tier's warn copy (SIL-1032 Trùng YẾU): one
+ *  identity clause per same-day holder, the tier's '(không trùng giờ chạy)'
+ *  signature kept, the family's 'Vẫn lưu?' confirm kept. */
+export function sameDayRigOverlapWarnMessage(claims: readonly RigHolderClaim[]): string {
+  return `${claims.map(rigHolderIdentityClause).join('; ')} (không trùng giờ chạy). Vẫn lưu?`;
+}
+
+/** SIL-1351 — the clamp-forming (Kẹp) issue warn: the same identity clause in
+ *  front, the Kẹp explanation kept, the soft-warning contract unchanged (the
+ *  constant above stays only as the identity-less fallback when the holder
+ *  row itself cannot be read). */
+export function kepFormingOverlapWarnMessage(claim: RigHolderClaim): string {
+  return `${rigHolderIdentityClause(claim)} — ghép Kẹp sẽ dùng chung xe này. Vẫn lưu?`;
+}
 
 export interface KepFormingRequest {
   truckId: number | null;

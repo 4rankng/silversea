@@ -19,8 +19,10 @@ import {
   KEP_FORMING_OVERLAP_WARN_MESSAGE,
   KEP_WEIGHT_WARNING_CODE,
   KEP_WEIGHT_WARNING_MESSAGE,
+  kepFormingOverlapWarnMessage,
   MIXED_DECLARATION_KEP_WARN_MESSAGE,
   RIG_OVERLAP_FINISHED_TRIP_CODE,
+  type RigHolderClaim,
 } from './trip-pair-rules.service';
 import type { Tx } from './dispatch-planning-utils.service';
 
@@ -38,6 +40,46 @@ import type { Tx } from './dispatch-planning-utils.service';
 export const tripDayStartSql = sql`((${s.trips.departureDate})::timestamp at time zone 'Asia/Ho_Chi_Minh')`;
 export const tripClaimStartSql = sql`coalesce(${s.trips.plannedStartAt}, ${tripDayStartSql})`;
 export const tripClaimEndSql = sql`coalesce(${s.trips.plannedEndAt}, ${s.trips.plannedStartAt} + interval '8 hours', ${tripDayStartSql} + interval '1 day')`;
+
+/**
+ * SIL-1351 (KB Ch.3 §3.3.4) — the holder trip's identity facts for the
+ * overlap warn copy. The trip's own trailer plate wins; a trailer-less trip
+ * rides the tractor's declared moóc (trucks.trailer_plate_number). The day is
+ * the holder's own Vietnam business claim day (staged start, else its
+ * departure day — the same law tripClaimStartSql judges by).
+ */
+async function loadRigHolderClaim(tx: Tx, tripId: number): Promise<RigHolderClaim | null> {
+  const rows = await tx.select({
+    plate: s.trucks.licensePlate,
+    truckTrailerPlate: s.trucks.trailerPlateNumber,
+    trailerPlate: s.trailers.licensePlate,
+    driverName: s.drivers.name,
+    tripCode: s.trips.tripCode,
+    plannedStartAt: s.trips.plannedStartAt,
+    departureDate: s.trips.departureDate,
+    lotCode: s.shipments.shipmentCode,
+  })
+    .from(s.trips)
+    .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+    .leftJoin(s.trailers, eq(s.trailers.id, s.trips.trailerId))
+    .leftJoin(s.drivers, eq(s.drivers.id, s.trips.driverId))
+    .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+    .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .where(eq(s.trips.id, tripId))
+    .limit(1);
+  const row = rows[0];
+  if (row == null) return null;
+  return {
+    plate: row.plate,
+    trailerPlate: row.trailerPlate ?? row.truckTrailerPlate ?? null,
+    driverName: row.driverName ?? null,
+    tripCode: row.tripCode ?? null,
+    lotCode: row.lotCode ?? null,
+    day: row.plannedStartAt != null
+      ? localDateInBusinessZone(row.plannedStartAt)
+      : row.departureDate,
+  };
+}
 
 /**
  * SIL-638 TC1 (QA 01/11) — the operational-lot statuses the plan-row READ
@@ -428,6 +470,9 @@ export async function assertResourceAvailability(tx: Tx, args: {
   // holder riding an ACTIVE pair, a 40' box or a different day never lands
   // here — those keep the hard tier.
   let kepFormingWarn = false;
+  // SIL-1351 — the carved holder's trip id; the warn copy reads the holder's
+  // rig identity (moóc/tài xế/chuyến/lô) through it when the 409 fires.
+  let kepFormingHolderTripId: number | null = null;
   if (blocking.length === 1 && isKepFormingPrecursor(
     {
       truckId: args.truckId,
@@ -454,6 +499,7 @@ export async function assertResourceAvailability(tx: Tx, args: {
         throw new ApiError(409, KEP_WEIGHT_WARNING_MESSAGE, undefined, { code: KEP_WEIGHT_WARNING_CODE });
       }
       kepWeightGateRan = true;
+      kepFormingHolderTripId = blocking[0]!.id;
       blocking = [];
       kepFormingWarn = true;
     }
@@ -570,9 +616,17 @@ export async function assertResourceAvailability(tx: Tx, args: {
   // (rigOverlapCompletedConfirmed, the arm useIssueOrder already speaks) and
   // the second leg issues, so POST /trips/pairs finally has both trips.
   if (kepFormingWarn && args.rigOverlapCompletedConfirmed !== true) {
+    // SIL-1351 (KB Ch.3 §3.3.4) — the warn names the holder rig's identity:
+    // đầu xe, moóc, tài xế and the chuyến + lô already running it. The
+    // identity-less constant stays the fallback for an unreadable holder row.
+    const holderClaim = kepFormingHolderTripId != null
+      ? await loadRigHolderClaim(tx, kepFormingHolderTripId)
+      : null;
     throw new ApiError(
       409,
-      KEP_FORMING_OVERLAP_WARN_MESSAGE,
+      holderClaim != null
+        ? kepFormingOverlapWarnMessage(holderClaim)
+        : KEP_FORMING_OVERLAP_WARN_MESSAGE,
       undefined,
       { code: 'RIG_OVERLAP_COMPLETED' },
     );

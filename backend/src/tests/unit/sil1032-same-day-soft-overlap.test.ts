@@ -106,8 +106,13 @@ describe('SIL-1032 — the Trùng YẾU tier in the plan-save rig guard', () => 
   });
 
   it('the refusal rides the warn-once contract with the Vẫn lưu? copy', () => {
-    const block = planSource.slice(tierIdx(), tierIdx() + 3600);
-    assert.match(block, /chuyến khác trong cùng ngày phân công này \(không trùng giờ chạy\)\. Vẫn lưu\?/);
+    // SIL-1351 extended the claim query (identity fields), so the slice runs
+    // past the old 3600-char window to reach the throw.
+    const block = planSource.slice(tierIdx(), tierIdx() + 6000);
+    // SIL-1351 — the copy is now built by sameDayRigOverlapWarnMessage, which
+    // names the holding rig (đầu xe/moóc/tài xế/chuyến/lô) and still ends the
+    // family's '(không trùng giờ chạy). Vẫn lưu?' signature (pinned there).
+    assert.match(block, /sameDayRigOverlapWarnMessage\(sameDayTripClaims\.map/);
     assert.match(block, /code: 'RIG_OVERLAP_COMPLETED'/,
       'the confirmable contract code drives the editor\'s Vẫn lưu? dialog');
   });
