@@ -10,6 +10,7 @@ import { getPhoiPhieuChiHo, getPhoiPhieuTienDuong, type PhoiPhieuChiHoDetail, ty
 import { qk } from '../../api/keys';
 import { businessDateISO, formatMoney } from '../../lib/format';
 import { actionErrorMessage, NETWORK_FAILURE_SAVE_MESSAGE } from '../../lib/api/action-error';
+import { SHIPMENT_COMPLETED_EXPENSE_WARNING } from '../../lib/shipment-completed-expense-warning';
 import { useExpenseMutations } from './useExpenseAccounting';
 import { ExpenseNameSuggestions } from './ExpenseNameSuggestions';
 import { ExpenseEvidenceFields } from './ExpenseEvidenceFields';
@@ -456,8 +457,9 @@ export function ExpenseCreateDrawer({ work, catalog, initialGroup = 'DRIVER_SHIP
     <form id={formId} onSubmit={(event) => void save(event)} className="expense-accounting-form">
       {/* SIL-1246 (KB §1.1.4) — lô đã hoàn thành: thay đổi chi phí không bị
           chặn nhưng phải có cảnh báo để kế toán đối soát; số liệu đã quyết
-          toán giữ nguyên, phần điều chỉnh ghi nhận có kiểm soát. */}
-      {completed && <p role="alert" className="expense-accounting-warning">Lô hàng đã hoàn thành — khoản chi vẫn được ghi nhận nhưng cần đối soát với kế toán. Số liệu đã quyết toán giữ nguyên; phần điều chỉnh được ghi nhận có kiểm soát.</p>}
+          toán giữ nguyên, phần điều chỉnh ghi nhận có kiểm soát. Chuỗi dùng
+          chung với popup Ops (lib/shipment-completed-expense-warning). */}
+      {completed && <p role="alert" className="expense-accounting-warning">{SHIPMENT_COMPLETED_EXPENSE_WARNING}</p>}
       {error && <p role="alert" className="expense-accounting-error">{error}</p>}
       {saved && <p role="status" className="expense-accounting-hint">Đã lưu khoản chi.</p>}
       {/* Kiểm toán 28/11 (§2.2) — thanh tab phân đoạn "Chi phí lô hàng (n) |

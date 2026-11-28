@@ -22,8 +22,9 @@ import { OpsModalBackdrop } from './OpsModalBackdrop';
 import { opsGroupForType } from './OpsExpenseFinancialFields';
 import { getModernRole } from '../../lib/role-helpers';
 import { useAuth } from '../../hooks/useAuth';
-import { Role } from '@tingting/shared';
+import { Role, ShipmentStatus } from '@tingting/shared';
 import type { ExpenseCostGroup } from '@tingting/shared';
+import { SHIPMENT_COMPLETED_EXPENSE_WARNING } from '../../lib/shipment-completed-expense-warning';
 
 interface Props {
   order: OpsOrderItem;
@@ -824,6 +825,14 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
         </header>
 
         <div className="ops-modal__body">
+          {/* SIL-1246 (KB §1.1.4) — lô đã hoàn thành: popup khai chi phí của
+              Ops (và của CUS/ADMIN/MANAGER mở từ drawer lô /shipments) phải
+              cùng cảnh báo đối soát với drawer kế toán — lưu KHÔNG bị chặn,
+              số liệu đã quyết toán giữ nguyên, phần điều chỉnh ghi nhận có
+              kiểm soát. Chuỗi dùng chung lib/shipment-completed-expense-warning. */}
+          {order.status === ShipmentStatus.COMPLETED && (
+            <p className="ops-modal__warning" role="alert">{SHIPMENT_COMPLETED_EXPENSE_WARNING}</p>
+          )}
           <fieldset className="ops-modal__fieldset">
           {typesQuery.isPending && <p role="status">Đang tải danh mục loại phí…</p>}
           {typesQuery.isError && <div role="alert">
