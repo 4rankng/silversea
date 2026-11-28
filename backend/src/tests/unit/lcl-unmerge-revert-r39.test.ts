@@ -40,7 +40,7 @@ const base: LclFreightChannelFacts = {
 test('ungrouped lot whose latest snapshot is a merge member-zero tail reads UNSET (không còn 0₫ stale)', () => {
   const out = effectiveLclFreight({
     ...base,
-    snapshotChannel: { total: 0, formulaNote: 'Ghép cước cùng Bill R39B2-LCL01' },
+    snapshotChannel: { total: 0, surcharge: 0, formulaNote: 'Ghép cước cùng Bill R39B2-LCL01' },
   });
   assert.equal(out.value, null);
   assert.equal(out.reason, null);
@@ -51,7 +51,7 @@ test('ungrouped never-priced lot (cited-0 awaiting reprice) reads "Chưa xác đ
   // the unmerge wrote must NOT print as a live 0₫ price.
   const out = effectiveLclFreight({
     ...base,
-    snapshotChannel: { total: 0, formulaNote: REV_LOT_AWAITING_REPRICE_REASON },
+    snapshotChannel: { total: 0, surcharge: 0, formulaNote: REV_LOT_AWAITING_REPRICE_REASON },
   });
   assert.equal(out.value, null);
 });
@@ -64,6 +64,7 @@ test('ungrouped lot holding PROMOTED money ("Đón cước chính", non-zero) re
     ...base,
     snapshotChannel: {
       total: 2_000_000,
+      surcharge: 0,
       formulaNote: 'Đón cước chính khi tách nhóm (từ Bill R42CUS-MRG-01) — 100% cước thu',
     },
   });
@@ -73,7 +74,7 @@ test('ungrouped lot holding PROMOTED money ("Đón cước chính", non-zero) re
 test('ungrouped kept own cước (non-zero per-lot marker) reads the amount (SIL-490 sweep)', () => {
   const out = effectiveLclFreight({
     ...base,
-    snapshotChannel: { total: 1_500_000, formulaNote: REV_LOT_OWN_CUOC_REASON },
+    snapshotChannel: { total: 1_500_000, surcharge: 0, formulaNote: REV_LOT_OWN_CUOC_REASON },
   });
   assert.equal(out.value, 1_500_000);
 });
@@ -83,6 +84,7 @@ test('ungrouped moved-out zero ("Tách nhóm — chuyển 100% cước cho Bill 
     ...base,
     snapshotChannel: {
       total: 0,
+      surcharge: 0,
       formulaNote: 'Tách nhóm — chuyển 100% cước cho Bill R42CUS-MRG-02',
     },
   });
@@ -92,7 +94,7 @@ test('ungrouped moved-out zero ("Tách nhóm — chuyển 100% cước cho Bill 
 test('ungrouped lot with its own snapshot keeps the amount (pre-merge restore tail is NOT a citation)', () => {
   const out = effectiveLclFreight({
     ...base,
-    snapshotChannel: { total: 2_400_000, formulaNote: 'Tách nhóm — trở về cước thu trước ghép' },
+    snapshotChannel: { total: 2_400_000, surcharge: 0, formulaNote: 'Tách nhóm — trở về cước thu trước ghép' },
   });
   assert.equal(out.value, 2_400_000);
   assert.equal(out.reason, null);
@@ -124,7 +126,7 @@ test('GROUPED trip-less member falls back to its materialized snapshot price (16
     ...base,
     revGroupId: 'g1',
     revGroupOrder: 1,
-    snapshotChannel: { total: 3_900_000, formulaNote: 'Tuyến × loại xe (bảng giá)' },
+    snapshotChannel: { total: 3_900_000, surcharge: 0, formulaNote: 'Tuyến × loại xe (bảng giá)' },
   });
   assert.equal(out.value, 3_900_000);
 });
@@ -139,6 +141,7 @@ test('GROUPED trip-less Lô 1 reads the merge\'s own 100% citation snapshot (SIL
     revGroupOrder: 1,
     snapshotChannel: {
       total: 2_000_000,
+      surcharge: 0,
       formulaNote: 'Ghép cước thu khách — Lô 1 giữ 100% cước thu nhóm (giá nhập tay, 5T)',
     },
   });
@@ -153,6 +156,7 @@ test('GROUPED trip-less member reads its cited 0₫ snapshot + "Ghép cước c�
     revPrincipalRef: 'R42CUS-MRG-01',
     snapshotChannel: {
       total: 0,
+      surcharge: 0,
       formulaNote: 'Ghép thu cước cùng Lô 1 — lô ghép giữ 0₫ cước thu (chưa phân bổ xe)',
     },
   });
@@ -163,7 +167,7 @@ test('GROUPED trip-less member reads its cited 0₫ snapshot + "Ghép cước c�
 test('trip-leg freezes win the snapshot channel and are never group artifacts', () => {
   const out = effectiveLclFreight({
     ...base,
-    snapshotChannel: { total: 5_500_000, formulaNote: null },
+    snapshotChannel: { total: 5_500_000, surcharge: 0, formulaNote: null },
   });
   assert.equal(out.value, 5_500_000);
 });
@@ -174,7 +178,7 @@ test('FCL lot ignores the group law entirely (byte-for-byte snapshot channel)', 
     cargoMode: 'FCL',
     revGroupId: 'g1',
     override: { total: 999, reason: 'Ghép cước cùng Bill X', stamped: true },
-    snapshotChannel: { total: 1_200_000, formulaNote: 'FCL bảng giá' },
+    snapshotChannel: { total: 1_200_000, surcharge: 0, formulaNote: 'FCL bảng giá' },
   });
   assert.equal(out.value, 1_200_000);
   assert.equal(out.reason, null);
@@ -194,6 +198,7 @@ test('SIL491-R1: ungrouped promoted survivor keeps the transferred 100% cước 
     ...base,
     snapshotChannel: {
       total: 2_000_000,
+      surcharge: 0,
       formulaNote: 'Đón cước chính khi tách nhóm (từ Bill R42CUS-MRG-01) — 100% cước thu',
     },
   });
@@ -206,6 +211,7 @@ test('SIL491 edge: crown citation with NOTHING transferred (cited 0₫) still re
     ...base,
     snapshotChannel: {
       total: 0,
+      surcharge: 0,
       formulaNote: 'Đón cước chính khi tách nhóm (từ Bill X) — chưa có cước thu để chuyển',
     },
   });
@@ -220,6 +226,7 @@ test('SIL491-R2: promoted Lô 1 of a still-live group (≥3 lots) reads the crow
     revGroupOrder: 1,
     snapshotChannel: {
       total: 2_000_000,
+      surcharge: 0,
       formulaNote: 'Đón cước chính khi tách nhóm (từ Bill R42CUS-MRG-01) — 100% cước thu',
     },
   });
@@ -232,6 +239,7 @@ test('SIL491 sibling: the lot\'s own re-cited price (own-cuoc marker, non-zero) 
     ...base,
     snapshotChannel: {
       total: 1_500_000,
+      surcharge: 0,
       formulaNote: 'Tách nhóm — cước thu theo đơn giá khách × tuyến (lô độc lập)',
     },
   });
@@ -291,7 +299,7 @@ test('unmergeLclGroup (REV) gỡ loại xe nhóm khỏi MỌI lô + trả vehicl
 
 test('cả 2 bảng tiền đọc qua MỘT pure rule (debit summary + accounting close)', () => {
   const summary = read('../../services/shipment-debit-summary.service.ts');
-  assert.match(summary, /import \{ effectiveLclFreight \} from '\.\/lcl-effective-freight';/);
+  assert.match(summary, /import \{ effectiveLclFreight(?:, type EffectiveLclFreight)? \} from '\.\/lcl-effective-freight';/);
   assert.match(summary, /effectiveLclFreight\(\{/);
   // SIL-548 (id 615): the summary's snapshot-channel assembly moved into the
   // shared reader (revenue-override-read) so the per-lot editor prefill and

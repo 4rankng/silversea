@@ -39,8 +39,11 @@ import { isRevGroupNote, isRevManualClearNote, isRevManualPriceNote, REV_LOT_AWA
 export interface LclFreightChannelFacts {
   /** The snapshot channel as the boards read it: Σ active trip-leg freezes
    *  (real prices, formulaNote null) or the latest trip-NULL intake row with
-   *  its formula note (null when the lot has no snapshot row at all). */
-  snapshotChannel: { total: number; formulaNote: string | null } | null;
+   *  its formula note (null when the lot has no snapshot row at all).
+   *  `surcharge` = the SAME rows' phụ phí nhiên liệu component — the fuel
+   *  faces the boards' Phụ ps channel and never moved onto the override
+   *  channel; callers that pass a freight-face channel pass 0. */
+  snapshotChannel: { total: number; surcharge: number; formulaNote: string | null } | null;
   /** Override-channel facts (Σ live-trip revenue, first stamp, any-stamp
    *  flag); null when the lot has no live trip. */
   override: { total: number | null; reason: string | null; stamped: boolean } | null;
@@ -58,12 +61,20 @@ export interface LclFreightChannelFacts {
 export interface EffectiveLclFreight {
   value: number | null;
   reason: string | null;
+  /** SIL-1350 (KB §2.4.3) — the phụ phí dầu component the `value` does NOT
+   *  carry: the override channel stamps the merge's re-priced CƯỚC face only,
+   *  while the lot's fuel surcharge still lives on the snapshot legs (the
+   *  boards add it as their Phụ ps cell). Adding it to `value` restores the
+   *  summary's freightAuto/receivableTotal parity with debit-merge +
+   *  chot-debit for a merged Lô 1. Zero on every other branch (the snapshot
+   *  totals already include their surcharge; a member reads 0₫ by law). */
+  surchargeAddend: number;
 }
 
 export function effectiveLclFreight(facts: LclFreightChannelFacts): EffectiveLclFreight {
   // FCL lots never followed the group law — byte-for-byte snapshot channel.
   if (facts.cargoMode !== 'LCL') {
-    return { value: facts.snapshotChannel?.total ?? null, reason: null };
+    return { value: facts.snapshotChannel?.total ?? null, reason: null, surchargeAddend: 0 };
   }
   const memberNote = (facts.revGroupOrder ?? 1) > 1
     ? `Ghép cước cùng Bill ${facts.revPrincipalRef ?? ''}`.trim()
@@ -80,7 +91,7 @@ export function effectiveLclFreight(facts: LclFreightChannelFacts): EffectiveLcl
   // reason keeps the winning channel's own citation when it carries one (the
   // pinned member faces), the bare group citation otherwise.
   if (facts.revGroupId != null && (facts.revGroupOrder ?? 1) > 1) {
-    return { value: 0, reason: facts.override?.reason ?? memberNote };
+    return { value: 0, reason: facts.override?.reason ?? memberNote, surchargeAddend: 0 };
   }
   const qualified = facts.revGroupId != null || (facts.override?.stamped ?? false);
   if (!qualified) {
@@ -96,13 +107,13 @@ export function effectiveLclFreight(facts: LclFreightChannelFacts): EffectiveLcl
     if (facts.snapshotChannel != null
       && facts.snapshotChannel.total === 0
       && (isRevGroupNote(facts.snapshotChannel.formulaNote) || isRevManualClearNote(facts.snapshotChannel.formulaNote))) {
-      return { value: null, reason: null };
+      return { value: null, reason: null, surchargeAddend: 0 };
     }
-    return { value: facts.snapshotChannel?.total ?? null, reason: null };
+    return { value: facts.snapshotChannel?.total ?? null, reason: null, surchargeAddend: 0 };
   }
   // FB-145 rule 2: awaiting-reprice citation on the override channel — unset.
   if (facts.override?.reason === REV_LOT_AWAITING_REPRICE_REASON) {
-    return { value: null, reason: REV_LOT_AWAITING_REPRICE_REASON };
+    return { value: null, reason: REV_LOT_AWAITING_REPRICE_REASON, surchargeAddend: 0 };
   }
   // SIL-814 — rule 1's twin on the override channel: a cited ZERO behind an
   // UNGROUPED lot is a group artifact whatever channel carries it (the
@@ -113,7 +124,7 @@ export function effectiveLclFreight(facts: LclFreightChannelFacts): EffectiveLcl
   // its manual note and counts (D02).
   if (facts.override?.total === 0 && facts.revGroupId == null
     && (isRevGroupNote(facts.override.reason) || isRevManualClearNote(facts.override.reason))) {
-    return { value: null, reason: null };
+    return { value: null, reason: null, surchargeAddend: 0 };
   }
   // F-2: override first; a merged lot with no live trip falls back to the
   // snapshot channel — INCLUDING the merge's own materialized rows. Their
@@ -123,9 +134,17 @@ export function effectiveLclFreight(facts: LclFreightChannelFacts): EffectiveLcl
   // citation filter's scope is the UNGROUPED lot, rule 1 verbatim; it never
   // reached a still-grouped lot). Still null when neither channel holds a
   // number ("Chưa xác định" — never a fabricated 0).
+  // SIL-1350 (KB §2.4.3) — when the OVERRIDE channel wins (a stamped merge
+  // Lô 1 with a live trip), its total carries the re-priced CƯỚC face only;
+  // the lot's phụ phí dầu still faces the snapshot legs (the boards' Phụ ps
+  // cell) — it rides OUT as surchargeAddend so the summary's freightAuto +
+  // receivableTotal regain parity with debit-merge/chot-debit. The snapshot
+  // fallback path already totals freight+surcharge → addend 0 (no double
+  // count).
   return {
     value: facts.override?.total ?? facts.snapshotChannel?.total ?? null,
     reason: facts.override?.reason ?? memberNote,
+    surchargeAddend: facts.override?.total != null ? facts.snapshotChannel?.surcharge ?? 0 : 0,
   };
 }
 

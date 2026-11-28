@@ -19,7 +19,7 @@ import type { ShipmentDebitSummaryItem, ShipmentDebitSummaryResponse } from '@ti
 import { effectiveLotContainerCount, Role } from '@tingting/shared';
 import { loadFreightSnapshotChannelByLot, loadRevManualPriceByLot, loadRevenueOverrideByLot } from './revenue-override-read.service';
 import { billOrBookNumberFor } from './cus-workspace-mapping.service';
-import { effectiveLclFreight } from './lcl-effective-freight';
+import { effectiveLclFreight, type EffectiveLclFreight } from './lcl-effective-freight';
 import { receivableCellFreightKnown, receivableDetermined, receivableDisplayValue, sellSplitDisplayValue, derivedTripReceivable } from './debit-receivable-arming';
 import { cusVisibilityCondition } from './cus-visibility.service';
 import type { AuthUser } from '../middleware/auth';
@@ -328,7 +328,7 @@ export async function getShipmentDebitSummary(query: {
   // is UNGROUPED, a group artifact behind its money (member-zero tail or the
   // "chờ định giá lại" citation) reads "Chưa xác định" — never a stale 0₫.
   const overrideByLot = await loadRevenueOverrideByLot(db, lotIds);
-  const effectiveFreightByLot = new Map<number, { value: number | null; reason: string | null }>();
+  const effectiveFreightByLot = new Map<number, EffectiveLclFreight>();
   for (const lot of lots) {
     const override = overrideByLot.get(lot.id) ?? null;
     effectiveFreightByLot.set(lot.id, effectiveLclFreight({
@@ -589,10 +589,22 @@ export async function getShipmentDebitSummary(query: {
     // tongTc-null-while-revenue-full shape).
     // SIL-1022 — this freightAuto is the summary board's LIVE column only; the
     // lock snapshot freezes the Ghép bộ Debit cell instead (one snapshot law).
+    // SIL-1350 (KB §2.4.3) — when the AUTO channel is the override (a merged
+    // Lô 1 stamped through F-2), the stamp carries the re-priced CƯỚC face
+    // only; the lot's phụ phí dầu still faces the snapshot legs (the boards'
+    // Phụ ps cell, 320.000₫ QA case). effectiveFreight.surchargeAddend adds
+    // that face back so freightAuto — and the receivable that sums it — read
+    // 1.520.000₫ like debit-merge/chot-debit, matching the non-merged
+    // freightAuto-includes-phụ-phí law. The cell override keeps its typed
+    // face (out-of-scope population: no rev group, no stamp — behavior
+    // byte-identical).
     const cuocThuCellOverride = cuocThuOverrideByLot.get(lot.id) ?? null;
+    const autoFreight = effectiveFreight.value == null
+      ? null
+      : effectiveFreight.value + effectiveFreight.surchargeAddend;
     const freightAuto = cuocThuCellOverride != null && (cuocThuCellOverride !== 0 || effectiveFreight.value != null)
       ? cuocThuCellOverride
-      : effectiveFreight.value;
+      : autoFreight;
     const chiHo = chiHoByLot.get(lot.id);
     const hasTrips = (tripCountByLot.get(lot.id) ?? 0) > 0;
     const lock = lockedByLot.get(lot.id);

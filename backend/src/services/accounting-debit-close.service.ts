@@ -584,9 +584,9 @@ export async function getAccountingDebitBoard(query: {
     const legs = tripLegs.get(lot.id);
     const intakeRow = intake.get(lot.id);
     const snapshotChannel = legs !== undefined
-      ? { total: legs.freight, formulaNote: null }
+      ? { total: legs.freight, surcharge: legs.surcharge, formulaNote: null }
       : (intakeRow != null && intakeFreezeCountsForLot(tripPresence.get(lot.id))
-        ? { total: intakeRow.freight, formulaNote: intakeRow.formulaNote }
+        ? { total: intakeRow.freight, surcharge: intakeRow.surcharge, formulaNote: intakeRow.formulaNote }
         : null);
     freightAutoFormulaByLot.set(lot.id, snapshotChannel?.formulaNote ?? null);
     effectiveFreightByLot.set(lot.id, effectiveLclFreight({

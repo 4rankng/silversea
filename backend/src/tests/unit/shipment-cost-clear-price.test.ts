@@ -104,14 +104,14 @@ test('the clear marker is a manual-vocabulary note the boards read as UNSET, nev
   assert.equal(isRevManualPriceNote(REV_LOT_MANUAL_CLEARED_REASON), false);
   assert.equal(isRevManualClearNote(REV_LOT_MANUAL_CLEARED_REASON), true);
   const facts = {
-    snapshotChannel: { total: 0, formulaNote: REV_LOT_MANUAL_CLEARED_REASON },
+    snapshotChannel: { total: 0, surcharge: 0, formulaNote: REV_LOT_MANUAL_CLEARED_REASON },
     override: null,
     revGroupId: null,
     revGroupOrder: null,
     cargoMode: 'LCL',
   };
   const board = effectiveLclFreight(facts);
-  assert.deepEqual(board, { value: null, reason: null }, 'the cited clear zero reads Chưa xác định');
+  assert.deepEqual(board, { value: null, reason: null, surchargeAddend: 0 }, 'the cited clear zero reads Chưa xác định');
   assert.equal(revManualPrice(facts), null, 'the clear state prefill-reopens blank');
   // A non-zero manual-clear citation is impossible by construction — the
   // writer only cites 0 — but the classification stays note-exact.

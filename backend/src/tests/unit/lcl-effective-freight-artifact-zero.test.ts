@@ -31,7 +31,7 @@ describe('effectiveLclFreight — a cited ZERO behind an UNGROUPED lot reads UNS
       total: 0,
       reason: 'Ghép cước cùng Bill BL-P',
     }));
-    assert.deepEqual(result, { value: null, reason: null });
+    assert.deepEqual(result, { surchargeAddend: 0, value: null, reason: null });
   });
 
   it('manual-clear citation rides the same law (SIL-679 r2 kept)', () => {
@@ -39,7 +39,7 @@ describe('effectiveLclFreight — a cited ZERO behind an UNGROUPED lot reads UNS
       total: 0,
       reason: REV_LOT_MANUAL_CLEARED_REASON,
     }));
-    assert.deepEqual(result, { value: null, reason: null });
+    assert.deepEqual(result, { surchargeAddend: 0, value: null, reason: null });
   });
 
   it('awaiting-reprice citation keeps its pinned rule-2 face (blank + the wait note)', () => {
@@ -47,7 +47,7 @@ describe('effectiveLclFreight — a cited ZERO behind an UNGROUPED lot reads UNS
       total: 0,
       reason: REV_LOT_AWAITING_REPRICE_REASON,
     }));
-    assert.deepEqual(result, { value: null, reason: REV_LOT_AWAITING_REPRICE_REASON });
+    assert.deepEqual(result, { surchargeAddend: 0, value: null, reason: REV_LOT_AWAITING_REPRICE_REASON });
   });
 
   it('a merge member (lô phụ nhóm ghép) keeps its law — 0₫ + the group stamp reads', () => {
@@ -59,7 +59,7 @@ describe('effectiveLclFreight — a cited ZERO behind an UNGROUPED lot reads UNS
       revPrincipalRef: 'BL-P',
       cargoMode: 'LCL',
     });
-    assert.deepEqual(result, { value: 0, reason: 'Ghép cước cùng Bill BL-P' });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 0, reason: 'Ghép cước cùng Bill BL-P' });
   });
 
   it('a typed negotiated 0 (D02) is money — it reads with its manual note', () => {
@@ -67,12 +67,12 @@ describe('effectiveLclFreight — a cited ZERO behind an UNGROUPED lot reads UNS
       total: 0,
       reason: REV_LOT_MANUAL_PRICE_REASON,
     }));
-    assert.deepEqual(result, { value: 0, reason: REV_LOT_MANUAL_PRICE_REASON });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 0, reason: REV_LOT_MANUAL_PRICE_REASON });
   });
 
   it('a stamped 0 with no citation at all is a computed zero (D02) — it reads', () => {
     const result = effectiveLclFreight(ungroupedStamped({ total: 0, reason: null }));
-    assert.deepEqual(result, { value: 0, reason: null });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 0, reason: null });
   });
 
   it('a cited NON-ZERO still reads — hiding it made the merge/unmerge toasts lie (SIL-489/SIL-490)', () => {
@@ -80,7 +80,7 @@ describe('effectiveLclFreight — a cited ZERO behind an UNGROUPED lot reads UNS
       total: 3_952_000,
       reason: 'Đón cước chính — 100% cước thu (BL-P)',
     }));
-    assert.deepEqual(result, { value: 3_952_000, reason: 'Đón cước chính — 100% cước thu (BL-P)' });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 3_952_000, reason: 'Đón cước chính — 100% cước thu (BL-P)' });
   });
 });
 
@@ -103,29 +103,29 @@ describe('effectiveLclFreight — a grouped member reads 0₫ regardless of stal
     const result = effectiveLclFreight(member({
       override: { total: 1_200_000, reason: null, stamped: true },
     }));
-    assert.deepEqual(result, { value: 0, reason: 'Ghép cước cùng Bill BL-SIL1235-P' });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 0, reason: 'Ghép cước cùng Bill BL-SIL1235-P' });
   });
 
   it('a STALE non-zero pre-law snapshot reads 0₫ too', () => {
     const result = effectiveLclFreight(member({
-      snapshotChannel: { total: 1_520_000, formulaNote: null },
+      snapshotChannel: { total: 1_520_000, surcharge: 0, formulaNote: null },
     }));
-    assert.deepEqual(result, { value: 0, reason: 'Ghép cước cùng Bill BL-SIL1235-P' });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 0, reason: 'Ghép cước cùng Bill BL-SIL1235-P' });
   });
 
   it('a member whose own stamp carries a citation keeps that citation face over the bare note', () => {
     const result = effectiveLclFreight(member({
       override: { total: 0, reason: 'Ghép thu cước cùng Lô 1', stamped: true },
     }));
-    assert.deepEqual(result, { value: 0, reason: 'Ghép thu cước cùng Lô 1' });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 0, reason: 'Ghép thu cước cùng Lô 1' });
   });
 
   it('Lô 1 (order 1) keeps its money — only lô phụ #2+ is zeroed', () => {
     const result = effectiveLclFreight(member({
       revGroupOrder: 1,
       revPrincipalRef: null,
-      snapshotChannel: { total: 1_520_000, formulaNote: null },
+      snapshotChannel: { total: 1_520_000, surcharge: 0, formulaNote: null },
     }));
-    assert.deepEqual(result, { value: 1_520_000, reason: null });
+    assert.deepEqual(result, { surchargeAddend: 0, value: 1_520_000, reason: null });
   });
 });

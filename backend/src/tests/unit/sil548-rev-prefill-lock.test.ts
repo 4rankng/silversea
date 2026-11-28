@@ -45,8 +45,8 @@ test('manual-price vocabulary: only CUS negotiated prices classify manual', () =
 });
 
 test('revManualPrice reads the WINNING channel note (money-board precedence)', () => {
-  const manualSnapshot = { total: 1_600_000, formulaNote: REV_LOT_MANUAL_PRICE_REASON };
-  const autoSnapshot = { total: 3_100_000, formulaNote: 'Chọn loại xe tính cước thu khách — Xe 10T' };
+  const manualSnapshot = { total: 1_600_000, surcharge: 0, formulaNote: REV_LOT_MANUAL_PRICE_REASON };
+  const autoSnapshot = { total: 3_100_000, surcharge: 0, formulaNote: 'Chọn loại xe tính cước thu khách — Xe 10T' };
   const base = { revGroupId: null, revGroupOrder: null, cargoMode: 'LCL' };
 
   // Unqualified lot (no group, no stamp): the snapshot channel decides.

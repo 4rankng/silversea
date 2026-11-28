@@ -216,6 +216,11 @@ export async function loadRevenueOverrideByLot(
  *  otherwise the intake row WITH its formula note (FB-145 classification). */
 export interface FreightSnapshotChannel {
   total: number;
+  /** SIL-1350 (KB §2.4.3) — the SAME rows' phụ phí nhiên liệu component
+   *  (K2.120 computed gate: a 0₫ with missing fuel trace ids was never
+   *  computed). The summary adds it back when the OVERRIDE channel wins and
+   *  replaces this channel — the boards' Phụ ps parity law. */
+  surcharge: number;
   formulaNote: string | null;
 }
 
@@ -240,6 +245,10 @@ export async function loadFreightSnapshotChannelByLot(
     shipmentId: s.freightRateSnapshots.shipmentId,
     tripId: s.freightRateSnapshots.tripId,
     totalAmount: s.freightRateSnapshots.totalAmount,
+    // SIL-1350 (KB §2.4.3) — the rows' phụ phí nhiên liệu component rides
+    // beside its total so a merged Lô 1's override-winning freight can add
+    // the fuel face back (the boards' Phụ ps parity law).
+    surchargeAmount: s.freightRateSnapshots.surchargeAmount,
     pricingTableId: s.freightRateSnapshots.pricingTableId,
     rateTermsId: s.freightRateSnapshots.rateTermsId,
     fuelNormId: s.freightRateSnapshots.fuelNormId,
@@ -263,6 +272,7 @@ export async function loadFreightSnapshotChannelByLot(
       )`,
     ));
   const tripLegFreight = new Map<number, number>();
+  const tripLegSurcharge = new Map<number, number>();
   const intakeFreight = new Map<number, FreightSnapshotChannel>();
   for (const row of grainRows) {
     const lot = row.shipmentId;
@@ -271,6 +281,14 @@ export async function loadFreightSnapshotChannelByLot(
     // a freeze row counts 0 (Number(null) is finite 0), never a skipped leg.
     const rawAmount = Number(row.totalAmount);
     const amount = Number.isFinite(rawAmount) ? rawAmount : 0;
+    // SIL-1350 — the fuel face under the SAME K2.120 computed gate the
+    // boards' Phụ ps channel runs: a 0₫ surcharge with missing fuel trace
+    // ids (fuelNormId=0 or fuelPricePeriodId=0) was never computed — it
+    // counts 0, never a fabricated component.
+    const rawSurcharge = Number(row.surchargeAmount);
+    const surcharge = Number.isFinite(rawSurcharge) && (rawSurcharge > 0 || (row.fuelNormId !== 0 && row.fuelPricePeriodId !== 0))
+      ? rawSurcharge
+      : 0;
     // SIL-731 + SIL-814 (quy tắc 24/10) — the unpriced-freeze law lives on
     // isUnpricedFreezeSnapshot (one predicate with the L2 detail reader,
     // SIL-847): a dummy 0₫ leg is not a priced snapshot and drops out here.
@@ -279,9 +297,10 @@ export async function loadFreightSnapshotChannelByLot(
     }
     if (row.tripId != null) {
       tripLegFreight.set(lot, (tripLegFreight.get(lot) ?? 0) + amount);
+      tripLegSurcharge.set(lot, (tripLegSurcharge.get(lot) ?? 0) + surcharge);
     } else {
       // The latest-per-grain filter leaves at most one trip-NULL row per lot.
-      intakeFreight.set(lot, { total: amount, formulaNote: row.formulaText ?? null });
+      intakeFreight.set(lot, { total: amount, surcharge, formulaNote: row.formulaText ?? null });
     }
   }
   // SIL-1050 (K2.61) — the intake freeze may not resurrect after a cancel:
@@ -290,7 +309,7 @@ export async function loadFreightSnapshotChannelByLot(
   for (const lot of lotIds) {
     const legs = tripLegFreight.get(lot);
     if (legs !== undefined) {
-      snapshotChannelByLot.set(lot, { total: legs, formulaNote: null });
+      snapshotChannelByLot.set(lot, { total: legs, surcharge: tripLegSurcharge.get(lot) ?? 0, formulaNote: null });
     } else {
       const intake = intakeFreight.get(lot);
       if (intake != null && intakeFreezeCountsForLot(tripPresence.get(lot))) snapshotChannelByLot.set(lot, intake);
