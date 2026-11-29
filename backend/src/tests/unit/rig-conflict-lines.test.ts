@@ -9,7 +9,10 @@ import assert from 'node:assert/strict';
 
 import {
   describeRigConflicts,
+  rigConflictBusyMessage,
   rigConflictRefLabel,
+  rigConflictRefsClause,
+  sameLotRigConflictWarnMessage,
   type RigConflictRowRef,
   type RigConflictTripRef,
 } from '../../services/trip-pair-rules.service';
@@ -87,5 +90,44 @@ describe('describeRigConflicts — one line per distinct conflict, duplicates co
     const message = describeRigConflicts([holder()], [trip]);
     assert.equal(message.split('\n').length, 1);
     assert.equal(message.split('BL-QA-BIZ29-A').length - 1, 1);
+  });
+});
+
+describe('rigConflictRefsClause — the ": <lines>" clause under any variant prefix', () => {
+  test('renders ": <line>" when a conflict names itself, and "" never a dangling colon', () => {
+    assert.equal(rigConflictRefsClause([holder()]), `: ${describeRigConflicts([holder()], [])}`);
+    assert.equal(rigConflictRefsClause([]), '');
+    assert.equal(rigConflictRefsClause([], []), '');
+    assert.ok(!rigConflictBusyMessage('15H-061.14', [], []).includes(':'), 'empty conflict set keeps the colon out of the busy copy too');
+  });
+});
+
+describe('sameLotRigConflictWarnMessage — the "container khác của lô này" variant carries the lines', () => {
+  test('five container rows of one lot: one line with Bill, customer and window, never ×5', () => {
+    const message = sameLotRigConflictWarnMessage('Đầu xe 15H-061.14', [holder(), holder(), holder(), holder(), holder()]);
+    assert.ok(message.startsWith('Đầu xe 15H-061.14 đã được gán cho container khác của lô này trong khung giờ trùng lặp: '));
+    assert.ok(message.endsWith('. Vẫn lưu?'));
+    assert.equal(message.split('\n').length, 1, 'gộp trùng — one line, never ×5');
+    assert.match(message, /Lô BL-QA-BIZ29-A \(SHP-2611-01039\)/);
+    assert.match(message, /BIZ29 Trading/);
+    assert.match(message, /07:00 30-11–09:00 30-11/);
+  });
+
+  test('the availability-gate opener ("Xe đầu kéo") rides the same line law', () => {
+    const rows = [holder(), holder({ shipmentId: 40, shipmentCode: 'SHP-2611-01040', blNumber: 'BL-QA-BIZ29-B' })];
+    const message = sameLotRigConflictWarnMessage('Xe đầu kéo', rows);
+    assert.ok(message.startsWith('Xe đầu kéo đã được gán cho container khác của lô này trong khung giờ trùng lặp: '));
+    const lines = message.split('\n');
+    assert.equal(lines.length, 2);
+    assert.match(lines[0]!, /BL-QA-BIZ29-A/);
+    assert.match(lines[1]!, /BL-QA-BIZ29-B/);
+    assert.ok(message.endsWith('. Vẫn lưu?'));
+  });
+
+  test('an unreadable holder set drops the colon but keeps the verbatim warn tail', () => {
+    assert.equal(
+      sameLotRigConflictWarnMessage('Đầu xe 15H-061.14', []),
+      'Đầu xe 15H-061.14 đã được gán cho container khác của lô này trong khung giờ trùng lặp. Vẫn lưu?',
+    );
   });
 });

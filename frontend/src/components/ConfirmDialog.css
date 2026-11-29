@@ -79,6 +79,11 @@
   color: var(--ink);
   font-weight: 500;
   padding-top: 10px;
+  /* DSP-03 — the rig-conflict warn lists one conflict per line (số
+     Bill/Booking · khách · ngày-giờ); pre-line keeps those '\n' lines
+     visible instead of collapsing them into one paragraph. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .confirm-actions {
   display: flex;

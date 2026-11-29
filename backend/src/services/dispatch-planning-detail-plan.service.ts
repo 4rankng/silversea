@@ -39,7 +39,7 @@ import { lclTruckInternalFleetRefusal } from './dispatch-lcl-sourcing';
 import * as s from '../db/schema';
 import { loadPlannedDrivers } from './dispatch-planning-detail-plan-read.service';
 import { assertKepIssuingContainerClass, countDateOnlyTripClaims } from './dispatch-resource-availability.service';
-import { busyDayClaimOverlaps, busyRigWarnMessage, CLASSIFICATION_MISMATCH_SHARE_BLOCK_MESSAGE, classificationMismatchShareBlockMessage, finishedTripSlotBlockedMessage, KEP_PAIR_SPLIT_WARNING_CODE, KEP_PAIR_SPLIT_WARNING_MESSAGE, MIXED_DECLARATION_KEP_WARN_MESSAGE, RIG_OVERLAP_FINISHED_TRIP_CODE, rigConflictBusyMessage, sameDayRigOverlapWarnMessage } from './trip-pair-rules.service';
+import { busyDayClaimOverlaps, busyRigWarnMessage, CLASSIFICATION_MISMATCH_SHARE_BLOCK_MESSAGE, classificationMismatchShareBlockMessage, finishedTripSlotBlockedMessage, KEP_PAIR_SPLIT_WARNING_CODE, KEP_PAIR_SPLIT_WARNING_MESSAGE, MIXED_DECLARATION_KEP_WARN_MESSAGE, RIG_OVERLAP_FINISHED_TRIP_CODE, rigConflictBusyMessage, sameDayRigOverlapWarnMessage, sameLotRigConflictWarnMessage } from './trip-pair-rules.service';
 import { findActiveKepPairPartnerByFulfillment, propagateKepPairRigToPartner } from './trip-pair-rig-sync.service';
 import { isStorablePlanClassification, LCL_ROW_CLASSIFICATION_REFUSAL_MESSAGE } from './dispatch-plan-classification';
 export {
@@ -965,6 +965,12 @@ async function assertPlanRowRigAvailable(
     && conflict.costGroupId === savingCostGroupId;
   const costGroupSiblingClaim = planConflicts.some(isCostGroupSibling)
     || lclPlanConflicts.some(isCostGroupSibling);
+  // DSP-03 — the sibling rows the warn copy lists (Bill/khách/ngày-giờ per
+  // line, gộp trùng) when the group-aware copy below is not the emitter.
+  const costGroupSiblings = [...planConflicts, ...lclPlanConflicts]
+    .filter(isCostGroupSibling);
+  const sameLotHolders = [...planConflicts, ...lclPlanConflicts]
+    .filter((conflict) => conflict.shipmentId === args.shipmentId);
   const crossLotConflicts = planConflicts.filter((conflict) =>
     conflict.shipmentId !== args.shipmentId && !isSameGroup(conflict) && !isCostGroupSibling(conflict));
   const crossLotLclConflicts = lclPlanConflicts.filter((conflict) =>
@@ -1056,23 +1062,26 @@ if (planRowBlocked || tripConflicts.length > 0) {
     // group — grouping is LCL-only — but the gate documents the law anyway).
     // Merge union: the copy must NAME the group when the siblings are the
     // lot's own Ghép-trả-ĐV group (card B 18/10) — same predicate, so the
-    // group-aware copy is the one this branch ever emits.
+    // group-aware copy is the one this branch ever emits. DSP-03: the
+    // fallback still lists its holder lines (Bill/khách/ngày-giờ, gộp trùng).
     throw new ApiError(409,
       groupSiblings.length > 0
         ? `Đầu xe ${plate} đang chạy cùng nhóm ghép trả ĐV với `
           + describeRigHolders(groupSiblings) + ' trong khung giờ trùng lặp. Vẫn lưu?'
-        : `Đầu xe ${plate} đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp. Vẫn lưu?`,
+        : rigConflictBusyMessage(plate, costGroupSiblings, [], '. Vẫn lưu?'),
       undefined,
       { code: 'RIG_OVERLAP_COMPLETED' });
   } else if (!isDeclaredPairRow && sameLotPlanClaim && !args.confirmOverlap) {
     // The lot's own rotation: warn once, never silently, never a hard block.
     // A Ghép-trả-ĐV group's siblings share the truck by design — the message
     // says so instead of reading as a foreign claim (card B 18/10, B.4).
+    // DSP-03: the same-lot variant names each conflicting line (Bill/khách/
+    // ngày-giờ, gộp trùng) — the record-less "container khác" toast is gone.
     throw new ApiError(409,
       groupSiblings.length > 0
         ? `Đầu xe ${plate} đang chạy cùng nhóm ghép trả ĐV với `
           + describeRigHolders(groupSiblings) + ' trong khung giờ trùng lặp. Vẫn lưu?'
-        : `Đầu xe ${plate} đã được gán cho container khác của lô này trong khung giờ trùng lặp. Vẫn lưu?`,
+        : sameLotRigConflictWarnMessage(`Đầu xe ${plate}`, sameLotHolders),
       undefined,
       { code: 'RIG_OVERLAP_COMPLETED' });
   } else if (kepCandidateWarn && !args.confirmOverlap) {

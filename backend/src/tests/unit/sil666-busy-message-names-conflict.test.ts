@@ -139,13 +139,6 @@ describe('SIL-666 — the guards build the busy copy through the shared template
     assert.ok(!conflictScan.includes(inline), 'conflict-scan still builds the busy copy by hand');
   });
 
-  it('both guards throw through rigConflictBusyMessage (hard + warn tiers)', () => {
-    for (const [name, source] of [['detail-plan', detailPlan], ['conflict-scan', conflictScan]] as const) {
-      const sites = source.split('rigConflictBusyMessage(plate,').length - 1;
-      assert.equal(sites, 2, `${name}: hard + warn tiers must both use the template (found ${sites})`);
-    }
-  });
-
   it('both trip conflict scans carry the identity fields the label law reads', () => {
     assert.match(conflictScan,
       /activeConflictsRaw = await tx\.select\(\{[\s\S]*?code: s\.trips\.tripCode[\s\S]*?shipmentCode: s\.shipments\.shipmentCode[\s\S]*?blNumber: s\.shipments\.blNumber/);

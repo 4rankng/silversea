@@ -1133,6 +1133,18 @@ export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: 
   return lines.join('\n');
 }
 
+/** DSP-03 — the ": <lines>" clause every rig-conflict warn variant carries:
+ *  one line per distinct conflict (số Bill/Booking · khách · ngày-giờ) with
+ *  duplicates collapsed ("gộp trùng"), and never a dangling colon when
+ *  nothing renders. */
+export function rigConflictRefsClause(
+  rows: readonly RigConflictRowRef[],
+  trips: readonly RigConflictTripRef[] = [],
+): string {
+  const refs = describeRigConflicts(rows, trips);
+  return refs ? `: ${refs}` : '';
+}
+
 /**
  * The busy copy both rig guards throw. When a real conflict exists the
  * message NAMES it ("…trùng lặp: Lệnh BULK-TR-0180 (từ 26/08 07:00)."); when
@@ -1147,8 +1159,16 @@ export function rigConflictBusyMessage(
   trips: readonly RigConflictTripRef[],
   suffix = '.',
 ): string {
-  const refs = describeRigConflicts(rows, trips);
-  return refs
-    ? `Đầu xe ${plate} đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp: ${refs}${suffix}`
-    : `Đầu xe ${plate} đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp${suffix}`;
+  return `Đầu xe ${plate} đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp${rigConflictRefsClause(rows, trips)}${suffix}`;
+}
+
+/** DSP-03 — the same-lot warn variant ("container khác của lô này") rides the
+ *  SAME line law as the busy copy: `subject` carries the guard's verbatim
+ *  opener ("Đầu xe 15H-061.14" / "Xe đầu kéo"), and the conflicting holder
+ *  rows list each Bill/Booking · khách · ngày-giờ line under it. */
+export function sameLotRigConflictWarnMessage(
+  subject: string,
+  rows: readonly RigConflictRowRef[],
+): string {
+  return `${subject} đã được gán cho container khác của lô này trong khung giờ trùng lặp${rigConflictRefsClause(rows)}. Vẫn lưu?`;
 }

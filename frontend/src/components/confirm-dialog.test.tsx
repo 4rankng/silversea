@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog, useConfirm } from './confirm-dialog';
 
@@ -77,5 +79,13 @@ describe('confirmation keyboard actions', () => {
     expect(dialog.getAttribute('role')).toBe('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('renders one conflict per line in the message face (DSP-03 pre-line pin)', () => {
+    // The rig-conflict warn lists each conflicting lot on its own '\n' line
+    // (số Bill/Booking · khách · ngày-giờ) — the message face must keep those
+    // lines instead of collapsing them into one paragraph.
+    const css = readFileSync(resolve(__dirname, './ConfirmDialog.css'), 'utf8');
+    expect(css).toMatch(/\.confirm-message\s*\{[^}]*white-space:\s*pre-line;/);
   });
 });

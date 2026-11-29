@@ -19,6 +19,7 @@ import {
   RIG_OVERLAP_FINISHED_TRIP_CODE,
   rigConflictBusyMessage,
   rigHolderSlotSuffix,
+  sameLotRigConflictWarnMessage,
   type RigConflictTripRef,
 } from './trip-pair-rules.service';
 // SIL-666 round-2 — the trip-claim SQL + the trip-side visibility law + the
@@ -582,6 +583,12 @@ export async function assertTripRigAvailable(
   // with the lot's-own-rotation case, never the hard cross-lot tier.
   const groupSiblings = [...planConflicts, ...lclPlanConflicts]
     .filter((conflict) => conflict.shipmentId !== args.shipmentId && isSameGroup(conflict, ownCostGroupId));
+  // DSP-03 — the holder rows the warn copy lists (Bill/khách/ngày-giờ per
+  // line, gộp trùng) on the record-less tiers below.
+  const costGroupSiblings = [...planConflicts, ...lclPlanConflicts]
+    .filter(isCostGroupSibling);
+  const sameLotHolders = [...planConflicts, ...lclPlanConflicts]
+    .filter((conflict) => conflict.shipmentId === args.shipmentId);
   const planRowBlocked = crossLotConflicts.length > 0 || crossLotLclConflicts.length > 0;
   const weakEvidence = !strong
     || degenerateEnd
@@ -612,9 +619,10 @@ export async function assertTripRigAvailable(
     // own one-truck plan ("Gán xe nhóm"): warn once with the cross-lot copy
     // + the confirm invitation, proceed on the confirmed retry — never
     // silent, never the hard tier. Kẹp rows cannot reach this branch (their
-    // plan-row scans are emptied above by the pair's own carve-out).
+    // plan-row scans are emptied above by the pair's own carve-out). DSP-03:
+    // the cross-lot copy now lists the sibling lines (Bill/khách/ngày-giờ).
     throw new ApiError(409,
-      `Đầu xe ${plate} đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp. Vẫn lưu?`,
+      rigConflictBusyMessage(plate, costGroupSiblings, [], '. Vẫn lưu?'),
       undefined,
       { code: 'RIG_OVERLAP_COMPLETED' });
   } else if (sameLotPlanClaim && !args.confirmOverlap) {
@@ -622,7 +630,7 @@ export async function assertTripRigAvailable(
       groupSiblings.length > 0
         ? `Đầu xe ${plate} đang chạy cùng nhóm ghép trả ĐV với `
           + describeRigHolders(groupSiblings) + ' trong khung giờ trùng lặp. Vẫn lưu?'
-        : `Đầu xe ${plate} đã được gán cho container khác của lô này trong khung giờ trùng lặp. Vẫn lưu?`,
+        : sameLotRigConflictWarnMessage(`Đầu xe ${plate}`, sameLotHolders),
       undefined,
       { code: 'RIG_OVERLAP_COMPLETED' });
   }

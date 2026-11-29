@@ -24,8 +24,10 @@ import {
   kepFormingOverlapWarnMessage,
   MIXED_DECLARATION_KEP_WARN_MESSAGE,
   RIG_OVERLAP_FINISHED_TRIP_CODE,
+  sameLotRigConflictWarnMessage,
   type RigHolderClaim,
 } from './trip-pair-rules.service';
+import { operationalName } from '../db/master-data-name';
 import { findActiveKepPairLinkByTrip } from './trip-pair-rig-sync.service';
 import type { Tx } from './dispatch-planning-utils.service';
 
@@ -286,6 +288,13 @@ export async function assertResourceAvailability(tx: Tx, args: {
     trailerId: s.trips.trailerId,
     driverId: s.trips.driverId,
     plannedStartAt: s.trips.plannedStartAt,
+    // DSP-03 — the same-lot warn line the dispatcher reads: số Bill/Booking,
+    // khách and the claimed window, same law as the plan guards' busy copy.
+    plannedEndAt: s.trips.plannedEndAt,
+    shipmentCode: s.shipments.shipmentCode,
+    blNumber: s.shipments.blNumber,
+    bookingRef: s.shipments.bookingRef,
+    customerName: operationalName(s.customers.shortName, s.customers.name),
     shipmentId: s.shipmentFulfillments.shipmentId,
     costGroupId: s.shipments.costGroupId,
     classification: s.shipmentFulfillments.dispatchClassification,
@@ -301,6 +310,7 @@ export async function assertResourceAvailability(tx: Tx, args: {
   }).from(s.trips)
     .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
     .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
     .leftJoin(s.tripPairs, eq(s.tripPairs.id, s.trips.activeTripPairId))
     .where(and(
       or(...predicates)!,
@@ -613,9 +623,20 @@ export async function assertResourceAvailability(tx: Tx, args: {
     throw new ApiError(409, 'Tài xế đã bị trùng lịch kế hoạch.');
   }
   if (sameLotBlocking.length > 0 && args.rigOverlapCompletedConfirmed !== true) {
+    // DSP-03 — the same-lot warn names each conflicting line (Bill/khách/
+    // ngày-giờ, gộp trùng) under the verbatim opener, never the record-less toast.
+    const sameLotRows = sameLotBlocking.flatMap((row) => (row.shipmentId == null ? [] : [{
+      shipmentId: row.shipmentId,
+      shipmentCode: row.shipmentCode,
+      blNumber: row.blNumber,
+      bookingRef: row.bookingRef,
+      slotAt: row.plannedStartAt,
+      slotEndAt: row.plannedEndAt,
+      customerName: row.customerName,
+    }]));
     throw new ApiError(
       409,
-      'Xe đầu kéo đã được gán cho container khác của lô này trong khung giờ trùng lặp. Vẫn lưu?',
+      sameLotRigConflictWarnMessage('Xe đầu kéo', sameLotRows),
       undefined,
       { code: 'RIG_OVERLAP_COMPLETED' },
     );
