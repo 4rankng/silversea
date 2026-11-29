@@ -93,7 +93,10 @@ router.get(
     }
     const buffer = await exportMonthlyFleetProductivityXlsx(
       parsed.data.year,
-      parsed.data.month
+      parsed.data.month,
+      // QA 29 Nov 006 REP-02 — the schema already parses truckId; dropping it
+      // here exported the whole fleet for a single-tractor filter.
+      parsed.data.truckId
     );
     const filename = `bao-cao-nang-suat-xe-noi-bo-${parsed.data.month}-${parsed.data.year}.xlsx`;
     res.setHeader(

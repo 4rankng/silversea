@@ -30,11 +30,14 @@ export const fleetProductivityClient = {
     return res.data;
   },
 
-  getMonthlyExportBlob(year: number, month: number): Promise<Blob> {
+  getMonthlyExportBlob(year: number, month: number, truckId?: number): Promise<Blob> {
     // Authenticated download (card 346): api.getBlob carries the Bearer token —
     // the old getMonthlyExportUrl + window.open navigation sent NO Authorization
     // header and the export always failed with "Token không hợp lệ".
-    return api.getBlob(`/fleet/productivity/monthly/export?year=${year}&month=${month}`);
+    // QA 29 Nov 006 REP-02: a selected tractor rides the query so the
+    // workbook matches the filtered screen (route already parses truckId).
+    const suffix = truckId != null ? `&truckId=${truckId}` : '';
+    return api.getBlob(`/fleet/productivity/monthly/export?year=${year}&month=${month}${suffix}`);
   },
 
   getDailyExportBlob(date: string): Promise<Blob> {

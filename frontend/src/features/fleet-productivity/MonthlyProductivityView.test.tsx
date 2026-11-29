@@ -117,6 +117,35 @@ describe('MonthlyProductivityView export success feedback (card 20261006_391)', 
   });
 });
 
+// QA 29 Nov 006 REP-02 — the workbook must match the filtered screen: the
+// selected tractor rides the export call; 'Tất cả xe nội bộ' restores the
+// fleet-wide export.
+describe('MonthlyProductivityView export respects the selected tractor', () => {
+  it('wires the selected tractor into the export call (source pin — UuiSelectField is react-aria, not scriptably a native select)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const src = require('node:fs').readFileSync(
+      require('node:path').resolve(__dirname, 'MonthlyProductivityView.tsx'),
+      'utf8',
+    );
+    expect(src).toMatch(
+      /getMonthlyExportBlob\(\s*monthlyYear,\s*monthlyMonth,\s*monthlyTruckId \? Number\(monthlyTruckId\) : undefined\s*\)/,
+    );
+  });
+
+  it('exports fleet-wide when no tractor is selected', async () => {
+    getMonthly.mockResolvedValue(monthly);
+    getMonthlyExportBlob.mockResolvedValueOnce(new Blob(['bc']));
+    renderView();
+
+    await screen.findByText('Sản lượng');
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel (theo tháng)' }));
+
+    await waitFor(() =>
+      expect(getMonthlyExportBlob).toHaveBeenLastCalledWith(2026, 11, undefined),
+    );
+  });
+});
+
 // K6.52 — thẻ "Từng xe trong 1 tháng" gồm Sản lượng · Số xe hoạt động ·
 // % năng suất bình quân, kèm nút xuất bảng tính ở thẻ tháng.
 describe('MonthlyProductivityView — thẻ tháng theo K6.52', () => {

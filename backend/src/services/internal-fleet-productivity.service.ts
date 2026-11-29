@@ -283,8 +283,14 @@ export async function getMonthlyFleetProductivity(
 /**
  * 3. Xuất file Excel Báo cáo Năng suất Xe Nội bộ theo Tháng.
  */
-export async function exportMonthlyFleetProductivityXlsx(year: number, month: number): Promise<Buffer> {
-  const report = await getMonthlyFleetProductivity(year, month);
+export async function exportMonthlyFleetProductivityXlsx(
+  year: number,
+  month: number,
+  truckId?: number
+): Promise<Buffer> {
+  // QA 29 Nov 006 REP-02 — export the SAME filtered report the screen shows:
+  // with a truckId the workbook carries only that tractor's row and totals.
+  const report = await getMonthlyFleetProductivity(year, month, truckId);
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(`Năng suất ${month}-${year}`);
 

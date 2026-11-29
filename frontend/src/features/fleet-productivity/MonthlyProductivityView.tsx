@@ -85,7 +85,14 @@ export function MonthlyProductivityView() {
     setExportError(null);
     setExporting(true);
     try {
-      const blob = await fleetProductivityClient.getMonthlyExportBlob(monthlyYear, monthlyMonth);
+      // QA 29 Nov 006 REP-02: the export must respect the SAME filter the
+      // screen shows — drop the truckId and the workbook carries all 51
+      // tractors with the fleet total while the user filtered one.
+      const blob = await fleetProductivityClient.getMonthlyExportBlob(
+        monthlyYear,
+        monthlyMonth,
+        monthlyTruckId ? Number(monthlyTruckId) : undefined
+      );
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
