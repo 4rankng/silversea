@@ -1,0 +1,31 @@
+=== SIL-1443 mutation M3 — statementNoteText reverts to note-only (XLSX Ghi chú loses code line) ===
+▶ SIL-1443 statement payment lines carry the receipt code
+  ✖ unallocated receipt: code verbatim on its own note line (leading zeros, slash) (2.990584ms)
+  ✖ fully-allocated receipt: the allocation line keeps the same code law (0.500375ms)
+  ✔ non-payment rows and code-less payment rows keep the note alone (0.479709ms)
+  ✔ HTML escapes the note but keeps the code glyphs intact (0.484333ms)
+  ✔ portal PDF (pdfkit) carries the same verbatim code line on payment rows (37.888625ms)
+  ✔ PDF row lines: the ALLOCATED receipt shape keeps the code between description and money (0.113083ms)
+  ✖ every seam returns the code byte-for-byte — padding/concat/normalize can never land (0.356834ms)
+  ✔ owner ruling 29/11: ₫ is the only VND symbol on the export headers (0.248083ms)
+✖ SIL-1443 statement payment lines carry the receipt code (44.712167ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 5
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 800.317125
+
+✖ failing tests:
+
+test at src/tests/unit/sil1443-statement-receipt-code.test.ts:1:642
+✖ unallocated receipt: code verbatim on its own note line (leading zeros, slash) (2.990584ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Thanh toán thừa — giữ ở trạng thái chưa phân bổ'
+  - 'Thanh toán thừa — giữ ở trạng thái chưa phân bổ\nQA-PORTAL/000753'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1443-statement-receipt-code.test.ts:24:12)

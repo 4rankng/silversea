@@ -97,4 +97,23 @@ describe('PortalStatementPage SIL-1443 receipt code on payment lines', () => {
     expect(within(cell).queryByText('GBN-ADJ:9')).toBeNull();
     expect(screen.queryByText('GBN-ADJ:9')).toBeNull();
   });
+
+  it('the code is its own DOM line (print = same DOM) and never grows a trailing zero', async () => {
+    render(<PortalStatementPage />);
+    await screen.findAllByText('Thanh toán thừa — giữ ở trạng thái chưa phân bổ');
+    // Browser print renders this same DOM, so one dedicated node per payment
+    // line is what the printed page shows too.
+    const codeLines = Array.from(document.querySelectorAll('.portal-table__receipt'));
+    const texts = codeLines.map((node) => node.textContent);
+    expect(texts).toContain('QA-PORTAL/000753');
+    expect(texts).toContain('LM-PORTAL/000754');
+    for (const node of codeLines) {
+      // Byte-for-byte the typed code: any padding/concat/normalize is a fail.
+      expect(node.textContent === 'QA-PORTAL/000753' || node.textContent === 'LM-PORTAL/000754').toBe(true);
+      // Scoped to the Nội dung cell — a neighbouring money cell legitimately
+      // shows "0 ₫" and only a DOM text dump would glue it to the code.
+      const cell = node.closest('td');
+      expect(cell?.textContent ?? '').not.toContain(`${node.textContent}0`);
+    }
+  });
 });

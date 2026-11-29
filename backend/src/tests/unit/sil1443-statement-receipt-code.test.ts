@@ -86,6 +86,41 @@ describe('SIL-1443 statement payment lines carry the receipt code', () => {
     assert.equal(noCode.length, 2);
   });
 
+  it('PDF row lines: the ALLOCATED receipt shape keeps the code between description and money', () => {
+    const lines = customerStatementPdfRowLines({
+      id: 3,
+      timestamp: new Date('2026-11-29T10:00:00.000Z'),
+      createdAt: new Date('2026-11-29T10:00:00.000Z'),
+      txnType: TxnType.PAYMENT_RECEIVED,
+      txnId: 88,
+      entityType: 'CUSTOMER',
+      entityId: 2,
+      debit: '0',
+      credit: '17454',
+      balance: '-34907',
+      receiptId: 'LM-PORTAL/000754',
+      note: 'Thanh toán chuyến TRP-202611-0088 — Giấy báo nợ #12',
+      originalDueDate: null,
+      processingDueDate: null,
+      paymentTermDaysApplied: null,
+      paymentDatePolicyApplied: null,
+      financialPostingId: null,
+    });
+    assert.equal(lines.length, 3);
+    assert.equal(lines[1], 'LM-PORTAL/000754');
+    assert.ok(lines[0].includes('Thanh toán chuyến TRP-202611-0088 — Giấy báo nợ #12'));
+    assert.ok(lines[2].includes('Thanh toán:'));
+  });
+
+  it('every seam returns the code byte-for-byte — padding/concat/normalize can never land', () => {
+    for (const code of ['QA-PORTAL/000753', 'LM-PORTAL/000754']) {
+      const row = paymentLine(code, 'n');
+      assert.equal(statementReceiptCode(row), code);
+      assert.equal(statementNoteText(row), `n\n${code}`);
+      assert.ok(statementNoteHtml(row).includes(`>${code}</span>`));
+    }
+  });
+
   it('owner ruling 29/11: ₫ is the only VND symbol on the export headers', () => {
     for (const header of STATEMENT_XLSX_HEADERS) {
       assert.ok(!/VND|VNĐ/.test(header), `header "${header}" must not carry VND`);

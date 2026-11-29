@@ -1,0 +1,71 @@
+=== SIL-1443 round-2 FAILING-FIRST run (pre-fix, main @ 5276af50 working tree) ===
+
+--- FE pins: portal 5-output + /customers/76 display path ---
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+ ❯ src/features/accounting/ledger-receipt-code-verbatim.test.tsx (6 tests | 1 failed) 35ms
+     × unallocated receipt: code verbatim in the reference cell, no trailing zero 19ms
+ ❯ src/pages/portal/PortalStatementPage.sil1443-receipt-code.test.tsx (4 tests | 1 failed) 136ms
+     × the code is its own DOM line (print = same DOM) and never grows a trailing zero 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/accounting/ledger-receipt-code-verbatim.test.tsx > /customers/76 ledger table (ReceivableLedgerRow — desktop 1440 + print share this DOM) > unallocated receipt: code verbatim in the reference cell, no trailing zero
+AssertionError: expected '29/11/2026QA-PORTAL/0007530Thanh toán…' not to contain 'QA-PORTAL/0007530'
+
+Expected: "QA-PORTAL/0007530"
+Received: "29/11/2026QA-PORTAL/0007530Thanh toán thừa — giữ ở trạng thái chưa phân bổTHU TIỀN–17.453 ₫-17.453 ₫"
+
+ ❯ expectVerbatim src/features/accounting/ledger-receipt-code-verbatim.test.tsx:55:37
+     53|   expect(screen.getByText(code)).toBeTruthy();
+     54|   expect(container.textContent).toContain(code);
+     55|   expect(container.textContent).not.toContain(`${code}0`);
+       |                                     ^
+     56| }
+     57|
+ ❯ src/features/accounting/ledger-receipt-code-verbatim.test.tsx:65:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1443-receipt-code.test.tsx > PortalStatementPage SIL-1443 receipt code on payment lines > the code is its own DOM line (print = same DOM) and never grows a trailing zero
+AssertionError: expected 'Công nợ phải thuSao kê công nợĐối chi…' not to contain 'QA-PORTAL/0007530'
+
+Expected: "QA-PORTAL/0007530"
+Received: "Công nợ phải thuSao kê công nợĐối chiếu số dư, các khoản phát sinh và thanh toán theo từng thời kỳ.Dư nợ phải thu0 ₫QA Silversea UI 1128Khoảng thời gianLọc và xuất sao kêToàn bộ lịch sửTừ ngàyTừ//→Đến ngàyĐến//Áp dụng kỳ XLSX PDFSố dư đầu kỳ0 ₫+Phát sinh trong kỳ0 ₫=Số dư cuối kỳ0 ₫Dư nợ phải thu0 ₫−Tiền thu chưa phân bổ0 ₫=Số dư cuối kỳ0 ₫Chi tiết giao dịchPhát sinh công nợ3 dòngNgàyNội dungGhi nợThanh toánSố dư29/11/2026Thanh toán chuyến TRP-202611-0088 — Giấy báo nợ #12LM-PORTAL/0007540 ₫17.454 ₫-34.907 ₫29/11/2026Thanh toán thừa — giữ ở trạng thái chưa phân bổQA-PORTAL/0007530 ₫17.453 ₫-17.453 ₫28/11/2026Điều chỉnh Giấy báo nợ #90 ₫1.000 ₫-1.000 ₫"
+
+ ❯ src/pages/portal/PortalStatementPage.sil1443-receipt-code.test.tsx:114:43
+    112|       expect(line === 'QA-PORTAL/000753' || line === 'LM-PORTAL/000754…
+    113|     }
+    114|     expect(document.body.textContent).not.toContain('QA-PORTAL/0007530…
+       |                                           ^
+    115|     expect(document.body.textContent).not.toContain('LM-PORTAL/0007540…
+    116|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 8 passed (10)
+   Start at  02:13:04
+   Duration  2.90s (transform 947ms, setup 439ms, import 2.26s, tests 171ms, environment 1.35s)
+
+
+--- BE pins: statement seams + PDF row lines ---
+▶ SIL-1443 statement payment lines carry the receipt code
+  ✔ unallocated receipt: code verbatim on its own note line (leading zeros, slash) (0.35425ms)
+  ✔ fully-allocated receipt: the allocation line keeps the same code law (0.056458ms)
+  ✔ non-payment rows and code-less payment rows keep the note alone (0.05125ms)
+  ✔ HTML escapes the note but keeps the code glyphs intact (0.041416ms)
+  ✔ portal PDF (pdfkit) carries the same verbatim code line on payment rows (10.719125ms)
+  ✔ PDF row lines: the ALLOCATED receipt shape keeps the code between description and money (0.071875ms)
+  ✔ every seam returns the code byte-for-byte — padding/concat/normalize can never land (0.05975ms)
+  ✔ owner ruling 29/11: ₫ is the only VND symbol on the export headers (0.088625ms)
+✔ SIL-1443 statement payment lines carry the receipt code (11.872333ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 732.497083

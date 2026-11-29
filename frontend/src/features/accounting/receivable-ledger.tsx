@@ -34,7 +34,10 @@ export function ReceivableLedgerRow({ row }: { row: LedgerEntry }) {
       <td className="dd-reference">
         <strong>{row.tripCode || (tripId ? 'Chuyến chưa có mã' : row.receiptId || row.note || 'Giao dịch')}</strong>
         {containers.length > 0 && <small>Container {containers.join(', ')}</small>}
-        {row.receiptId && tripId && <small>{row.receiptId}</small>}
+        {/* SIL-1443 — ternary, never `a && b && <jsx>`: an unallocated receipt
+            carries tripId 0 and a falsy && chain renders a literal "0" right
+            after the code ('QA-PORTAL/0007530', QA #12865). */}
+        {row.receiptId && tripId ? <small>{row.receiptId}</small> : null}
       </td>
       <td className="dd-detail-content">
         <strong>{primaryContent}</strong>
@@ -79,7 +82,8 @@ export function ReceivableLedgerCard({ row }: { row: LedgerEntry }) {
         <p>{detail}</p>
         {secondaryDetail && <p>{secondaryDetail}</p>}
         {containers.length > 0 && <small>Container {containers.join(', ')}</small>}
-        {row.receiptId && tripId && <small>{row.receiptId}</small>}
+        {/* SIL-1443 — same ternary guard as the row: never leak a rendered "0". */}
+        {row.receiptId && tripId ? <small>{row.receiptId}</small> : null}
       </div>
       <dl className="dd-ledger-mobile-card__amounts">
         <div>

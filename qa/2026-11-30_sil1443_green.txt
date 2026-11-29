@@ -1,0 +1,22 @@
+=== SIL-1443 round-2 GREEN run (post-fix) ===
+
+--- BE: sil1443 (extended) + sil1444 (pdf-export-related) ---
+▶ SIL-1443 statement payment lines carry the receipt code
+  ✔ unallocated receipt: code verbatim on its own note line (leading zeros, slash) (0.356333ms)
+  ✔ fully-allocated receipt: the allocation line keeps the same code law (0.0545ms)
+  ✔ non-payment rows and code-less payment rows keep the note alone (0.054583ms)
+  ✔ HTML escapes the note but keeps the code glyphs intact (0.0455ms)
+  ✔ portal PDF (pdfkit) carries the same verbatim code line on payment rows (16.018834ms)
+  ✔ PDF row lines: the ALLOCATED receipt shape keeps the code between description and money (0.099416ms)
+  ✔ every seam returns the code byte-for-byte — padding/concat/normalize can never land (0.067667ms)
+  ✔ owner ruling 29/11: ₫ is the only VND symbol on the export headers (0.0955ms)
+▶ SIL-1444 statement balance metrics are labelled apart
+  ✔ unallocated receipt (before allocation): two labelled metrics + reconciliation (11.913917ms)
+  ✔ fully-allocated receipt (after allocation): unapplied is 0 and closing equals the debt (0.073875ms)
+ℹ tests 10
+ℹ pass 10
+ℹ fail 0
+
+--- FE: portal family + debt/payables ledger family + verbatim pin ---
+ Test Files  13 passed (13)
+      Tests  68 passed (68)

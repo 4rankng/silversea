@@ -1,0 +1,46 @@
+=== SIL-1443 mutation M2 — drop receiptCode line from customerStatementPdfRowLines (revert of f4be7adf seam) ===
+▶ SIL-1443 statement payment lines carry the receipt code
+  ✔ unallocated receipt: code verbatim on its own note line (leading zeros, slash) (0.792375ms)
+  ✔ fully-allocated receipt: the allocation line keeps the same code law (0.130875ms)
+  ✔ non-payment rows and code-less payment rows keep the note alone (0.112ms)
+  ✔ HTML escapes the note but keeps the code glyphs intact (0.102792ms)
+  ✖ portal PDF (pdfkit) carries the same verbatim code line on payment rows (18.58475ms)
+  ✖ PDF row lines: the ALLOCATED receipt shape keeps the code between description and money (0.263333ms)
+  ✔ every seam returns the code byte-for-byte — padding/concat/normalize can never land (0.332ms)
+  ✔ owner ruling 29/11: ₫ is the only VND symbol on the export headers (0.124833ms)
+✖ SIL-1443 statement payment lines carry the receipt code (21.447125ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 933.031042
+
+✖ failing tests:
+
+test at src/tests/unit/sil1443-statement-receipt-code.test.ts:1:2387
+✖ portal PDF (pdfkit) carries the same verbatim code line on payment rows (18.58475ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Ghi nợ: 0 ₫   Thanh toán: 17.453 ₫   Số dư: -17.453 ₫'
+  - 'QA-PORTAL/000753'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1443-statement-receipt-code.test.ts:81:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Ghi nợ: 0 ₫   Thanh toán: 17.453 ₫   Số dư: -17.453 ₫',
+    expected: 'QA-PORTAL/000753',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1443-statement-receipt-code.test.ts:1:3354

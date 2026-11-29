@@ -1,0 +1,31 @@
+=== SIL-1443 mutation M4 — ReceivableLedgerRow back to `receiptId && tripId && <small>` (QA #12865 symptom) ===
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+ ❯ src/features/accounting/ledger-receipt-code-verbatim.test.tsx (6 tests | 1 failed) 31ms
+     × unallocated receipt: code verbatim in the reference cell, no trailing zero 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/accounting/ledger-receipt-code-verbatim.test.tsx > /customers/76 ledger table (ReceivableLedgerRow — desktop 1440 + print share this DOM) > unallocated receipt: code verbatim in the reference cell, no trailing zero
+AssertionError: expected '29/11/2026QA-PORTAL/0007530Thanh toán…' not to contain 'QA-PORTAL/0007530'
+
+Expected: "QA-PORTAL/0007530"
+Received: "29/11/2026QA-PORTAL/0007530Thanh toán thừa — giữ ở trạng thái chưa phân bổTHU TIỀN–17.453 ₫-17.453 ₫"
+
+ ❯ expectVerbatim src/features/accounting/ledger-receipt-code-verbatim.test.tsx:55:37
+     53|   expect(screen.getByText(code)).toBeTruthy();
+     54|   expect(container.textContent).toContain(code);
+     55|   expect(container.textContent).not.toContain(`${code}0`);
+       |                                     ^
+     56| }
+     57|
+ ❯ src/features/accounting/ledger-receipt-code-verbatim.test.tsx:65:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  02:16:35
+   Duration  3.31s (transform 432ms, setup 198ms, import 629ms, tests 31ms, environment 1.98s)
+
