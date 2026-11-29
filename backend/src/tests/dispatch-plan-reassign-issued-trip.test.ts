@@ -471,3 +471,96 @@ describe('SIL-1236 — plan save on an issued row (KB §2.3.5)', () => {
     assert.equal(body.code, undefined);
   });
 });
+
+// SIL-1397 (DSP-06) — the legacy carrier endpoint (the per-lot 'Đổi nhà
+// xe/BKS' form's carrier channel) rides the SAME acceptance boundary the
+// plan save above carries (KB §4.1.9 "Ranh giới sửa phân công"): an issued
+// trip the driver has NOT received changes carrier freely — the old blanket
+// 'Không thể đổi nhà xe sau khi đã phát hành lệnh điều xe.' refused every
+// issued row (QA-R13 retest 29/11 #12662 died at CREATED + not accepted);
+// after "nhận việc" only equipment moves — an OWN↔EXTERNAL switch is refused
+// with reason + recovery; terminal lots keep the lot message. The change
+// also lands ON the issued trip (trip_carrier_info), never only the plan row.
+describe('SIL-1397 — carrier endpoint rides the acceptance boundary (DSP-06)', () => {
+  let externalCarrierBId: number;
+
+  const patchCarrier = (fulfillmentId: number, body: Record<string, unknown>) => {
+    idemSeq += 1;
+    return fetch(`${baseUrl}/api/shipments/dispatch-detail-plan-rows/${fulfillmentId}/carrier`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'Idempotency-Key': `sil1397-${idemSeq}` },
+      body: JSON.stringify(body),
+    });
+  };
+  const ffVersion = async (fulfillmentId: number): Promise<number> => {
+    const [row] = await sql`select version from shipment_fulfillments where id = ${fulfillmentId}`;
+    return row.version as number;
+  };
+
+  before(async () => {
+    const [carrierB] = await sql`insert into customers (name, status, is_carrier) values ('KHÁCH TỰ VC', 'ACTIVE', true) returning id`;
+    externalCarrierBId = carrierB.id;
+  });
+
+  test('issued CREATED + not accepted: the carrier swap lands and the trip follows (the QA-R13 repro stage)', async () => {
+    const res = await patchCarrier(ff9Id, {
+      expectedVersion: await ffVersion(ff9Id),
+      carrierType: 'EXTERNAL',
+      externalCarrierId: externalCarrierBId,
+    });
+    assert.equal(res.status, 200, JSON.stringify(await res.json()));
+
+    const [ff] = await sql`select planned_carrier_type, planned_external_carrier_id, planned_vehicle_plate_number from shipment_fulfillments where id = ${ff9Id}`;
+    assert.equal(ff.planned_carrier_type, 'EXTERNAL');
+    assert.equal(ff.planned_external_carrier_id, externalCarrierBId);
+    assert.equal(ff.planned_vehicle_plate_number, null);
+
+    // The issued work reflects the new carrier — OWN→EXTERNAL drops the
+    // internal rig exactly as issuance does.
+    const [trip] = await sql`select id, truck_id, driver_id, trailer_id from trips where fulfillment_id = ${ff9Id}`;
+    const [carrierInfo] = await sql`select carrier_type, external_entity_id, external_entity_type, external_plate_number from trip_carrier_info where trip_id = ${trip.id}`;
+    assert.equal(carrierInfo.carrier_type, 'EXTERNAL');
+    assert.equal(carrierInfo.external_entity_id, externalCarrierBId);
+    assert.equal(carrierInfo.external_entity_type, 'CUSTOMER');
+    assert.equal(carrierInfo.external_plate_number, null);
+    assert.equal(trip.truck_id, null);
+    assert.equal(trip.driver_id, null);
+    assert.equal(trip.trailer_id, null);
+  });
+
+  test('accepted EXTERNAL: a different nhà xe swaps (KB "nhà xe … với xe ngoài"), the trip follows', async () => {
+    const res = await patchCarrier(ff2Id, {
+      expectedVersion: await ffVersion(ff2Id),
+      carrierType: 'EXTERNAL',
+      externalCarrierId: externalCarrierBId,
+    });
+    assert.equal(res.status, 200, JSON.stringify(await res.json()));
+    const [carrierInfo] = await sql`select carrier_type, external_entity_id from trip_carrier_info where trip_id = ${trip2Id}`;
+    assert.equal(carrierInfo.carrier_type, 'EXTERNAL');
+    assert.equal(carrierInfo.external_entity_id, externalCarrierBId);
+  });
+
+  test('accepted OWN: the OWN↔EXTERNAL switch is refused with reason + allowed path', async () => {
+    const res = await patchCarrier(ff5Id, {
+      expectedVersion: await ffVersion(ff5Id),
+      carrierType: 'EXTERNAL',
+      externalCarrierId: externalCarrierBId,
+    });
+    assert.equal(res.status, 409);
+    const body = await res.json() as { error: string };
+    assert.match(body.error, /Lái xe đã nhận việc — không thể chuyển nhà vận tải nội bộ\/ngoài; chỉ được đổi xe, giữ lái xe\./);
+    const [ff] = await sql`select planned_carrier_type from shipment_fulfillments where id = ${ff5Id}`;
+    assert.equal(ff.planned_carrier_type, 'OWN', 'the refusal must not land a partial write');
+  });
+
+  test('terminal lot keeps the terminal refusal', async () => {
+    const res = await patchCarrier(ff3Id, {
+      expectedVersion: await ffVersion(ff3Id),
+      carrierType: 'EXTERNAL',
+      externalCarrierId: externalCarrierBId,
+    });
+    assert.equal(res.status, 409);
+    const body = await res.json() as { error: string };
+    assert.match(body.error, /Lô hàng đã kết thúc, không thể đổi nhà xe\./);
+  });
+});

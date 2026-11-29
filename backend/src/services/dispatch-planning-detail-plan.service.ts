@@ -308,8 +308,22 @@ export async function assignFulfillmentCarrierInTx(tx: Tx, input: AssignFulfillm
     .limit(1);
   if (!fulfillment) throw new ApiError(404, 'Không tìm thấy tác vụ điều xe.');
   assertExpectedVersion(fulfillment, input.expectedVersion);
-  if (await loadLiveTripForFulfillment(tx, fulfillment.id)) {
-    throw new ApiError(409, 'Không thể đổi nhà xe sau khi đã phát hành lệnh điều xe.');
+  // SIL-1397 (DSP-06, KB §4.1.9 "Ranh giới sửa phân công") — the acceptance
+  // law, the same boundary the editor's trip-sync (SIL-1236) enforces: an
+  // issued trip whose driver has NOT received the work ("đã phát, lái xe
+  // chưa nhận") changes carrier freely — "đổi được nhà vận tải/xe/tài
+  // xế/moóc", and the KB forbids locking "chỉ vì nhãn 'đang vận chuyển'";
+  // after the driver's "nhận việc" milestone only equipment moves — an
+  // OWN↔EXTERNAL switch is refused with reason + recovery. The old blanket
+  // block refused EVERY issued row ("Không thể đổi nhà xe sau khi đã phát
+  // hành lệnh điều xe.") — QA-R13 retest 29/11 (#12662) died on it at
+  // CREATED + driverAccepted=false, the exact stage the KB leaves editable.
+  const liveTrip = await loadLiveTripForFulfillment(tx, fulfillment.id);
+  if (liveTrip != null) {
+    const driverAccepted = await tripHasDriverAcknowledgement(tx, liveTrip.id);
+    if (driverAccepted && (liveTrip.carrierType ?? 'OWN') !== input.carrierType) {
+      throw new ApiError(409, 'Lái xe đã nhận việc — không thể chuyển nhà vận tải nội bộ/ngoài; chỉ được đổi xe, giữ lái xe.');
+    }
   }
 
   let carrierName = INTERNAL_FLEET_CARRIER_NAME;
@@ -345,6 +359,42 @@ export async function assignFulfillmentCarrierInTx(tx: Tx, input: AssignFulfillm
   // SIL-494 — a carrier change nulls the row's plate (re-plated only when a
   // new vehicle is picked): drop the lot's stale COST-group identity too.
   await clearStaleLotActualTruck(tx, shipment.id);
+
+  // KB §4.1.9 — "đổi được nhà vận tải" must APPLY to the issued work, not
+  // only the plan row: the same trip-side sync the editor's trip-sync carries
+  // (SIL-1236). A Kẹp leg hits its pair law first (a Kẹp pair is own-fleet
+  // only — the helper refuses an EXTERNAL switch with "Hãy tách cặp trước").
+  if (liveTrip != null) {
+    await propagateKepPairRigToPartner(tx, {
+      tripId: liveTrip.id,
+      carrierType: input.carrierType,
+      truckId: input.carrierType === 'EXTERNAL' ? null : liveTrip.truckId,
+      trailerId: input.carrierType === 'EXTERNAL' ? null : liveTrip.trailerId,
+      driverId: input.carrierType === 'EXTERNAL' ? null : liveTrip.driverId,
+      actor: {
+        userId: input.actor.userId,
+        role: input.actor.role,
+        name: input.actor.fullName ?? input.actor.username,
+      },
+    });
+    if (input.carrierType === 'EXTERNAL' && (liveTrip.carrierType ?? 'OWN') === 'OWN') {
+      // EXTERNAL drops the internal rig exactly as issuance does.
+      const [syncedOpsRow] = await tx.update(s.trips)
+        .set({ truckId: null, driverId: null, trailerId: null, version: sql`${s.trips.version} + 1`, updatedAt: new Date() })
+        .where(eq(s.trips.id, liveTrip.id)).returning({ id: s.trips.id });
+      if (!syncedOpsRow) throw new ApiError(409, 'Không thể đồng bộ phân công lên chuyến đã phát lệnh.');
+    }
+    await upsertTripCarrierInfo(tx, liveTrip.id, {
+      carrierType: input.carrierType,
+      externalEntityId: input.carrierType === 'EXTERNAL' ? input.externalCarrierId ?? null : null,
+      externalEntityType: input.carrierType === 'EXTERNAL' && input.externalCarrierId != null ? 'CUSTOMER' : null,
+      // The carrier-only write nulls the row's plate above — mirror the
+      // cleared plate onto the trip so the two never drift (re-plated by the
+      // form's BKS write).
+      externalPlateNumber: null,
+      externalCarrierVehicleId: null,
+    });
+  }
 
   return {
     fulfillmentId: updated.id,
