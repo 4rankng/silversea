@@ -17,6 +17,8 @@ import {
   kepWeightGuardOutcome,
   KEP_CONTAINER_SIZE_BLOCK_MESSAGE,
   KEP_FORMING_OVERLAP_WARN_MESSAGE,
+  KEP_PAIR_LINK_MISSING_CODE,
+  KEP_PAIR_LINK_MISSING_MESSAGE,
   KEP_WEIGHT_WARNING_CODE,
   KEP_WEIGHT_WARNING_MESSAGE,
   kepFormingOverlapWarnMessage,
@@ -24,6 +26,7 @@ import {
   RIG_OVERLAP_FINISHED_TRIP_CODE,
   type RigHolderClaim,
 } from './trip-pair-rules.service';
+import { findActiveKepPairLinkByTrip } from './trip-pair-rig-sync.service';
 import type { Tx } from './dispatch-planning-utils.service';
 
 /**
@@ -192,6 +195,26 @@ export async function assertKepIssuingContainerClass(tx: Tx, args: {
   const foot = containerFootClass(container?.code ?? null);
   if (foot != null && foot !== '20') {
     throw new ApiError(409, KEP_CONTAINER_SIZE_BLOCK_MESSAGE);
+  }
+}
+
+/**
+ * SIL-1382 (DRI-03) — the pair-link gate on the ISSUE/REISSUE path. 'Bật Kẹp
+ * theo từng dòng' only stamps the classification; the trip_pairs link is its
+ * own act (POST /trips/pairs), and QA opened exactly the unlinked state as one
+ * single-container card per leg on the driver app. A Kẹp (DOUBLE) leg reaching
+ * the issue command without its ACTIVE KEP pair row is refused BEFORE the
+ * order goes out, naming the missing link. Proof is the pair ROW (SIL-631),
+ * never the drifting trips.active_trip_pair_id stamps.
+ */
+export async function assertKepPairLinkForIssue(tx: Tx, args: {
+  classification: string | null | undefined;
+  tripId: number | null;
+}): Promise<void> {
+  if (args.classification !== 'DOUBLE') return;
+  const link = args.tripId == null ? null : await findActiveKepPairLinkByTrip(tx, args.tripId);
+  if (link == null) {
+    throw new ApiError(409, KEP_PAIR_LINK_MISSING_MESSAGE, undefined, { code: KEP_PAIR_LINK_MISSING_CODE });
   }
 }
 

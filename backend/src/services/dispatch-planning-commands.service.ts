@@ -3,7 +3,7 @@
  * Extracted from dispatch-planning.service.ts (structure-only split, no behavior change).
  * Layering: utils <- queries <- detail; utils <- commands <- detail (keep acyclic).
  */
-import { assertKepIssuingContainerClass, assertResourceAvailability } from './dispatch-resource-availability.service';
+import { assertKepIssuingContainerClass, assertKepPairLinkForIssue, assertResourceAvailability } from './dispatch-resource-availability.service';
 export { assertResourceAvailability } from './dispatch-resource-availability.service';
 import { LiveTripRow, assertExpectedVersion } from './dispatch-planning-utils.service';
 import { getTripCompositeInTx, splitTripPatch, upsertTripCarrierInfo } from './trip-composite.service';
@@ -691,6 +691,16 @@ export async function issueOrderCreateOrUpdate(
   }
 
   const liveTrip = await loadLiveTripForFulfillment(tx, fulfillment.id);
+  // SIL-1382 (DRI-03) — a Kẹp (DOUBLE) leg must carry its pair link BEFORE
+  // the order goes out: 'Bật Kẹp theo từng dòng' only stamps the
+  // classification, the trip_pairs row is its own act (POST /trips/pairs), and
+  // QA opened the unlinked half-pair as one single-container card per leg on
+  // the driver app. The refusal names the missing link; proof is the pair ROW
+  // (SIL-631), never the drifting active_trip_pair_id stamps.
+  await assertKepPairLinkForIssue(tx, {
+    classification: fulfillment.dispatchClassification,
+    tripId: liveTrip?.id ?? null,
+  });
   if (liveTrip && liveTrip.status !== TripStatus.CREATED) {
     if (!input.allowUnacknowledgedDeparture) {
       throw new ApiError(409, 'Không thể điều chỉnh tác vụ đã xuất phát.');

@@ -31,6 +31,16 @@ export const KEP_PAIR_SPLIT_WARNING_MESSAGE =
   '2 chân Kẹp phải cùng xe — hủy ghép trước nếu muốn tách.';
 export const KEP_PAIR_SPLIT_WARNING_CODE = 'KEP_PAIR_SPLIT_WARNING';
 
+/** SIL-1382 (DRI-03) — verbatim refusal when a row classified Kẹp (DOUBLE)
+ * reaches the ISSUE command without its pair link. 'Bật Kẹp theo từng dòng'
+ * only stamps the classification; the trip_pairs row is its own act
+ * (POST /trips/pairs), and issuing the unlinked leg is exactly the half-pair
+ * state the driver app then opened as one single-container card per leg. The
+ * refusal names the missing link and its remedy. */
+export const KEP_PAIR_LINK_MISSING_CODE = 'KEP_PAIR_LINK_MISSING';
+export const KEP_PAIR_LINK_MISSING_MESSAGE =
+  'Dòng này xếp loại Kẹp nhưng chưa có liên kết cặp với dòng Kẹp còn lại — hãy tạo cặp 2 dòng trước khi phát lệnh, hoặc bỏ phân loại Kẹp.';
+
 /**
  * Length class of a container-type code ("20DV" → 20, "40HC" → 40). Codes
  * outside the two classes (or missing) resolve null — callers decide whether

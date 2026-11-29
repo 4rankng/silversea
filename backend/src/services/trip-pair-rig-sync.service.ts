@@ -17,7 +17,7 @@
  *    with an audit row for both legs — the pair moves as one rig, never as
  *    two half-updates (option 2-lite, owner ruling Q2/Q3).
  */
-import { and, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { localDateInBusinessZone, TripStatus } from '@tingting/shared';
 
 import * as s from '../db/schema';
@@ -103,6 +103,34 @@ export async function findActiveKepPairPartnerByFulfillment(
     .limit(1);
   if (leg == null) return null;
   return findActiveKepPairPartner(tx, leg.id);
+}
+
+/** SIL-1382 (DRI-03) — the pair-ROW proof for the issue gate. The trip_pairs
+ * row listing BOTH legs is the pair's identity (SIL-631); the
+ * trips.active_trip_pair_id stamps are pointers that out-of-band writes lose,
+ * so a stamp-based lookup would refuse a properly paired leg. Resolves the
+ * ACTIVE KEP row this trip is a member of (either leg position), or null. */
+export async function findActiveKepPairLinkByTrip(
+  tx: Tx,
+  tripId: number,
+): Promise<{ pairId: number; partnerTripId: number } | null> {
+  const [pair] = await tx.select({
+    id: s.tripPairs.id,
+    firstTripId: s.tripPairs.firstTripId,
+    secondTripId: s.tripPairs.secondTripId,
+  })
+    .from(s.tripPairs)
+    .where(and(
+      eq(s.tripPairs.status, 'ACTIVE'),
+      eq(s.tripPairs.pairKind, 'KEP'),
+      or(eq(s.tripPairs.firstTripId, tripId), eq(s.tripPairs.secondTripId, tripId)),
+    ))
+    .limit(1);
+  if (pair == null) return null;
+  return {
+    pairId: pair.id,
+    partnerTripId: pair.firstTripId === tripId ? pair.secondTripId : pair.firstTripId,
+  };
 }
 
 export interface KepPairRigSyncResult {

@@ -927,6 +927,52 @@ describe('DriverTripDetailPage', () => {
     expect(screen.getByText('Nhà máy chưa cấu hình thông tin xuất hóa đơn.')).toBeTruthy();
   });
 
+  // SIL-1382 (DRI-03) — a Kẹp/Kết-hợp pair opens BOTH container cards on the
+  // ONE detail: the trip's own card and the partner leg's card side by side,
+  // each with its own container number and its own Sửa (per-cont edit) — the
+  // old defect opened one single-container card per leg.
+  describe('SIL-1382 (DRI-03) — cặp Kẹp hiện cả hai card container', () => {
+    it('renders the partner leg card beside the trip card, each with its own Sửa', async () => {
+      useDriverTaskDetailMock.mockReturnValue({
+        data: makeTaskDetail({
+          pairKind: 'KEP',
+          partnerTripId: 61,
+          partner: {
+            tripId: 61,
+            fulfillmentId: 89,
+            containers: [{ id: 2, containerNumber: 'MSCU1234562', sealNumber: 'SEAL-10', containerTypeId: 1, containerTypeName: '40FT', containerTypeCode: '40G1', cargoWeightKg: null }],
+          },
+        }),
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderPage();
+
+      // BOTH card sections render on the one screen (the old defect: the
+      // partner cont only appeared after leaving for the other order).
+      expect(await screen.findAllByText(/Số cont & seal/)).toHaveLength(2);
+      expect(screen.getByText('MSCU1234561')).toBeTruthy();
+      expect(screen.getByText('MSCU1234562')).toBeTruthy();
+      // Each card edits its own container.
+      expect(screen.getAllByRole('button', { name: 'Sửa số cont' })).toHaveLength(2);
+    });
+
+    it('an unpaired trip keeps the single card', async () => {
+      useDriverTaskDetailMock.mockReturnValue({
+        data: makeTaskDetail({ pairKind: null, partnerTripId: null, partner: null }),
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderPage();
+
+      await screen.findByText(/Số cont & seal/);
+      expect(screen.getByText('MSCU1234561')).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Sửa số cont' })).toHaveLength(1);
+    });
+  });
+
   // SIL-636 — the [KẸP]/[KẾT HỢP] tag rides the container number in the saved
   // bento hero, derived from the ACTIVE pair row the API reports (pairKind).
   // The ruling keeps Trip_ID off the driver UI: partnerTripId stays a wire-only
