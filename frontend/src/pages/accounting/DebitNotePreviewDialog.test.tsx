@@ -60,7 +60,7 @@ const PREVIEW = {
   totals: { net: 3580000, tax: 0, gross: 3580000 },
 };
 
-function renderDialog(open = true, rounds: DebitSettlementRoundRow[] = [ROUND], error: string | null = null, canReconcile = false) {
+function renderDialog(open = true, rounds: DebitSettlementRoundRow[] = [ROUND], error: string | null = null, canReconcile = false, onRefresh?: () => void) {
   const saves: DebitNoteSavePayload[] = [];
   const downloads: DebitNoteRoundPreview[] = [];
   render(
@@ -74,6 +74,7 @@ function renderDialog(open = true, rounds: DebitSettlementRoundRow[] = [ROUND], 
         canReconcile={canReconcile}
         onSaveOnly={(payload) => saves.push(payload)}
         onDownloadXlsx={(preview) => downloads.push(preview)}
+        onRefresh={onRefresh}
         onClose={() => {}}
       />
     </QueryClientProvider>,
@@ -764,5 +765,57 @@ describe('DebitNotePreviewDialog — SIL-1404 Tổng = Tổng trước thuế + 
     expect(tongRow.textContent).toContain('5.031.504 ₫');
     expect(tongRow.textContent).not.toContain('4.658.800 ₫');
     expect(okRegion).toHaveTextContent('372.704 ₫');
+  });
+});
+
+// ─── SIL-1395 (DEB-01) — the export dialog's 409 conflict law ──────────────
+// A refused save/preview load keeps the server's clear message ON SCREEN with
+// its [Làm mới] remedy (refetch the preview + re-sync the page boards so
+// availability re-derives from the real lot state); with no refresh hook the
+// note names the close-and-reload path instead of leaving a dead button.
+describe('DebitNotePreviewDialog — SIL-1395 (DEB-01) the 409 carries its message + [Làm mới]', () => {
+  it('a save refusal shows the verbatim message + a working [Làm mới]', async () => {
+    const onRefresh = vi.fn();
+    renderDialog(true, [ROUND], 'Không thể xuất Debit Note: Lô QA-R12-RACE-A còn 1 khoản chi phí chưa được Kế toán duyệt.', false, onRefresh);
+    const dialog = await screen.findByRole('dialog', { name: 'Xem trước Debit Note' });
+    const alert = within(dialog).getByRole('alert');
+    expect(alert.textContent).toContain('Lô QA-R12-RACE-A còn 1 khoản chi phí chưa được Kế toán duyệt.');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Làm mới' }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('a preview-load refusal shows its message + [Làm mới] refetches the preview', async () => {
+    roundPreview.mockRejectedValue(new Error('Không đối chiếu được dòng QA-R12-RACE-A của đợt chốt Lần 2 · 2026-11: Lô chưa khóa chi phí — chưa có nền số liệu khóa để đối chiếu.'));
+    const onRefresh = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <DebitNotePreviewDialog
+          open
+          customerIds={[11]}
+          rounds={[ROUND]}
+          initialRoundId={ROUND.id}
+          busy={false}
+          error={null}
+          onSaveOnly={() => {}}
+          onDownloadXlsx={() => {}}
+          onRefresh={onRefresh}
+          onClose={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Xem trước Debit Note' });
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain('chưa có nền số liệu khóa để đối chiếu.');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Làm mới' }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+    await waitFor(() => expect(roundPreview).toHaveBeenCalledTimes(2));
+  });
+
+  it('without a refresh hook the note names the close-and-reload path — no dead button', async () => {
+    renderDialog(true, [ROUND], 'Không thể xuất Debit Note: Lô QA-R12-RACE-A còn 1 khoản chi phí chưa được Kế toán duyệt.');
+    const dialog = await screen.findByRole('dialog', { name: 'Xem trước Debit Note' });
+    const alert = within(dialog).getByRole('alert');
+    expect(alert.textContent).toContain('Đóng hộp thoại rồi tải lại bảng.');
+    expect(within(alert).queryByRole('button', { name: 'Làm mới' })).toBeNull();
   });
 });

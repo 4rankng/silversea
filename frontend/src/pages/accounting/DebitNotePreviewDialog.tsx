@@ -39,7 +39,7 @@ export interface DebitNoteSavePayload {
   totals: { net: number; tax: number; gross: number };
 }
 
-export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRoundId, busy, error, canReconcile = false, onSaveOnly, onDownloadXlsx, onClose }: {
+export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRoundId, busy, error, canReconcile = false, onSaveOnly, onDownloadXlsx, onRefresh, onClose }: {
   open: boolean;
   /** The selection's customer ids — scoping the đợt picker. */
   customerIds: number[];
@@ -60,6 +60,11 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
   onSaveOnly: (payload: DebitNoteSavePayload) => void;
   /** Export the picked đợt's preview as XLSX — no Debit Note, no Công nợ. */
   onDownloadXlsx: (preview: DebitNoteRoundPreview) => void;
+  /** SIL-1395 (DEB-01) — the [Làm mới] remedy behind every refused
+   *  save/preview load: re-sync the page boards so every action re-derives
+   *  availability from the real lot state. Absent → the error names the
+   *  close-and-reload path instead of a dead button. */
+  onRefresh?: () => void;
   onClose: () => void;
 }) {
   // The selection may span one customer; a settlement round is scoped to one
@@ -89,6 +94,14 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
     queryFn: () => getDebitNoteRoundPreview(roundId!),
   });
   const preview = previewQuery.data ?? null;
+
+  // SIL-1395 (DEB-01) — the [Làm mới] remedy: refetch the preview + re-sync
+  // the page boards so the stale form can never resubmit and every action's
+  // availability re-derives from the real lot state.
+  const handleRefresh = () => {
+    void previewQuery.refetch();
+    onRefresh?.();
+  };
 
   // FIN-01 — the line-level variance read rides EVERY picked đợt (not just a
   // failed preview): a mismatched đợt 409s the preview with only the two
@@ -262,15 +275,28 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
       {roundId != null && previewQuery.isPending && (
         <p className="debit-note" style={{ margin: '8px 0' }}>Đang tải bảng xem trước của đợt…</p>
       )}
-      {roundId != null && previewQuery.isError && (
-        <p className="debit-note" role="alert" style={{ margin: '8px 0', color: 'var(--err)' }}>
-          {previewQuery.error.message}
-        </p>
+      {/* SIL-1395 (DEB-01) — a refused save/preview load keeps the server's
+          clear message ON SCREEN with its [Làm mới] remedy (a toast fades
+          before the operator can act on it). */}
+      {previewQuery.isError && (
+        <div role="alert" style={{ display: 'grid', gap: 6, margin: '8px 0' }}>
+          <p className="debit-note" style={{ margin: 0, color: 'var(--err)' }}>
+            {previewQuery.error.message}{onRefresh ? '' : ' Đóng hộp thoại rồi tải lại bảng.'}
+          </p>
+          {onRefresh && (
+            <div><button type="button" className="btn btn--secondary btn--sm" onClick={handleRefresh}>Làm mới</button></div>
+          )}
+        </div>
       )}
       {error && (
-        <p className="debit-note" role="alert" style={{ margin: '8px 0', color: 'var(--err)' }}>
-          {error}
-        </p>
+        <div role="alert" style={{ display: 'grid', gap: 6, margin: '8px 0' }}>
+          <p className="debit-note" style={{ margin: 0, color: 'var(--err)' }}>
+            {error}{onRefresh ? '' : ' Đóng hộp thoại rồi tải lại bảng.'}
+          </p>
+          {onRefresh && (
+            <div><button type="button" className="btn btn--secondary btn--sm" onClick={handleRefresh}>Làm mới</button></div>
+          )}
+        </div>
       )}
       {/* SIL-1324 (K2.173 §2.2.9) — the per-line 4-component reconciliation,
           ALWAYS visible while a đợt is picked: lệch renders it under the

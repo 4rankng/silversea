@@ -111,6 +111,22 @@ describe('SIL-883 — wiring pins: the hard block rides all three money actions'
     assert.ok(guardAt > 0 && lock409At > guardAt, 'pending guard precedes the preview not-locked 409');
   });
 
+  it('the consolidated ROUTE guards pending fees before the round-reconcile block (SIL-1395)', () => {
+    // POST /api/shipments/debit-notes with a settlementRoundId ran the
+    // reconcile plan FIRST — its basis 409 ('Lô chưa khóa chi phí — chưa có
+    // nền số liệu khóa để đối chiếu.') named the bill but never the pending
+    // count (SSQA6-D). The V33 guard must answer first on this path too.
+    const route = read('../../routes/shipments/core.routes.ts');
+    const body = route.slice(
+      route.indexOf("'/debit-notes', declareMaterialWrite"),
+      route.indexOf('// ─── GET /debit-summary'),
+    );
+    const guardAt = body.indexOf("assertNoPendingApprovalFees(db, parsed.data.shipmentIds, 'xuất Debit Note')");
+    const reconcileAt = body.indexOf('buildRoundExportReconciliation');
+    assert.ok(guardAt > 0, 'POST /debit-notes runs the pending-fee guard');
+    assert.ok(reconcileAt > guardAt, 'pending guard precedes the round-reconcile 409');
+  });
+
   it('the board emits control.pendingFeeCount and drops dead fee rows before the buckets (CR-010.1 SIL-896)', () => {
     assert.match(merge, /pendingFeeCount: pendingFeeCountByLot\.get\(lot\.id\) \?\? 0/);
     // The read itself drops the dead rows: registry-voided sources and

@@ -400,6 +400,10 @@ export function DebitMergePage() {
       const message = error instanceof Error && error.message ? error.message : 'Không lưu được Debit Note. Vui lòng thử lại.';
       setPreviewError(message);
       toast({ kind: 'error', message });
+      // SIL-1395 (DEB-01) — a 409 means the real lot state moved: re-sync the
+      // boards immediately so every action re-derives availability (the
+      // dialog keeps the message + [Làm mới]).
+      if (error instanceof ApiError && error.status === 409) refreshBoard();
     } finally {
       setExportingNote(false);
     }
@@ -694,6 +698,7 @@ export function DebitMergePage() {
         canReconcile={canUnlock}
         onSaveOnly={(payload) => void saveDebitNoteOnly(payload)}
         onDownloadXlsx={(preview) => void downloadDebitNotePreview(preview)}
+        onRefresh={() => { setPreviewError(null); refreshBoard(); }}
         onClose={() => setExportPreviewOpen(false)}
       />
       {reasonDialog}

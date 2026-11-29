@@ -51,6 +51,8 @@ import * as billingDocService from '../../services/billing-document.service';
 import { buildLegacyXlsx, renderTemplatedXlsx } from '../../services/billing-export.service';
 import { adjustShipmentCost, createConsolidatedDebitNote, createDebitNoteFromCostLock, listShipmentCostAdjustments, listShipmentCostLockHistory, lockShipmentCost, unlockShipmentCost } from '../../services/shipment-cost-lock.service';
 import { buildRoundExportReconciliation } from '../../services/debit-settlement-rounds.service';
+import { assertNoPendingApprovalFees } from '../../services/shipment-pending-fees.service';
+import { db } from '../../db';
 import { issueFulfillmentDispatchOrder } from '../../services/dispatch-planning.service';
 import { resolveShipmentPricingProjection } from '../../services/pricing.service';
 import { recordShipmentRecovery } from '../../services/shipment-recovery.service';
@@ -758,6 +760,12 @@ coreRoutes.post(
     // V22's pending-rate-adjustment 409 retired 24/11 (mục 12): historical
     // PENDING rows no longer block Xuất Debit. V33 (pending Ops fees) is the
     // only hard block, enforced inside the service.
+    // SIL-1395 (DEB-01) — V33 FIRST, before the round-reconcile block below
+    // (KB Ch.6 §6.3 CR-010 E3.2): a lot awaiting Kế toán duyệt 409s naming
+    // its Số Bill/Booking + the exact pending count; the reconcile basis
+    // message must never answer in its place (SSQA6-D measured the basis
+    // message naming the bill but no pending count).
+    await assertNoPendingApprovalFees(db, parsed.data.shipmentIds, 'xuất Debit Note');
     // SIL-1363 (FIN-01) — "đối chiếu đủ mọi phát sinh trong đợt chốt (kể cả
     // bill trước) vào Debit Note": the note carries the đợt's bridge lines
     // and totals the chốt exactly; an unbridgeable gap refuses HERE with its
