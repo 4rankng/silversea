@@ -152,20 +152,33 @@ export function setDebitRateOverrides(input: {
   });
 }
 
-/** SIL-773 — nút 'Lưu - Phê duyệt từng dòng và ẩn' theo selection: server
- *  ghi dấu debit_hidden_at/by; dòng rời danh sách tác nghiệp, bật
- *  includeHidden vẫn tra lại được lịch sử. Key cùng công thức FNV-1a của
- *  selection (createDebitNoteBatch precedent) — same selection replays same
- *  mark, không nhân bản. */
-export function reconcileAndHideDebitLots(shipmentIds: number[]): Promise<{ hidden: number[] }> {
+/** SIL-773 / SIL-1447 — deterministic Idempotency-Key for a selection: the
+ *  same set of lots replays the same command, a different set is a new one
+ *  (createDebitNoteBatch precedent — FNV-1a over the sorted ids). */
+function selectionIdempotencyKey(prefix: string, shipmentIds: number[]): string {
   const run = [...shipmentIds].sort((x, y) => x - y).join(',');
   let hash = 0x811c9dc5;
   for (let i = 0; i < run.length; i++) {
     hash ^= run.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
+  return `${prefix}-${shipmentIds.length}-${hash.toString(16)}`;
+}
+
+/** SIL-773 — nút 'Lưu - Phê duyệt từng dòng và ẩn' theo selection: server
+ *  ghi dấu debit_hidden_at/by; dòng rời danh sách tác nghiệp, bật
+ *  includeHidden vẫn tra lại được lịch sử. */
+export function reconcileAndHideDebitLots(shipmentIds: number[]): Promise<{ hidden: number[] }> {
   return api.post('/accounting/debit-board/reconcile-hide', { shipmentIds }, {
-    headers: { 'Idempotency-Key': `reconcile-hide-${shipmentIds.length}-${hash.toString(16)}` },
+    headers: { 'Idempotency-Key': selectionIdempotencyKey('reconcile-hide', shipmentIds) },
+  });
+}
+
+/** SIL-1447 — 'Hoàn tác' của xác nhận đối soát trên các lô đã ẩn: xóa dấu
+ *  debit_hidden_at/by, dòng quay về bảng làm việc (không đổi con số nào). */
+export function unreconcileDebitLots(shipmentIds: number[]): Promise<{ unhidden: number[] }> {
+  return api.post('/accounting/debit-board/reconcile-undo', { shipmentIds }, {
+    headers: { 'Idempotency-Key': selectionIdempotencyKey('reconcile-undo', shipmentIds) },
   });
 }
 

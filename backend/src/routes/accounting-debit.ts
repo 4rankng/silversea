@@ -19,6 +19,7 @@ import {
   setShipmentDebitExternalCost,
   setShipmentDebitRateOverrides,
   reconcileAndHideDebitLots,
+  unreconcileDebitLots,
 } from '../services/accounting-debit-close.service';
 import {
   createDebitSettlementRound,
@@ -114,6 +115,14 @@ accountingDebitRoutes.post('/debit-board/reconcile-hide', declareMaterialWrite('
   const parsed = reconcileHideSchema.safeParse(req.body ?? {});
   if (!parsed.success) throw new ApiError(400, parsed.error.issues.map((i) => i.message).join('; '));
   res.json(await reconcileAndHideDebitLots({ shipmentIds: parsed.data.shipmentIds, userId: user.userId }));
+}));
+
+// SIL-1447 — đường hoàn tác của xác nhận đối soát: 'Hoàn tác' trên các lô đã
+// ẩn (xem qua 'Hiện dòng đã ẩn') xóa dấu ẩn, đưa dòng về bảng làm việc.
+accountingDebitRoutes.post('/debit-board/reconcile-undo', declareMaterialWrite('accounting.debit-board.reconcile-undo', { method: 'POST', path: '/api/accounting/debit-board/reconcile-undo' }), OFFICE_ROLES, asyncHandler(async (req: Request, res: Response) => {
+  const parsed = reconcileHideSchema.safeParse(req.body ?? {});
+  if (!parsed.success) throw new ApiError(400, parsed.error.issues.map((i) => i.message).join('; '));
+  res.json(await unreconcileDebitLots({ shipmentIds: parsed.data.shipmentIds }));
 }));
 
 // SIL-771 — kế toán lưu 'Chi phí ngoài' của một lô (ô nhập trực tiếp trên

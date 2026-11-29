@@ -397,6 +397,13 @@ const REVIEWED_SERVICE_DURABLE_BOUNDARIES = new Map<string, {
     serviceFile: path.resolve(process.cwd(), 'src/services/accounting-debit-close.service.ts'),
     marker: 'export async function reconcileAndHideDebitLots(',
   }],
+  // SIL-1447 — 'Hoàn tác' của xác nhận đối soát: clear marker write guarded
+  // by isNotNull(debit_hidden_at) — a replay over visible lots converges on
+  // an empty result and returns the same ids.
+  ['accounting-debit.ts|POST|/debit-board/reconcile-undo', {
+    serviceFile: path.resolve(process.cwd(), 'src/services/accounting-debit-close.service.ts'),
+    marker: 'export async function unreconcileDebitLots(',
+  }],
   ['timesheet.ts|POST|/months', {
     serviceFile: path.resolve(process.cwd(), 'src/services/timesheet.service.ts'),
     marker: 'export async function createTimesheetMonth(',

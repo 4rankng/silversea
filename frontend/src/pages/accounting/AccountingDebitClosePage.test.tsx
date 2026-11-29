@@ -17,9 +17,10 @@ vi.mock('../../api/accountingDebitClient', () => ({
   withdrawRateAdjustments: withdrawReq,
   listSettlementRounds: listRounds,
   createSettlementRound: createRound,
-    setDebitExternalCost: vi.fn(),
+  setDebitExternalCost: vi.fn(),
   setDebitRateOverrides: vi.fn(),
   reconcileAndHideDebitLots: vi.fn(),
+  unreconcileDebitLots: vi.fn(),
   DEBIT_SETTLEMENT_ROUNDS_KEY: ['accounting-debit-settlement-rounds'],
 }));
 
@@ -289,7 +290,11 @@ describe('AccountingDebitClosePage — selection and bulk actions (card 20260929
     expect(first.getAttribute('data-selected')).toBe('true');
     expect(checkbox.getAttribute('aria-checked')).toBe('true');
     expect(checkbox).toBeChecked();
-    expect(xacNhanBtn).not.toBeDisabled();
+    // SIL-1447 — a plain-row selection has no adjustment request to confirm:
+    // 'Xác nhận đối soát' stays disabled and routes to 'Lưu & Xác nhận đối
+    // soát' instead of toasting a success it never earned.
+    expect(xacNhanBtn).toBeDisabled();
+    expect(xacNhanBtn.getAttribute('title')).toContain('Lưu & Xác nhận đối soát');
     expect(chonDebitBtn).not.toBeDisabled();
     // The Ngày tick still names WHICH row is picked (§2c).
     expect(first.querySelector('.debit-row-tick')?.textContent).toBe('✓');

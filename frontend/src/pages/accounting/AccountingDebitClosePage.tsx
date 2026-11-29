@@ -10,6 +10,7 @@ import {
   setDebitExternalCost,
   setDebitRateOverrides,
   reconcileAndHideDebitLots,
+  unreconcileDebitLots,
   DEBIT_SETTLEMENT_ROUNDS_KEY,
   type DebitRateField,
 } from '../../api/accountingDebitClient';
@@ -211,6 +212,12 @@ export default function AccountingDebitClosePage() {
     () => selectedRows.map((row) => row.adjustment.requestId).filter((id): id is number => id != null),
     [selectedRows],
   );
+  // SIL-1447 — các lô ĐÃ ẨN trong selection (xem qua 'Hiện dòng đã ẩn'): hoàn
+  // tác = xóa dấu ẩn, đưa về bảng làm việc.
+  const selectedHiddenIds = useMemo(
+    () => selectedRows.filter((row) => row.debitHiddenAt != null).map((row) => row.shipmentId),
+    [selectedRows],
+  );
   const allSelected = allOfSelected(selectableIds);
 
   // FB-093 (card 211026024348, SIL-191 QA R42) — the strip-level "Tách nhóm".
@@ -314,6 +321,37 @@ export default function AccountingDebitClosePage() {
     },
     onError: (error: Error) => setMessage({ kind: 'err', text: error.message }),
   });
+  // SIL-1447 — đường hoàn tác của xác nhận đối soát: lô đã ẩn quay về bảng
+  // làm việc (xóa dấu ẩn, không đổi một con số nào).
+  const reconcileUndoMutation = useMutation({
+    mutationFn: unreconcileDebitLots,
+    onSuccess: (result) => {
+      setMessage(
+        result.unhidden.length > 0
+          ? { kind: 'ok', text: `Đã hoàn tác xác nhận đối soát, đưa ${result.unhidden.length} lô về bảng làm việc.` }
+          : { kind: 'err', text: 'Không có lô nào trong danh sách đang ở trạng thái đã ẩn để hoàn tác.' },
+      );
+      refresh();
+    },
+    onError: (error: Error) => setMessage({ kind: 'err', text: error.message }),
+  });
+
+  // SIL-1447 — 'Hoàn tác' nói ĐÚNG hành động của selection (KB Ch.10
+  // §10.7.4): rút yêu cầu điều chỉnh (chờ/đã xác nhận) và/hoặc đưa lô đã ẩn
+  // về bảng làm việc; selection không có gì hoàn tác được thì tooltip giải
+  // thích rõ thay vì hướng dẫn sai.
+  const hoanTacReady = selectedRequestIds.length > 0 || selectedHiddenIds.length > 0;
+  const hoanTacDisabled = !hoanTacReady || withdrawMutation.isPending || reconcileUndoMutation.isPending;
+  const hoanTacTitle = hoanTacReady
+    ? selectedRequestIds.length > 0 && selectedHiddenIds.length > 0
+      ? 'Hoàn tác: rút yêu cầu điều chỉnh và đưa các lô đã ẩn về bảng làm việc.'
+      : selectedRequestIds.length > 0
+        ? 'Hoàn tác: rút yêu cầu điều chỉnh của các dòng đã chọn (chờ hoặc đã xác nhận).'
+        : 'Hoàn tác: đưa các lô đã ẩn về bảng làm việc.'
+    : selectedCount > 0
+      ? 'Dòng đã chọn không có gì để hoàn tác — sửa cước trực tiếp không qua bước yêu cầu điều chỉnh. Hoàn tác dùng cho dòng có yêu cầu điều chỉnh (chờ hoặc đã xác nhận) và lô đã ẩn (chọn trong "Hiện dòng đã ẩn").'
+      : 'Chọn dòng cần hoàn tác: yêu cầu điều chỉnh (chờ hoặc đã xác nhận) hoặc lô đã ẩn trong "Hiện dòng đã ẩn".';
+
   const settlementMutation = useMutation({
     mutationFn: createSettlementRound,
     onSuccess: (round) => {
@@ -639,14 +677,25 @@ export default function AccountingDebitClosePage() {
               in the right group. The old bare 'Đối soát' here fired the same
               confirmMutation over the same selectedRequestIds and retired as
               an exact duplicate. */}
+          {/* SIL-1447 — 'Hoàn tác' hiện đúng hành động của selection (rút yêu
+              cầu điều chỉnh / đưa lô đã ẩn về bảng làm việc) hoặc giải thích
+              rõ vì sao không có gì để hoàn tác. */}
           <button
             type="button"
             className="btn btn--ghost btn--sm"
-            disabled={selectedRequestIds.length === 0 || withdrawMutation.isPending}
-            title={selectedRequestIds.length === 0 ? 'Chọn ít nhất một dòng để hoàn tác yêu cầu điều chỉnh' : undefined}
-            onClick={() => withdrawMutation.mutate(selectedRequestIds)}
+            disabled={hoanTacDisabled}
+            title={hoanTacTitle}
+            onClick={() => {
+              if (selectedRequestIds.length > 0 && selectedHiddenIds.length > 0) {
+                withdrawMutation.mutate(selectedRequestIds, { onSuccess: () => reconcileUndoMutation.mutate(selectedHiddenIds) });
+              } else if (selectedRequestIds.length > 0) {
+                withdrawMutation.mutate(selectedRequestIds);
+              } else if (selectedHiddenIds.length > 0) {
+                reconcileUndoMutation.mutate(selectedHiddenIds);
+              }
+            }}
           >
-            {withdrawMutation.isPending ? 'Đang hoàn tác…' : 'Hoàn tác'}
+            {withdrawMutation.isPending || reconcileUndoMutation.isPending ? 'Đang hoàn tác…' : 'Hoàn tác'}
           </button>
           {selectedCount > 0 && (
             <>
@@ -669,20 +718,34 @@ export default function AccountingDebitClosePage() {
         </div>
         <div className="debit-selection__right">
           {/* SIL-727 — 4 toolbar buttons enabled when rows are selected */}
+          {/* SIL-1447 — 'Xác nhận đối soát' chỉ xác nhận các YÊU CẦU điều
+              chỉnh đang chờ (đúng đường của nó — KB Ch.10 §10.7.4: sửa cước
+              trực tiếp không có bước yêu cầu điều chỉnh). Nó KHÔNG bao giờ
+              "báo thành công" cho các lô thường: việc lưu + xác nhận các lô
+              đã chọn là của 'Lưu & Xác nhận đối soát'. */}
           <button
             type="button"
             className="btn btn--secondary btn--sm"
-            disabled={confirmMutation.isPending || (selectedCount === 0 && pendingIds.length === 0)}
-            title={selectedCount === 0 && pendingIds.length === 0 ? 'Không có dòng nào đang chờ xác nhận đối soát trong bộ lọc hiện tại' : undefined}
+            disabled={confirmMutation.isPending || (selectedRequestIds.length === 0 && pendingIds.length === 0)}
+            title={
+              selectedRequestIds.length > 0 || pendingIds.length > 0
+                ? undefined
+                : selectedCount > 0
+                  ? 'Các lô đã chọn không có yêu cầu điều chỉnh chờ xác nhận — dùng "Lưu & Xác nhận đối soát" để lưu và xác nhận đối soát các lô đã chọn.'
+                  : 'Không có dòng nào đang chờ xác nhận đối soát trong bộ lọc hiện tại'
+            }
             onClick={() => {
               if (selectedRequestIds.length > 0) confirmMutation.mutate(selectedRequestIds);
               else if (pendingIds.length > 0) confirmMutation.mutate(pendingIds);
-              else if (selectedCount > 0) {
-                setMessage({ kind: 'ok', text: `Đã xác nhận đối soát cho ${selectedCount} lô đã chọn.` });
-              }
             }}
           >
-            {confirmMutation.isPending ? 'Đang xác nhận…' : (selectedCount > 0 ? (selectedRequestIds.length > 0 ? `Xác nhận đối soát (${selectedRequestIds.length})` : 'Xác nhận đối soát') : `Xác nhận đối soát (${pendingIds.length})`)}
+            {confirmMutation.isPending
+              ? 'Đang xác nhận…'
+              : selectedRequestIds.length > 0
+                ? `Xác nhận đối soát (${selectedRequestIds.length})`
+                : pendingIds.length > 0
+                  ? `Xác nhận đối soát (${pendingIds.length})`
+                  : 'Xác nhận đối soát'}
           </button>
           {/* SIL-1279 — hai nút lưu cùng cấp dùng cùng kiểu: bản ghost cũ
               "nhìn như chữ trơn" kề nút có viền (QA 28/11). */}

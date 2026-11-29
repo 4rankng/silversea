@@ -1454,3 +1454,24 @@ export async function reconcileAndHideDebitLots(input: {
     .returning({ id: s.shipments.id });
   return { hidden: updated.map((row) => row.id) };
 }
+
+/**
+ * SIL-1447 — the undo of `reconcileAndHideDebitLots` ("Hoàn tác" on rows the
+ * 'Hiện dòng đã ẩn' view shows): the hidden stamp (debit_hidden_at/by) is
+ * cleared and the lot returns to the working board. Same contract as the
+ * hide — no financial figure moves. A replay over already-visible lots
+ * converges on an empty result instead of erroring.
+ */
+export async function unreconcileDebitLots(input: {
+  shipmentIds: number[];
+}): Promise<{ unhidden: number[] }> {
+  const updated = await db.update(s.shipments)
+    .set({ debitHiddenAt: null, debitHiddenBy: null })
+    .where(and(
+      inArray(s.shipments.id, input.shipmentIds),
+      isNull(s.shipments.deletedAt),
+      isNotNull(s.shipments.debitHiddenAt),
+    ))
+    .returning({ id: s.shipments.id });
+  return { unhidden: updated.map((row) => row.id) };
+}
