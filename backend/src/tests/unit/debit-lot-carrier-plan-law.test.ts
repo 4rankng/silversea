@@ -62,3 +62,40 @@ describe('lotCarrierKeys — grouped lots keep the dispatch carrier', () => {
     assert.deepEqual(lotCarrierKeys([tripEntry({})], null, false), []);
   });
 });
+
+// SIL-1364 (QA 29/11, FIN-04) — the ISSUED group: phát lệnh stamps the trip
+// sidecar with the vendor identity (externalEntityType CUSTOMER) and the
+// issue write re-stamps the same fulfillment channel, so both sources agree.
+// The payable close must see exactly ONE key across the group's members from
+// that issued state — and when a later reissue moves the trip to another
+// partner, the saved dispatch group stays the vendor truth (Rule 8: the
+// output leg keeps the principal/secondary allocation it was issued with).
+describe('lotCarrierKeys — the issued group (SIL-1364)', () => {
+  test('issue-stamped trips agreeing with the saved plan → one key, both members alike', () => {
+    const issuedTrips = [tripEntry({ externalId: 7, externalPlate: '51K-9.99' })];
+    assert.deepEqual(
+      lotCarrierKeys(issuedTrips, { carrierType: 'EXTERNAL', externalCarrierId: 7 }, true),
+      ['CUST:7'],
+    );
+    // The member's trip carries the same vendor — the union across the
+    // selection stays ONE key (the close guard's requirement).
+    assert.deepEqual(
+      lotCarrierKeys([tripEntry({ externalId: 7 })], { carrierType: 'EXTERNAL', externalCarrierId: 7 }, true),
+      ['CUST:7'],
+    );
+  });
+
+  test('a reissued partner on the trip never re-identifies the saved group', () => {
+    assert.deepEqual(
+      lotCarrierKeys([tripEntry({ externalId: 999 })], { carrierType: 'EXTERNAL', externalCarrierId: 555 }, true),
+      ['CUST:555'],
+    );
+  });
+
+  test('issue stamped only a plate (identity-less sidecar) → the saved plan still names the vendor', () => {
+    assert.deepEqual(
+      lotCarrierKeys([tripEntry({ externalPlate: '51K-9.99' })], { carrierType: 'EXTERNAL', externalCarrierId: 555 }, true),
+      ['CUST:555'],
+    );
+  });
+});
