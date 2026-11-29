@@ -82,7 +82,10 @@ export function SalarySummaryCard({ salary, onEditBaseSalary, driverName, salary
       <div className="salary-summary-dark__topline">
         <h3 className="salary-summary-dark__label">Tổng kết lương tháng</h3>
         <span className={`salary-summary-dark__status ${salary.confirmationStatus === 'CONFIRMED' ? 'is-confirmed' : ''}`}>
-          {salary.salarySnapshotState === 'UNAVAILABLE' ? 'Cần đối chiếu' : salary.confirmationStatus === 'CONFIRMED' ? 'Đã chốt' : 'Bản nháp'}
+          {/* SIL-1436 — the per-driver chip says XÁC NHẬN, never 'Đã chốt':
+              chốt is the whole-period close word (the Kỳ lương toàn kỳ panel),
+              a single-driver confirmation is a different, narrower state. */}
+          {salary.salarySnapshotState === 'UNAVAILABLE' ? 'Cần đối chiếu' : salary.confirmationStatus === 'CONFIRMED' ? 'Đã xác nhận' : 'Bản nháp'}
         </span>
       </div>
       {salary.salaryReconciliationRequired && (

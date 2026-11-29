@@ -26,3 +26,29 @@ Feature: /admin/advances — AdminAdvancesPage trạng thái AdvanceRequestStatu
 ## Not covered bởi hồ sơ này
 - Các trạng thái pending khác ngoài AdvanceRequest PENDING (vd settlement DRAFT 'Chưa hoàn tất') — ticket chỉ nêu ô 'Cho phép duyệt'; nếu QA-R11 mở rộng → ticket riêng.
 - Deploy/verify trên staging: lane không deploy (quy tắc orchestrator).
+
+## Bounce 29/11 — SSQA 005-B / SS_QA 004 / SSQA6-C đều là build 134baa67 stale
+
+Cả 3 fail (#12223, #12299, #12459) đo trên **staging build 134baa67**
+(12:22:35 +0800) — git topology: TRƯỚC `31927daa` (15:58:38) lẫn `1c5d1b29`
+(19:35:41). Giá trị QA đo (#4D5852 = neutral fallthrough, nền trong) đúng là
+contract của build trước fix.
+
+Trạng thái fix ĐẦY ĐỦ trên main (SUPERSEDE mục Not covered phía trên —
+retest #12020 mở rộng 'MỘT treatment pending dùng chung
+requests/collections/settlements'): `31927daa` advanceRequestStatusVariant
+PENDING→warn (mọi ô 'Chờ phê duyệt') + `1c5d1b29`
+advanceSettlementStatusVariant DRAFT→warn ('Chưa hoàn tất') +
+SettlementMobileCard bọc StatusPill cùng map. Audit surface trên main hiện
+tại: 'Chờ phê duyệt' chỉ render qua AdminAdvancesPage.tsx:181 (desktop row)
++:247 (phone card) — cả hai qua advanceRequestStatusVariant; 'Chưa hoàn tất'
+qua AdminAdvanceSettlementsPage.tsx:263+:342 — một map, hai surface, hết
+xám-lá --ink-2. (Chip lọc 'Chờ duyệt N' là filter, không phải ô trạng thái.)
+
+Re-run trên main: status-variants.sil1394 (4 map pin — PENDING→warn ·
+DRAFT→warn · RECORDED→success · VOIDED→danger) + AdminAdvancesPage +
+AdminAdvanceSettlementsPage.sil1394-pending-yellow (desktop row + phone card
+đều --warning-text, không --ink-2, nền trong) + families + StatusText:
+8 files / 66 tests xanh. Ruling 29/11: ₫ là ký hiệu VND duy nhất —
+formatCurrency/Money ₫ house-wide (pin SIL-1413 supersession); 'đ' trên ảnh
+QA là build cũ. Retest cần build chứa `1c5d1b29` trở đi.

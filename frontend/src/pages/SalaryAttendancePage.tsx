@@ -31,6 +31,7 @@ export default function SalaryAttendancePage() {
     toast, canPostPayout, canReopenCompanyPeriod,
     periodKey, lifecycle, periodOverviewLoading, periodAdjustments,
     drivers, filteredDrivers, aggregates, workdayEditLocked, isConfirmed,
+    periodClosed, workdayLockReason,
     adjustmentModalOpen, setAdjustmentModalOpen,
     payoutOpen, setPayoutOpen,
     reopenReason, setReopenReason, reopenReasonError, setReopenReasonError,
@@ -481,7 +482,9 @@ export default function SalaryAttendancePage() {
 	              <div className="salary-attendance__lock-notice">
 	                <Lock size={14} className="salary-attendance__lock-notice-icon" />
 	                <span>
-	                  Kỳ lương đã khóa — không thể chỉnh sửa ngày công
+	                  {periodClosed
+	                    ? 'Kỳ lương đã khóa — không thể chỉnh sửa ngày công'
+	                    : 'Bảng công của lái xe này đã xác nhận — không thể chỉnh sửa ngày công'}
 	                </span>
 	              </div>
 	            )}
@@ -580,7 +583,11 @@ export default function SalaryAttendancePage() {
                       {workdayEditLocked ? (
                         <>
                           <Lock size={13} className="salary-attendance__legend-icon" />
-                          <span>Kỳ lương đã khóa — không thể chỉnh sửa ngày công</span>
+                          <span>
+                            {periodClosed
+                              ? 'Kỳ lương đã khóa — không thể chỉnh sửa ngày công'
+                              : 'Bảng công của lái xe này đã xác nhận — không thể chỉnh sửa ngày công'}
+                          </span>
                         </>
                       ) : (
                         <>

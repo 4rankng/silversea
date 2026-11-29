@@ -68,7 +68,13 @@ export function useSalaryAttendancePage(searchTerm: string) {
   const lifecycle = periodOverview?.lifecycle;
   const periodAdjustments = periodOverview?.adjustments ?? [];
   const drivers = useMemo(() => salaryList?.items ?? [], [salaryList?.items]);
-  const workdayEditLocked = isConfirmed || lifecycle?.status === 'CLOSED';
+  const periodClosed = lifecycle?.status === 'CLOSED';
+  const workdayEditLocked = isConfirmed || periodClosed;
+  // SIL-1436 / SIL-1421 — a single-driver confirmation locks THAT driver's
+  // attendance only; the whole-period lock is the separate chốt. The page
+  // words the calendar notice by scope instead of always saying the period
+  // is locked (the two states used to contradict each other on one screen).
+  const workdayLockReason: 'driver' | 'period' = periodClosed ? 'period' : 'driver';
 
   // Cross-driver aggregates for hero metrics
   const aggregates = useMemo(() => {
@@ -202,6 +208,7 @@ export function useSalaryAttendancePage(searchTerm: string) {
     toast, canPostPayout, canReopenCompanyPeriod,
     periodKey, lifecycle, periodOverviewLoading, periodAdjustments,
     drivers, filteredDrivers, aggregates, workdayEditLocked, isConfirmed,
+    periodClosed, workdayLockReason,
     adjustmentModalOpen, setAdjustmentModalOpen,
     payoutOpen, setPayoutOpen,
     reopenReason, setReopenReason, reopenReasonError, setReopenReasonError,
