@@ -436,8 +436,8 @@ export default function TimesheetGridPage() {
             ariaLabel="Tổng chấm công tháng"
             items={[
               { label: 'Tổng chuyến', value: salary.trips, note: `K ${salary.symbolDays.K} · Q ${salary.symbolDays.Q} · Đ ${salary.symbolDays['Đ']}` },
-              { label: 'Ngày công', value: salary.workdays, note: `${salary.standardDays} ngày chuẩn T2–T7 · Chủ nhật không tính` },
-              { label: 'Ngày công lương', value: salary.paidSalaryDays, note: 'ngày chuẩn − max(0, N − 1) ngày nghỉ phép' },
+              { label: 'Ngày công', value: salary.workdays, note: `${salary.workdays}/${salary.standardDays} ngày chuẩn T2–T7 · Chủ nhật không tính` },
+              { label: 'Ngày công lương', value: salary.paidSalaryDays, note: '= ngày chuẩn − ngày nghỉ N vượt miễn trừ' },
             ]}
           />
           <SummaryRail
