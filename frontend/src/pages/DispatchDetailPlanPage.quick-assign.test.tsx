@@ -299,4 +299,56 @@ describe('DispatchDetailPlanPage — DSP-02 container rows select independently'
     const savedContainers = plan.savePlan.mock.calls.map((call) => (call[0] as DispatchDetailPlanRow).container.containerNumber);
     expect(savedContainers.sort()).toEqual(['QATU1721314', 'QATU1721320']);
   });
+
+  // SIL-1365 bounce evidence QA-R13 (hermes-ops 29/11 PM — QA-R13-QUICK lô
+  // 1760: click cont QATU1821313 → CẢ HAI tick, click dòng 2 → TẮT cả hai,
+  // dialog đếm 1 dòng) plus the ticket's own verify at scale: five container
+  // rows of ONE bill tick independently, the bar counts FIVE, the dialog
+  // names all five, and the save covers every picked row.
+  it('QA-R13-QUICK: five containerless-id rows of one bill count "5 dòng" and save all five', async () => {
+    const shared = {
+      shipmentId: 11,
+      shipmentCode: 'SS-000200',
+      fulfillmentId: null as unknown as number,
+      shipmentContainerId: null as unknown as number,
+      docs: { billNumber: 'QA-R13-QUICK', tradeDirection: 'EXPORT' as const, declarationNumbers: [] },
+    };
+    const numbers = ['QATU1821313', 'QATU1821314', 'QATU1821315', 'QATU1821316', 'QATU1821317'];
+    plan.items = numbers.map((n, i) => plannedRow(i + 1, {
+      ...shared,
+      container: { containerNumber: n, containerTypeLabel: "20'GP", cargoWeightKg: '11000.00' },
+    })) as DispatchDetailPlanRow[];
+    fleetResources.mockImplementation(((resource: string) => (resource === 'EXTERNAL_CARRIER'
+      ? Promise.resolve({ items: [{ id: 77, name: 'KHÁCH TỰ VC' }], total: 1, limit: 1, nextCursor: null })
+      : Promise.resolve({ items: [], total: 0, limit: 1, nextCursor: null }))) as never);
+    renderPage();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Gộp hàng' }));
+
+    // First tick (QA-R13 clicked QATU1821313): exactly ONE row lights and the
+    // bar counts one — never the shared-key "cả 2 tick, đếm 1 dòng".
+    const ticks = numbers.map((n) => screen.getByRole('checkbox', { name: `Chọn lô QA-R13-QUICK · cont ${n}` }));
+    fireEvent.click(ticks[0]!);
+    expect(ticks[0]).toHaveAttribute('aria-checked', 'true');
+    for (const other of ticks.slice(1)) expect(other).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('status').textContent).toContain('Đang chọn 1 dòng để gán nhà xe');
+
+    // Ticking the rest accumulates — QA-R13's "click dòng 2 → tắt cả 2" never
+    // happens, and the ticket verify string lands at five picks.
+    for (const tick of ticks.slice(1)) fireEvent.click(tick);
+    expect(screen.getByRole('status').textContent).toContain('Đang chọn 5 dòng để gán nhà xe');
+
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Gán xe nhanh' }));
+    expect(await screen.findByText('Gán nhà xe nhanh (5 dòng)')).toBeTruthy();
+    const scope = screen.getByTestId('quick-assign-scope');
+    for (const n of numbers) expect(scope.textContent).toContain(n);
+
+    // Save persists a carrier for EVERY picked container row (5/5).
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'KHÁCH TỰ VC' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+    await waitFor(() => expect(plan.savePlan).toHaveBeenCalledTimes(5));
+    const savedContainers = plan.savePlan.mock.calls.map((call) => (call[0] as DispatchDetailPlanRow).container.containerNumber);
+    expect([...savedContainers].sort()).toEqual([...numbers].sort());
+  });
 });
