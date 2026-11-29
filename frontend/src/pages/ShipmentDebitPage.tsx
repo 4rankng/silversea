@@ -350,7 +350,11 @@ export function ShipmentDebitPage() {
                   onChange={(event) => { setSelectedIds(new Set()); updateParam('customer', event.target.value || null); }}
                   options={[{ value: '', label: 'Tất cả' }, ...customerOptions]}
                 />
-                <label className="debit-merge-filter">
+                {/* SIL-1383 — ô tìm kiếm nhận bộ modifier --search của họ
+                    filter (floor 260px desktop, DebitMergePage precedent) để
+                    placeholder 'Số Bill, container, khách hàng' hiện đủ ở
+                    1440px thay vì cắt còn 'khách hàn...'. */}
+                <label className="debit-merge-filter debit-merge-filter--search">
                   <span>Tìm kiếm</span>
                   {/* SIL-876 — Bill / Cont / Khách hàng trên cùng một ô. */}
                   <input

@@ -45,3 +45,32 @@ describe('QA 28/11 T13 — settlement band scroll-hint lane', () => {
     expect(laneBlock).toMatch(/max-height:\s*240px/);
   });
 });
+
+// SIL-1383 — the search placeholder 'Số Bill, container, khách hàng' (158px
+// measured at the 11px caption font) was cut to 'Số Bill, container, khách
+// hàn...' at 1440px: the /shipments-debit search rode the bare
+// `.debit-merge-filter` 160px floor (142px display box, 16px short). The
+// board adopts the family's `--search` modifier (DebitMergePage precedent,
+// DebitMergeGrid.css) whose 260px desktop floor pays the full placeholder;
+// the ≤1023px override keeps the phone band at min-width 0 (SIL-1256's
+// intrinsic-height contract untouched).
+describe('SIL-1383 — /shipments-debit search placeholder fits', () => {
+  const page = readFileSync(resolve(process.cwd(), 'src/pages/ShipmentDebitPage.tsx'), 'utf8');
+  const familyCss = readFileSync(resolve(process.cwd(), 'src/features/accounting/DebitMergeGrid.css'), 'utf8');
+
+  it('the search label adopts the family search modifier', () => {
+    expect(page).toMatch(/<label className="debit-merge-filter debit-merge-filter--search">\s*<span>Tìm kiếm<\/span>/);
+  });
+
+  it('the modifier floor pays the full placeholder on desktop', () => {
+    // Placeholder 158px + input chrome (2×8px padding + 2px border) + the
+    // search input's native decoration: the 260px floor leaves the string
+    // uncropped at every desktop width.
+    const floor = Number(familyCss.match(/\.debit-merge-filter--search input\[type='search'\] \{\s*min-width:\s*(\d+)px/)?.[1] ?? 0);
+    expect(floor).toBeGreaterThanOrEqual(200);
+  });
+
+  it('the phone band keeps min-width 0 (SIL-1256 intrinsic-height contract)', () => {
+    expect(familyCss).toMatch(/@media \(max-width: 1023px\) \{\s*\.debit-merge-filter--search input\[type='search'\] \{\s*min-width: 0;/);
+  });
+});
