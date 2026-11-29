@@ -1,0 +1,13 @@
+$ cd backend && npx tsc --noEmit
+src/tests/lcl-group-payable-carrier-derivation.test.ts(126,17): error TS18048: 'row.phanXe' is possibly 'undefined'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(114,33): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(125,48): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(129,48): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(136,27): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(137,27): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+exit=2 — 6 errors, ALL pre-existing on main (lcl-group-payable-carrier-derivation.test.ts x1, sil1147-freight-preview-query.test.ts x5); 0 errors in files touched by SIL-1445 round-2 (grep 'payment-allocation|sil1445|payment-receive' = 0 matches).

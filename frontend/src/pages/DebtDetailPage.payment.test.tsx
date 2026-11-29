@@ -503,4 +503,84 @@ describe('DebtDetailPage payment flow', () => {
     expect(await within(dialog).findByText(/đã được ghi nhận trước đó \(ngày 29\/11\/2026\)/)).toBeTruthy();
     expect(within(dialog).getByText('QA-AUD/00862')).toBeTruthy();
   });
+
+  // ── Round 2 — QA fail #12878 repro (fixture QA-AUD/00863, 17.863 ₫ → 20.000 ₫) ──
+
+  it('SIL-1445 R2-a/R2-d (QA #12878): gửi lại y hệt QA-AUD/00863 (17.863 ₫) — trạng thái REPLAY nêu mã + ngày cũ, phân biệt trạng thái ghi nhận thường', { timeout: 15000 }, async () => {
+    apiPostMock.mockResolvedValue({
+      replayed: true,
+      result: {
+        id: 91,
+        receiptId: 'QA-AUD/00863',
+        customerId: 7,
+        receivedAmount: 17_863,
+        allocatedTotal: 17_863,
+        unappliedAmount: 0,
+        refundedAmount: 0,
+        allocations: [
+          { tripId: 11, amount: 17_863, processingDueDate: '2026-07-25', issueTimestamp: '2026-07-20T08:00:00.000Z' },
+        ],
+        version: 1,
+        allocationMethod: 'OLDEST_DUE',
+        createdAt: '2026-11-29T09:00:00.000Z',
+      },
+    });
+
+    renderPage('/debt/7?pay=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Ghi nhận thanh toán — Công ty Minh Hải' });
+    fireEvent.change(within(dialog).getByLabelText(/Số tiền nhận/), { target: { value: '17863' } });
+    fireEvent.change(within(dialog).getByLabelText(/Mã biên lai/), { target: { value: 'QA-AUD/00863' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ghi nhận' }));
+
+    await waitFor(() => expect(apiPostMock).toHaveBeenCalled());
+    // The re-typed identical submission goes out as the same business content.
+    expect(apiPostMock).toHaveBeenCalledWith(
+      '/payments/receive',
+      { customerId: 7, receiptId: 'QA-AUD/00863', amount: 17863 },
+      expect.anything(),
+    );
+    // REPLAY state "chỉ rõ phiếu cũ": old code AND its record date…
+    expect(await within(dialog).findByText(/đã được ghi nhận trước đó \(ngày 29\/11\/2026\)/)).toBeTruthy();
+    expect(within(dialog).getByText('QA-AUD/00863')).toBeTruthy();
+    // …and is DISTINCT from the normal recorded state.
+    expect(within(dialog).queryByText(/Đã ghi nhận phiếu thu/)).toBeNull();
+    // Toast copy follows the replay wording (info, not success).
+    expect(toastMock).toHaveBeenCalledWith({
+      kind: 'info',
+      message: expect.stringContaining('QA-AUD/00863 đã được ghi nhận trước đó'),
+    });
+  });
+
+  it('SIL-1445 R2-b/R2-d (QA #12878): cùng mã khác số tiền (20.000 ₫) — 409 nêu phiếu cũ + Đối chiếu với phiếu cũ + giữ nguyên mã, guidance hộp thoại nhất quán', { timeout: 15000 }, async () => {
+    // Byte-for-byte the copy paymentReceiptConflictMessage produces for the
+    // QA pair (old receipt 17.863 ₫ recorded 29/11/2026).
+    const conflictMessage = 'Mã biên lai QA-AUD/00863 đã được ghi nhận trước đó với nội dung khác (khách hàng #7, số tiền 17.863 ₫, ngày 29/11/2026). Đối chiếu với phiếu cũ trước khi xử lý; cùng một khoản thu giữ nguyên mã đang có.';
+    apiPostMock.mockRejectedValue(new Error(conflictMessage));
+
+    renderPage('/debt/7?pay=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Ghi nhận thanh toán — Công ty Minh Hải' });
+    // Guidance must agree with the server behavior: keep the code, never mint
+    // a new one — the QA contradiction ("giữ nguyên mã" vs "dùng mã mới").
+    expect(within(dialog).getByText(/Giữ nguyên mã và nội dung nếu bạn chỉ đang gửi lại cùng một phiếu thu/)).toBeTruthy();
+    expect(dialog.textContent).not.toMatch(/mã (biên lai )?mới/i);
+
+    fireEvent.change(within(dialog).getByLabelText(/Số tiền nhận/), { target: { value: '20000' } });
+    fireEvent.change(within(dialog).getByLabelText(/Mã biên lai/), { target: { value: 'QA-AUD/00863' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ghi nhận' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    // Conflict state names the old receipt (mã, khách, số tiền, ngày)…
+    expect(alert.textContent).toContain('QA-AUD/00863');
+    expect(alert.textContent).toContain('khách hàng #7');
+    expect(alert.textContent).toContain('17.863');
+    expect(alert.textContent).toContain('29/11/2026');
+    // …offers the compare action + keep-code guidance…
+    expect(alert.textContent).toContain('Đối chiếu với phiếu cũ');
+    expect(alert.textContent).toContain('giữ nguyên mã đang có');
+    // …and never tells the accountant to mint a new code.
+    expect(alert.textContent).not.toMatch(/mã (biên lai )?mới/i);
+    expect(alert.textContent).not.toMatch(/dùng mã/i);
+    // No re-record on conflict: exactly one POST, dialog stays editable.
+    expect(apiPostMock).toHaveBeenCalledTimes(1);
+  });
 });

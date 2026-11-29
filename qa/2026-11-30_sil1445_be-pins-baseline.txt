@@ -1,0 +1,25 @@
+✔ the receive route rebuilds the wire result from the receipt the applicationResult names (0.329042ms)
+✔ audit identity stays the governance action, not the rebuilt receipt (0.058333ms)
+✔ SIL-1445 R2-a: identical resubmit serves the wire as a replay — 200, replayed flag, result names the receipt on file (0.199458ms)
+▶ SIL-1445 payment receipt resubmission
+  ✔ identical content (customer + requestHash) is a replay, not a conflict (0.265292ms)
+  ✔ conflict message names the old receipt and reconciles — never asks for a new code (10.271292ms)
+  ✔ legacy message points at the old ledger record and keeps the code (0.112125ms)
+✔ SIL-1445 payment receipt resubmission (11.013334ms)
+▶ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫)
+  ✔ R2-a — gửi lại y hệt: REPLAY trả phiếu cũ (mã + ngày), không đường insert nào chạy (1.034916ms)
+  ✔ R2-a — Sổ quỹ movement chỉ ghi khi tạo mới: cả 2 call site đều gate theo created (0.236209ms)
+  ✔ R2-b — cùng mã khác số tiền (20.000 ₫ vs 17.863 ₫): 409 nêu phiếu cũ (mã, khách, số tiền, ngày) + Đối chiếu + giữ nguyên mã (0.378125ms)
+  ✔ R2-c — mã trên sổ quỹ dữ liệu cũ (không paymentReceipts): 409 nêu bản ghi Sổ quỹ cũ + đối chiếu, không ghi nhận lại (0.319833ms)
+  ✔ R2-b — quét phủ định mọi message string BE + FE: không nơi nào dạy "dùng mã biên lai mới" (608.805833ms)
+  ✔ R2-e — identity determinism: 2 lần nhập lại cùng business fields → CÙNG requestHash (replay khớp) (0.160041ms)
+  ✔ R2-e — hash phủ business fields: amount/allocations/treasury đổi thì identity đổi (20.000 ₫ không replay 17.863 ₫) (0.168834ms)
+✔ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫) (611.33475ms)
+ℹ tests 13
+ℹ suites 2
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1505.272

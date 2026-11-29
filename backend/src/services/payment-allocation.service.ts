@@ -159,7 +159,9 @@ function normalizePaymentInstructions(payments: PaymentInstruction[] | undefined
   return normalized;
 }
 
-function normalizePaymentReceiptInput(
+// Exported as the identity seam the SIL-1445 round-2 pins drive directly
+// (pure function — same behavior as when it was file-local).
+export function normalizePaymentReceiptInput(
   input: PaymentReceiptInput,
   treasury: ResolvedTreasuryPaymentContract = {
     treasuryAccountId: null,

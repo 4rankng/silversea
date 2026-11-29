@@ -1,0 +1,77 @@
+▶ buildFrozenShipmentDebitLines — LOCK-miss unpriced freight (R3P-677-C shape)
+  ✔ basis LOCK + freightAuto null → 409 với remedy (nhập cước / bổ sung bảng giá + khóa lại), không note rỗng (1.1405ms)
+  ✔ known 0 vẫn là một giá trị — freightAuto 0 + receivable 0 + basis LOCK giữ luật D02 (note rỗng, không chặn) (0.189375ms)
+✔ buildFrozenShipmentDebitLines — LOCK-miss unpriced freight (R3P-677-C shape) (2.37025ms)
+▶ assertRoundIssuanceTotals — tổng Debit Note ≡ tổng đợt chốt (QA round 5)
+  ✔ đúng số QA: 2×3.952.000 + VAT 632.320 = 8.536.320 ≡ round 5 — không chặn (0.477375ms)
+  ✔ một nửa tiền (QA defect: net 3.952.000, gross 4.268.160) → 409, không được đẩy thiếu (26.082125ms)
+  ✔ lệch net 1 ₫ cũng chặn (VND integer money law) (0.233ms)
+  ✔ lệch VAT (spread không về đúng VAT nguyên gốc của đợt) → chặn (0.127125ms)
+  ✔ đợt 0 ₫ (miễn phí) với note rỗng — nhất quán, không chặn (0.143834ms)
+✔ assertRoundIssuanceTotals — tổng Debit Note ≡ tổng đợt chốt (QA round 5) (27.361458ms)
+▶ SIL-855 wiring — freeze đọc override SIL-805; preview + [Lưu] đối chiếu round
+  ✔ buildCostSnapshot đóng băng MỘT LUẬT: freight + tổng từ cùng lần đọc bảng merge (SIL-1022) (0.14175ms)
+  ✔ summary đọc ghi đè ô SIL-805 từ bảng + hợp nhất vào cột cước (một cột cho cước/gate/receivable/profit) (0.225542ms)
+  ✔ debit-merge: Tổng TC đọc cùng ô Cước thu merge (ghi đè SIL-805 đi trước kênh tự động) (1.731625ms)
+  ✔ preview đối chiếu tổng trước khi trả bảng xem trước (0.062916ms)
+  ✔ [Lưu] gộp đối chiếu tổng NGAY TRONG issueInTx — trước khi insert billing_documents (0.062875ms)
+  ✔ chọn đợt đọc cả amount (money law cần số đợt đã ghi) (0.040167ms)
+✔ SIL-855 wiring — freeze đọc override SIL-805; preview + [Lưu] đối chiếu round (2.435708ms)
+▶ SIL-855 repair law — hủy governed, phát hành lại cùng selection
+  ✔ office cancel route tồn tại, đúng roles kế toán, bắt buộc lý do, idempotent (0.070667ms)
+  ✔ lifecycle: SENT → CANCELED hợp lệ và hủy PHẢI nhả claim lô (DOCUMENT_CANCELED) (1.070833ms)
+  ✔ replay không bị ghim bởi note đã hủy — billingDocumentIsLive coi CANCELED là dead (0.202542ms)
+  ✔ Công nợ aggregates loại note CANCELED (đã là luật hiện có — pin đúng chỗ nối vào repair path) (0.416458ms)
+✔ SIL-855 repair law — hủy governed, phát hành lại cùng selection (1.904959ms)
+▶ receipt allocation resolves billed obligations through debit_note_lots
+  ✔ joins debit_note_lots → trips so an ADHOC-line bill is never "0 nợ" (0.832459ms)
+  ✔ seeds every issued customer bill as a document authority (auto allocation) (0.085625ms)
+  ✔ anchors a bill without trips on the document itself — never the unapplied marker (0.070458ms)
+  ✔ keeps the invoice reference on payments against a billed obligation (0.050167ms)
+✔ receipt allocation resolves billed obligations through debit_note_lots (2.545292ms)
+▶ receivable snapshot shares the same billed-trip authority
+  ✔ folds the lot trips into the document source trips (unpaid-trip list + de-dup) (0.084084ms)
+  ✔ tách riêng tiền chưa ghép — unapplied cash is its own figure, never FIFO-netted (0.318333ms)
+✔ receivable snapshot shares the same billed-trip authority (0.526917ms)
+▶ customer statement folds the bill charges into the monthly rows
+  ✔ adds one charge row per issued bill and drops the charges the bill covers (0.406833ms)
+  ✔ reports unapplied cash on the wire (0.395583ms)
+✔ customer statement folds the bill charges into the monthly rows (1.121791ms)
+▶ planOldestDueAllocations — the 61k + 119k exact-total repro
+  ✔ receipt A (61.000 ₫) allocates whole into the only 180.000 ₫ debt (0.371541ms)
+  ✔ receipt B (119.000 ₫) settles the recomputed 119.000 ₫ remainder exactly (0.07125ms)
+  ✔ money past every outstanding stays unallocated (overpayment law) (0.05675ms)
+  ✔ zero-outstanding debts never receive allocations (0.278541ms)
+  ✔ a trip-mapped bill wins the target de-dup over its document-only twin (0.056875ms)
+  ✔ FIFO pays the oldest due date first across trip and bill candidates (5.4805ms)
+✔ planOldestDueAllocations — the 61k + 119k exact-total repro (6.746583ms)
+▶ document-anchored receipt rows share one authority law across summary + statement
+  ✔ receivable snapshot skips doc-anchored receipt rows (no phantom trip group) (0.572584ms)
+  ✔ statement does not enrich doc-anchored receipt rows as trips (0.140917ms)
+  ✔ expense receipt attribution anchors trip-less document targets on the bill too (0.4115ms)
+✔ document-anchored receipt rows share one authority law across summary + statement (1.229625ms)
+✔ the receive route rebuilds the wire result from the receipt the applicationResult names (0.751334ms)
+✔ audit identity stays the governance action, not the rebuilt receipt (0.259583ms)
+✔ SIL-1445 R2-a: identical resubmit serves the wire as a replay — 200, replayed flag, result names the receipt on file (0.115125ms)
+▶ SIL-1445 payment receipt resubmission
+  ✔ identical content (customer + requestHash) is a replay, not a conflict (0.314542ms)
+  ✔ conflict message names the old receipt and reconciles — never asks for a new code (25.173208ms)
+  ✔ legacy message points at the old ledger record and keeps the code (0.395833ms)
+✔ SIL-1445 payment receipt resubmission (26.459709ms)
+▶ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫)
+  ✔ R2-a — gửi lại y hệt: REPLAY trả phiếu cũ (mã + ngày), không đường insert nào chạy (2.473208ms)
+  ✔ R2-a — Sổ quỹ movement chỉ ghi khi tạo mới: cả 2 call site đều gate theo created (0.783ms)
+  ✔ R2-b — cùng mã khác số tiền (20.000 ₫ vs 17.863 ₫): 409 nêu phiếu cũ (mã, khách, số tiền, ngày) + Đối chiếu + giữ nguyên mã (1.565375ms)
+  ✔ R2-c — mã trên sổ quỹ dữ liệu cũ (không paymentReceipts): 409 nêu bản ghi Sổ quỹ cũ + đối chiếu, không ghi nhận lại (1.889917ms)
+  ✔ R2-b — quét phủ định mọi message string BE + FE: không nơi nào dạy "dùng mã biên lai mới" (626.4185ms)
+  ✔ R2-e — identity determinism: 2 lần nhập lại cùng business fields → CÙNG requestHash (replay khớp) (0.474666ms)
+  ✔ R2-e — hash phủ business fields: amount/allocations/treasury đổi thì identity đổi (20.000 ₫ không replay 17.863 ₫) (0.473959ms)
+✔ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫) (634.704833ms)
+ℹ tests 47
+ℹ suites 11
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1695.033417

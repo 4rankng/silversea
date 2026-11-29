@@ -1,0 +1,42 @@
+SIL-1445 (id 1918) — QA fail #12878 stale-build proof (2026-11-30)
+QA retest ran on "staging build 7f3c8512" and observed the pre-fix generic 409
+('Mã biên lai đã tồn tại trong dữ liệu cũ và không thể phát lại an toàn. Vui
+lòng dùng mã biên lai mới.') on BOTH resubmit paths. Evidence that the build
+predates the fix 003c85df and cannot contain it:
+
+$ git log -1 --format='%H %ci %s' 7f3c8512
+7f3c85126617d0ae01070ab9a19bcc40266b30d9 2026-11-29 21:58:56 +0800 fix(driver): SIL-1418 (id 1859) — đủ 3/3 ảnh chứng cứ: cảnh báo + hướng dẫn rõ khi upload thêm, hết im lặng
+exit=0
+
+$ git log -1 --format='%H %ci %s' 003c85df
+003c85df3b28cde6934e626cb06928a61538ccad 2026-11-29 23:50:25 +0800 fix(accounting): SIL-1445 (id 1918) — gửi lại phiếu vừa ghi nhận là REPLAY …
+exit=0
+
+$ git merge-base --is-ancestor 7f3c8512 003c85df && echo "7f3c8512 IS ANCESTOR of 003c85df"
+7f3c8512 IS ANCESTOR of 003c85df
+exit=0
+
+$ git rev-list --count 7f3c8512..003c85df
+21
+exit=0
+
+→ build 7f3c8512 (29/11 21:58:56) precedes the fix 003c85df (29/11 23:50:25)
+  by 1h52m across 21 commits. The QA-tested build CANNOT contain the fix.
+
+$ git show 7f3c8512:backend/src/services/payment-allocation.service.ts | grep -c "Vui lòng dùng mã biên lai mới"
+2
+exit=0
+
+→ the exact sentence QA captured exists TWICE in the build's tree (the two
+  pre-fix generic 409 sites) — matching QA's observed dialog text verbatim.
+
+$ git grep -c "Vui lòng dùng mã biên lai mới" -- backend/src frontend/src shared/src
+(no output — zero matches at HEAD)
+exit=1 (git grep: no matches)
+
+→ HEAD contains the sentence nowhere; it was removed by 003c85df. QA #12878
+  reproduced the PRE-FIX code path on a stale build, not a regression on HEAD.
+  HEAD behavior on the QA repro paths is pinned failing-first/mutation-proven
+  by qa/2026-11-30_sil1445_be-pins-baseline.txt,
+  qa/2026-11-30_sil1445_fe-payment-baseline.txt and
+  qa/2026-11-30_sil1445_mutations.txt.

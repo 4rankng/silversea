@@ -1,0 +1,1350 @@
+✔ the receive route rebuilds the wire result from the receipt the applicationResult names (0.31075ms)
+✔ audit identity stays the governance action, not the rebuilt receipt (0.065792ms)
+✔ SIL-1445 R2-a: identical resubmit serves the wire as a replay — 200, replayed flag, result names the receipt on file (0.060208ms)
+▶ SIL-1445 payment receipt resubmission
+  ✔ identical content (customer + requestHash) is a replay, not a conflict (0.817625ms)
+  ✖ conflict message names the old receipt and reconciles — never asks for a new code (18.411875ms)
+  ✖ legacy message points at the old ledger record and keeps the code (3.076709ms)
+✖ SIL-1445 payment receipt resubmission (23.132792ms)
+▶ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫)
+  ✔ R2-a — gửi lại y hệt: REPLAY trả phiếu cũ (mã + ngày), không đường insert nào chạy (3.342208ms)
+  ✔ R2-a — Sổ quỹ movement chỉ ghi khi tạo mới: cả 2 call site đều gate theo created (0.648917ms)
+  ✖ R2-b — cùng mã khác số tiền (20.000 ₫ vs 17.863 ₫): 409 nêu phiếu cũ (mã, khách, số tiền, ngày) + Đối chiếu + giữ nguyên mã (1.447208ms)
+  ✖ R2-c — mã trên sổ quỹ dữ liệu cũ (không paymentReceipts): 409 nêu bản ghi Sổ quỹ cũ + đối chiếu, không ghi nhận lại (1.199541ms)
+  ✖ R2-b — quét phủ định mọi message string BE + FE: không nơi nào dạy "dùng mã biên lai mới" (86.527667ms)
+  ✔ R2-e — identity determinism: 2 lần nhập lại cùng business fields → CÙNG requestHash (replay khớp) (0.159291ms)
+  ✔ R2-e — hash phủ business fields: amount/allocations/treasury đổi thì identity đổi (20.000 ₫ không replay 17.863 ₫) (0.169667ms)
+✖ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫) (93.969625ms)
+ℹ tests 13
+ℹ suites 2
+ℹ pass 8
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 736.199167
+
+✖ failing tests:
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:1086
+✖ conflict message names the old receipt and reconciles — never asks for a new code (18.411875ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(message.includes('QA-AUD/00862'))
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:40:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1619:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:1576
+✖ legacy message points at the old ledger record and keeps the code (3.076709ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(message.includes('QA-PORTAL/000753'))
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:53:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:5678
+✖ R2-b — cùng mã khác số tiền (20.000 ₫ vs 17.863 ₫): 409 nêu phiếu cũ (mã, khách, số tiền, ngày) + Đối chiếu + giữ nguyên mã (1.447208ms)
+  AssertionError [ERR_ASSERTION]: mã phiếu cũ
+      at Object.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:204:16)
+      at expectedException (node:assert:553:17)
+      at expectsError (node:assert:678:21)
+      at strict.rejects (node:assert:744:3)
+      at async TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:193:5)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Mã biên lai đã tồn tại với khách hàng hoặc nội dung khác. Vui lòng dùng mã biên lai mới.',
+    expected: /QA-AUD\/00863/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:6972
+✖ R2-c — mã trên sổ quỹ dữ liệu cũ (không paymentReceipts): 409 nêu bản ghi Sổ quỹ cũ + đối chiếu, không ghi nhận lại (1.199541ms)
+  AssertionError [ERR_ASSERTION]: names the old Sổ quỹ record
+      at Object.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:237:16)
+      at expectedException (node:assert:553:17)
+      at expectsError (node:assert:678:21)
+      at strict.rejects (node:assert:744:3)
+      at async TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:226:5)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'Mã biên lai đã tồn tại trong dữ liệu cũ và không thể phát lại an toàn. Vui lòng dùng mã biên lai mới.',
+    expected: /đã có trên sổ quỹ từ dữ liệu trước/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:8261
+✖ R2-b — quét phủ định mọi message string BE + FE: không nơi nào dạy "dùng mã biên lai mới" (86.527667ms)
+  AssertionError [ERR_ASSERTION]: banned new-code guidance reintroduced in /Volumes/LexarSSD/projects/silversea/backend/src/services/payment-allocation.service.ts: `Mã biên lai đã tồn tại với khách hàng hoặc nội dung khác. Vui lòng dùng mã biên lai mới.`
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:281:16)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '`Mã biên lai đã tồn tại với khách hàng hoặc nội dung khác. Vui lòng dùng mã biên lai mới.`',
+    expected: /dùng\s+mã\s+(biên\s+lài\s+)?mới|vui lòng dùng mã biên lai/i,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+✔ the receive route rebuilds the wire result from the receipt the applicationResult names (0.313958ms)
+✔ audit identity stays the governance action, not the rebuilt receipt (0.051625ms)
+✔ SIL-1445 R2-a: identical resubmit serves the wire as a replay — 200, replayed flag, result names the receipt on file (0.055875ms)
+▶ SIL-1445 payment receipt resubmission
+  ✔ identical content (customer + requestHash) is a replay, not a conflict (0.258834ms)
+  ✔ conflict message names the old receipt and reconciles — never asks for a new code (10.252167ms)
+  ✔ legacy message points at the old ledger record and keeps the code (0.131167ms)
+✔ SIL-1445 payment receipt resubmission (11.011959ms)
+▶ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫)
+  ✖ R2-a — gửi lại y hệt: REPLAY trả phiếu cũ (mã + ngày), không đường insert nào chạy (2.377958ms)
+  ✖ R2-a — Sổ quỹ movement chỉ ghi khi tạo mới: cả 2 call site đều gate theo created (0.266375ms)
+  ✔ R2-b — cùng mã khác số tiền (20.000 ₫ vs 17.863 ₫): 409 nêu phiếu cũ (mã, khách, số tiền, ngày) + Đối chiếu + giữ nguyên mã (0.395083ms)
+  ✔ R2-c — mã trên sổ quỹ dữ liệu cũ (không paymentReceipts): 409 nêu bản ghi Sổ quỹ cũ + đối chiếu, không ghi nhận lại (0.265583ms)
+  ✔ R2-b — quét phủ định mọi message string BE + FE: không nơi nào dạy "dùng mã biên lai mới" (434.26825ms)
+  ✔ R2-e — identity determinism: 2 lần nhập lại cùng business fields → CÙNG requestHash (replay khớp) (0.184041ms)
+  ✔ R2-e — hash phủ business fields: amount/allocations/treasury đổi thì identity đổi (20.000 ₫ không replay 17.863 ₫) (0.192625ms)
+✖ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫) (438.140625ms)
+ℹ tests 13
+ℹ suites 2
+ℹ pass 11
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1020.4145
+
+✖ failing tests:
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:4014
+✖ R2-a — gửi lại y hệt: REPLAY trả phiếu cũ (mã + ngày), không đường insert nào chạy (2.377958ms)
+  AssertionError [ERR_ASSERTION]: the create/insert path must not run: no 2nd receipt record, no 2nd Sổ quỹ movement, no 2nd ledger row
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:176:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1619:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:5113
+✖ R2-a — Sổ quỹ movement chỉ ghi khi tạo mới: cả 2 call site đều gate theo created (0.266375ms)
+  AssertionError [ERR_ASSERTION]: recordPaymentReceiptTx: insertTreasuryMovement must be gated by result.created
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:182:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1619:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+✔ the receive route rebuilds the wire result from the receipt the applicationResult names (0.331917ms)
+✔ audit identity stays the governance action, not the rebuilt receipt (0.052708ms)
+✔ SIL-1445 R2-a: identical resubmit serves the wire as a replay — 200, replayed flag, result names the receipt on file (0.055541ms)
+▶ SIL-1445 payment receipt resubmission
+  ✔ identical content (customer + requestHash) is a replay, not a conflict (0.258417ms)
+  ✔ conflict message names the old receipt and reconciles — never asks for a new code (10.246ms)
+  ✔ legacy message points at the old ledger record and keeps the code (0.126792ms)
+✔ SIL-1445 payment receipt resubmission (11.000541ms)
+▶ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫)
+  ✖ R2-a — gửi lại y hệt: REPLAY trả phiếu cũ (mã + ngày), không đường insert nào chạy (0.740666ms)
+  ✔ R2-a — Sổ quỹ movement chỉ ghi khi tạo mới: cả 2 call site đều gate theo created (0.232958ms)
+  ✔ R2-b — cùng mã khác số tiền (20.000 ₫ vs 17.863 ₫): 409 nêu phiếu cũ (mã, khách, số tiền, ngày) + Đối chiếu + giữ nguyên mã (0.407583ms)
+  ✔ R2-c — mã trên sổ quỹ dữ liệu cũ (không paymentReceipts): 409 nêu bản ghi Sổ quỹ cũ + đối chiếu, không ghi nhận lại (0.266125ms)
+  ✔ R2-b — quét phủ định mọi message string BE + FE: không nơi nào dạy "dùng mã biên lai mới" (378.015125ms)
+  ✖ R2-e — identity determinism: 2 lần nhập lại cùng business fields → CÙNG requestHash (replay khớp) (1.567292ms)
+  ✔ R2-e — hash phủ business fields: amount/allocations/treasury đổi thì identity đổi (20.000 ₫ không replay 17.863 ₫) (0.16975ms)
+✖ SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.000 ₫) (381.72375ms)
+ℹ tests 13
+ℹ suites 2
+ℹ pass 11
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 990.84925
+
+✖ failing tests:
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:4014
+✖ R2-a — gửi lại y hệt: REPLAY trả phiếu cũ (mã + ngày), không đường insert nào chạy (0.740666ms)
+  Error [ApiError]: Mã biên lai QA-AUD/00863 đã được ghi nhận trước đó với nội dung khác (khách hàng #7, số tiền 17.863 ₫, ngày 29/11/2026). Đối chiếu với phiếu cũ trước khi xử lý; cùng một khoản thu giữ nguyên mã đang có.
+      at createOrReplayPaymentReceiptTx (/Volumes/LexarSSD/projects/silversea/backend/src/services/payment-allocation.service.ts:861:13)
+      at async recordPaymentReceiptTx (/Volumes/LexarSSD/projects/silversea/backend/src/services/payment-allocation.service.ts:1427:18)
+      at async TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:166:20)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1619:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    statusCode: 409,
+    details: 'receipt_id=QA-AUD/00863',
+    payload: undefined
+  }
+
+test at src/tests/unit/sil1445-payment-receipt-replay.test.ts:1:10087
+✖ R2-e — identity determinism: 2 lần nhập lại cùng business fields → CÙNG requestHash (replay khớp) (1.567292ms)
+  AssertionError [ERR_ASSERTION]: identity must be business fields only — no key-order/timestamp/float entropy
+  + actual - expected
+  
+  + '91c4d46e6929c5eb0dca1fffb94330851dcb18affc0675024f6bb3e94700cbb2'
+  - '59fd47b157b8096d7aa5bb7e79765f79dbf5a4f2d794fa878ae6cc8621326e9c'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1445-payment-receipt-replay.test.ts:320:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '91c4d46e6929c5eb0dca1fffb94330851dcb18affc0675024f6bb3e94700cbb2',
+    expected: '59fd47b157b8096d7aa5bb7e79765f79dbf5a4f2d794fa878ae6cc8621326e9c',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+ ❯ src/pages/DebtDetailPage.payment.test.tsx (11 tests | 2 failed) 8804ms
+     × SIL-1445 (id 1918): resubmitting the receipt already on file shows "đã được ghi nhận trước đó" and points at the old receipt 4033ms
+     × SIL-1445 R2-a/R2-d (QA #12878): gửi lại y hệt QA-AUD/00863 (17.863 ₫) — trạng thái REPLAY nêu mã + ngày cũ, phân biệt trạng thái ghi nhận thường 4056ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/DebtDetailPage.payment.test.tsx > DebtDetailPage payment flow > SIL-1445 (id 1918): resubmitting the receipt already on file shows "đã được ghi nhận trước đó" and points at the old receipt
+TestingLibraryElementError: Unable to find an element with the text: /đã được ghi nhận trước đó \(ngày 29\/11\/2026\)/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33maria-label[39m=[32m"Ghi nhận thanh toán — Công ty Minh Hải"[39m
+  [33mrole[39m=[32m"dialog"[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 16px;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 12px;"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mĐã ghi nhận phiếu thu [0m
+          [36m<strong>[39m
+            [0mQA-AUD/00862[0m
+          [36m</strong>[39m
+          [0m: phân bổ [0m
+          [36m<strong>[39m
+            [0m0 ₫[0m
+          [36m</strong>[39m
+          [0m vào [0m
+          [0m0[0m
+          [0m khoản nợ.[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mCòn lại chưa phân bổ: [0m
+          [36m<strong[39m
+            [33mstyle[39m=[32m"font-family: var(--font-data);"[39m
+          [36m>[39m
+            [0m17.863 ₫[0m
+          [36m</strong>[39m
+          [0m.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn btn--primary btn--sm"[39m
+    [36m>[39m
+      [36m<svg[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mclass[39m=[32m"lucide lucide-x"[39m
+        [33mfill[39m=[32m"none"[39m
+        [33mheight[39m=[32m"14"[39m
+        [33mstroke[39m=[32m"currentColor"[39m
+        [33mstroke-linecap[39m=[32m"round"[39m
+        [33mstroke-linejoin[39m=[32m"round"[39m
+        [33mstroke-width[39m=[32m"2"[39m
+        [33mviewBox[39m=[32m"0 0 24 24"[39m
+        [33mwidth[39m=[32m"14"[39m
+        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+      [36m>[39m
+        [36m<path[39m
+          [33md[39m=[32m"M18 6 6 18"[39m
+        [36m/>[39m
+        [36m<path[39m
+          [33md[39m=[32m"m6 6 12 12"[39m
+        [36m/>[39m
+      [36m</svg>[39m
+      [0m Đóng[0m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</div>[39m
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33maria-label[39m=[32m"Ghi nhận thanh toán — Công ty Minh Hải"[39m
+  [33mrole[39m=[32m"dialog"[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 16px;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 12px;"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mĐã ghi nhận phiếu thu [0m
+          [36m<strong>[39m
+            [0mQA-AUD/00862[0m
+          [36m</strong>[39m
+          [0m: phân bổ [0m
+          [36m<strong>[39m
+            [0m0 ₫[0m
+          [36m</strong>[39m
+          [0m vào [0m
+          [0m0[0m
+          [0m khoản nợ.[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mCòn lại chưa phân bổ: [0m
+          [36m<strong[39m
+            [33mstyle[39m=[32m"font-family: var(--font-data);"[39m
+          [36m>[39m
+            [0m17.863 ₫[0m
+          [36m</strong>[39m
+          [0m.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn btn--primary btn--sm"[39m
+    [36m>[39m
+      [36m<svg[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mclass[39m=[32m"lucide lucide-x"[39m
+        [33mfill[39m=[32m"none"[39m
+        [33mheight[39m=[32m"14"[39m
+        [33mstroke[39m=[32m"currentColor"[39m
+        [33mstroke-linecap[39m=[32m"round"[39m
+        [33mstroke-linejoin[39m=[32m"round"[39m
+        [33mstroke-width[39m=[32m"2"[39m
+        [33mviewBox[39m=[32m"0 0 24 24"[39m
+        [33mwidth[39m=[32m"14"[39m
+        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+      [36m>[39m
+        [36m<path[39m
+          [33md[39m=[32m"M18 6 6 18"[39m
+        [36m/>[39m
+        [36m<path[39m
+          [33md[39m=[32m"m6 6 12 12"[39m
+        [36m/>[39m
+      [36m</svg>[39m
+      [0m Đóng[0m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</div>[39m
+ ❯ waitForWrapper ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/pages/DebtDetailPage.payment.test.tsx:503:33
+    501|     // "trả kết quả đã ghi nhận và chỉ rõ phiếu cũ": the panel names t…
+    502|     // already on file with its record date instead of claiming a new …
+    503|     expect(await within(dialog).findByText(/đã được ghi nhận trước đó …
+       |                                 ^
+    504|     expect(within(dialog).getByText('QA-AUD/00862')).toBeTruthy();
+    505|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/pages/DebtDetailPage.payment.test.tsx > DebtDetailPage payment flow > SIL-1445 R2-a/R2-d (QA #12878): gửi lại y hệt QA-AUD/00863 (17.863 ₫) — trạng thái REPLAY nêu mã + ngày cũ, phân biệt trạng thái ghi nhận thường
+TestingLibraryElementError: Unable to find an element with the text: /đã được ghi nhận trước đó \(ngày 29\/11\/2026\)/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33maria-label[39m=[32m"Ghi nhận thanh toán — Công ty Minh Hải"[39m
+  [33mrole[39m=[32m"dialog"[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 16px;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 12px;"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mĐã ghi nhận phiếu thu [0m
+          [36m<strong>[39m
+            [0mQA-AUD/00863[0m
+          [36m</strong>[39m
+          [0m: phân bổ [0m
+          [36m<strong>[39m
+            [0m17.863 ₫[0m
+          [36m</strong>[39m
+          [0m vào [0m
+          [0m1[0m
+          [0m khoản nợ.[0m
+        [36m</p>[39m
+        [36m<table[39m
+          [33mclass[39m=[32m"dd-table"[39m
+        [36m>[39m
+          [36m<thead>[39m
+            [36m<tr>[39m
+              [36m<th>[39m
+                [0mKhoản nợ[0m
+              [36m</th>[39m
+              [36m<th>[39m
+                [0mNgày[0m
+              [36m</th>[39m
+              [36m<th[39m
+                [33mstyle[39m=[32m"text-align: right;"[39m
+              [36m>[39m
+                [0mSố tiền phân bổ[0m
+              [36m</th>[39m
+            [36m</tr>[39m
+          [36m</thead>[39m
+          [36m<tbody>[39m
+            [36m<tr>[39m
+              [36m<td>[39m
+                [0mHải Phòng - Hà Nội[0m
+              [36m</td>[39m
+              [36m<td>[39m
+                [0m20/07/2026[0m
+              [36m</td>[39m
+              [36m<td[39m
+                [33mstyle[39m=[32m"text-align: right; font-family: var(--font-data);"[39m
+              [36m>[39m
+                [0m17.863 ₫[0m
+              [36m</td>[39m
+            [36m</tr>[39m
+          [36m</tbody>[39m
+        [36m</table>[39m
+        [36m<p[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mToàn bộ số tiền đã được phân bổ.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn btn--primary btn--sm"[39m
+    [36m>[39m
+      [36m<svg[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mclass[39m=[32m"lucide lucide-x"[39m
+        [33mfill[39m=[32m"none"[39m
+        [33mheight[39m=[32m"14"[39m
+        [33mstroke[39m=[32m"currentColor"[39m
+        [33mstroke-linecap[39m=[32m"round"[39m
+        [33mstroke-linejoin[39m=[32m"round"[39m
+        [33mstroke-width[39m=[32m"2"[39m
+        [33mviewBox[39m=[32m"0 0 24 24"[39m
+        [33mwidth[39m=[32m"14"[39m
+        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+      [36m>[39m
+        [36m<path[39m
+          [33md[39m=[32m"M18 6 6 18"[39m
+        [36m/>[39m
+        [36m<path[39m
+          [33md[39m=[32m"m6 6 12 12"[39m
+        [36m/>[39m
+      [36m</svg>[39m
+      [0m Đóng[0m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</div>[39m
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33maria-label[39m=[32m"Ghi nhận thanh toán — Công ty Minh Hải"[39m
+  [33mrole[39m=[32m"dialog"[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 16px;"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; flex-direction: column; gap: 12px;"[39m
+      [36m>[39m
+        [36m<p[39m
+          [33mrole[39m=[32m"status"[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mĐã ghi nhận phiếu thu [0m
+          [36m<strong>[39m
+            [0mQA-AUD/00863[0m
+          [36m</strong>[39m
+          [0m: phân bổ [0m
+          [36m<strong>[39m
+            [0m17.863 ₫[0m
+          [36m</strong>[39m
+          [0m vào [0m
+          [0m1[0m
+          [0m khoản nợ.[0m
+        [36m</p>[39m
+        [36m<table[39m
+          [33mclass[39m=[32m"dd-table"[39m
+        [36m>[39m
+          [36m<thead>[39m
+            [36m<tr>[39m
+              [36m<th>[39m
+                [0mKhoản nợ[0m
+              [36m</th>[39m
+              [36m<th>[39m
+                [0mNgày[0m
+              [36m</th>[39m
+              [36m<th[39m
+                [33mstyle[39m=[32m"text-align: right;"[39m
+              [36m>[39m
+                [0mSố tiền phân bổ[0m
+              [36m</th>[39m
+            [36m</tr>[39m
+          [36m</thead>[39m
+          [36m<tbody>[39m
+            [36m<tr>[39m
+              [36m<td>[39m
+                [0mHải Phòng - Hà Nội[0m
+              [36m</td>[39m
+              [36m<td>[39m
+                [0m20/07/2026[0m
+              [36m</td>[39m
+              [36m<td[39m
+                [33mstyle[39m=[32m"text-align: right; font-family: var(--font-data);"[39m
+              [36m>[39m
+                [0m17.863 ₫[0m
+              [36m</td>[39m
+            [36m</tr>[39m
+          [36m</tbody>[39m
+        [36m</table>[39m
+        [36m<p[39m
+          [33mstyle[39m=[32m"font-size: var(--text-data-size); color: var(--fg-2); margin: 0px;"[39m
+        [36m>[39m
+          [0mToàn bộ số tiền đã được phân bổ.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div>[39m
+    [36m<button[39m
+      [33mclass[39m=[32m"btn btn--primary btn--sm"[39m
+    [36m>[39m
+      [36m<svg[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mclass[39m=[32m"lucide lucide-x"[39m
+        [33mfill[39m=[32m"none"[39m
+        [33mheight[39m=[32m"14"[39m
+        [33mstroke[39m=[32m"currentColor"[39m
+        [33mstroke-linecap[39m=[32m"round"[39m
+        [33mstroke-linejoin[39m=[32m"round"[39m
+        [33mstroke-width[39m=[32m"2"[39m
+        [33mviewBox[39m=[32m"0 0 24 24"[39m
+        [33mwidth[39m=[32m"14"[39m
+        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+      [36m>[39m
+        [36m<path[39m
+          [33md[39m=[32m"M18 6 6 18"[39m
+        [36m/>[39m
+        [36m<path[39m
+          [33md[39m=[32m"m6 6 12 12"[39m
+        [36m/>[39m
+      [36m</svg>[39m
+      [0m Đóng[0m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</div>[39m
+ ❯ waitForWrapper ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/pages/DebtDetailPage.payment.test.tsx:543:33
+    541|     );
+    542|     // REPLAY state "chỉ rõ phiếu cũ": old code AND its record date…
+    543|     expect(await within(dialog).findByText(/đã được ghi nhận trước đó …
+       |                                 ^
+    544|     expect(within(dialog).getByText('QA-AUD/00863')).toBeTruthy();
+    545|     // …and is DISTINCT from the normal recorded state.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 9 passed (11)
+   Start at  03:45:54
+   Duration  11.46s (transform 635ms, setup 181ms, import 1.78s, tests 8.80s, environment 595ms)
+
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+ ❯ src/pages/DebtDetailPage.payment.test.tsx (11 tests | 3 failed) 8680ms
+     × submits amount-only with a stable retry key, does not cap overpayment, and shows allocated/unapplied copy 4098ms
+     × rotates the retry key when the user edits the amount after a failed submit 4077ms
+     × SIL-1445 R2-b/R2-d (QA #12878): cùng mã khác số tiền (20.000 ₫) — 409 nêu phiếu cũ + Đối chiếu với phiếu cũ + giữ nguyên mã, guidance hộp thoại nhất quán 33ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/DebtDetailPage.payment.test.tsx > DebtDetailPage payment flow > submits amount-only with a stable retry key, does not cap overpayment, and shows allocated/unapplied copy
+TestingLibraryElementError: Unable to find an element with the text: /Mạng chập chờn/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"debt-detail-page"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"dd-header"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Quay lại"[39m
+          [33mclass[39m=[32m"dd-back"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"20"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"20"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m12 19-7-7 7-7"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M19 12H5"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-avatar"[39m
+        [36m/>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-meta"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-name-row"[39m
+            [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+          [36m>[39m
+            [36m<h1>[39m
+              [0mCông ty Minh Hải[0m
+            [36m</h1>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-sub"[39m
+          [36m>[39m
+            [36m<span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-phone"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"15"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"15"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"dd-mono"[39m
+              [36m>[39m
+                [0m0909123456[0m
+              [36m</span>[39m
+            [36m</span>[39m
+            [36m<span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-building2 lucide-building-2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"15"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"15"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 6h4"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 10h4"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 14h4"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 18h4"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mKhách hàng doanh nghiệp[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"dd-tag dd-tag--warn dd-tag--dot"[39m
+              [33mtitle[39m=[32m"Quá hạn hợp đồng: số ngày vượt hạn thanh toán (hạn xử lý, hạn gốc; không có hạn thì đến hạn tại ngày ghi nhận)."[39m
+            [36m>[39m
+              [0mCòn nợ quá hạn · 127 ngày[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn btn--primary"[39m
+            [33mdata-tour-id[39m=[32m"debt-record-payment"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-plus"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M5 12h14"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 5v14"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [0mGhi nhận thanh toán[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn btn--secondary"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-download"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"...
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"debt-detail-page"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-header"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Quay lại"[39m
+            [33mclass[39m=[32m"dd-back"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"20"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"20"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m12 19-7-7 7-7"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M19 12H5"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-avatar"[39m
+          [36m/>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-meta"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"dd-name-row"[39m
+              [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+            [36m>[39m
+              [36m<h1>[39m
+                [0mCông ty Minh Hải[0m
+              [36m</h1>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"dd-sub"[39m
+            [36m>[39m
+              [36m<span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-phone"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"15"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"15"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"dd-mono"[39m
+                [36m>[39m
+                  [0m0909123456[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-building2 lucide-building-2"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"15"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"15"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 6h4"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 10h4"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 14h4"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 18h4"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [0mKhách hàng doanh nghiệp[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"dd-tag dd-tag--warn dd-tag--dot"[39m
+                [33mtitle[39m=[32m"Quá hạn hợp đồng: số ngày vượt hạn thanh toán (hạn xử lý, hạn gốc; không có hạn thì đến hạn tại ngày ghi nhận)."[39m
+              [36m>[39m
+                [0mCòn nợ quá hạn · 127 ngày[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-actions"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn--primary"[39m
+              [33mdata-tour-id[39m=[32m"debt-record-payment"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-plus"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"14"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"14"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M5 12h14"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 5v14"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mGhi nhận thanh toán[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn--secondary"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[...
+ ❯ Proxy.waitForWrapper ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ src/pages/DebtDetailPage.payment.test.tsx:226:11
+    224|
+    225|     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận' }));
+    226|     await waitFor(() => expect(screen.getByText(/Mạng chập chờn/)).toB…
+       |           ^
+    227|
+    228|     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận' }));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/pages/DebtDetailPage.payment.test.tsx > DebtDetailPage payment flow > rotates the retry key when the user edits the amount after a failed submit
+TestingLibraryElementError: Unable to find an element with the text: /Mạng chập chờn/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"debt-detail-page"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"dd-header"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Quay lại"[39m
+          [33mclass[39m=[32m"dd-back"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"20"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"20"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m12 19-7-7 7-7"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M19 12H5"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-avatar"[39m
+        [36m/>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-meta"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-name-row"[39m
+            [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+          [36m>[39m
+            [36m<h1>[39m
+              [0mCông ty Minh Hải[0m
+            [36m</h1>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-sub"[39m
+          [36m>[39m
+            [36m<span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-phone"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"15"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"15"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"dd-mono"[39m
+              [36m>[39m
+                [0m0909123456[0m
+              [36m</span>[39m
+            [36m</span>[39m
+            [36m<span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-building2 lucide-building-2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"15"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"15"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 6h4"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 10h4"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 14h4"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M10 18h4"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mKhách hàng doanh nghiệp[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"dd-tag dd-tag--warn dd-tag--dot"[39m
+              [33mtitle[39m=[32m"Quá hạn hợp đồng: số ngày vượt hạn thanh toán (hạn xử lý, hạn gốc; không có hạn thì đến hạn tại ngày ghi nhận)."[39m
+            [36m>[39m
+              [0mCòn nợ quá hạn · 127 ngày[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-actions"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn btn--primary"[39m
+            [33mdata-tour-id[39m=[32m"debt-record-payment"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-plus"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M5 12h14"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M12 5v14"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [0mGhi nhận thanh toán[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn btn--secondary"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-download"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"...
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"debt-detail-page"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"dd-header"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Quay lại"[39m
+            [33mclass[39m=[32m"dd-back"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"20"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"20"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m12 19-7-7 7-7"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M19 12H5"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-avatar"[39m
+          [36m/>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-meta"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"dd-name-row"[39m
+              [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+            [36m>[39m
+              [36m<h1>[39m
+                [0mCông ty Minh Hải[0m
+              [36m</h1>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"dd-sub"[39m
+            [36m>[39m
+              [36m<span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-phone"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"15"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"15"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"dd-mono"[39m
+                [36m>[39m
+                  [0m0909123456[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-building2 lucide-building-2"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"15"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"15"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 6h4"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 10h4"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 14h4"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10 18h4"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [0mKhách hàng doanh nghiệp[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"dd-tag dd-tag--warn dd-tag--dot"[39m
+                [33mtitle[39m=[32m"Quá hạn hợp đồng: số ngày vượt hạn thanh toán (hạn xử lý, hạn gốc; không có hạn thì đến hạn tại ngày ghi nhận)."[39m
+              [36m>[39m
+                [0mCòn nợ quá hạn · 127 ngày[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"dd-actions"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn--primary"[39m
+              [33mdata-tour-id[39m=[32m"debt-record-payment"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-plus"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"14"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"14"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M5 12h14"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 5v14"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mGhi nhận thanh toán[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn--secondary"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[...
+ ❯ Proxy.waitForWrapper ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ src/pages/DebtDetailPage.payment.test.tsx:297:11
+    295|
+    296|     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận' }));
+    297|     await waitFor(() => expect(screen.getByText(/Mạng chập chờn/)).toB…
+       |           ^
+    298|
+    299|     await act(async () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/pages/DebtDetailPage.payment.test.tsx > DebtDetailPage payment flow > SIL-1445 R2-b/R2-d (QA #12878): cùng mã khác số tiền (20.000 ₫) — 409 nêu phiếu cũ + Đối chiếu với phiếu cũ + giữ nguyên mã, guidance hộp thoại nhất quán
+AssertionError: expected 'Lỗi khi ghi nhận thanh toán.' to contain 'QA-AUD/00863'
+
+Expected: "QA-AUD/00863"
+Received: "Lỗi khi ghi nhận thanh toán."
+
+ ❯ src/pages/DebtDetailPage.payment.test.tsx:573:31
+    571|     const alert = await within(dialog).findByRole('alert');
+    572|     // Conflict state names the old receipt (mã, khách, số tiền, ngày)…
+    573|     expect(alert.textContent).toContain('QA-AUD/00863');
+       |                               ^
+    574|     expect(alert.textContent).toContain('khách hàng #7');
+    575|     expect(alert.textContent).toContain('17.863');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 8 passed (11)
+   Start at  03:46:20
+   Duration  11.07s (transform 581ms, setup 167ms, import 1.60s, tests 8.68s, environment 535ms)
+
+
+===== SIL-1445 round-2 mutation runs — non-tautology proof (2026-11-30) =====
+Baseline (HEAD, fix 003c85df already on main): BE pins 13/13 green (qa/2026-11-30_sil1445_be-pins-baseline.txt), FE payment 11/11 green (qa/2026-11-30_sil1445_fe-payment-baseline.txt).
+M1 restore old generic messages (pre-003c85df 'Mã biên lai đã tồn tại…'/'…Vui lòng dùng mã biên lai mới.' in paymentReceiptConflictMessage+paymentReceiptLegacyMessage) -> RED 5/13 (round-1 conflict+legacy message pins, R2-b conflict pin, R2-c legacy pin, R2-b negative message sweep) -> restored BYTE-IDENTICAL (cmp ok).
+M2 ungate treasury insert in recordPaymentReceiptTx (drop 'result.created &&') -> RED 2/13 (R2-a replay: inserts.length 1 = 2nd Sổ quỹ movement; R2-a gate source-scan) -> restored BYTE-IDENTICAL (cmp ok).
+M3 non-deterministic identity (per-call Math.random() nonce in requestHash payload) -> RED 2/13 (R2-e determinism: re-typed identical submission hash mismatch; R2-a: replay missed, 409 instead) -> restored BYTE-IDENTICAL (cmp ok).
+M4 FE replayed state disabled ({payReplayed ? …} -> {false ? …} in DebtDetailPage result panel) -> RED 2/11 (round-1 replay pin, R2-a/R2-d replay state pin) -> restored BYTE-IDENTICAL (cmp ok).
+M5 FE swallows server conflict message (setPayError((e as Error)?.message || …) -> generic) -> RED 3/11 (R2-b/R2-d conflict-state pin + 2 error-passthrough siblings) -> restored BYTE-IDENTICAL (cmp ok).
+Post-restore: git diff on payment-allocation.service.ts shows ONLY the export-seam comment+keyword (3 insertions/1 deletion); DebtDetailPage.tsx diff = 0 lines. No mutation was committed.

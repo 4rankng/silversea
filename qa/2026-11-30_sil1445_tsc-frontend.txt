@@ -1,0 +1,3 @@
+$ cd frontend && npx tsc -b
+[no output]
+exit=0 — 0 errors

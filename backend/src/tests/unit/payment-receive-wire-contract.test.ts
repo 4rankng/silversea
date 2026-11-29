@@ -25,3 +25,18 @@ test('audit identity stays the governance action, not the rebuilt receipt', () =
   assert.ok(routesSource.includes('res.locals.auditEntityId = result.id;'));
   assert.ok(routesSource.includes('res.locals.auditEntityKey = result.subjectKey ?? data.receiptId;'));
 });
+
+// SIL-1445 round-2 (QA fail #12878) — the identical resubmit of the receipt
+// just recorded must leave the wire as a REPLAY: HTTP 200 (not 201/409) and
+// the response carries the `replayed` flag the dialog renders its distinct
+// "đã được ghi nhận trước đó (ngày …)" state from.
+test('SIL-1445 R2-a: identical resubmit serves the wire as a replay — 200, replayed flag, result names the receipt on file', () => {
+  assert.ok(routesSource.includes('const replayed = idempotentReplay || applyReplayed;'),
+    'replay must cover BOTH the idempotency-key replay and the apply-level replay (fresh key, same receipt)');
+  assert.ok(routesSource.includes("applied.created === false"),
+    'applyReplayed must come from applicationResult.created === false (created:false = replayed, not recorded)');
+  assert.ok(routesSource.includes('res.status(replayed ? 200 : 201)'),
+    'a replay is served 200 — the already-recorded result, never a second 201 record');
+  assert.ok(routesSource.includes('json({ result: wireResult, replayed })'),
+    'the response must carry the replayed flag for the dialog');
+});
