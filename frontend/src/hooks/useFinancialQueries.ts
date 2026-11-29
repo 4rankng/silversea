@@ -158,12 +158,18 @@ export function usePostDriverPayout() {
       payoutDate: string;
       note?: string;
       receiptId?: string;
+      treasuryAccountId?: number;
+      valueDate?: string;
+      physicalReference?: string;
     }) => financialClient.postDriverPayout(data.driverId, {
       amount: data.amount,
       method: data.method,
       payoutDate: data.payoutDate,
       note: data.note,
       receiptId: data.receiptId,
+      treasuryAccountId: data.treasuryAccountId,
+      valueDate: data.valueDate,
+      physicalReference: data.physicalReference,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.salary.listAll });

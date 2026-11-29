@@ -1,8 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Truck, Coffee, XCircle, DollarSign, Info, Edit, ArrowRightLeft, Clock3 } from 'lucide-react';
 import { Money } from '../../components/shared/Money';
 import { Modal } from '../../components/UI';
 import { usePostDriverPayout } from '../../hooks/useFinancialQueries';
+import { expenseAccountingClient } from '../../api/expenseAccountingClient';
+import { qk } from '../../api/keys';
 import type {
   WorkDayRecord,
   AttendanceSalary,
@@ -450,6 +453,9 @@ export interface DriverPayoutForm {
   method: 'CASH' | 'BANK';
   payoutDate: string;
   note: string;
+  /** SIL-1419 — the fund the cash leaves; the Sổ quỹ OUT movement keys on it. */
+  treasuryAccountId: string;
+  physicalReference: string;
 }
 
 export function DriverPayoutModal({
@@ -466,8 +472,16 @@ export function DriverPayoutModal({
   const payout = usePostDriverPayout();
   const { toast } = useToast();
   const today = new Date().toISOString().slice(0, 10);
+  // SIL-1419 — the payout must also write one Sổ quỹ movement (the QA
+  // acceptance: 'Sổ quỹ có dòng khớp'), which the backend derives from the
+  // treasury triple: fund account + valueDate + physical reference.
+  const catalog = useQuery({
+    queryKey: qk.expenseAccounting.catalog,
+    queryFn: expenseAccountingClient.catalog,
+    staleTime: 60_000,
+  });
   const [form, setForm] = useState<DriverPayoutForm>({
-    driverId: '', amount: '', method: 'CASH', payoutDate: today, note: '',
+    driverId: '', amount: '', method: 'CASH', payoutDate: today, note: '', treasuryAccountId: '', physicalReference: '',
   });
 
   useEffect(() => {
@@ -478,6 +492,8 @@ export function DriverPayoutModal({
         method: 'CASH',
         payoutDate: today,
         note: '',
+        treasuryAccountId: '',
+        physicalReference: '',
       });
     }
   }, [isOpen, initialDriverId, today]);
@@ -496,10 +512,12 @@ export function DriverPayoutModal({
     Number.isFinite(amountNum) &&
     amountNum > 0 &&
     !overLimit &&
-    form.payoutDate.trim() !== '';
+    form.payoutDate.trim() !== '' &&
+    form.treasuryAccountId !== '';
 
   const handleSubmit = () => {
     if (!canSubmit || form.driverId === '') return;
+    const physicalReference = form.physicalReference.trim() || `LUONG-${form.payoutDate}`;
     payout.mutate(
       {
         driverId: Number(form.driverId),
@@ -507,6 +525,9 @@ export function DriverPayoutModal({
         method: form.method,
         payoutDate: form.payoutDate,
         note: form.note.trim() || undefined,
+        treasuryAccountId: Number(form.treasuryAccountId),
+        valueDate: form.payoutDate,
+        physicalReference,
       },
       {
         onSuccess: () => {
@@ -575,6 +596,30 @@ export function DriverPayoutModal({
           options={[{ value: 'CASH', label: 'Tiền mặt' }, { value: 'BANK', label: 'Chuyển khoản' }]}
           wrapperClassName="field"
         />
+        <UuiSelectField
+          id="payout-treasury"
+          label="Quỹ chi"
+          required
+          value={form.treasuryAccountId}
+          onChange={e => setForm(f => ({ ...f, treasuryAccountId: e.target.value }))}
+          options={[
+            { value: '', label: '— Chọn quỹ chi —' },
+            ...(catalog.data?.accounts ?? []).map(a => ({ value: String(a.id), label: a.name })),
+          ]}
+          wrapperClassName="field commission-form__field--full"
+        />
+        <div className="field">
+          <label htmlFor="payout-reference">Số tham chiếu chi (tuỳ chọn)</label>
+          <input
+            id="payout-reference"
+            className="input"
+            type="text"
+            maxLength={160}
+            placeholder={`Mặc định: LUONG-${form.payoutDate}`}
+            value={form.physicalReference}
+            onChange={e => setForm(f => ({ ...f, physicalReference: e.target.value }))}
+          />
+        </div>
         <div className="field">
           <label htmlFor="payout-date">Ngày thanh toán <span className="req" aria-hidden="true">*</span></label>
           <DateInput

@@ -253,6 +253,11 @@ export const financialClient = {
     payoutDate: string;
     note?: string;
     receiptId?: string;
+    /** SIL-1419 — treasury triple: all three present ⇒ the payout also writes
+     *  one Sổ quỹ movement (direction OUT) beside the DRIVER ledger debit. */
+    treasuryAccountId?: number;
+    valueDate?: string;
+    physicalReference?: string;
   }) => api.post<{ id: number }>(FINANCIAL.DRIVER_PAYOUT(driverId), data),
 
   // ─── Billing documents (debit notes + payment statements) ───────────────────

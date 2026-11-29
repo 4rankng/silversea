@@ -3,6 +3,8 @@ import { runInTx } from '../lib/tx';
 import * as s from '../db/schema';
 import { eq, and, isNull, ne, inArray } from 'drizzle-orm';
 import { ApiError } from '../errors';
+import { TxnType } from '@tingting/shared';
+import { LedgerService } from './ledger.service';
 import { computeLiveSalary } from './salary-calculation.service';
 import { restoreSalarySnapshot, attendanceFingerprint } from './salary-confirmed-snapshot';
 import { lockApplicationOwnedUniqueness, lockApplicationOwnedUniquenessSet } from './application-owned-uniqueness.service';
@@ -449,6 +451,28 @@ export async function confirmSalary(
         .returning();
 
     const salary = await computeSalary(driverId, year, month, undefined, tx);
+
+    // SIL-1419 — a CONFIRMED salary is a payable: post ONE DRIVER_SALARY
+    // credit so the DRIVER ledger balance (= what the company still owes the
+    // driver) admits payouts. Without it the payout guard reads a 0 balance
+    // and every payment 422s (QA-R14: 100.000₫ confirmed, a 14.239₫ payout
+    // rejected as "còn 0 ₫"). Trip-based production salary already credits
+    // through the trip financial posting — this covers the monthly attendance
+    // salary. Idempotent through the CONFIRMED early-return above; the
+    // close-payslip basis query inner-joins trips, so this txnId-less posting
+    // never pollutes that sum.
+    const netSalary = Math.round(Number(salary.netSalary ?? 0));
+    if (netSalary > 0) {
+      await LedgerService.postEntry(tx, {
+        txnType: TxnType.DRIVER_SALARY,
+        entityType: 'DRIVER',
+        entityId: driverId,
+        debit: 0,
+        credit: netSalary,
+        receiptId: `SAL-CONF:${confirmation.id}`,
+        note: `Lương tháng ${String(month).padStart(2, '0')}/${year} đã xác nhận`,
+      });
+    }
     return { confirmation, salary };
   };
   return runInTx(transaction, execute);
@@ -482,6 +506,45 @@ export async function unconfirmSalary(
       .limit(1);
 
     if (confirmation) {
+      // SIL-1419 — reverse the confirmation's payable credit when the month
+      // reopens. A payout that already consumed the payable blocks the
+      // reopen: that money left the treasury against a confirmed month.
+      const salaryReceiptId = `SAL-CONF:${confirmation.id}`;
+      const postings = await executor.select({
+        txnType: s.ledger.txnType,
+        debit: s.ledger.debit,
+        credit: s.ledger.credit,
+      })
+        .from(s.ledger)
+        .where(and(
+          eq(s.ledger.entityType, 'DRIVER'),
+          eq(s.ledger.entityId, driverId),
+          eq(s.ledger.receiptId, salaryReceiptId),
+        ));
+      let standingCredit = 0;
+      for (const row of postings) {
+        if (row.txnType === 'DRIVER_SALARY') standingCredit += Number(row.credit) - Number(row.debit);
+        if (row.txnType === 'UNLOCK_REVERSAL') standingCredit -= Number(row.debit);
+      }
+      if (standingCredit > 0) {
+        await LedgerService.lockEntity(executor, 'DRIVER', driverId);
+        const balance = await LedgerService.getBalanceTx(executor, 'DRIVER', driverId);
+        if (balance < standingCredit - 1) {
+          throw new ApiError(
+            409,
+            `Không thể mở lại bảng công: đã thanh toán ${Math.round(standingCredit - balance).toLocaleString('vi-VN')}₫ trên lương đã xác nhận (còn lại ${Math.round(balance).toLocaleString('vi-VN')}₫). Hoàn thanh toán trước khi mở lại.`,
+          );
+        }
+        await LedgerService.postEntry(executor, {
+          txnType: TxnType.UNLOCK_REVERSAL,
+          entityType: 'DRIVER',
+          entityId: driverId,
+          debit: standingCredit,
+          credit: 0,
+          receiptId: salaryReceiptId,
+          note: `Mở lại bảng công tháng ${String(month).padStart(2, '0')}/${year} — đảo ghi nhận lương đã xác nhận`,
+        });
+      }
       await executor.update(s.salaryConfirmations)
         .set({
           status: 'DRAFT',
