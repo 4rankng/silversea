@@ -207,7 +207,7 @@ export default function FleetPage() {
           }
         />
         <KPI
-          label="Sẵn sàng chạy"
+          label="Sẵn sàng chạy (có lái xe)"
           value={readyToRun}
           unit={`/ ${activeTrucks + maintTrucks || trucks.length} đầu kéo`}
           icon={CheckCircle}

@@ -30,6 +30,12 @@ describe('dashboard introduction wrapping — DASH-POLISH-001', () => {
 describe('dashboard QA 28/11 — fleet scope labels and KPI grid balance', () => {
   it('labels the transit stat with its trip scope (95 trips is not 49 trucks)', () => {
     expect(source).toContain('Chuyến đang chạy');
+    // SIL-1343 — every fleet-box number states its scope: the trips box names
+    // the trucks behind the trips and the ready box names "chưa chạy", so
+    // /dashboard 26 (xe chưa chạy) vs /fleet 42 (có lái xe) read as two
+    // scopes instead of one contradiction.
+    expect(source).toContain('Chuyến đang chạy ({fleet.runningTrucks}/{fleet.total} xe)');
+    expect(source).toContain('Sẵn sàng (xe chưa chạy)');
   });
 
   it('the narrow KPI grid is a uniform 2-column card grid — no full-width orphan card', () => {

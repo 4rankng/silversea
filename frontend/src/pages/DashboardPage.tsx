@@ -11,7 +11,7 @@ import { EmptyState as DsEmptyState } from '../design-system/EmptyState';
 import { StatusStrip } from '../components/shared/StatusStrip';
 import { AssetIcon } from '../components/AssetIcon';
 import { useDashboardData } from '../features/dashboard/hooks/useDashboardData';
-import { monthlyChange } from '../features/dashboard/utils';
+import { monthlyChange, netProfitMoM } from '../features/dashboard/utils';
 import { useMonth } from '../hooks/useMonth';
 import { RevenueTrendChart } from '../components/charts/RevenueTrendChart';
 import { deriveMonthlyFinanceChart } from './finance-derived';
@@ -157,7 +157,7 @@ export default function DashboardPage() {
   const revenueMoM = monthlyChange(revenue, prevRevenue);
   const costsMoM = monthlyChange(costs, prevCosts);
   const grossMoM = monthlyChange(grossProfit, prevGross);
-  const netMoM = monthlyChange(netProfit, prevNet);
+  const netMoM = netProfitMoM(netProfit, prevNet, prevRevenue);
 
   const grossMargin = revenue !== null && revenue > 0 && grossProfit !== null ? (grossProfit / revenue) * 100 : null;
   const costRatio = revenue !== null && revenue > 0 && costs !== null ? (costs / revenue) * 100 : null;
@@ -490,8 +490,8 @@ export default function DashboardPage() {
             </div>
             <div className="body">
               <div className="wf-fstats">
-                <div className="wf-fstat"><div className="v"><span className="pip pip--ready" />{fleet.ready}</div><div className="k">Sẵn sàng</div></div>
-                <div className="wf-fstat"><div className="v"><span className="pip pip--transit" />{fleet.inTransit}</div><div className="k">Chuyến đang chạy</div></div>
+                <div className="wf-fstat"><div className="v"><span className="pip pip--ready" />{fleet.ready}</div><div className="k">Sẵn sàng (xe chưa chạy)</div></div>
+                <div className="wf-fstat"><div className="v"><span className="pip pip--transit" />{fleet.inTransit}</div><div className="k">Chuyến đang chạy ({fleet.runningTrucks}/{fleet.total} xe)</div></div>
                 <div className="wf-fstat"><div className="v"><span className="pip pip--maintenance" />{fleet.maintenance}</div><div className="k">Bảo dưỡng</div></div>
                 <div className="wf-fstat"><div className="v"><span className="pip pip--idle" />{fleet.idle}</div><div className="k">Ngừng</div></div>
               </div>

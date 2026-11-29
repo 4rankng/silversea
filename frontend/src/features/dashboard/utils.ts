@@ -40,6 +40,18 @@ export function monthlyChange(current: number | null, previous: number | undefin
   };
 }
 
+/**
+ * SIL-1314 · SIL-1343 — the Lợi nhuận ròng MoM pill against a base month with
+ * NO revenue reads 'Mới', never a percentage. A zero-revenue month is not a
+ * growth base even when other income (phạt, thu nhập khác) leaves its
+ * netProfit nonzero — Oct 2026: revenue 0 ₫, net ~3.8tr → the old '+4614.2%'
+ * contradicted both sibling pills ('Mới') and 'Tháng trước chưa có doanh thu'
+ * (QA 29/11). Against an operating base month the plain monthly rule stands.
+ */
+export function netProfitMoM(current: number | null, previous: number | undefined | null, prevRevenue: number | undefined | null): MonthlyChange {
+  return monthlyChange(current, prevRevenue === 0 ? 0 : previous);
+}
+
 export function previousComparisonValues(report?: {
   totalRevenue?: number | null; totalCosts?: number | null; grossProfit?: number | null; netProfit?: number | null;
 }) {

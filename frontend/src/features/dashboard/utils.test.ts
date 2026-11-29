@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPieSlices, fmtMoM, monthlyChange, previousComparisonValues, previousPeriodOf, splitKpi } from './utils';
+import { buildPieSlices, fmtMoM, monthlyChange, netProfitMoM, previousComparisonValues, previousPeriodOf, splitKpi } from './utils';
 
 describe('splitKpi', () => {
   it('keeps VND KPI amounts as full Vietnamese numbers', () => {
@@ -54,6 +54,27 @@ describe('monthly comparison direction and source', () => {
     expect(previousComparisonValues(undefined)).toEqual({ prevRevenue: null, prevCosts: null, prevGross: null, prevNet: null });
     expect(previousComparisonValues({ totalRevenue: 0, totalCosts: 110_000, grossProfit: -110_000, netProfit: null }))
       .toEqual({ prevRevenue: 0, prevCosts: 110_000, prevGross: -110_000, prevNet: null });
+  });
+});
+
+describe('netProfitMoM — no-revenue base month is never a growth base (SIL-1314 · SIL-1343)', () => {
+  it('reads Mới when the base month had no revenue, even if other income left a net profit', () => {
+    // QA 29/11 dataset: Oct revenue 0 ₫ ('Tháng trước chưa có doanh thu'),
+    // Oct net ~3.8tr penalty income → the pill showed '+4614.2%' while all
+    // three sibling pills read 'Mới'.
+    expect(netProfitMoM(180_569_172, 3_830_334, 0)).toEqual({ label: 'Mới', direction: 'up' });
+    expect(netProfitMoM(-2_000_000, -5_000_000, 0).label).toBe('Mới');
+  });
+
+  it('keeps the plain monthly percentage against an operating base month', () => {
+    expect(netProfitMoM(120, 100, 500)).toEqual({ label: '+20.0%', direction: 'up' });
+    expect(netProfitMoM(120, 100, null)).toEqual({ label: '+20.0%', direction: 'up' });
+  });
+
+  it('keeps the genuine zero-base and unknown-report rules', () => {
+    expect(netProfitMoM(120, 0, 500)).toEqual({ label: 'Mới', direction: 'up' });
+    expect(netProfitMoM(120, null, 500)).toEqual({ label: '—', direction: 'flat' });
+    expect(netProfitMoM(0, 0, 0)).toEqual({ label: '0%', direction: 'flat' });
   });
 });
 

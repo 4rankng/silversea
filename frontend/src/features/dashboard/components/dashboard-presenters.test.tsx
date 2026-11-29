@@ -17,6 +17,7 @@ describe('fleet board math speaks trucks, trips only in the trips box (SIL-1314)
     );
     expect(board.inTransit).toBe(95);
     expect(board.ready).toBe(5);
+    expect(board.runningTrucks).toBe(40);
     expect(board.utilization).toBeCloseTo((40 / 45) * 100, 5);
     expect(board.utilization!).toBeLessThanOrEqual(100);
   });

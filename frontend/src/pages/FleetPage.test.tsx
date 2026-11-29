@@ -87,4 +87,15 @@ describe('FleetPage — mục Báo cáo năng suất theo K6.52', () => {
     expect(within(section).getByRole('button', { name: 'Xuất Excel (theo ngày)' })).toBeTruthy();
     expect(within(section).getByRole('button', { name: 'Xuất Excel (theo tháng)' })).toBeTruthy();
   });
+
+  it("KPI 'Sẵn sàng chạy' nêu phạm vi có lái xe — không trộn nghĩa với 'Sẵn sàng (xe chưa chạy)' của /dashboard (SIL-1343)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <FleetPage />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Sẵn sàng chạy (có lái xe)')).toBeTruthy();
+  });
 });

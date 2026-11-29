@@ -35,7 +35,7 @@ export function fleetBoardStats(
   const ready = Math.max(0, totalActive - runningTrucks);
   const utilizable = total - maintenance;
   const utilization = utilizable > 0 ? (runningTrucks / utilizable) * 100 : null;
-  return { ready, inTransit: inTransitTrips, maintenance, idle, total, drivers: totalDrivers ?? 0, utilization };
+  return { ready, inTransit: inTransitTrips, runningTrucks, maintenance, idle, total, drivers: totalDrivers ?? 0, utilization };
 }
 
 export function DeltaPill({ change, favorableDirection = 'up' }: { change: MonthlyChange; favorableDirection?: 'up' | 'down' }) {
