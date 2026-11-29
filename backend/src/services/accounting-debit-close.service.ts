@@ -1262,11 +1262,17 @@ export async function withdrawRateAdjustmentRequests(input: {
   requestIds: number[];
   userId: number;
 }, executor: Executor = db): Promise<{ withdrawn: number }> {
+  // SIL-1422 — the undo of an approved reconciliation is the same action as
+  // recalling a pending one: withdraw now accepts PENDING and CONFIRMED
+  // (before this a confirmed row's 'Hoàn tác' silently did nothing — the
+  // endpoint matched PENDING only). The withdrawnAt tombstone keeps the row
+  // out of the board's adjustment mapping either way, so the lot returns to
+  // status NONE and the balances re-derive on the next board read.
   const updated = await executor.update(s.shipmentRateAdjustmentRequests)
     .set({ withdrawnAt: new Date() })
     .where(and(
       inArray(s.shipmentRateAdjustmentRequests.id, input.requestIds),
-      eq(s.shipmentRateAdjustmentRequests.status, 'PENDING'),
+      inArray(s.shipmentRateAdjustmentRequests.status, ['PENDING', 'CONFIRMED']),
       isNull(s.shipmentRateAdjustmentRequests.withdrawnAt),
     ))
     .returning({ id: s.shipmentRateAdjustmentRequests.id });

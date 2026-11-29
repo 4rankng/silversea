@@ -276,7 +276,17 @@ export default function AccountingDebitClosePage() {
   });
   const withdrawMutation = useMutation({
     mutationFn: withdrawRateAdjustments,
-    onSuccess: () => { setMessage({ kind: 'ok', text: 'Đã rút yêu cầu.' }); refresh(); },
+    // SIL-1422 — the undo now covers CONFIRMED rows too; when nothing was
+    // withdrawable (already withdrawn elsewhere) say so instead of a false
+    // 'Đã rút yêu cầu.'
+    onSuccess: (result) => {
+      setMessage(
+        result.withdrawn > 0
+          ? { kind: 'ok', text: `Đã rút ${result.withdrawn} yêu cầu — lô quay về chưa đối soát.` }
+          : { kind: 'err', text: 'Không có yêu cầu nào ở trạng thái có thể hoàn tác.' },
+      );
+      refresh();
+    },
     onError: (error: Error) => setMessage({ kind: 'err', text: error.message }),
   });
   // SIL-771 — lưu 'Chi phí ngoài' (ô nhập trên dòng): board refetch để ô
