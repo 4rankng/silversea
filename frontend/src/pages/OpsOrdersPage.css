@@ -61,6 +61,22 @@
   }
 }
 
+/* SIL-1391 (id 1778, 29/11) — placeholder 'Bill/Booking · Khách hàng · Số
+   cont' cắt '… Số c…' @1440 (đo: text 203px, chỗ hiển thị 154px, thiếu 49px
+   trên shell 238px = flex-basis 240px của family — bar width:fit-content
+   (SIL-1309) nên flex-grow không nới được). Doctrine SIL-1253: không truncate
+   placeholder, control đủ rộng hiển thị trọn — nới ô theo precedent SIL-1383,
+   không rút ngắn copy. Shell cần ≥287px (203 + 84 overhead đã đo) → 300px =
+   đúng max-width cap của family. ≥768px luôn chứa search 300 + date trên một
+   baseline; ≤767px giữ hợp đồng SIL-1376 (phone yield 140px @≤480). */
+@media (min-width: 768px) {
+  .ops-orders .filter-bar > .filter-bar__search,
+  .ops-orders .filter-bar .filter-bar__search-cell {
+    flex-basis: 300px;
+    min-width: 300px;
+  }
+}
+
 .ops-orders__meta {
   margin: 0;
   font-size: var(--text-caption-size);
