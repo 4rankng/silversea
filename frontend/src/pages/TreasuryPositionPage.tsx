@@ -6,7 +6,7 @@ import { TreasuryAccountDrawer } from '../features/treasury/TreasuryAccountDrawe
 import { PageHeader, StatusPill } from '../components/UI';
 import { Alert, SkeletonTable, SortHeader } from '../components/shared';
 import { Breadcrumbs } from '../components/shared/Breadcrumbs';
-import { DateRangeFields, EmptyState, FilterBar, SummaryRail } from '../design-system';
+import { DateRangeFields, EmptyState, FilterBar, SummaryRail, type SummaryRailItem } from '../design-system';
 import { downloadCSV } from '../lib/csv';
 import { formatCurrency, formatDate, formatDateTimeVN } from '../lib/format';
 import { nextTableSort, type TableSortState } from '../lib/table-sort';
@@ -77,12 +77,22 @@ const SOURCE_LABELS: Record<TreasurySourceKey, string> = {
    a quick scan (color alone is not a status signal). One law for EVERY money
    face on this page — balances AND the flow/delta columns (QA fail 29/11: the
    delta row's Thu/Chi read grey while the balances read red). */
+const negativeNote = (value: number) => `(âm ${formatCurrency(Math.abs(value))})`;
+
 const treasuryBalance = (value: number | null) => {
   if (value == null) return '—';
-  return value < 0
-    ? `${formatCurrency(value)} (âm ${formatCurrency(Math.abs(value))})`
-    : formatCurrency(value);
+  return value < 0 ? `${formatCurrency(value)} ${negativeNote(value)}` : formatCurrency(value);
 };
+
+/* SIL-1393 — the summary rail carries the figure and its '(âm …)' note as two
+   nowrap faces so a tight cell folds between them instead of the value
+   crossing the divider (1440 + sidebar) or the viewport edge (≤640 grid).
+   The one-line treasuryBalance face above stays the table-cell law. */
+const railMoney = (label: string, value: number | null): SummaryRailItem => ({
+  label,
+  value: value == null ? '—' : formatCurrency(value),
+  ...(value != null && value < 0 ? { note: negativeNote(value), tone: 'danger' as const } : {}),
+});
 
 export default function TreasuryPositionPage() {
   const { user } = useAuth();
@@ -274,15 +284,11 @@ export default function TreasuryPositionPage() {
         <SummaryRail
           ariaLabel="Tóm tắt số dư ghi sổ"
           items={[
-            { label: 'Đầu kỳ', value: treasuryBalance(totals.opening), ...(totals.opening < 0 ? { tone: 'danger' as const } : {}) },
-            { label: 'Thu', value: treasuryBalance(totals.totalIn), ...(totals.totalIn < 0 ? { tone: 'danger' as const } : {}) },
-            { label: 'Chi', value: treasuryBalance(totals.totalOut), ...(totals.totalOut < 0 ? { tone: 'danger' as const } : {}) },
-            {
-              label: 'Số dư ghi sổ',
-              value: treasuryBalance(totals.bookBalance),
-              ...(totals.bookBalance < 0 ? { tone: 'danger' as const } : {}),
-            },
-            { label: 'Tạm ứng OPS', value: treasuryBalance(data.opsAdvance.totalOutstanding), ...(data.opsAdvance.totalOutstanding < 0 ? { tone: 'danger' as const } : {}) },
+            railMoney('Đầu kỳ', totals.opening),
+            railMoney('Thu', totals.totalIn),
+            railMoney('Chi', totals.totalOut),
+            railMoney('Số dư ghi sổ', totals.bookBalance),
+            railMoney('Tạm ứng OPS', data.opsAdvance.totalOutstanding),
           ]}
         />
       )}

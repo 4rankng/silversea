@@ -259,6 +259,12 @@ describe('TreasuryPositionPage bốn nguồn tiền + bảng sổ quỹ (K6.17 +
       .find((item) => item.querySelector('dt')?.textContent === 'Số dư ghi sổ');
     expect(railItem?.className).toContain('summary-rail__item--danger');
 
+    // SIL-1393 — the '(âm …)' spelling is its own nowrap face inside the cell,
+    // so the figure can never cross the divider into 'Tạm ứng OPS'.
+    expect(railItem!.querySelector('.summary-rail__figure')?.textContent).toBe('-7.001.634 ₫');
+    expect(railItem!.querySelector('.summary-rail__note')?.textContent).toBe('(âm 7.001.634 ₫)');
+    expect(railItem!.querySelector('dd')?.textContent).toBe('-7.001.634 ₫ (âm 7.001.634 ₫)');
+
     // The recon's Quỹ công ty Số dư cuối (−17.509.634 ₫) is red + annotated.
     const recon = await screen.findByRole('region', { name: 'Đối soát quỹ' });
     const companyRow = [...recon.querySelectorAll('tbody tr')]

@@ -105,5 +105,11 @@ describe('workboard table & summary rail (golden standard)', () => {
     expect(item).toMatch(/flex-wrap:\s*wrap/);
     expect(railCss).toMatch(/\.summary-rail dt\s*\{[^}]*white-space:\s*nowrap;/);
     expect(railCss).toMatch(/\.summary-rail dt\s*\{[^}]*flex:\s*0 0 auto;/);
+    // SIL-1393 — the value never crosses its cell: the dd is capped to the
+    // cell content box and folds only between the nowrap figure and its
+    // nowrap '(âm …)' note (money stays atomic — UI-10).
+    expect(railCss).toMatch(/\.summary-rail dd\s*\{[^}]*max-width:\s*100%;/);
+    expect(railCss).toMatch(/\.summary-rail dd\s*\{[^}]*white-space:\s*normal;/);
+    expect(railCss).toMatch(/\.summary-rail__figure,\s*\.summary-rail__note\s*\{[^}]*white-space:\s*nowrap;/);
   });
 });

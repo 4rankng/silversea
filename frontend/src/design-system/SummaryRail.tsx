@@ -9,6 +9,13 @@ export interface SummaryRailItem {
   label: string;
   /** Rendered value; numbers localize vi-VN the way the workboard counts do. */
   value: string | number;
+  /**
+   * Sign-spelling annotation, e.g. "(âm 4.572.507 ₫)". Rendered as its own
+   * nowrap face inside the dd so a tight cell folds between figure and note —
+   * the figure itself never breaks mid-amount and the value never crosses the
+   * cell boundary.
+   */
+  note?: string;
   /** Semantic tone — colors the number only, per the status-signal contract. */
   tone?: SummaryRailTone;
   /**
@@ -54,7 +61,10 @@ export function SummaryRail({ items, ariaLabel, size }: { items: SummaryRailItem
           const content = (
             <>
               <dt>{item.label}</dt>
-              <dd>{typeof item.value === 'number' ? item.value.toLocaleString('vi-VN') : item.value}</dd>
+              <dd>
+                <span className="summary-rail__figure">{typeof item.value === 'number' ? item.value.toLocaleString('vi-VN') : item.value}</span>
+                {item.note != null && <> <span className="summary-rail__note">{item.note}</span></>}
+              </dd>
             </>
           );
           if (item.onClick) {

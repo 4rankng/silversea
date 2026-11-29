@@ -45,7 +45,25 @@ describe('SummaryRail', () => {
     const css = readFileSync('src/design-system/SummaryRail.css', 'utf8');
     expect(css).toMatch(/@media \(min-width: 641px\) and \(max-width: 1100px\)[\s\S]*?flex-direction: column/);
     render(<SummaryRail items={[{ label: 'Lợi nhuận gộp', value: '25.580.000 ₫' }]} ariaLabel="Lợi nhuận" />);
-    expect(screen.getByText('25.580.000 ₫').tagName).toBe('DD');
+    const face = screen.getByText('25.580.000 ₫');
+    expect(face.className).toContain('summary-rail__figure');
+    expect(face.closest('dd')).not.toBeNull();
+  });
+
+  it('drops the "(âm …)" note to its own nowrap face so the value never crosses its cell', () => {
+    render(
+      <SummaryRail
+        ariaLabel="Tóm tắt"
+        items={[{ label: 'Số dư ghi sổ', value: '-4.572.507 ₫', note: '(âm 4.572.507 ₫)', tone: 'danger' as const }]}
+      />,
+    );
+    const figure = screen.getByText('-4.572.507 ₫');
+    expect(figure.className).toContain('summary-rail__figure');
+    const note = screen.getByText('(âm 4.572.507 ₫)');
+    expect(note.className).toContain('summary-rail__note');
+    const dd = figure.closest('dd');
+    expect(dd).toBe(note.parentElement);
+    expect(dd?.textContent).toBe('-4.572.507 ₫ (âm 4.572.507 ₫)');
   });
 
   it('applies a tone class only to toned items', () => {
