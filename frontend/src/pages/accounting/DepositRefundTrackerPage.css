@@ -33,6 +33,21 @@
    DepositRefundTrackerPage.styles.test.ts. */
 .deposit-tracker-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; }
 
+/* SIL-1409 (B5) — 'Thêm cược' modal sticky footer: the save band pins at the
+   modal body's bottom edge (the modal is max-w-lg / max-h-[90vh] / flex-col),
+   bleeding across the body inset so 'Ghi chú' and 'Lưu dòng' are never cut
+   below the fold while the fields scroll. */
+.deposit-tracker-form__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  margin: 8px -16px -12px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
 /* A single-token cell (a date, a bill number, the ordinal) EXPANDS instead of
    wrapping mid-token — law §4. The global `tbody td { overflow-wrap: anywhere }`
    emergency break would otherwise split "28/09/26" after the slash in a narrow

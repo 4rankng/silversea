@@ -200,6 +200,9 @@ export interface ModalProps {
   footer?: React.ReactNode;
   onConfirm?: () => void;
   maxWidth?: number | string;
+  /** SIL-1409 (B5): per-modal height ceiling (e.g. '90vh' — "max-h-[90vh]");
+   *  the shared calc(100dvh − 48px) stays the default. */
+  maxHeight?: number | string;
   /** Eyebrow text displayed above the title (polished variant). */
   subtitle?: string;
   /** Right-aligned slot in the header — typically status chips. */
@@ -231,6 +234,7 @@ export function Modal({
   footer,
   onConfirm,
   maxWidth = 480,
+  maxHeight,
   subtitle,
   headerRight,
   polished,
@@ -289,7 +293,10 @@ export function Modal({
   if (!portalTarget) return null;
 
   // Forward maxWidth via CSS variable so mobile overrides (max-width: 100%) win.
-  const cssVars = { '--modal-max-w': typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth } as React.CSSProperties;
+  const cssVars = {
+    '--modal-max-w': typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth,
+    ...(maxHeight != null ? { '--modal-max-h': typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight } : {}),
+  } as React.CSSProperties;
   const densityClass = hasOperationalDensity(currentPathname()) ? ' modal--operational-density' : '';
   const polishedClass = polished ? ' modal--polished' : '';
   const bareClass = bare ? ' modal--bare' : '';

@@ -432,7 +432,7 @@ export default function DepositRefundTrackerPage() {
         )}
       </Modal>
 
-      <Modal isOpen={createModal} title="Thêm cược" onClose={() => setCreateModal(false)}>
+      <Modal isOpen={createModal} title="Thêm cược" maxWidth={512} maxHeight="90vh" onClose={() => setCreateModal(false)}>
         <CreateForm
           onSaved={() => {
             setCreateModal(false);
@@ -688,7 +688,12 @@ function CreateForm({ onSaved }: {
       />
       <FormGroup label="Ghi chú"><input className="input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></FormGroup>
       {createMutation.isError && <p role="alert">{createMutation.error.message}</p>}
-      <Btn type="submit" variant="primary" size="sm" disabled={createMutation.isPending || !billNumber || !customerName || !carrierName}>Lưu dòng</Btn>
+      {/* SIL-1409 (B5): the sticky footer — the save stays visible at the
+          modal's bottom edge while the fields scroll (max-h-[90vh] band), so
+          'Ghi chú' + 'Lưu dòng' are never cut below the fold. */}
+      <div className="deposit-tracker-form__actions">
+        <Btn type="submit" variant="primary" size="sm" disabled={createMutation.isPending || !billNumber || !customerName || !carrierName}>Lưu dòng</Btn>
+      </div>
     </form>
   );
 }

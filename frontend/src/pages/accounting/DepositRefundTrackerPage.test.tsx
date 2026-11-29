@@ -259,6 +259,27 @@ describe('deposit tracker workflows', () => {
     expect(await screen.findByRole('option', { name: 'Đã hoàn cược' })).toBeInTheDocument();
   });
 
+  it('SIL-1409 (B5): the Thêm cược modal is max-w-lg · max-h-[90vh] with a sticky save band', async () => {
+    page(); await screen.findByText('QA-BILL');
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm cược' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm cược' });
+
+    // The spec's modal box: max-w-lg (512px) + max-h-[90vh] + flex-col (the
+    // shared .modal__content contract), so the ~360px squeeze that cut
+    // 'Ghi chú' + the button is gone.
+    const content = dialog.querySelector('.modal__content') as HTMLElement;
+    expect(content.style.getPropertyValue('--modal-max-w')).toBe('512px');
+    expect(content.style.getPropertyValue('--modal-max-h')).toBe('90vh');
+
+    // The sticky footer: the save band is the form's last element — below the
+    // 'Ghi chú' field, pinned at the modal bottom while fields scroll.
+    const form = dialog.querySelector('form.deposit-tracker-form')!;
+    const band = form.querySelector('.deposit-tracker-form__actions');
+    expect(band).toBeTruthy();
+    expect(form.lastElementChild).toBe(band);
+    expect(within(band as HTMLElement).getByRole('button', { name: 'Lưu dòng' })).toBeInTheDocument();
+  });
+
   it('auto-fills Ngày dự kiến hoàn cược to CV + 14 on CV change and keeps a manual override', async () => {
     page(); await screen.findByText('QA-BILL');
     fireEvent.click(screen.getByRole('button', { name: 'Thêm cược' }));
