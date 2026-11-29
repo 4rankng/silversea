@@ -10,12 +10,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Role } from '@tingting/shared';
 import type { TimesheetDayCell, TimesheetDriverRow, TimesheetMonth } from '../api/timesheetClient';
 
-const { listDrivers, listMonths, saveDays, createMonth, updateMode, currentUser } = vi.hoisted(() => ({
+const { listDrivers, listMonths, saveDays, createMonth, updateMode, currentUser, toast } = vi.hoisted(() => ({
   listDrivers: vi.fn(),
   listMonths: vi.fn(),
   saveDays: vi.fn(),
   createMonth: vi.fn(),
   updateMode: vi.fn(),
+  toast: vi.fn(),
   currentUser: { userId: 1, role: 'DISPATCHER' as string },
 }));
 
@@ -32,7 +33,7 @@ vi.mock('../design-system/hooks/useMonthRoute', () => ({
 }));
 vi.mock('../components/shared', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useToast: () => ({ toast: vi.fn(), dismiss: vi.fn() }),
+  useToast: () => ({ toast, dismiss: vi.fn() }),
 }));
 
 import TimesheetGridPage from './TimesheetGridPage';
@@ -77,6 +78,7 @@ beforeEach(() => {
   saveDays.mockReset();
   createMonth.mockReset().mockResolvedValue(month);
   updateMode.mockReset().mockResolvedValue(month);
+  toast.mockReset();
   currentUser.role = Role.DISPATCHER;
 });
 
@@ -690,5 +692,23 @@ describe('SIL-1432 — header cột Công ngay sau Chuyến', () => {
     await screen.findAllByRole('textbox');
     const heads = Array.from(container.querySelectorAll('.ts-grid thead th')).map(th => th.textContent);
     expect(heads.slice(-2)).toEqual(['Chuyến', 'Công']);
+  });
+});
+
+// SIL-1433 — AC 'lỗi RECONCILED hiện toast': tháng đối soát bị server từ
+// chối khi PATCH /mode → toastActionError('Sửa hình thức lương') hiện toast
+// lỗi đúng thông điệp — KHÔNG nuốt lỗi, KHÔNG thêm flow reopen (mô tả ticket).
+describe('SIL-1433 — server từ chối (RECONCILED) → toast lỗi', () => {
+  it('Lưu bị từ chối: toast kind=error mang thông điệp server', async () => {
+    currentUser.role = Role.ADMIN;
+    updateMode.mockReset().mockRejectedValue(new Error('Tháng đã đối soát, không sửa được hình thức lương.'));
+    page();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Lưu$/ }));
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    expect(toast).toHaveBeenCalledWith({
+      kind: 'error',
+      message: expect.stringContaining('Tháng đã đối soát'),
+    });
   });
 });
