@@ -166,15 +166,25 @@ export function parseCarrier(value: string): { carrierType: 'OWN' | 'EXTERNAL'; 
  *  by. Rows without a container keep the old shapes: fulfillment rows on the
  *  fulfillment id (branch rows before decompose send a null one — keying on it
  *  floods the console with "two children with the same key, null"), lot rows
- *  on shipment id + code. */
+ *  on shipment id + code.
+ *  SIL-1365 — a container row whose wire still carries NO container id and NO
+ *  fulfillment (the pre-decompose two-containers-on-one-bill shape QA hit:
+ *  QA-R12-QUICK QATU1721314 + QATU1721320) collides on the shipment key, so
+ *  the container number joins the lot-namespace key: the INDIVIDUAL CONTAINER
+ *  is the selection key — checkbox, count, dialog and save agree per row. */
 export function detailRowKey(row: DispatchDetailPlanRow): string {
+  const containerNumber = row.container?.containerNumber?.trim();
   if (row.shipmentContainerId != null) {
     return row.fulfillmentId != null
       ? `f-${row.fulfillmentId}-c-${row.shipmentContainerId}`
       : `c-${row.shipmentContainerId}`;
   }
-  if (row.fulfillmentId != null) return `f-${row.fulfillmentId}`;
-  return `s-${row.shipmentId}-${row.shipmentCode ?? 'lot'}`;
+  if (row.fulfillmentId != null) {
+    return containerNumber ? `f-${row.fulfillmentId}-cn-${containerNumber}` : `f-${row.fulfillmentId}`;
+  }
+  return containerNumber
+    ? `s-${row.shipmentId}-${containerNumber}`
+    : `s-${row.shipmentId}-${row.shipmentCode ?? 'lot'}`;
 }
 
 /* ── Owner redesign 23/10 — shared schedule line ──────────────────────────
