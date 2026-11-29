@@ -618,3 +618,30 @@ describe('SIL-1433 — sửa hình thức lương tháng đã mở (gate kế to
     await waitFor(() => expect(updateMode).toHaveBeenCalledWith(5, { salaryMode: 'FLAT_MONTHLY', flatAmount: 9000000 }));
   });
 });
+
+// SIL-1428 — hợp đồng 2 rail: KPI 3 ô PHẢI mang note giải thích nguyên văn
+// description (từng bị revert nhầm bởi shared-index race, restore 2239139f —
+// pin text để lần race sau không lọt) + rail 6 ký hiệu.
+describe('SIL-1428 — 2 rail: KPI 3 ô có note nguyên văn, rail 6 ký hiệu', () => {
+  function noteOf(rail: HTMLElement, label: string): string {
+    return Array.from(rail.querySelectorAll('.summary-rail__item'))
+      .find(item => item.querySelector('dt')?.textContent === label)
+      ?.querySelector('.summary-rail__note')?.textContent ?? '';
+  }
+
+  it('KPI rail đúng 3 mục kèm note; symbol rail đủ 6 ký hiệu', async () => {
+    page();
+    await screen.findAllByRole('textbox');
+    const kpi = screen.getByLabelText('Tổng chấm công tháng');
+    const rail = screen.getByLabelText('Số ngày theo ký hiệu');
+
+    expect(Array.from(kpi.querySelectorAll('.summary-rail__item dt')).map(dt => dt.textContent))
+      .toEqual(['Tổng chuyến', 'Ngày công', 'Ngày công lương']);
+    // Note nguyên văn description — số liệu tính LIVE từ lưới.
+    expect(noteOf(kpi, 'Tổng chuyến')).toMatch(/^K \d+ · Q \d+ · Đ \d+$/);
+    expect(noteOf(kpi, 'Ngày công')).toMatch(/^1\/\d+ ngày chuẩn T2–T7 · Chủ nhật không tính$/);
+    expect(noteOf(kpi, 'Ngày công lương')).toBe('= ngày chuẩn − ngày nghỉ N vượt miễn trừ');
+
+    expect(rail.querySelectorAll('.summary-rail__item').length).toBe(6);
+  });
+});
