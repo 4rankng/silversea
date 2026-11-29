@@ -105,6 +105,23 @@ export function opsDuplicateFeeName(hit: OpsExpenseDuplicateHit): string {
  *  old "trên lô này" wording got wrong. */
 const INVOICE_DUPLICATE_MSG = 'Trùng số hóa đơn trong cùng lần nhập — không thể lưu trùng.';
 
+/** OPS-04 — the Số-hóa-đơn identity fold (mirrors the server's
+ *  normalizeOpsInvoiceNumber): strip all whitespace, lowercase. Two typed
+ *  variants of one paper document compare equal; different documents stay
+ *  distinct. */
+export function foldInvoiceKey(value: string | null | undefined): string {
+  return (value ?? '').replace(/\s+/g, '').toLowerCase();
+}
+
+/** OPS-04 — the duplicate question's three voices, matched to what the gate
+ *  really does: the no-invoice family blocks outright, the same Số hóa đơn
+ *  is an identity refusal (no override), and a valid invoice-family repeat
+ *  (a new number) may save — the message must never claim a block beside a
+ *  [Tiếp tục lưu] it offers. */
+const DUPLICATE_HARD_NO_INVOICE_HINT = 'Phí không hóa đơn này đã được nhập trên cùng phạm vi (các cont nêu trên) — hệ thống không cho phép lưu trùng. Bấm Kiểm tra lại để xóa dòng mới hoặc đổi sang phạm vi khác.';
+const DUPLICATE_HARD_IDENTITY_HINT = 'Số hóa đơn này đã tồn tại trên lô này — không thể khai trùng số hóa đơn. Bấm Kiểm tra lại để đổi số hóa đơn.';
+const DUPLICATE_SOFT_HINT = 'Kiểm tra lại để tránh nhập trùng. Nếu đây là lần chi hợp lệ (ví dụ tách thanh toán), bấm Tiếp tục lưu.';
+
 /** Card 191026160000 — one fee line of the mockup's two blocks. Block
  *  placement owns the extra pair (Phí không hóa đơn carries the Thực-thu
  *  side). KB §10.6.4 (SIL-949): "ô chứng từ" is the "Có hóa đơn" FLAG — on
@@ -387,26 +404,31 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   // one line, not five ("Gộp 5 thành cảnh báo vàng thành 01 dòng gọn").
   const claimantWarningText = useMemo(() => {
     if (claimants.length === 0) return null;
-    const contsByWho = new Map<string, string[]>();
+    const withoutInvoiceCodes = new Set(groupedTypes.withoutInvoice.map((type) => type.code));
+    const contsByWho = new Map<string, { who: string; typePart: string; conts: string[]; hard: boolean }>();
     for (const claimant of claimants) {
       const who = claimant.paidByName?.trim() || 'người khác';
       const typePart = claimant.expenseTypeName ? ` ${claimant.expenseTypeName}` : '';
       const groupKey = `${who}·${typePart}`;
-      const conts = contsByWho.get(groupKey) ?? [];
-      conts.push(claimantLabel(claimant.containerId));
-      contsByWho.set(groupKey, conts);
+      const group = contsByWho.get(groupKey) ?? { who, typePart, conts: [], hard: false };
+      group.conts.push(claimantLabel(claimant.containerId));
+      // OPS-04 — the sentence must match what the gate really does: only the
+      // no-invoice family blocks outright; an invoice-family repeat under a
+      // NEW Số hóa đơn is legitimate (split payment), so its banner must not
+      // claim a block — the old suffix did ("headline nói không cho lưu" right
+      // beside the [Tiếp tục lưu] question).
+      if (withoutInvoiceCodes.has(claimant.expenseTypeCode)) group.hard = true;
+      contsByWho.set(groupKey, group);
     }
     // QA 28/11 F-B — the banner states the block instead of asking a
-    // question no dialog answers with a save.
-    return [...contsByWho.entries()]
-      .map(([groupKey, conts]) => {
-        const sep = groupKey.indexOf('·');
-        const who = groupKey.slice(0, sep);
-        const typePart = groupKey.slice(sep + 1); // ' Hàn cont' — leading space
-        return `Cont ${conts.join(', ')} đã có ${who} nhập${typePart} trước`;
-      })
-      .join('; ') + ' — hệ thống không cho phép lưu trùng.';
-  }, [claimants, claimantsQuery.data, pickerContainers]);
+    // question no dialog answers with a save (no-invoice family); the
+    // invoice family gets the check-again voice instead.
+    return [...contsByWho.values()]
+      .map((group) => `Cont ${group.conts.join(', ')} đã có ${group.who} nhập${group.typePart} trước — ${group.hard
+        ? 'hệ thống không cho phép lưu trùng.'
+        : 'kiểm tra lại để tránh nhập trùng; vẫn lưu được nếu đây là lần chi hợp lệ.'}`)
+      .join('; ');
+  }, [claimants, claimantsQuery.data, pickerContainers, groupedTypes]);
 
   const typeOptionsOf = (block: 'noInvoice' | 'invoice') => {
     const options: Array<{ value: string; label: string; disabled?: boolean }> = [
@@ -450,24 +472,66 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
     ? []
     : pickedContainerIds;
   const probeQuery = useOpsExpenseDuplicateProbe(order.id, probeTypeCodes, probeContainerIds);
-  const probeHits = useMemo(() => {
+  // OPS-04 — per-type set of the invoice rows' Số-hóa-đơn identity keys:
+  // "trùng = cùng cont + loại + ID hóa đơn" — a probed hit only counts
+  // against an IDENTIFIED invoice row when it carries the SAME number; a
+  // different number is a legitimate repeat (split payment). A row still
+  // missing its number keeps the scope question ("hoặc phạm vi").
+  const invoiceNumbersByType = useMemo(() => {
+    const byType = new Map<string, Set<string>>();
+    for (const draft of invoiceRows) {
+      if (isEmptyDraft(draft) || !draft.typeCode) continue;
+      const key = foldInvoiceKey(draft.invoiceNumber);
+      if (key === '') continue;
+      const keys = byType.get(draft.typeCode) ?? new Set<string>();
+      keys.add(key);
+      byType.set(draft.typeCode, keys);
+    }
+    return byType;
+  }, [invoiceRows]);
+  const probeView = useMemo(() => {
+    const withoutInvoiceCodes = new Set(groupedTypes.withoutInvoice.map((type) => type.code));
     const seen = new Set<number>();
     const hits: OpsExpenseDuplicateHit[] = [];
+    let hard = false;
+    let sawNoInvoiceHit = false;
     for (const item of probeQuery.data?.items ?? []) {
+      const noInvoiceFamily = withoutInvoiceCodes.has(item.expenseTypeCode);
       for (const hit of item.duplicates) {
+        let identity = false;
+        if (!noInvoiceFamily) {
+          const wanted = invoiceNumbersByType.get(item.expenseTypeCode);
+          const hitKey = foldInvoiceKey(hit.invoiceNumber);
+          if (wanted != null && hitKey !== '') {
+            // Identified on both sides: only the SAME Số hóa đơn duplicates
+            // ("trùng = cùng cont + loại + ID"); a different number is a
+            // legitimate repeat (split payment). A hit without a number is a
+            // legacy scope hit ("hoặc phạm vi") and keeps the warn question.
+            identity = wanted.has(hitKey);
+            if (!identity) continue;
+          }
+        }
         if (seen.has(hit.id)) continue;
         seen.add(hit.id);
         hits.push(hit);
+        if (noInvoiceFamily) {
+          hard = true;
+          sawNoInvoiceHit = true;
+        } else if (identity) {
+          // Same Số hóa đơn as an identified row = identity refusal: the
+          // write path hard-blocks it (no confirm), so the question blocks.
+          hard = true;
+        }
       }
     }
-    return hits;
-  }, [probeQuery.data]);
+    return { hits, hard, hardIdentityOnly: hard && !sawNoInvoiceHit };
+  }, [probeQuery.data, groupedTypes, invoiceNumbersByType]);
+  const probeHits = probeView.hits;
   // QA 28/11 finding 07 — a probe hit on a NO-INVOICE type is the hard gate
   // (the write will refuse it whatever the operator answers), so the panel
-  // blocks instead of offering the override.
-  const probeHard = useMemo(() => (probeQuery.data?.items ?? []).some((item) =>
-    item.duplicates.length > 0
-    && groupedTypes.withoutInvoice.some((type) => type.code === item.expenseTypeCode)), [probeQuery.data, groupedTypes]);
+  // blocks instead of offering the override. OPS-04 — the same-Số-hóa-đơn
+  // identity hit blocks too (the identity check has no override).
+  const probeHard = probeView.hard;
   // The operator's answer ([Kiểm tra lại] / [Tiếp tục lưu]) closes the
   // pre-save question for THIS scope+type; changing either asks again. It
   // must also keep the confirmed-resend refusal (a hard 409 after "Tiếp tục
@@ -564,6 +628,14 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   const panelHits = duplicateHits ?? (probeDismissed || probeHits.length === 0 ? null : probeHits);
   const duplicatePanelOpen = panelHits != null;
   const panelHard = duplicateHits != null ? duplicateHard : probeHard;
+  // OPS-04 — which refusal voice the open panel speaks. A post-409 hard
+  // bounce is always the no-invoice gate (the identity refusal carries its
+  // own code and lands inline); a probe hard hit may be the identity one.
+  const panelHint = panelHard
+    ? (duplicateHits == null && probeView.hardIdentityOnly
+      ? DUPLICATE_HARD_IDENTITY_HINT
+      : DUPLICATE_HARD_NO_INVOICE_HINT)
+    : DUPLICATE_SOFT_HINT;
   // QA 28/11 F-B — the panel line names ONLY the overlap between the
   // requested scope and the saved fee's containers: the payload's
   // containerNumbers may still carry the user's full selection (the QA shot
@@ -612,7 +684,10 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
     // says so first, so the operator knows the yellow box is what waits.
     // QA 28/11 F-B — the status line names only the action the dialog really
     // offers: the hard refusal has no [Tiếp tục lưu], so the clause is gone.
-    if (duplicatePanelOpen) return 'Hộp cảnh báo trùng phí đang mở — bấm [Kiểm tra lại] để đóng.';
+    // OPS-04 — the soft question names BOTH answers, never a block.
+    if (duplicatePanelOpen) return panelHard
+      ? 'Hộp cảnh báo trùng phí đang mở — bấm [Kiểm tra lại] để đóng.'
+      : 'Hộp cảnh báo trùng phí đang mở — trả lời [Kiểm tra lại] hoặc [Tiếp tục lưu].';
     if (!hasAnyRow) return 'Chưa điền khoản chi nào — "Loại phí" và "Số tiền" là bắt buộc.';
     // Ticket 18/11 Task 4.1 — the no-invoice hard gates speak first: their
     // messages are the ones the disabled Lưu must name.
@@ -641,7 +716,7 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
       if (message && !message.startsWith('Số tiền') && !message.startsWith('Nhập số tiền nguyên')) return message;
     }
     return null;
-  }, [typesReady, duplicatePanelOpen, hasAnyRow, rowsMissingAmount, scopeBlocked, noInvoiceDuplicateTypes, invoiceDuplicateNumbers, typesData, noInvoiceRows, invoiceRows]);
+  }, [typesReady, duplicatePanelOpen, panelHard, hasAnyRow, rowsMissingAmount, scopeBlocked, noInvoiceDuplicateTypes, invoiceDuplicateNumbers, typesData, noInvoiceRows, invoiceRows]);
 
   const pendingResume = useRef<{ tasks: SaveTask[]; index: number } | null>(null);
 
@@ -977,11 +1052,7 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
                   <li key={row.id}>{row.text}</li>
                 ))}
               </ul>
-              {duplicateDetailsOpen && (panelHard ? (
-                <p className="ops-modal-hint">Phí không hóa đơn này đã được nhập trên cùng phạm vi (các cont nêu trên) — hệ thống không cho phép lưu trùng. Bấm Kiểm tra lại để xóa dòng mới hoặc đổi sang phạm vi khác.</p>
-              ) : (
-                <p className="ops-modal-hint">Kiểm tra lại để tránh nhập trùng. Nếu đây là lần chi hợp lệ (ví dụ tách thanh toán), bấm Tiếp tục lưu.</p>
-              ))}
+              {duplicateDetailsOpen && <p className="ops-modal-hint">{panelHint}</p>}
             </div>
           )}
 

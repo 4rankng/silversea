@@ -300,7 +300,11 @@ export async function createOpsExpense(
   // atomically.
   const duplicateGate = opsExpenseDuplicateGate(effectiveHasInvoice, input.duplicateConfirmed);
   if (duplicateGate !== 'PASS') {
-    const duplicates = await findLiveDuplicateOpsExpenses(input.shipmentId, input.expenseTypeCode, containerIds, executor);
+    // OPS-04 — the declared Số hóa đơn rides the query: "trùng = cùng cont +
+    // loại + ID hóa đơn (hoặc phạm vi)" — an identified invoice only collides
+    // with the SAME number (different numbers are separate charges), while a
+    // numberless row keeps the scope rule.
+    const duplicates = await findLiveDuplicateOpsExpenses(input.shipmentId, input.expenseTypeCode, containerIds, executor, invoiceNumber);
     if (duplicates.length > 0) {
       // SIL-881 — the refusal names the OVERLAPPING conts of the declared
       // set: every live hit's numbers already intersect the set by the gate
@@ -835,6 +839,12 @@ export function duplicateOpsInvoiceMessage(invoiceNumber: string): string {
 
 export interface OpsExpenseDuplicateHit {
   id: number;
+  /** OPS-04 — the hit's own type + Số hóa đơn let the declaration dialog
+   *  apply "trùng = cùng cont + loại + ID hóa đơn (hoặc phạm vi)": a repeat
+   *  fee type under a DIFFERENT invoice number is legitimate and must not
+   *  open the duplicate question. */
+  expenseTypeCode: string;
+  invoiceNumber: string | null;
   expenseTypeName: string | null;
   containerNumber: string | null;
   /** QA 28/11 (CR-010 1.2) — ONLY the container numbers this earlier row
@@ -904,13 +914,24 @@ export function duplicateHitSharedNumbers(
  *  already a collision. A chung lô row only collides with another chung lô
  *  row (scopes stay disjoint per the 2a64156f cont-claim design). A VOIDED or
  *  REJECTED row never counts (tombstone / declined — SIL-882). The answer
- *  backs the entry form's duplicate warning and the write gate. */
+ *  backs the entry form's duplicate warning and the write gate.
+ *
+ *  OPS-04 — "trùng = cùng cont + loại + ID hóa đơn (hoặc phạm vi)": when the
+ *  declaration carries a Số hóa đơn, only a prior row with the SAME number
+ *  (folded with the identity case/space-insensitive key) counts as a
+ *  duplicate — a repeat fee type under a different invoice number is a
+ *  legitimate separate charge. Without a number (no-invoice family) the
+ *  scope rule alone applies. */
 export async function findLiveDuplicateOpsExpenses(
   shipmentId: number,
   expenseTypeCode: string,
   shipmentContainerIds: readonly number[] | null,
   executor: Executor = db,
+  invoiceNumber?: string | null,
 ): Promise<OpsExpenseDuplicateHit[]> {
+  // The identity fold (normalizeOpsInvoiceNumber): strip all whitespace,
+  // lowercase — same key as findLiveDuplicateOpsInvoiceNumber.
+  const normalizedInvoice = invoiceNumber != null ? normalizeOpsInvoiceNumber(invoiceNumber) : '';
   const rows = await executor
     .select({
       id: s.opsExpenseEntries.id,
@@ -924,6 +945,7 @@ export async function findLiveDuplicateOpsExpenses(
       paidByUsername: s.users.username,
       amount: s.opsExpenseEntries.amount,
       paidAt: s.opsExpenseEntries.paidAt,
+      invoiceNumber: s.opsExpenseEntries.invoiceNumber,
     })
     .from(s.opsExpenseEntries)
     .leftJoin(s.forwarderExpenseTypes, eq(s.forwarderExpenseTypes.code, s.opsExpenseEntries.expenseTypeCode))
@@ -937,6 +959,13 @@ export async function findLiveDuplicateOpsExpenses(
         // positive ints (zod + assertContainerInShipment) and the array
         // literal binds as a parameter, never spliced SQL.
         : sql`${s.opsExpenseEntries.shipmentContainerIds} && ${`{${shipmentContainerIds.join(',')}}`}::int[]`,
+      // OPS-04 — an identified declaration only duplicates against the SAME
+      // Số hóa đơn (same identity fold on both sides) or against a legacy row
+      // without a number ("hoặc phạm vi"); different numbers are separate
+      // charges and must not collide.
+      normalizedInvoice === ''
+        ? undefined
+        : sql`(regexp_replace(lower(${s.opsExpenseEntries.invoiceNumber}), '[[:space:]]+', '', 'g') = ${normalizedInvoice} OR ${s.opsExpenseEntries.invoiceNumber} IS NULL)`,
       notInArray(s.opsExpenseEntries.approvalStatus, ['VOIDED', 'REJECTED']),
     ))
     .orderBy(s.opsExpenseEntries.id);
@@ -954,6 +983,8 @@ export async function findLiveDuplicateOpsExpenses(
     );
     return {
       id: row.id,
+      expenseTypeCode,
+      invoiceNumber: row.invoiceNumber ?? null,
       expenseTypeName: row.expenseTypeName,
       containerNumber: rowNumbers[0] ?? null,
       containerNumbers: rowNumbers,

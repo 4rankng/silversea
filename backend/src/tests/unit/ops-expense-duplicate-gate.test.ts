@@ -66,7 +66,8 @@ describe('duplicateOpsInvoiceMessage — the 409 names the invoice number', () =
 
 describe('SIL-881 set law — one declaration, one record, overlap refusal', () => {
   const hit = (id: number, containerNumbers: string[]) => ({
-    id, expenseTypeName: null, containerNumber: containerNumbers[0] ?? null, containerNumbers,
+    id, expenseTypeCode: 'HACONT', invoiceNumber: null, expenseTypeName: null,
+    containerNumber: containerNumbers[0] ?? null, containerNumbers,
     paidById: 9, paidByName: 'Hoang', amount: '450000', paidAt: '2026-11-22',
   });
 
@@ -116,6 +117,8 @@ describe('QA 28/11 CR-010 1.2 — the duplicate refusal names the SHARED conts o
     const shared = duplicateHitSharedNumbers([103, 119], [119, 320], numberFor);
     const hit = {
       id: 7,
+      expenseTypeCode: 'HACONT',
+      invoiceNumber: null,
       expenseTypeName: 'Hàn cont',
       containerNumber: shared[0] ?? null,
       containerNumbers: shared,
@@ -139,5 +142,25 @@ describe('QA 28/11 CR-010 1.2 — the duplicate refusal names the SHARED conts o
       source.includes('const rowNumbers = duplicateHitSharedNumbers('),
       'findLiveDuplicateOpsExpenses must intersect each hit with the requested set',
     );
+  });
+});
+
+describe('OPS-04 — trùng = cùng cont + loại + ID hóa đơn (hoặc phạm vi)', () => {
+  test('source-scan — the write gate hands the Số hóa đơn to the overlap query, which folds both sides', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const source = readFileSync(join(here, '../../services/ops-expenses.service.ts'), 'utf8');
+    // The gate passes the declared number…
+    assert.ok(
+      source.includes('containerIds, executor, invoiceNumber)'),
+      'the duplicate query must receive the declared Số hóa đơn',
+    );
+    // …and the overlap query compares it with the SAME identity fold as the
+    // per-lô invoice block (case/space-insensitive), so a DIFFERENT invoice
+    // number never counts as a duplicate while a numberless row keeps the
+    // scope rule.
+    assert.ok(
+      source.includes("const normalizedInvoice = invoiceNumber != null ? normalizeOpsInvoiceNumber(invoiceNumber) : ''"),
+    );
+    assert.ok(source.includes('= ${normalizedInvoice} OR ${s.opsExpenseEntries.invoiceNumber} IS NULL)'));
   });
 });

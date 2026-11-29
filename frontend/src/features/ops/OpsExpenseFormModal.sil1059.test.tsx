@@ -467,3 +467,75 @@ describe('QA 28/11 F-A — amount above the storage cap blocks [Lưu]', { timeou
     await waitFor(() => expect(api.createExpense).toHaveBeenCalledTimes(1));
   });
 });
+
+// OPS-04 (SIL-1375, SS29) — "trùng = cùng cont + loại + ID hóa đơn (hoặc
+// phạm vi)": QA-BIZ29-NAMED-01/-02 (1.500.000 + 1.900.800 ₫, cùng cont
+// TCNU1718322) were blocked as duplicates although the invoice IDs differ,
+// and the headline claimed a block beside the [Tiếp tục lưu] it offered. A
+// repeat fee type under a DIFFERENT Số hóa đơn is a legitimate separate
+// charge and must save untouched; only the SAME number (folded identity)
+// duplicates — and that one is the hard identity refusal with no override.
+describe('OPS-04 — trùng = cùng cont + loại + ID hóa đơn (hoặc phạm vi)', { timeout: 20_000 }, () => {
+  const priorHit = (invoiceNumber: string) => ({
+    id: 91,
+    expenseTypeCode: 'SOI_CHIEU',
+    invoiceNumber,
+    expenseTypeName: 'Phí soi chiếu',
+    amount: '1000000',
+    paidAt: '2026-11-25',
+    containerNumber: null,
+    containerNumbers: ['TGHU1234567'],
+    paidById: 2,
+    paidByName: 'Trần Thiên Dương',
+  });
+
+  async function addInvoiceRowWith(number: string): Promise<HTMLElement> {
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '＋ Thêm chi phí' })); });
+    const rows = screen.queryAllByRole('region', { name: /^Khoản \d+$/ });
+    const row = rows[rows.length - 1]!;
+    await chooseFeeTypeIn(row, 'Phí soi chiếu');
+    fillAmount(row, '1500000');
+    fireEvent.change(within(row).getByLabelText(/^Số hóa đơn/), { target: { value: number } });
+    return row;
+  }
+
+  it('two DIFFERENT invoice IDs on the same cont + type both save — no duplicate question, no confirm flag', async () => {
+    // The prior live row shares cont + fee type but carries ANOTHER invoice
+    // number — the exact QA-BIZ29-NAMED-01/-02 shape.
+    api.checkExpenseDuplicates.mockResolvedValue({ items: [{ expenseTypeCode: 'SOI_CHIEU', duplicates: [priorHit('QA-BIZ29-NAMED-00')] }] });
+    await show();
+    await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'PHÍ CÓ HÓA ĐƠN' })); });
+    await addInvoiceRowWith('QA-BIZ29-NAMED-01');
+    await addInvoiceRowWith('QA-BIZ29-NAMED-02');
+    await waitFor(() => expect(api.checkExpenseDuplicates).toHaveBeenCalled());
+    // The different ID never opens the question and never locks [Lưu].
+    expect(screen.queryByText('CHI PHÍ CÙNG LOẠI ĐÃ ĐƯỢC NHẬP TRƯỚC ĐÓ')).toBeNull();
+    const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.submit(save.form!);
+    await waitFor(() => expect(api.createExpense).toHaveBeenCalledTimes(2));
+    expect(api.createExpense.mock.calls[0][0]).toMatchObject({ invoiceNumber: 'QA-BIZ29-NAMED-01' });
+    expect(api.createExpense.mock.calls[1][0]).toMatchObject({ invoiceNumber: 'QA-BIZ29-NAMED-02' });
+    expect(api.createExpense.mock.calls[0][0].duplicateConfirmed).toBeUndefined();
+    expect(api.createExpense.mock.calls[1][0].duplicateConfirmed).toBeUndefined();
+  });
+
+  it('the SAME invoice ID is the hard identity refusal — one voice, no [Tiếp tục lưu]', async () => {
+    // Same paper document, typed with different case/space: the identity
+    // fold (strip whitespace + lowercase) still sees one document.
+    api.checkExpenseDuplicates.mockResolvedValue({ items: [{ expenseTypeCode: 'SOI_CHIEU', duplicates: [priorHit(' qa-biz29-named-01 ')] }] });
+    await show();
+    await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'PHÍ CÓ HÓA ĐƠN' })); });
+    await addInvoiceRowWith('QA-BIZ29-NAMED-01');
+    await screen.findByText('CHI PHÍ CÙNG LOẠI ĐÃ ĐƯỢC NHẬP TRƯỚC ĐÓ');
+    // The question is a REFUSAL and says so on the compact row — no
+    // "vẫn lưu được" sentence beside an absent override.
+    expect(screen.getByText(/hệ thống không cho phép lưu trùng/)).toBeVisible();
+    expect(screen.queryByText(/vẫn lưu được nếu đây là lần chi hợp lệ/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tiếp tục lưu' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled());
+    // The detail names the identity rule the write path will enforce.
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' })); });
+    expect(screen.getByText(/Số hóa đơn này đã tồn tại trên lô này/)).toBeVisible();
+  });
+});

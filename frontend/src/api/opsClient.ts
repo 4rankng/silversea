@@ -171,6 +171,11 @@ export interface OpsContainerClaimant {
  *  the entry form's confirm panel before an explicit override resend. */
 export interface OpsExpenseDuplicateHit {
   id: number;
+  /** OPS-04 — the hit's own type + Số hóa đơn: "trùng = cùng cont + loại +
+   *  ID hóa đơn (hoặc phạm vi)" — a repeat fee type under a DIFFERENT invoice
+   *  number is a legitimate separate charge and never a duplicate. */
+  expenseTypeCode: string;
+  invoiceNumber: string | null;
   expenseTypeName: string | null;
   containerNumber: string | null;
   /** SIL-881 — every cont the earlier row covers; the refusal names the

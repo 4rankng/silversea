@@ -215,12 +215,14 @@ describe('ops expense form — Số Cont multi-select (card 191026160000)', { ti
     await chooseType('Phí có hóa đơn', 'Phí soi chiếu');
     await fillAmount('Phí có hóa đơn', '450000');
     await fillInvoiceNumber('Phí có hóa đơn', 'TD-20260923-001');
-    // 2 claimants → exactly ONE collapsed warning line grouping both conts,
-    // phrased as the block it is (QA 28/11 F-B: no open question) and naming
-    // the colliding fee type (OPS-01).
-    const warnings = await screen.findAllByText(/hệ thống không cho phép lưu trùng/);
+    // 2 claimants → exactly ONE collapsed warning line grouping both conts.
+    // OPS-04 — SOI_CHIEU is the INVOICE family: its repeat is legitimate
+    // under a new Số hóa đơn, so the banner speaks the check-again voice and
+    // never claims a block beside the [Tiếp tục lưu] question.
+    const warnings = await screen.findAllByText(/vẫn lưu được nếu đây là lần chi hợp lệ/);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toHaveTextContent('Cont TGHU1234567, TGHU7654321 đã có Ops khác nhập Phí soi chiếu trước — hệ thống không cho phép lưu trùng.');
+    expect(warnings[0]).toHaveTextContent('Cont TGHU1234567, TGHU7654321 đã có Ops khác nhập Phí soi chiếu trước — kiểm tra lại để tránh nhập trùng; vẫn lưu được nếu đây là lần chi hợp lệ.');
+    expect(warnings[0]).not.toHaveTextContent('không cho phép lưu trùng');
     expect(screen.queryByText(/bạn vẫn tiếp tục nhập chứ/)).not.toBeInTheDocument();
     const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
     expect(save).toBeEnabled();
@@ -329,7 +331,9 @@ describe('ops expense form — Số Cont multi-select (card 191026160000)', { ti
     await chooseType('Phí có hóa đơn', 'Phí soi chiếu');
     await fillAmount('Phí có hóa đơn', '450000');
     // Only 33's same-type claim surfaces; 44's Hàn-cont claim stays out.
-    const warnings = await screen.findAllByText(/hệ thống không cho phép lưu trùng/);
+    // OPS-04 — SOI_CHIEU is the invoice family → check-again voice, no block
+    // claim.
+    const warnings = await screen.findAllByText(/vẫn lưu được nếu đây là lần chi hợp lệ/);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toHaveTextContent('Cont TGHU1234567');
     expect(warnings[0]).not.toHaveTextContent('TGHU7654321');
