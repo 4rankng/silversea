@@ -1530,11 +1530,19 @@
   padding: 16px 24px 20px;
 }
 
-/* Untitled UI slideout Footer pattern: the action bar sits on the same white
-   panel surface as the content, separated only by the hairline top border
-   (Drawer.css .drawer__foot supplies the border) — not a tinted second
-   surface. */
+/* Untitled UI slideout Footer pattern + SIL-1408 (B4): the footer is the
+   flex-column sticky footer UNDER the flex-1 overflow-y-auto body — a
+   shrink-0 stack on the same white panel surface as the content, separated
+   only by hairline top borders. The form's action bar docks into the band
+   through the workspace's `actionsHost` (SIL-1408), then the lot drawer's
+   utility row. Nothing floats over the form fields at any scroll position —
+   the floating-bar class ("footer nổi trong drawer hàng") is gone. */
 .cus-shipment-drawer .drawer__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
   background: var(--surface);
 }
 
@@ -1542,45 +1550,24 @@
    (ShipmentCreateWorkspace, edit context: the same surface /shipments/new
    and /shipments/:id/edit render). The workspace's page chrome re-anchors
    to the drawer canvas: the page-shell padding and the fixed-bar clearance
-   drop (the bar is in flow here, not viewport-pinned), and the action bar
-   (Huỷ / Lưu thay đổi) becomes the drawer-body footer — sticky at the
-   scroll area's bottom edge so it stays reachable through the whole form
-   (SIL-510's one-visible-bar law), bleeding across the body's 20/24 inset.
-   The page's `left` sticky inset is neutralized: it offsets the app sidebar
-   on full pages and would displace the bar inside the drawer. */
+   drop, and the action bar (Quay lại / Huỷ · Lưu thay đổi) leaves the
+   scroll path entirely — it docks in the footer band below, full width,
+   never over an input (the SIL-1385 sweep law at every viewport). */
 .cus-shipment-drawer .csc-page {
   padding: 0;
 }
 
-.cus-shipment-drawer .csc-form-actions {
-  position: sticky;
-  bottom: 0;
-  left: 0;
-  right: auto;
-  margin: 8px -24px -20px;
+.cus-shipment-drawer .drawer__foot .csc-form-actions {
+  position: static;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 
-@media (max-width: 640px) {
-  .cus-shipment-drawer .csc-form-actions {
-    margin: 8px -18px -20px;
-  }
-}
-
-/* SIL-1385 (QA 29/11, 1440 desktop): the desktop band's bar leaves the
-   scroll path. A sticky bar inside the body's flow floats one stuck band
-   (bottom inset + its −20px bleed margin) across whatever the form scrolls
-   beneath it — QA measured it biting the 'Mô tả hàng hóa' input's top 2px
-   at the cuối-form state, and the sweep law demands 0px at every scroll
-   position. It rests at the form's end (its grid row), still bleeding
-   across the body's 20/24 inset, so the footer picture SIL-1150 describes
-   ("the drawer-body footer", full width, never over an input) is now
-   literal. This supersedes SIL-1150's sticky-for-reachability lever at
-   ≥1280 only: the no-overlap law wins there, and ≤1279 keeps the sticky
-   footer untouched. */
-@media (min-width: 1280px) {
-  .cus-shipment-drawer .csc-form-actions {
-    position: static;
-  }
+.cus-shipment-drawer .drawer__foot .cus-drawer-editbar {
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
 }
 
 .cus-inline-error {

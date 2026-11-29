@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CircleCheck, FileLock2, FileSpreadsheet, Loader2, LockOpen, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
   CUS_SEARCH_PATTERN, SHIPMENT_CUS_WORKSPACE_SORT_KEYS, SHIPMENT_CUS_BUCKET_LABELS,
@@ -182,6 +182,17 @@ export default function ShipmentsPage() {
   const sort: TableSortState | null = useMemo(() => sortKey ? { by: sortKey, dir: sortDir } : null, [sortKey, sortDir]);
 
   const [drawerId, setDrawerId] = useState<number | null>(null);
+  // SIL-1408 (B4): the lot drawer is a per-route surface — a pathname change
+  // closes it (query-only refilters keep it). The shared Drawer carries the
+  // same route law; this host-side effect (the ticket's "useEffect pathname")
+  // also clears the host state on any route change the drawer survives.
+  const location = useLocation();
+  useEffect(() => {
+    setDrawerId((current) => (current == null ? current : null));
+  }, [location.pathname]);
+  // SIL-1408 (B4): the form's action bar docks into the drawer's footer band
+  // (below the scrollable body) through the workspace's `actionsHost`.
+  const [drawerActionsHost, setDrawerActionsHost] = useState<HTMLDivElement | null>(null);
   // Card 20260923_1: the drawer's Xóa lô stays reachable at every state and
   // answers with a reason instead of vanishing. The stored value is the BLOCK
   // KIND (not a message) so the banner self-heals: once the blocking condition
@@ -781,10 +792,21 @@ export default function ShipmentsPage() {
           </>
         ) : undefined}
         footer={drawerItem ? (
-          <CusLotDrawerFooter
-            onOpenLedger={() => navigate(factoryDetailPath(drawerItem))}
-            onDeclareExpense={canDeclareOpsExpense ? () => void handleOpenExpenseModal(drawerItem) : undefined}
-          />
+          <div className="cus-drawer-foot">
+            {/* SIL-1408 (B4): the workspace docks its action bar into this
+                slot — the shrink-0 footer band under the scrollable body. */}
+            <div className="cus-drawer-foot__actions" ref={setDrawerActionsHost} />
+            <CusLotDrawerFooter
+              onOpenLedger={() => {
+                // SIL-1408 (B4): leave the drawer as the route leaves — the
+                // click-side close covers the router's retained-transition
+                // window ("vẫn mở drawer trên /shipments-detail").
+                closeDrawer();
+                navigate(factoryDetailPath(drawerItem));
+              }}
+              onDeclareExpense={canDeclareOpsExpense ? () => void handleOpenExpenseModal(drawerItem) : undefined}
+            />
+          </div>
         ) : undefined}
       >
         <div id={drawerItem ? `cus-detail-drawer-${drawerItem.id}` : undefined}>
@@ -808,6 +830,7 @@ export default function ShipmentsPage() {
                   onSaved: closeDrawerAfterSave,
                   onCanceled: closeDrawer,
                 }}
+                actionsHost={drawerActionsHost}
               />
             </>
           )}

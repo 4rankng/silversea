@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Copy } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -92,7 +93,7 @@ const LOCKED_DECLARATION_REASON = 'Lô hàng đã khóa kế toán; không thể
  * (ShipmentViewActions). One
  * form layout everywhere: create → view → edit.
  */
-export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits }: {
+export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, actionsHost }: {
   editTarget?: { shipmentId: number };
   /** `canEditLot` rides the target so the host page (owner of useAuth)
    *  decides the role gate; the workspace layers the accounting lock on top.
@@ -112,6 +113,11 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits }: {
     /** Cancel / back escape, AFTER the leave guard cleared (or confirmed) it. */
     onCanceled: () => void;
   };
+  /** SIL-1408 (B4): the lot drawer docks the action bar into its footer band
+   *  (a flex-column sticky footer under the flex-1 overflow-y-auto body) so
+   *  the bar can never float over the form fields. Page hosts pass nothing
+   *  and keep the bar in-form (the viewport-fixed footer law). */
+  actionsHost?: HTMLElement | null;
 } = {}) {
   const navigate = useNavigate();
   const viewMode = Boolean(viewTarget);
@@ -1081,6 +1087,45 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits }: {
   const goCreateNew = () => navigate('/shipments/new');
   const viewCreateNew = viewCanEditLot ? goCreateNew : undefined;
 
+  // SIL-510 (owner 26/10): the worksheet's ONE action bar (FB-108). Kept as a
+  // value so SIL-1408 (B4) drawer hosts can dock it into their footer band
+  // via `actionsHost` while page hosts keep it in-form.
+  const actionBar = (
+    <div ref={actionBarRef} className="csc-form-actions">
+      {viewMode ? (
+        /* SIL-481: the read-only review bar repeats the VIEW cluster
+         * (Quay lại / Sửa / Tạo mới lô hàng — SIL-500), not a save cluster.
+         * SIL-688: Xóa lô rides last in the danger voice for the roles
+         * the BE delete admits (CUS/ADMIN — the host's canDeleteLot);
+         * a locked or already-dispatched lot disables it with the reason. */
+        <ShipmentViewActions
+          onBack={goShipmentList}
+          onEdit={viewCanEditLot ? goEdit : undefined}
+          editLocked={viewLocked}
+          // SIL-453 (FB-098 restore): role trio via the host + the card's
+          // "ẩn khi khóa kế toán" law — the affordance disappears on a
+          // locked lot instead of disabling (the Sửa/Xóa buttons keep
+          // their visible-disabled lock voice; cost entry was specified
+          // hidden).
+          onDeclareCost={viewCanDeclareCost && !viewLocked && editSeed ? () => { setCostCatalog(null); setCostDrawerOpen(true); } : undefined}
+          onCreateNew={viewCreateNew}
+          onDelete={viewCanDeleteLot && editSeed ? () => { setDeleteReason(''); setDeleteLotError(null); setDeleteLotOpen(true); } : undefined}
+          deleteLocked={viewLocked}
+          deleteBlockedReason={editSeed?.hasDispatchedLegs ? 'Chỉ xóa được khi mọi container chưa phát lệnh' : undefined}
+        />
+      ) : (
+        <ShipmentCreateActions
+          mode={editTarget ? 'edit' : 'create'}
+          bar="foot"
+          saving={saving}
+          onCancel={goBack}
+          onSaveDraft={() => void save('DRAFT')}
+          onCreate={() => void save('CREATE')}
+        />
+      )}
+    </div>
+  );
+
   return (
     <div className="csc-page">
       <ShipmentCreateTopline
@@ -1495,40 +1540,11 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits }: {
             right-aligned) and the topline twin is retired, so a clerk never
             sees two action bars on one viewport. The DOM stays the form's
             last element, so "the bar rides the form's submit" keeps being
-            literally true. */}
-        <div ref={actionBarRef} className="csc-form-actions">
-          {viewMode ? (
-            /* SIL-481: the read-only review bar repeats the VIEW cluster
-             * (Quay lại / Sửa / Tạo mới lô hàng — SIL-500), not a save cluster.
-             * SIL-688: Xóa lô rides last in the danger voice for the roles
-             * the BE delete admits (CUS/ADMIN — the host's canDeleteLot);
-             * a locked or already-dispatched lot disables it with the reason. */
-            <ShipmentViewActions
-              onBack={goShipmentList}
-              onEdit={viewCanEditLot ? goEdit : undefined}
-              editLocked={viewLocked}
-              // SIL-453 (FB-098 restore): role trio via the host + the card's
-              // "ẩn khi khóa kế toán" law — the affordance disappears on a
-              // locked lot instead of disabling (the Sửa/Xóa buttons keep
-              // their visible-disabled lock voice; cost entry was specified
-              // hidden).
-              onDeclareCost={viewCanDeclareCost && !viewLocked && editSeed ? () => { setCostCatalog(null); setCostDrawerOpen(true); } : undefined}
-              onCreateNew={viewCreateNew}
-              onDelete={viewCanDeleteLot && editSeed ? () => { setDeleteReason(''); setDeleteLotError(null); setDeleteLotOpen(true); } : undefined}
-              deleteLocked={viewLocked}
-              deleteBlockedReason={editSeed?.hasDispatchedLegs ? 'Chỉ xóa được khi mọi container chưa phát lệnh' : undefined}
-            />
-          ) : (
-            <ShipmentCreateActions
-              mode={editTarget ? 'edit' : 'create'}
-              bar="foot"
-              saving={saving}
-              onCancel={goBack}
-              onSaveDraft={() => void save('DRAFT')}
-              onCreate={() => void save('CREATE')}
-            />
-          )}
-        </div>
+            literally true.
+            SIL-1408 (B4): a drawer host passes `actionsHost` and the bar
+            portals into the drawer's footer band (shrink-0 under the
+            flex-1 overflow-y-auto body) — it never floats over fields. */}
+        {actionsHost ? createPortal(actionBar, actionsHost) : actionBar}
       </form>
 
       {/* SIL-453 (FB-098 restore): the shared "Thêm khoản chi" drawer at LOT

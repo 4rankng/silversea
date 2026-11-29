@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Suspense } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '../components/shared/Toast';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import type * as ReactRouterModule from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
   Role,
@@ -28,6 +30,22 @@ vi.mock('../lib/api', () => ({
 
 vi.mock('../lib/csv', () => ({ downloadCSV }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => authState }));
+
+// SIL-1408 (B4): react-router's own navigate is stubbable per test — the
+// inert-navigation variant pins "the ledger click closes the drawer"
+// deterministically (act() flushes the router's startTransition, so the
+// browser's retained-tree window cannot be reproduced inside a test run).
+const navState = vi.hoisted(() => ({ inert: false }));
+vi.mock('react-router-dom', async (importOriginal) => {
+  const mod = await importOriginal<typeof ReactRouterModule>();
+  return {
+    ...mod,
+    useNavigate: () => {
+      const navigate = mod.useNavigate();
+      return navState.inert ? () => {} : navigate;
+    },
+  };
+});
 
 import ShipmentsPage from './ShipmentsPage';
 
@@ -1359,6 +1377,87 @@ describe('ShipmentsPage — CUS closeout workspace', () => {
     // one deliberate click away, from INSIDE the drawer.
     fireEvent.click(within(drawer).getByRole('button', { name: 'Mở bảng chi tiết container' }));
     expect(await screen.findByTestId('container-detail-page')).toBeTruthy();
+  });
+
+  // SIL-1408 (B4, R3) — "bấm Mở bảng chi tiết container vẫn mở drawer trên
+  // /shipments-detail": react-router v7 wraps navigate in startTransition and
+  // every route page is lazy, so the OLD tree (open drawer included) stays
+  // painted while the destination suspends. The drawer must start closing at
+  // the click — that retained window is exactly the reported repro.
+  it('SIL-1408: the ledger button closes the lot drawer even while the destination route is suspended', async () => {
+    function NeverLoads(): React.ReactNode {
+      const { promise } = Promise.withResolvers<never>();
+      throw promise;
+    }
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    mockDrawerRoutes(detail, listResponse([{ ...row, cargoMode: 'FCL' }]));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/shipments']}>
+            <Routes>
+              <Route path="/shipments" element={<ShipmentsPage />} />
+              <Route
+                path="/shipments-detail"
+                element={<Suspense fallback={<div data-testid="ledger-loading">Đang tải…</div>}><NeverLoads /></Suspense>}
+              />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('table');
+    fireEvent.click(masterRowDetailButton());
+    const drawer = await screen.findByRole('dialog');
+    await waitFor(() => expectSharedLotFormInDrawer(drawer));
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Mở bảng chi tiết container' }));
+
+    // Closing or gone — never still-open-on-the-destination.
+    await waitFor(() => {
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel === null || panel.getAttribute('aria-hidden') === 'true').toBe(true);
+    });
+  });
+
+  it('SIL-1408: the ledger click closes the drawer on its own — even with an inert navigate', async () => {
+    navState.inert = true;
+    try {
+      mockDrawerRoutes(detail, listResponse([{ ...row, cargoMode: 'FCL' }]));
+      renderPage();
+      await screen.findByRole('table');
+      fireEvent.click(masterRowDetailButton());
+      const drawer = await screen.findByRole('dialog');
+      await waitFor(() => expectSharedLotFormInDrawer(drawer));
+
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Mở bảng chi tiết container' }));
+
+      // Nothing else can close it here (no navigation): the click itself
+      // must start the close — the fix for the retained-tree window.
+      await waitFor(() => {
+        const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+        expect(panel === null || panel.getAttribute('aria-hidden') === 'true').toBe(true);
+      });
+    } finally {
+      navState.inert = false;
+    }
+  });
+
+  it('SIL-1408: the form action bar is the drawer FOOTER band below the scrollable body', async () => {
+    mockDrawerRoutes(detail, listResponse([{ ...row, cargoMode: 'FCL' }]));
+    renderPage();
+    await screen.findByRole('table');
+    fireEvent.click(masterRowDetailButton());
+    const drawer = await screen.findByRole('dialog');
+    await waitFor(() => expectSharedLotFormInDrawer(drawer));
+
+    // The flex-column footer law (B4): the body scrolls (flex-1
+    // overflow-y-auto) and the action bar rides the shrink-0 footer band
+    // UNDER it — never floating over the form fields.
+    expect(drawer.querySelector('.drawer__body .csc-form-actions')).toBeNull();
+    const footBar = drawer.querySelector('.drawer__foot .csc-form-actions');
+    expect(footBar).toBeTruthy();
+    expect(drawer.querySelector('.drawer__foot .cus-drawer-editbar')).toBeTruthy();
   });
 
   it('renders the lot-level schedule line when a lot has no container appointment groups (card 20260915_35)', async () => {

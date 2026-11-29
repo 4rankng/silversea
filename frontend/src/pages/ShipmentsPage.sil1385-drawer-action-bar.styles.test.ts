@@ -13,12 +13,12 @@ import { describe, expect, it } from 'vitest';
  *    to it (bar 845px of a 1192px drawer, a 330px right gap, and the
  *    Lịch & Ghi chú / Tờ khai bands squeezed side-by-side).
  *
- * 2. NO-OVERLAP — at ≥1280 the bar leaves the drawer body's scroll path and
- *    rests at the form's end. The sticky variant floated one stuck band
- *    across whatever the form scrolled beneath it (2px onto the 'Mô tả
- *    hàng hóa' input at QA's cuối-form state; the sweep law — QA measures
- *    every scroll position — demands 0px). ≤1279 keeps the SIL-1150 sticky
- *    footer untouched (ticket scope: tablet/mobile giữ nguyên).
+ * 2. NO-OVERLAP (SIL-1408 B4 supersedes the ≥1280-static lever) — the bar
+ *    leaves the drawer body's scroll path ENTIRELY: it docks in the drawer
+ *    footer band (shrink-0 under the flex-1 overflow-y-auto body), full
+ *    width, at every viewport. The floating variants (sticky band bleeding
+ *    across the inset, static at the form end) are gone with the class —
+ *    the sweep law (QA measures every scroll position) is structural now.
  */
 const ONESCREEN = readFileSync(
   join(__dirname, '../pages/clerk/ClerkShipmentCreatePage.onescreen.css'),
@@ -38,13 +38,17 @@ describe('SIL-1385 drawer action bar', () => {
     expect(freight).toBeGreaterThan(blanket);
   });
 
-  it('desktop band: the bar rests in flow at the form end; ≤1279 keeps the sticky footer', () => {
+  it('the bar docks in the drawer footer band — never floating over the body', () => {
+    // SIL-1408 (B4): the docked bar is a static, full-width, bordered band
+    // inside .drawer__foot — the flex-column footer under the scroll area.
     expect(SHIPMENTS).toMatch(
-      /@media \(min-width: 1280px\) \{\s*\.cus-shipment-drawer \.csc-form-actions \{\s*position: static;/,
+      /\.cus-shipment-drawer \.drawer__foot \.csc-form-actions \{\s*position:\s*static;/,
     );
-    // SIL-1150's sticky footer stays for tablet/phone (ticket: giữ nguyên).
     expect(SHIPMENTS).toMatch(
-      /\.cus-shipment-drawer \.csc-form-actions \{\s*position: sticky;\s*bottom: 0;/,
+      /\.cus-shipment-drawer \.drawer__foot \.csc-form-actions \{[^}]*width:\s*100%;/,
     );
+    // The floating variants are gone: no sticky pin, no bleed margins, no
+    // viewport pinning of the bar inside the lot drawer.
+    expect(SHIPMENTS).not.toMatch(/\.cus-shipment-drawer \.csc-form-actions \{/);
   });
 });
