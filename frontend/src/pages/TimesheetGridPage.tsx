@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Role, TIMESHEET_SYMBOL_RULES, countDayTrips, type TimesheetSymbol, type TimesheetSalaryMode } from '@tingting/shared';
+import { Role, TIMESHEET_SYMBOL_RULES, computeTimesheetSalary, countDayTrips, countDayWorkday, type TimesheetSymbol, type TimesheetSalaryMode } from '@tingting/shared';
 import { ChevronLeft, ChevronRight, Save } from 'lucide-react';
 
 import { Btn, Modal, PageHeader } from '../components/UI';
@@ -25,6 +25,7 @@ import {
   listTimesheetDrivers,
   listTimesheetMonths,
   saveTimesheetDays,
+  updateTimesheetMode,
   type TimesheetDayCell,
   type TimesheetMonth,
 } from '../api/timesheetClient';
@@ -58,12 +59,19 @@ export default function TimesheetGridPage() {
   // thao tác mở trang là lưới tháng tự khởi tạo (POST /months boardOpeners).
   // Dialog vẫn cho phép chủ động chọn hình thức lương khi mở bằng tay.
   const canOpenBoard = seat === Role.ADMIN || seat === Role.MANAGER || seat === Role.ACCOUNTANT || seat === Role.DISPATCHER || seat === Role.OPS;
+  // SIL-1433 — sửa hình thức lương của tháng ĐÃ MỞ là việc kế toán: gate chủ
+  // ý hẹp hơn canOpenBoard — Điều vận/OPS thao tác lưới được nhưng không đụng
+  // tiền của tháng có sẵn (PATCH /timesheet/months/:id/mode).
+  const canEditMode = seat === Role.ADMIN || seat === Role.MANAGER || seat === Role.ACCOUNTANT;
   const cellRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const [driverId, setDriverId] = useState<number | null>(null);
   // Keyed by period+driver: a month switch must not carry October's edits into
   // November's grid (the service rejects the cross-month batch as 400).
   const [pending, setPending] = useState<Record<string, TimesheetSymbol | null>>({});
+  // SIL-1433 — editTarget ≠ null: dialog FB-103 đang sửa hình thức lương của
+  // tháng CÓ SẴN (PATCH /months/:id/mode) thay vì mở bảng mới (POST /months).
+  const [editTarget, setEditTarget] = useState<number | null>(null);
   const driversQuery = useQuery({
     queryKey: qk.timesheet.drivers(year, month),
     queryFn: () => listTimesheetDrivers(year, month),
@@ -75,7 +83,9 @@ export default function TimesheetGridPage() {
   // dropped explicitly when the period changes rather than leaking into the
   // next month (the service would reject the cross-month batch as 400).
   const periodKey = `${year}-${month}:${activeDriverId ?? 'none'}`;
-  useEffect(() => { setPending({}); }, [periodKey]);
+  // SIL-1433 — tháng/lái xe đổi: phiên sửa hình thức lương (nếu đang mở)
+  // hủy cùng pending, không kéo chế độ sửa sang tháng khác.
+  useEffect(() => { setPending({}); setEditTarget(null); }, [periodKey]);
 
 
   const monthQuery = useQuery({
@@ -169,6 +179,28 @@ export default function TimesheetGridPage() {
     onError: (error) => toastActionError(toast, 'Mở bảng chấm công', error, 'Không mở được bảng chấm công.'),
   });
 
+  // SIL-1433 — lưu sửa hình thức lương của tháng đã mở: cùng form FB-103,
+  // PATCH thay POST. RECONCILED bị server từ chối → toast lỗi là hành vi
+  // chấp nhận của wave này (không có flow mở lại).
+  const updateModeMutation = useMutation({
+    mutationFn: () => {
+      if (editTarget === null) throw new Error('Chưa chọn bảng chấm công để sửa.');
+      return updateTimesheetMode(editTarget, {
+        salaryMode: boardMode,
+        ...(boardMode === 'PER_TRIP'
+          ? { dailyBase: boardDailyBase === '' ? null : boardDailyBase }
+          : { flatAmount: boardFlatAmount === '' ? null : boardFlatAmount }),
+      });
+    },
+    onSuccess: (saved) => {
+      setBoardFormOpen(false);
+      setEditTarget(null);
+      queryClient.setQueryData(qk.timesheet.month(saved.driverId, saved.year, saved.month), saved);
+      void queryClient.invalidateQueries({ queryKey: qk.timesheet.all });
+    },
+    onError: (error) => toastActionError(toast, 'Sửa hình thức lương', error, 'Không sửa được hình thức lương.'),
+  });
+
   function moveFocus(fromIndex: number, move: TimesheetMove) {
     const target = Math.min(Math.max(fromIndex + move, 0), days.length - 1);
     cellRefs.current[target]?.focus();
@@ -178,18 +210,27 @@ export default function TimesheetGridPage() {
     setPending(current => ({ ...current, [workDate]: symbol }));
   }
 
+  // SIL-1429 — stepper ‹ › duyệt driversQuery.data theo thứ tự trả về, vòng
+  // đầu↔cuối (modulo hai chiều); setDriverId là đường đổi lái xe duy nhất,
+  // pending tự reset theo periodKey.
+  function stepDriver(delta: 1 | -1) {
+    const drivers = driversQuery.data ?? [];
+    if (drivers.length === 0) return;
+    const index = drivers.findIndex(row => row.id === activeDriverId);
+    const next = drivers[(((index === -1 ? 0 : index) + delta) % drivers.length + drivers.length) % drivers.length];
+    setDriverId(next.id);
+  }
+
   const weeks = useMemo(() => (days.length > 0 ? chunkDays(days) : []), [days]);
 
-  const totals = useMemo(() => {
-    const counts = { K: 0, Q: 0, 'Đ': 0, L: 0, N: 0, P: 0 } as Record<TimesheetSymbol, number>;
-    let trips = 0;
-    for (const day of days) {
-      if (!day.symbol) continue;
-      counts[day.symbol] += 1;
-      trips += day.trips;
-    }
-    return { counts, trips };
-  }, [days]);
+  // SIL-1428 — dải tóm tắt tính LIVE từ lưới merged saved+pending: mỗi con
+  // số (KPI lẫn rail ký hiệu) theo ngay keystroke, hết lệch saved/unsaved
+  // trên cùng một dải. `days` là cả tháng nên standardDays tự suy đúng bên
+  // trong máy tính (ngày chuẩn T2–T7).
+  const salary = useMemo(
+    () => computeTimesheetSalary({ days, mode: timesheet?.salaryMode ?? 'PER_TRIP' }),
+    [days, timesheet?.salaryMode],
+  );
 
   return (
     <div className="ts-page">
@@ -207,7 +248,11 @@ export default function TimesheetGridPage() {
         }
       />
 
-      <div className="ts-toolbar">
+      {/* SIL-1429 — cụm 'lưới của ai, tháng nào' một hàng: month picker ·
+          stepper ‹ › · select lái xe · pill biển số. Modifier class — base
+          .ts-toolbar (space-between) giữ nguyên cho đối chiếu/báo cáo tháng
+          dùng chung sheet này. */}
+      <div className="ts-toolbar ts-toolbar--cluster">
         <div className="ts-month-picker">
           <button className="btn btn--ghost btn--icon btn--sm" onClick={goPrev} aria-label="Tháng trước">
             <ChevronLeft size={16} />
@@ -218,16 +263,31 @@ export default function TimesheetGridPage() {
           </button>
         </div>
         {(driversQuery.data ?? []).length > 0 && (
-          <div className="ts-driver-select">
-            <UuiSelectField
-              label="Chọn lái xe"
-              hideLabel
-              ariaLabel="Chọn lái xe"
-              value={activeDriverId === null ? '' : String(activeDriverId)}
-              onChange={event => setDriverId(Number(event.target.value))}
-              options={(driversQuery.data ?? []).map(driver => ({ value: String(driver.id), label: driver.name }))}
-            />
-          </div>
+          <>
+            <div className="ts-driver-step">
+              <button type="button" className="btn btn--ghost btn--icon btn--sm" onClick={() => stepDriver(-1)} aria-label="Tài xế trước">
+                <ChevronLeft size={16} />
+              </button>
+              <button type="button" className="btn btn--ghost btn--icon btn--sm" onClick={() => stepDriver(1)} aria-label="Tài xế sau">
+                <ChevronRight size={16} />
+              </button>
+            </div>
+            <div className="ts-driver-select">
+              <UuiSelectField
+                label="Chọn lái xe"
+                hideLabel
+                ariaLabel="Chọn lái xe"
+                value={activeDriverId === null ? '' : String(activeDriverId)}
+                onChange={event => setDriverId(Number(event.target.value))}
+                options={(driversQuery.data ?? []).map(driver => ({ value: String(driver.id), label: driver.name }))}
+              />
+            </div>
+            {/* FB-104 — plateNumber có sẵn trên TimesheetDriverRow; null → pill ẩn.
+                KHÔNG completion badge 'Đã chấm x/y' — cần BE mới (ngoài wave này). */}
+            {activeDriver?.plateNumber && (
+              <span className="ts-driver-plate">{activeDriver.plateNumber}</span>
+            )}
+          </>
         )}
       </div>
 
@@ -250,6 +310,12 @@ export default function TimesheetGridPage() {
                     // của lái xe (đặt ở dialog "Sửa lương cứng" / sửa lái xe), kế
                     // toán vẫn đổi được từng tháng ngay trong dialog này.
                     setBoardMode(activeDriver?.defaultSalaryMode ?? 'PER_TRIP');
+                    // SIL-1433 — chế độ TẠO bảng luôn khởi mức trống và chế
+                    // độ tạo: không kéo mức/chế độ sửa của một phiên trước
+                    // vào POST /months.
+                    setBoardDailyBase('');
+                    setBoardFlatAmount('');
+                    setEditTarget(null);
                     setBoardFormOpen(true);
                   }}
                 >
@@ -276,6 +342,9 @@ export default function TimesheetGridPage() {
                 rule lived only in the cell tooltip; QA expects it as a legend
                 line like the monthly report's. */}
             <span>Chủ nhật — nền vàng, ghi chuyến, không tính ngày công</span>
+            {/* SIL-1430 — quy ước bàn phím thành một mục legend cuối; nowrap
+                ≥769px một mảnh theo luật SIL-1299 của cùng sheet. */}
+            <span>Gõ phím K Q Đ L N P · Enter ô kế tiếp · Backspace về ô trước · Esc xóa</span>
           </p>
 
           <p className="ts-hint">
@@ -284,6 +353,24 @@ export default function TimesheetGridPage() {
                 "18.500.000 ₫", never the raw integer. */}
             {timesheet.salaryMode === 'PER_TRIP' && timesheet.dailyBase !== null ? ` · Lương ngày ${formatMoney(timesheet.dailyBase)} ₫` : ''}
             {timesheet.salaryMode === 'FLAT_MONTHLY' && timesheet.flatAmount !== null ? ` · Lương tháng ${formatMoney(timesheet.flatAmount)} ₫` : ''}
+            {/* SIL-1433 — Sửa hình thức lương của tháng ĐÃ MỞ ngay tại hint:
+                seed TỪ tháng đang mở (không phải chế độ mặc định của lái xe),
+                kế toán thấy đúng mức hiện tại trước khi đổi. */}
+            {canEditMode && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => {
+                  setBoardMode(timesheet.salaryMode);
+                  setBoardDailyBase(timesheet.dailyBase ?? '');
+                  setBoardFlatAmount(timesheet.flatAmount ?? '');
+                  setEditTarget(timesheet.id);
+                  setBoardFormOpen(true);
+                }}
+              >
+                Sửa
+              </button>
+            )}
           </p>
 
           <div className="scroll-hint">
@@ -297,6 +384,10 @@ export default function TimesheetGridPage() {
                       <th key={label} scope="col">{label}</th>
                     ))}
                     <th scope="col">Chuyến</th>
+                    {/* SIL-1432 — cột Công theo tuần cạnh Chuyến: đối chiếu
+                        nhanh với KPI Ngày công không cần đếm ô. countDayWorkday
+                        tự loại Chủ nhật và ký hiệu N; ô đệm null cộng 0. */}
+                    <th scope="col">Công</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -327,6 +418,7 @@ export default function TimesheetGridPage() {
                         </td>
                       ))}
                       <td className="num">{week.reduce((sum, day) => sum + (day?.trips ?? 0), 0)}</td>
+                      <td className="num">{week.reduce((sum, day) => sum + (day ? countDayWorkday(day) : 0), 0)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -334,29 +426,58 @@ export default function TimesheetGridPage() {
             </div>
           </div>
 
+          {/* SIL-1428 — hai dải tách rõ nguồn, cùng tính LIVE: KPI 3 ô
+              (variant="kpi" SIL-1412) và rail 6 ký hiệu. Cả hai vẫn giữ
+              class/DOM .summary-rail — hợp đồng CSS SIL-1299 (3 cột ≥641px,
+              border-top hàng) và TimesheetGridPage.styles.test.ts pass
+              KHÔNG sửa. */}
           <SummaryRail
+            variant="kpi"
             ariaLabel="Tổng chấm công tháng"
             items={[
-              { label: 'Chuyến', value: timesheet.salary.trips },
-              { label: 'Ngày công', value: timesheet.salary.workdays },
-              { label: 'Ngày công lương', value: timesheet.salary.paidSalaryDays },
-              ...(['K', 'Q', 'Đ', 'L', 'N', 'P'] as TimesheetSymbol[])
-                .map(symbol => ({ label: TIMESHEET_SYMBOL_RULES[symbol].label, value: totals.counts[symbol] })),
+              { label: 'Tổng chuyến', value: salary.trips, note: `K ${salary.symbolDays.K} · Q ${salary.symbolDays.Q} · Đ ${salary.symbolDays['Đ']}` },
+              { label: 'Ngày công', value: salary.workdays, note: `${salary.standardDays} ngày chuẩn T2–T7 · Chủ nhật không tính` },
+              { label: 'Ngày công lương', value: salary.paidSalaryDays, note: 'ngày chuẩn − max(0, N − 1) ngày nghỉ phép' },
             ]}
+          />
+          <SummaryRail
+            ariaLabel="Số ngày theo ký hiệu"
+            items={(['K', 'Q', 'Đ', 'L', 'N', 'P'] as TimesheetSymbol[])
+              .map(symbol => ({ label: TIMESHEET_SYMBOL_RULES[symbol].label, value: salary.symbolDays[symbol] }))}
           />
         </>
       )}
 
-      {/* FB-103 — mở bảng = chọn hình thức lương của lái xe (POST /months). */}
+      {/* FB-103 — mở bảng = chọn hình thức lương của lái xe (POST /months);
+          SIL-1433 — editTarget ≠ null thì cùng dialog ở chế độ SỬA tháng đã
+          mở: title 'Sửa hình thức lương', nút Lưu gọi PATCH /mode. */}
       <Modal
         isOpen={boardFormOpen}
-        title="Mở bảng chấm công"
-        onClose={() => setBoardFormOpen(false)}
+        title={editTarget === null ? 'Mở bảng chấm công' : 'Sửa hình thức lương'}
+        onClose={() => {
+          setBoardFormOpen(false);
+          if (editTarget !== null) setEditTarget(null);
+        }}
         footer={(
           <>
-            <button type="button" className="btn btn--secondary" disabled={openBoardMutation.isPending} onClick={() => setBoardFormOpen(false)}>Hủy</button>
-            <button type="button" className="btn btn--primary" disabled={openBoardMutation.isPending} onClick={() => openBoardMutation.mutate()}>
-              {openBoardMutation.isPending ? 'Đang mở bảng…' : 'Mở bảng'}
+            <button
+              type="button"
+              className="btn btn--secondary"
+              disabled={openBoardMutation.isPending || updateModeMutation.isPending}
+              onClick={() => {
+                setBoardFormOpen(false);
+                if (editTarget !== null) setEditTarget(null);
+              }}
+            >Hủy</button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={openBoardMutation.isPending || updateModeMutation.isPending}
+              onClick={() => (editTarget === null ? openBoardMutation.mutate() : updateModeMutation.mutate())}
+            >
+              {editTarget === null
+                ? (openBoardMutation.isPending ? 'Đang mở bảng…' : 'Mở bảng')
+                : (updateModeMutation.isPending ? 'Đang lưu…' : 'Lưu')}
             </button>
           </>
         )}

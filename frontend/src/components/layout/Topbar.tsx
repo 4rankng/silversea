@@ -206,7 +206,11 @@ function Topbar({
   // route only; every period-driven surface keeps it. SIL-1295:
   // /finance/treasury joins the set — its API is a position snapshot with no
   // date surface at all, so the chip would print a range no request follows.
-  const isPeriodIndependentView = /^\/(config|fleet)(\/|$)|^\/dispatch\/catalogs|^\/shipments-debit|^\/finance\/treasury/.test(location.pathname);
+  // SIL-1427: /timesheet* joins the set — all three surfaces (/timesheet,
+  // /timesheet/doi-chieu, /timesheet/bao-cao) own their month through the URL
+  // (?m=&y= via useMonthRoute), so the useMonth() chip can never drive the
+  // open page; the grid's ‹ Tháng MM/YYYY › arrows stay the single control.
+  const isPeriodIndependentView = /^\/(config|fleet)(\/|$)|^\/dispatch\/catalogs|^\/shipments-debit|^\/finance\/treasury|^\/timesheet/.test(location.pathname);
   const topbarRef = useTopbarEntrance();
   const navigate = useNavigate();
   const { searchQuery, setSearchQuery } = useSearch();

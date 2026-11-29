@@ -57,6 +57,11 @@ const MANUAL_OVERRIDE_TITLE = 'Điều vận đã chỉnh tay';
 const AUTO_SOURCE_LABEL = 'hệ thống tự gợi ý';
 const MANUAL_OVERRIDE_LABEL = 'điều vận đã chỉnh tay';
 
+// SIL-1430 — a fresh month is 30 white cells: the EMPTY cell itself says what
+// to type before the first keystroke. Filled cells keep their exact pinned
+// SIL-884 titles untouched (TimesheetGrid.test.tsx pins them verbatim).
+const EMPTY_CELL_HELP = 'Nhập một ký tự: K Kẹp 2 cont · Q Quay đầu · Đ Chạy đơn · L Lưu ca · N Nghỉ có phép · P Nghỉ sửa xe';
+
 export function TimesheetGridCell({ day, readOnly, onEnter, onMove, registerRef }: TimesheetCellProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -68,6 +73,7 @@ export function TimesheetGridCell({ day, readOnly, onEnter, onMove, registerRef 
   const titleParts: string[] = [];
   if (day.isSunday) titleParts.push('Chủ nhật: ghi chuyến, không tính ngày công');
   titleParts.push(isAuto ? AUTO_SOURCE_TITLE : MANUAL_OVERRIDE_TITLE);
+  if (!day.symbol) titleParts.push(EMPTY_CELL_HELP);
 
   return (
     <input
@@ -85,7 +91,7 @@ export function TimesheetGridCell({ day, readOnly, onEnter, onMove, registerRef 
       data-adjustment={day.tripAdjustment !== 0 ? String(day.tripAdjustment) : undefined}
       // Always present, so the grid can be read without hovering any cell.
       data-source={day.source}
-      aria-label={`Ngày ${day.workDate}${day.symbol ? ` — ${TIMESHEET_SYMBOL_RULES[day.symbol].label}` : ' — chưa nhập'}${day.isSunday ? ' (Chủ nhật)' : ''} — ${isAuto ? AUTO_SOURCE_LABEL : MANUAL_OVERRIDE_LABEL}`}
+      aria-label={`Ngày ${day.workDate}${day.symbol ? ` — ${TIMESHEET_SYMBOL_RULES[day.symbol].label}` : ' — chưa nhập'}${day.isSunday ? ' (Chủ nhật)' : ''} — ${isAuto ? AUTO_SOURCE_LABEL : MANUAL_OVERRIDE_LABEL}${day.symbol ? '' : ' — nhập K/Q/Đ/L/N/P'}`}
       title={titleParts.length > 0 ? titleParts.join(' — ') : undefined}
       onChange={(event) => {
         // Controlled one-character cell: emptying it (Backspace/Delete on a

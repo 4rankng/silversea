@@ -10,11 +10,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Role } from '@tingting/shared';
 import type { TimesheetDayCell, TimesheetDriverRow, TimesheetMonth } from '../api/timesheetClient';
 
-const { listDrivers, listMonths, saveDays, createMonth, currentUser } = vi.hoisted(() => ({
+const { listDrivers, listMonths, saveDays, createMonth, updateMode, currentUser } = vi.hoisted(() => ({
   listDrivers: vi.fn(),
   listMonths: vi.fn(),
   saveDays: vi.fn(),
   createMonth: vi.fn(),
+  updateMode: vi.fn(),
   currentUser: { userId: 1, role: 'DISPATCHER' as string },
 }));
 
@@ -23,6 +24,7 @@ vi.mock('../api/timesheetClient', () => ({
   listTimesheetMonths: (...args: unknown[]) => listMonths(...args),
   saveTimesheetDays: (...args: unknown[]) => saveDays(...args),
   createTimesheetMonth: (...args: unknown[]) => createMonth(...args),
+  updateTimesheetMode: (...args: unknown[]) => updateMode(...args),
 }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: currentUser }) }));
 vi.mock('../design-system/hooks/useMonthRoute', () => ({
@@ -74,6 +76,7 @@ beforeEach(() => {
   listMonths.mockReset().mockResolvedValue([month]);
   saveDays.mockReset();
   createMonth.mockReset().mockResolvedValue(month);
+  updateMode.mockReset().mockResolvedValue(month);
   currentUser.role = Role.DISPATCHER;
 });
 
@@ -463,5 +466,155 @@ describe('SIL-1259 — ô ngày hiện dd/mm ở mọi khổ màn', () => {
     // quay lại dạng đó và không được bị tắt (content: none).
     expect(rule).not.toContain('content: none');
     expect(rule).not.toContain('text-transform: uppercase');
+  });
+});
+
+// SIL-1428 — dải tóm tắt tính LIVE: gõ một ký tự là KPI ('Tổng chấm công
+// tháng') và rail ký hiệu ('Số ngày theo ký hiệu') đổi ngay, KHÔNG cần bấm
+// Lưu lưới — hết lệch saved/unsaved trên cùng một dải. Figure đọc qua
+// .summary-rail__figure để assert đúng số, không dính chữ note quanh nó.
+/** dd figure of the item whose dt is exactly `label` — reads the NUMBER, not the note. */
+function ddFigure(rail: HTMLElement, label: string): string {
+  const dd = Array.from(rail.querySelectorAll('.summary-rail__item'))
+    .find(item => item.querySelector('dt')?.textContent === label)
+    ?.querySelector('dd');
+  return dd?.querySelector('.summary-rail__figure')?.textContent ?? '';
+}
+
+describe('SIL-1428 — dải tóm tắt live theo keystroke', () => {
+  it('gõ L vào ô trống cập nhật KPI Ngày công và rail ký hiệu ngay, không cần Lưu lưới', async () => {
+    page();
+    const cells = await screen.findAllByRole('textbox');
+    const kpi = screen.getByLabelText('Tổng chấm công tháng');
+    const rail = screen.getByLabelText('Số ngày theo ký hiệu');
+    // Baseline từ dữ liệu đã lưu: 1 ngày công (K 06/10), 1 chuyến, L = 0.
+    expect(ddFigure(kpi, 'Ngày công')).toBe('1');
+    expect(ddFigure(kpi, 'Tổng chuyến')).toBe('1');
+    expect(ddFigure(rail, 'Lưu ca')).toBe('0');
+
+    fireEvent.keyDown(cells[0], { key: 'l' });
+
+    // LIVE — không bấm Lưu lưới: L (Lưu ca) 05/10 là ngày công thứ hai.
+    expect(ddFigure(kpi, 'Ngày công')).toBe('2');
+    expect(ddFigure(kpi, 'Tổng chuyến')).toBe('1');
+    expect(ddFigure(rail, 'Lưu ca')).toBe('1');
+    expect(saveDays).not.toHaveBeenCalled();
+  });
+});
+
+// SIL-1432 — cột 'Công' theo tuần cạnh cột 'Chuyến': tổng các ô tuần phải
+// khớp đúng KPI Ngày công. Tháng 10/2026: cả 31 ngày đều gõ K (kể cả 4 Chủ
+// nhật) — countDayWorkday phải tự loại CN nên tổng vẫn 27 ngày T2–T7, chứng
+// luật CN ngay trên cột; ô đệm null không cộng.
+describe('SIL-1432 — cột Công theo tuần', () => {
+  it('Công đứng ngay sau Chuyến; tổng tuần khớp KPI Ngày công, Chủ nhật không cộng', async () => {
+    const octoberDays = Array.from({ length: 31 }, (_, index) =>
+      day(`2026-10-${String(index + 1).padStart(2, '0')}`, { symbol: 'K', trips: 2 }));
+    listMonths.mockReset().mockResolvedValue([{ ...month, days: octoberDays }]);
+    const { container } = page();
+    await screen.findAllByRole('textbox');
+    const rows = container.querySelectorAll('.ts-grid tbody tr');
+    expect(rows.length).toBe(5);
+    let total = 0;
+    for (const row of rows) {
+      const nums = row.querySelectorAll('td.num');
+      expect(nums.length).toBe(2);
+      total += Number(nums[1].textContent);
+    }
+    expect(total).toBe(27);
+    const kpi = screen.getByLabelText('Tổng chấm công tháng');
+    expect(ddFigure(kpi, 'Ngày công')).toBe('27');
+    // Live trips recompute from the symbol rule (K = 1 chuyến/ngày), not the
+    // saved cell figure — 31 ngày K → 31 chuyến.
+    expect(ddFigure(kpi, 'Tổng chuyến')).toBe('31');
+  });
+});
+
+// SIL-1429 — cụm điều khiển lái xe: stepper ‹ › duyệt driversQuery.data
+// vòng đầu↔cuối; pill biển số hiện theo plateNumber (FB-104), ẩn khi null.
+describe('SIL-1429 — cụm điều khiển lái xe: stepper + pill biển số', () => {
+  const driverB = { ...driver, id: 2, name: 'Tài xế B', plateNumber: null };
+
+  it('stepper ‹ › đổi lái xe vòng đầu↔cuối theo driversQuery.data', async () => {
+    listDrivers.mockReset().mockResolvedValue([driver, driverB]);
+    listMonths.mockReset().mockResolvedValue([]);
+    const { container } = page();
+    await screen.findByRole('button', { name: 'Tài xế trước' });
+    const selectText = () => container.querySelector('.ts-driver-select')?.textContent ?? '';
+    expect(selectText()).toContain('Tài xế A');
+    // Đầu danh sách: 'trước' vòng về CUỐI.
+    fireEvent.click(screen.getByRole('button', { name: 'Tài xế trước' }));
+    expect(selectText()).toContain('Tài xế B');
+    // Cuối danh sách: 'sau' vòng về ĐẦU.
+    fireEvent.click(screen.getByRole('button', { name: 'Tài xế sau' }));
+    expect(selectText()).toContain('Tài xế A');
+  });
+
+  it('pill biển số hiện khi plateNumber có, ẩn khi null', async () => {
+    listDrivers.mockReset().mockResolvedValue([driver, driverB]);
+    listMonths.mockReset().mockResolvedValue([]);
+    const { container } = page();
+    await screen.findByText('29H-12345');
+    expect(container.querySelector('.ts-driver-plate')?.textContent).toBe('29H-12345');
+    // Stepper sang lái xe không biển số → pill biến mất.
+    fireEvent.click(screen.getByRole('button', { name: 'Tài xế trước' }));
+    expect(container.querySelector('.ts-driver-plate')).toBeNull();
+    // ...và quay lại lái xe có biển số → pill trở lại.
+    fireEvent.click(screen.getByRole('button', { name: 'Tài xế sau' }));
+    expect(container.querySelector('.ts-driver-plate')?.textContent).toBe('29H-12345');
+  });
+});
+
+// SIL-1433 — sửa hình thức lương của tháng ĐÃ MỞ ngay trên trang: gate kế
+// toán (chủ ý hẹp hơn canOpenBoard — Điều vận/OPS không đụng tiền của tháng
+// có sẵn); dialog FB-103 seed TỪ tháng đang mở; Lưu gọi PATCH /months/:id/mode.
+describe('SIL-1433 — sửa hình thức lương tháng đã mở (gate kế toán)', () => {
+  it('Điều vận không thấy nút Sửa trên hint lương', async () => {
+    page();
+    await screen.findAllByRole('textbox');
+    expect(screen.queryByRole('button', { name: 'Sửa' })).toBeNull();
+  });
+
+  it('OPS cũng không thấy nút Sửa (gate hẹp hơn canOpenBoard)', async () => {
+    currentUser.role = Role.OPS;
+    page();
+    await screen.findAllByRole('textbox');
+    expect(screen.queryByRole('button', { name: 'Sửa' })).toBeNull();
+  });
+
+  it('kế toán: dialog seed đúng mức tháng; Lưu gọi PATCH /mode; hint cập nhật', async () => {
+    currentUser.role = Role.ACCOUNTANT;
+    // Load 1: tháng đang mở 1.500.000; refetch sau invalidate (onSuccess)
+    // trả bản ghi ĐÃ PATCH 1.600.000 — đúng semantics server.
+    listMonths.mockReset()
+      .mockResolvedValueOnce([{ ...month, dailyBase: 1500000 }])
+      .mockResolvedValue([{ ...month, dailyBase: 1600000 }]);
+    updateMode.mockReset().mockResolvedValue({ ...month, dailyBase: 1600000 });
+    page();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    // Seed từ THÁNG đang mở: PER_TRIP + lương ngày 1.500.000 (NumberField
+    // hiển thị grouped theo §1 money law).
+    expect(within(dialog).getByRole('button', { name: /Hình thức lương/ }).textContent).toContain('Lương theo chuyến');
+    expect(within(dialog).getByLabelText('Lương ngày (₫)')).toHaveValue('1.500.000');
+    fireEvent.change(within(dialog).getByLabelText('Lương ngày (₫)'), { target: { value: '1600000' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Lưu$/ }));
+    await waitFor(() => expect(updateMode).toHaveBeenCalledWith(5, { salaryMode: 'PER_TRIP', dailyBase: 1600000 }));
+    // Đóng dialog sau khi lưu; hint đọc lại cache — mức mới hiện ngay.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText(/Lương ngày 1.600.000 ₫/)).toBeTruthy();
+  });
+
+  it('FLAT_MONTHLY: seed flatAmount và PATCH mang flatAmount', async () => {
+    currentUser.role = Role.ADMIN;
+    listMonths.mockReset().mockResolvedValue([{ ...month, salaryMode: 'FLAT_MONTHLY' as const, dailyBase: null, flatAmount: 9000000 }]);
+    updateMode.mockReset().mockResolvedValue({ ...month, salaryMode: 'FLAT_MONTHLY' as const, flatAmount: 9000000 });
+    page();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: /Hình thức lương/ }).textContent).toContain('Lương theo tháng (trốn vé)');
+    expect(within(dialog).getByLabelText('Lương tháng cố định (₫)')).toHaveValue('9.000.000');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Lưu$/ }));
+    await waitFor(() => expect(updateMode).toHaveBeenCalledWith(5, { salaryMode: 'FLAT_MONTHLY', flatAmount: 9000000 }));
   });
 });

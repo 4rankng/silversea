@@ -45,6 +45,39 @@
   margin-left: auto;
 }
 
+/* SIL-1429 — cụm một hàng trên lưới: các điều khiển đóng khối về trái thay
+ * vì trải hai đầu. Modifier class — base .ts-toolbar (space-between) giữ
+ * nguyên cho đối chiếu/báo cáo tháng dùng chung sheet này. */
+.ts-toolbar--cluster {
+  justify-content: flex-start;
+}
+
+.ts-toolbar--cluster .ts-driver-select {
+  margin-left: 0;
+}
+
+/* SIL-1429 — stepper ‹ › đổi lái xe trong cụm; ≤767px giãn đều như month
+ * picker (xem media block dưới). */
+.ts-driver-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* SIL-1429 — pill biển số xe lái xe đang mở (FB-104 plateNumber; null →
+ * ẩn). Mono theo --font-data, chỉ token nhà. */
+.ts-driver-plate {
+  font-family: var(--font-data);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
 /* SIL-649: Centered empty-state card per house pattern. */
 .ts-empty-card {
   background: var(--surface);
@@ -72,6 +105,12 @@
     width: 100%;
   }
 
+  /* SIL-1429 — stepper ‹ › xếp gọn mobile: giãn đều như month picker. */
+  .ts-driver-step {
+    justify-content: space-between;
+    width: 100%;
+  }
+
   .ts-driver-select {
     width: 100%;
     margin-left: 0;
@@ -90,6 +129,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
+}
+
+/* SIL-1431 — legend dạng chip: mỗi mục một viền nhẹ nền surface để scan
+ * nhanh. CSS-only — DOM/text legend là hợp đồng QA đã pin (page test khớp
+ * chuỗi nguyên vẹn), rule đặt NGOÀI mọi media query, khối ≥769px giữ nguyên
+ * duy nhất luật nowrap SIL-1299, gap 8px 16px không đổi. Ba trang @import
+ * dùng chung sheet này — một hợp đồng, chấp nhận theo kế hoạch. */
+.ts-legend span {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px 10px;
 }
 
 /* SIL-1299 — mục legend quấn giữa câu ("... (0 chuyến ·" rời phần chú thích

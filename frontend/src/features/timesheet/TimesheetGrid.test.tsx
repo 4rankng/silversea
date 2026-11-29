@@ -146,3 +146,20 @@ describe('TimesheetGridCell write-source marker (SIL-737 + SIL-884 CR-010)', () 
     expect(cell.getAttribute('aria-label')).not.toContain('hệ thống tự gợi ý');
   });
 });
+
+// SIL-1430 — a fresh month is 30 white cells: the EMPTY cell now teaches the
+// vocabulary (title + aria). A filled cell never carries the typing help —
+// its title stays the pinned SIL-884 string verbatim.
+describe('TimesheetGridCell empty-cell affordance (SIL-1430)', () => {
+  it('an empty cell names the six symbols in title and aria-label', () => {
+    const { cell } = renderCell();
+    expect(cell.getAttribute('title')).toContain('Nhập một ký tự: K Kẹp 2 cont · Q Quay đầu · Đ Chạy đơn · L Lưu ca · N Nghỉ có phép · P Nghỉ sửa xe');
+    expect(cell.getAttribute('aria-label')).toContain('— nhập K/Q/Đ/L/N/P');
+  });
+
+  it('a filled cell never carries the typing help', () => {
+    const { cell } = renderCell({ day: day({ symbol: 'Đ' }) });
+    expect(cell.getAttribute('title')).toBe('Điều vận đã chỉnh tay');
+    expect(cell.getAttribute('aria-label')).not.toContain('nhập K/Q/Đ/L/N/P');
+  });
+});
