@@ -529,8 +529,13 @@ describe('DriverContainerCard — DRI-03 kẹp driver view (2 containers)', () =
     expect(screen.getByText('Seal 2')).toBeTruthy();
     expect(screen.getByText('SEAL002')).toBeTruthy();
 
-    expect(screen.getByRole('button', { name: 'Sửa số cont 1' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sửa số cont 2' })).toBeTruthy();
+    const edit1 = screen.getByRole('button', { name: 'Sửa số cont 1' });
+    const edit2 = screen.getByRole('button', { name: 'Sửa số cont 2' });
+    // SIL-1382 QA-R13 — the matrix number is VISIBLE too ("nhãn số theo ma
+    // trận"): two identical 'Sửa' labels are indistinguishable for sighted
+    // users even when the accessible names already differ.
+    expect(edit1.textContent).toContain('Sửa số cont 1');
+    expect(edit2.textContent).toContain('Sửa số cont 2');
   });
 
   it('DRI03-R2: editing container 1 pre-fills cont 1 draft and patches cont 1 only', async () => {

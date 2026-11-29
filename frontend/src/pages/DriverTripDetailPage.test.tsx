@@ -957,8 +957,14 @@ describe('DriverTripDetailPage', () => {
       // Each card edits its own container — SIL-936 (K7.31, QA retest 29/11):
       // separately identifiable edit actions across the pair's two cards.
       // The FAIL: both cards shared the accessible name 'Sửa số cont'.
-      expect(screen.getByRole('button', { name: 'Sửa số cont 1' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Sửa số cont 2' })).toBeTruthy();
+      const edit1 = screen.getByRole('button', { name: 'Sửa số cont 1' });
+      const edit2 = screen.getByRole('button', { name: 'Sửa số cont 2' });
+      expect(edit1).toBeTruthy();
+      expect(edit2).toBeTruthy();
+      // SIL-1382 QA-R13 — the matrix number is VISIBLE on the paired blocks
+      // too, not aria-only.
+      expect(edit1.textContent).toContain('Sửa số cont 1');
+      expect(edit2.textContent).toContain('Sửa số cont 2');
       expect(screen.queryByRole('button', { name: 'Sửa số cont' })).toBeNull();
     });
 

@@ -438,11 +438,17 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
               // 'Số cont & seal' cards and their edit actions are separately
               // identifiable ('Số cont 1'/'Sửa số cont 1' vs 'Số cont 2'/
               // 'Sửa số cont 2') instead of both reading unnumbered.
+              // SIL-1382 (DRI-03) — the matrix's number is a VISIBLE label,
+              // not aria-only: on the paired screen the two 'Sửa' buttons must
+              // read 'Sửa số cont 1' / 'Sửa số cont 2' for sighted users too
+              // (QA-R13: "2 nút Sửa không phân biệt được — cần nhãn số theo ma
+              // trận"). A lone container keeps the plain 'Sửa'.
               const contNo = contNumberBase + idx + 1;
               const numbered = (contNumberTotal ?? containers.length) > 1;
               const contLabel = numbered ? `Số cont ${contNo}` : 'Số cont';
               const sealLabel = numbered ? `Seal ${contNo}` : 'Seal';
               const editAria = numbered ? `Sửa số cont ${contNo}` : 'Sửa số cont';
+              const editVisible = numbered ? `Sửa số cont ${contNo}` : 'Sửa';
               const contCopyLabel = numbered ? `Số container ${contNo}` : 'Số container';
               const sealCopyLabel = numbered ? `Số seal ${contNo}` : 'Số seal';
               return (
@@ -477,7 +483,7 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
                         onClick={() => enterEdit(c)}
                         aria-label={editAria}
                       >
-                        <Pencil size={13} /> Sửa
+                        <Pencil size={13} /> {editVisible}
                       </button>
                     )}
                   </div>
