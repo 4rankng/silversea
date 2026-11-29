@@ -525,11 +525,8 @@ function DriverTripDetailContent() {
   // next step without hovering. Row 1 = the evidence set ("Đã đủ chứng từ"),
   // row 2 = completion readiness ("Sẵn sàng hoàn thành chuyến") — green only
   // when the CTA itself can run (QA 28/11 finding 05: "eligible" must never
-  // sit beside a disabled button).
-  const tripReady = trip.status === 'IN_TRANSIT'
-    && !milestoneGatedComplete
-    && podReady
-    && !trip.accountingLock;
+  // sit beside a disabled button); readyNotice below derives each row from
+  // the SAME predicate as its tone.
   // SIL-1381 (UX-11) — heading, icon and detail of each notice derive from
   // the SAME predicate as its tone: an affirmative label may only ride a
   // green row. The readiness row names the FIRST unmet gate (lock → journey

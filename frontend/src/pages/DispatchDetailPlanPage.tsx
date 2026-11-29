@@ -4,7 +4,7 @@ import { Pagination } from '../design-system';
 import { DetailedPlanGrid } from '../features/dispatch/detailed-plan/DetailedPlanGrid';
 import { PairTripsDialog } from '../features/dispatch/detailed-plan/PairTripsDialog';
 import { AssignTruckGroupDialog, lclGroupRowFromDetail } from '../features/dispatch/detailed-plan/AssignTruckGroupDialog';
-import { LclGroupTruckEditDialog } from '../features/dispatch/detailed-plan/LclGroupTruckEditDialog';
+import { LclGroupTruckEditDialog, type GroupCarrierPick } from '../features/dispatch/detailed-plan/LclGroupTruckEditDialog';
 import { AddLotsToCostGroupDialog } from '../features/dispatch/detailed-plan/AddLotsToCostGroupDialog';
 import { QuickAssignCarrierModal, type QuickAssignCarrierPayload } from '../features/dispatch/detailed-plan/QuickAssignCarrierModal';
 import { selectPairCandidates } from '../features/dispatch/detailed-plan/pairCandidates';
@@ -109,6 +109,32 @@ export default function DispatchDetailPlanPage() {
       else copy.delete(rowKey);
       return copy;
     });
+  };
+  // SIL-1397 (DSP-06) — the group 'Đổi nhà xe/BKS' carrier pick: persist the
+  // carrier for EVERY member lot of the cost group, one plan-carrier write per
+  // member (the same savePlan path the quick-assign batch uses — no new
+  // backend contract). Throws the joined per-row messages so the dialog can
+  // show the refusal reason; the refetch rides the dialog's onSaved.
+  const saveGroupCarrier = async (row: DispatchDetailPlanRow, pick: GroupCarrierPick) => {
+    const groupId = costGroupOf(row.lcl?.group)?.groupId ?? null;
+    const members = groupId == null
+      ? [row]
+      : detailPlan.items.filter((member) => costGroupOf(member.lcl?.group)?.groupId === groupId);
+    const errors: string[] = [];
+    for (const member of members) {
+      try {
+        await detailPlan.savePlan(member, {
+          carrierType: pick.carrierType,
+          externalCarrierId: pick.externalCarrierId,
+          plannedRevenue: member.estimates.plannedRevenue != null ? Number(member.estimates.plannedRevenue) : null,
+          plannedCarrierCost: member.estimates.plannedCarrierCost != null ? Number(member.estimates.plannedCarrierCost) : null,
+        });
+      } catch (err) {
+        const ref = billBookingReference(member.docs.billNumber);
+        errors.push(`${ref}: ${err instanceof Error ? err.message : 'Lưu nhà xe thất bại'}`);
+      }
+    }
+    if (errors.length > 0) throw new Error(errors.slice(0, 2).join(' · '));
   };
   const runQuickAssign = async (payload: QuickAssignCarrierPayload) => {
     if (selectedQuickAssignRows.length === 0) return;
@@ -989,6 +1015,7 @@ export default function DispatchDetailPlanPage() {
           onSaved={() => {
             void detailPlan.refresh();
           }}
+          onCarrierSave={(pick) => saveGroupCarrier(groupTruckRow, pick)}
         />
       )}
 

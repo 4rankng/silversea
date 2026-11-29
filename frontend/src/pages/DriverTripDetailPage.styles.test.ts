@@ -29,3 +29,20 @@ describe('DriverTripDetailPage — accept-bar clearance (HOT-06, SIL-1346)', () 
     );
   });
 });
+
+// SIL-1400 (DRI-05, 390×844) — the active-trip soft notice wraps, never
+// clips: the sentence block is the flex item beside the warning icon, so it
+// must shrink (min-width:0) and the Bill/Booking strong token must be
+// breakable as a last resort (overflow-wrap:anywhere). A long bill reference
+// then wraps inside the section instead of pushing the block past the
+// section edge and clipping at the screen edge.
+describe('DriverTripDetailPage — active-trip soft notice wrap (SIL-1400)', () => {
+  it('lets the notice block shrink and breaks an over-long bill token instead of clipping it', () => {
+    expect(css).toMatch(
+      /\.driver-task-bypass > div\s*\{[^}]*min-width:\s*0/,
+    );
+    expect(css).toMatch(
+      /\.driver-task-bypass strong\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    );
+  });
+});

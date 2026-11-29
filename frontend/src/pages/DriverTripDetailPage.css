@@ -702,6 +702,21 @@
   color: var(--ink);
 }
 
+/* SIL-1400 (DRI-05, 390px): the sentence block is a flex item next to the
+   warning icon — without min-width:0 its longest unbreakable token (a long
+   Bill/Booking reference) widens the item past the section and the bill
+   clips at the screen edge. min-width:0 lets the block shrink to the
+   section; overflow-wrap:anywhere then breaks an over-long bill token as a
+   LAST resort, so the reference always stays fully legible — wrap, never
+   clip. Ordinary words keep wrapping at spaces. */
+.driver-task-bypass > div {
+  min-width: 0;
+}
+
+.driver-task-bypass strong {
+  overflow-wrap: anywhere;
+}
+
 .driver-task-bypass p {
   margin: 0;
   font-size: var(--text-body-size);

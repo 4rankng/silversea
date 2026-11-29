@@ -63,8 +63,8 @@ const row = (group: { actualTruckNo: string | null; billingTruckNo: string | nul
   classification: 'LCL' as DispatchDetailPlanRow['classification'],
 } as DispatchDetailPlanRow);
 
-function renderDialog(r: DispatchDetailPlanRow) {
-  return render(<LclGroupTruckEditDialog row={r} onClose={vi.fn()} onSaved={vi.fn()} />);
+function renderDialog(r: DispatchDetailPlanRow, onCarrierSave?: (pick: unknown) => Promise<void>) {
+  return render(<LclGroupTruckEditDialog row={r} onClose={vi.fn()} onSaved={vi.fn()} onCarrierSave={onCarrierSave} />);
 }
 
 function setField(label: RegExp, value: string) {
@@ -291,4 +291,80 @@ describe('Card 191026100010 — LclGroupTruckEditDialog (DV-B1-03)', () => {
     fireEvent.change(input, { target: { value: '99Q-99999' } });
     return input;
   }
+});
+
+// SIL-1397 (DSP-06, QA 29/11) — the group 'Đổi nhà xe/BKS' dialog owns a
+// SEARCHABLE carrier field alongside the plate: the same catalog the FCL
+// 'Đổi nhà xe' form uses (SilverSea + external carriers — KHÁCH TỰ VC and
+// newly created suppliers included). A changed pick persists through
+// onCarrierSave (per-member plan-carrier writes, page-owned); an untouched
+// select keeps the plate-only shape exactly.
+describe('SIL-1397 — LclGroupTruckEditDialog carrier field', () => {
+  beforeEach(() => {
+    updateLclTruckMock.mockReset();
+    updateLclTruckMock.mockResolvedValue({ updatedShipmentIds: [11, 12, 13] });
+    fleetMock.mockReset();
+    fleetMock.mockImplementation((resource: string) => (resource === 'EXTERNAL_CARRIER'
+      ? Promise.resolve({ items: [{ id: 9, name: 'KHÁCH TỰ VC' }, { id: 41, name: 'Nhà xe Hải Vân' }], nextCursor: null, total: 2, limit: 100 })
+      : Promise.resolve({ items: [{ id: 77, licensePlate: '29C-111.11' }], nextCursor: null, total: 1, limit: 50 })));
+    toastMock.mockReset();
+  });
+
+  async function pickCarrier(current: string, next: string) {
+    fireEvent.click(await screen.findByRole('button', { name: current }));
+    fireEvent.click(await screen.findByRole('option', { name: next }));
+  }
+
+  it('offers the searchable carrier field seeded with the row\u2019s persisted carrier', async () => {
+    renderDialog(row({ actualTruckNo: '29C-111.11', billingTruckNo: null }));
+    // Seed 'EXT:41' paints the catalog label once the carrier list lands.
+    expect(await screen.findByRole('button', { name: 'Nhà xe Hải Vân' })).toBeTruthy();
+    expect(fleetMock).toHaveBeenCalledWith('EXTERNAL_CARRIER', expect.objectContaining({ limit: 100 }));
+  });
+
+  it('persists a KHÁCH TỰ VC pick through onCarrierSave and keeps the plate write', async () => {
+    const onCarrierSave = vi.fn().mockResolvedValue(undefined);
+    renderDialog(row({ actualTruckNo: '29C-111.11', billingTruckNo: null }), onCarrierSave as never);
+    await pickCarrier('Nhà xe Hải Vân', 'KHÁCH TỰ VC');
+    submit();
+    await waitFor(() => expect(onCarrierSave).toHaveBeenCalledWith({ carrierType: 'EXTERNAL', externalCarrierId: 9 }));
+    await waitFor(() => expect(updateLclTruckMock).toHaveBeenCalledTimes(1));
+    expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'success',
+      message: expect.stringContaining('Đã đổi nhà xe + BKS'),
+    }));
+  });
+
+  it('an untouched carrier select keeps the plate-only shape — no carrier write', async () => {
+    const onCarrierSave = vi.fn().mockResolvedValue(undefined);
+    renderDialog(row({ actualTruckNo: '29C-111.11', billingTruckNo: null }), onCarrierSave as never);
+    await screen.findByRole('button', { name: 'Nhà xe Hải Vân' });
+    setField(/BKS thực/, '30C-222.22');
+    submit();
+    await waitFor(() => expect(updateLclTruckMock).toHaveBeenCalledTimes(1));
+    expect(onCarrierSave).not.toHaveBeenCalled();
+    expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'success',
+      message: expect.stringContaining('Đã đổi BKS nhóm'),
+    }));
+  });
+
+  it('a carrier-only save (plate untouched, still empty on the external group) writes no blank plate', async () => {
+    const onCarrierSave = vi.fn().mockResolvedValue(undefined);
+    renderDialog(row({ actualTruckNo: null, billingTruckNo: null }), onCarrierSave as never);
+    await pickCarrier('Nhà xe Hải Vân', 'KHÁCH TỰ VC');
+    submit();
+    await waitFor(() => expect(onCarrierSave).toHaveBeenCalledWith({ carrierType: 'EXTERNAL', externalCarrierId: 9 }));
+    await waitFor(() => expect(toastMock).toHaveBeenCalled());
+    expect(updateLclTruckMock).not.toHaveBeenCalled();
+  });
+
+  it('surfaces an onCarrierSave refusal and keeps the dialog open', async () => {
+    const onCarrierSave = vi.fn().mockRejectedValue(new Error('BL-2026-011: Lô hàng đã thay đổi'));
+    renderDialog(row({ actualTruckNo: '29C-111.11', billingTruckNo: null }), onCarrierSave as never);
+    await pickCarrier('Nhà xe Hải Vân', 'KHÁCH TỰ VC');
+    submit();
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Lô hàng đã thay đổi'));
+    expect(updateLclTruckMock).not.toHaveBeenCalled();
+  });
 });

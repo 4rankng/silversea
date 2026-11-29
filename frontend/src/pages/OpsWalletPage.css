@@ -97,6 +97,28 @@
   padding: 10px 12px;
 }
 
+/* SIL-1377 (UX-13 retest, d) — the per-period rollup gets the same panel
+   treatment as the closing summary, so every fund-book aggregate reads as a
+   distinct surface instead of text floating on the sage canvas. */
+.ops-fund-book__period-summary {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+/* SIL-1377 (UX-13 retest, d) — the balance strip is a DISTINCT SURFACE, not
+   ruled text floating on the page: solid white inside the shared 1px --line
+   frame with the rail's own radius, matching every ledger panel below it.
+   The rail keeps its outer margin; the inline padding restores breathing
+   room the old borderless edge-to-edge strip never needed. */
+.ops-wallet .summary-rail {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-inline: 16px;
+}
+
 .ops-wallet__section-head h2 {
   font-size: var(--text-section-size);
   margin: 0;
@@ -117,7 +139,11 @@
   overflow-y: visible;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--bg-1);
+  /* SIL-1377 (UX-13 retest, d) — surface hierarchy on the LOADED wallet:
+     the panel is a solid white surface with a visible border, not the
+     canvas-toned --bg-1 that read as a transparent section on the sage
+     page. Section boundaries read through the shared 1px --line frame. */
+  background: var(--surface);
 }
 
 .ops-wallet__table {

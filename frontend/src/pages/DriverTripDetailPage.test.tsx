@@ -968,7 +968,7 @@ describe('DriverTripDetailPage', () => {
       expect(screen.queryByRole('button', { name: 'Sửa số cont' })).toBeNull();
     });
 
-    it('an unpaired trip keeps the single card', async () => {
+    it('an unpaired trip keeps the single card with the classic unnumbered labels', async () => {
       useDriverTaskDetailMock.mockReturnValue({
         data: makeTaskDetail({ pairKind: null, partnerTripId: null, partner: null }),
         isLoading: false,
@@ -979,7 +979,8 @@ describe('DriverTripDetailPage', () => {
 
       await screen.findByText(/Số cont & seal/);
       expect(screen.getByText('MSCU1234561')).toBeTruthy();
-      expect(screen.getAllByRole('button', { name: 'Sửa số cont' })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Sửa số cont' })).toBeTruthy();
+      expect(screen.queryByText('Số cont 1')).toBeNull();
     });
   });
 

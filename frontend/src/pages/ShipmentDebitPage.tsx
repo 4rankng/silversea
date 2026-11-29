@@ -30,6 +30,8 @@ import {
   type DebitMergeItem,
 } from '../api/shipmentDebit';
 import {
+  listSettlementRounds,
+  DEBIT_SETTLEMENT_ROUNDS_KEY,
   createSettlementRound,
   listSettlementRounds,
   DEBIT_SETTLEMENT_ROUNDS_KEY,
@@ -143,6 +145,13 @@ export function ShipmentDebitPage() {
   const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const { toast } = useToast();
+  // SIL-1402 — the export step's state, the SAME shape the Ghép bộ Debit
+  // page runs (SIL-866): consent modal for still-unlocked picks, then the
+  // preview dialog over the đợt list.
+  const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
+  const [exportingNote, setExportingNote] = useState(false);
+  const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   // Khóa lô: ShipmentDebitWorkspace's canLock law, preserved verbatim.
   const canLock = user?.role === Role.ADMIN || user?.role === Role.ACCOUNTANT || user?.role === Role.CUS;
@@ -708,7 +717,6 @@ function DebitSettlementDialogHost({ isOpen, rows, serverError, isPending, usedR
       onSubmit={onSubmit}
       onRefresh={onRefresh}
       onClose={onClose}
-      isPending={isPending}
     />
   );
 }

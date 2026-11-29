@@ -1,6 +1,7 @@
-// SIL-1240 (K5.34 — KB Ch.5 §5.4.5) — the Ops "Khai báo chi phí" popup opens
-// its Số tiền cell at the 1.000.000 default. QA 28/11 saw 0 right after
-// picking a fee type; the law says the default is 1,000,000. SIL-1370
+// SIL-1240 (K5.34 — KB Ch.5 §5.4.5) — the Ops "Khai báo chi phí" popup shows
+// the 1.000.000 default in its Số tiền cell as a HINT. QA 28/11 saw 0 right
+// after picking a fee type; the law says the default is 1,000,000 — displayed
+// as the published example. SIL-1370
 // (OPS-02, owner ruling 29/11) supersedes the earlier "a picked type turns
 // the default into the real record" limb: the untouched default is NOT data
 // — it never moves the total, never opens Lưu and never saves; only an

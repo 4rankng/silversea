@@ -691,11 +691,17 @@ export async function getOutstandingAdvanceBalance(forwarderUserId?: number): Pr
 
 /**
  * Canonical signed per-staff balance for "Báo cáo hoàn ứng" and "Lập phiếu hoàn ứng":
- *   signedBalance = Tổng đã ứng (RECORDED) − Tổng ĐNTT (confirmed OPS >= 0) − Tổng đã tất toán trước đó (IN vouchers + RECORDED settlement refunds).
- * Returns EVERY staff who has:
- *   (a) a RECORDED advance request, OR
- *   (b) a confirmed OPS expense, OR
- *   (c) a non-zero signed balance (both positive and negative).
+ *   signedBalance = Tổng đã ứng (RECORDED) − Tổng ĐNTT (confirmed OPS >= 0) − Tổng đã nộp lại (IN vouchers) − Tổng đã tất toán qua phiếu (RECORDED settlement refunds, đúng dấu).
+ * Population law (SIL-1396 — Folio §6.4 eligibility applied to ALL THREE
+ * surfaces): EVERY staff with advance ACTIVITY stays listed even when the
+ * four sums net to 0 — (a) a RECORDED advance request, (b) a confirmed OPS
+ * expense, (c) a returned phiếu thu, or (d) a settlement phiếu. The chooser
+ * ('Nhân viên được quyết toán') and both 'Tồn tạm ứng' KPIs read this list
+ * while Báo cáo hoàn ứng unions the same footprints, so the three populations
+ * cannot fork (5 == 5) and a freshly-settled staff keeps their row — the
+ * chooser explains the empty eligibility instead of the staff vanishing
+ * mid-session. Zero rows add zero, so `totalOutstanding` stays the signed
+ * total the KPI reconciles on after posting.
  */
 export async function getSettlementEligibleStaffBalances(forwarderUserId?: number): Promise<SettlementEligibleStaffBalances> {
   const [recordedRows, costRows, returnedRows, settledRefundRows] = await Promise.all([

@@ -11,6 +11,8 @@ import type { DispatchClassification } from '@tingting/shared';
 import type { DispatchDetailPlanAssignmentCounts, DispatchDetailPlanRow, ZoneTruckPresenceItem } from '../../../api/dispatchPlanningClient';
 import { costGroupOf, assignDispatchDetailCarrier, listDispatchFleetResources, updateLclTruck } from '../../../api/dispatchPlanningClient';
 import { Modal } from '../../../components/UI';
+import { SearchableSelect } from '../../../design-system';
+import { groupCarrierKeyOf, parseGroupCarrierKey, useGroupCarrierOptions } from './LclGroupTruckEditDialog';
 import {
   DispatchPlanEditorCell,
   type AtomicPlanSaveResult,
