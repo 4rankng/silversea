@@ -1,10 +1,11 @@
 // SIL-1398 (SS29-004 DSP-07) — xe ngoài gán nhà xe với BIỂN SỐ TRỐNG đọc
-// trạng thái RIÊNG 'Chờ bổ sung biển số' (Folio), không còn 'Đã gán nhà xe ·
-// Chờ biển'. Nhập biển xong → trạng thái hết chờ ('Đã điều xe'; biển là câu
-// trả lời). Chip 'Chờ biển' K7.20 (chuyến đã phát lệnh) và bộ lọc/counters
-// ('Đã gán nhà xe · Chờ biển') giữ nguyên hành vi — verify ticket:
-// "gán nhà xe ngoài thiếu biển → 'Chờ bổ sung biển số', nhập biển xong →
-// 'Chờ biển' đúng".
+// trạng thái RIÊNG 'Chờ bổ sung biển' (Folio Ch.4 §4.1.3/§4.1.6 VERBATIM:
+// "nhà xe ngoài chưa biển hiện gọn một nhãn `Chờ bổ sung biển`" — nhãn KB
+// KHÔNG có 'số'; paraphrase 'Chờ bổ sung biển số' trong desc ticket bị loại
+// để khớp spec gốc + QA acceptance #12149). Nhập biển xong → trạng thái hết
+// chờ ('Đã điều xe'; biển là câu trả lời). Copy THỐNG NHẤT 'Chờ bổ sung
+// biển' trên mọi bề mặt (status, chip K7.20, bộ lọc/counters, khe biển CUS) —
+// đúng MỘT nhãn chờ cho trạng thái này.
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,17 +15,20 @@ import {
 } from './DispatchIssueStatus';
 
 describe('SIL-1398 — trạng thái riêng khi thiếu biển số', () => {
-  it('biển trống (carrierAssigned, chưa vehicleAssigned) → AWAITING_PLATE đọc "Chờ bổ sung biển số"', () => {
+  it('biển trống (carrierAssigned, chưa vehicleAssigned) → AWAITING_PLATE đọc "Chờ bổ sung biển"', () => {
     expect(deriveDispatchIssueStatus({ vehicleAssigned: false, carrierAssigned: true, issued: false })).toBe('AWAITING_PLATE');
-    expect(DISPATCH_ISSUE_STATUS_LABELS.AWAITING_PLATE).toBe('Chờ bổ sung biển số');
+    expect(DISPATCH_ISSUE_STATUS_LABELS.AWAITING_PLATE).toBe('Chờ bổ sung biển');
     render(<DispatchIssueStatusChip status="AWAITING_PLATE" />);
-    expect(screen.getByText('Chờ bổ sung biển số')).toBeTruthy();
+    expect(screen.getByText('Chờ bổ sung biển')).toBeTruthy();
   });
 
-  it('chip AWAITING_PLATE không còn đọc "Đã gán nhà xe · Chờ biển"', () => {
+  it('chip AWAITING_PLATE không còn đọc "Đã gán nhà xe · Chờ biển" (nhãn gộp cũ)', () => {
     const { container } = render(<DispatchIssueStatusChip status="AWAITING_PLATE" />);
     expect(container.textContent).not.toContain('Đã gán nhà xe · Chờ biển');
+    // The OLD label string must never come back — 'Chờ bổ sung biển' is the
+    // only waiting name (and it never contains the old 'Chờ biển').
     expect(container.textContent).not.toContain('Chờ biển');
+    expect(container.textContent).toBe('Chờ bổ sung biển');
   });
 
   it('nhập biển xong → PLATED_NOT_ISSUED "Đã điều xe", hết nhãn chờ (biển là câu trả lời)', () => {

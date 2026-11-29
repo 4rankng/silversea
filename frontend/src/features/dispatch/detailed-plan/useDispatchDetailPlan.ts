@@ -247,7 +247,7 @@ export function useDispatchDetailPlan() {
       // "Chưa gán xe"). Drop the row from the current list so the filter
       // stays truthful; a refetch happens whenever filters change.
       // QA 28/11 UX-05 — three states: plating also removes the row from a
-      // "Đã gán nhà xe · Chờ biển" view (it moves to Đã gán xe); un-plating
+      // "Đã gán nhà xe · Chờ bổ sung biển" view (it moves to Đã gán xe); un-plating
       // with the carrier still on the row leaves it in that view.
       const nowAssigned = body.clear ? false : !!result.assignedPlate;
       const invalidatedByFilter = filters.assignmentStatus === 'UNASSIGNED' && nowAssigned
@@ -297,7 +297,7 @@ export function useDispatchDetailPlan() {
         ...body,
       });
       // QA 28/11 UX-05 — a carrier-only allocation moves the row out of the
-      // "Chưa gán xe" view (it becomes Đã gán nhà xe · Chờ biển); a carrier
+      // "Chưa gán xe" view (it becomes Đã gán nhà xe · Chờ bổ sung biển); a carrier
       // switch that resets the plate moves a plated row out of "Đã gán xe".
       // An OWN pick without a plate keeps the row's unassigned reading.
       const invalidatedByFilter = filters.assignmentStatus === 'ASSIGNED'

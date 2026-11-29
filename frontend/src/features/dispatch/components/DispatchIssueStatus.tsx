@@ -11,13 +11,14 @@ export type DispatchIssueStatus = 'UNASSIGNED' | 'AWAITING_PLATE' | 'PLATED_NOT_
 
 export const DISPATCH_ISSUE_STATUS_LABELS: Record<DispatchIssueStatus, string> = {
   UNASSIGNED: 'Chưa điều xe',
-  // SIL-1398 (SS29-004 DSP-07, Folio) — xe ngoài gán rồi nhưng BIỂN SỐ TRỐNG
-  // đọc trạng thái RIÊNG 'Chờ bổ sung biển số' (Folio: nhà xe ngoài chưa biển
-  // hiện gọn một nhãn chờ bổ sung biển). Nhập biển xong → PLATED_NOT_ISSUED
-  // (biển là câu trả lời, hết nhãn chờ). Chip 'Chờ biển' K7.20 (chuyến đã
-  // phát lệnh) và bộ lọc/counters ('Đã gán nhà xe · Chờ biển') giữ nguyên
-  // từ vựng riêng của từng bề mặt — chỉ trạng thái dòng đổi theo Folio.
-  AWAITING_PLATE: 'Chờ bổ sung biển số',
+  // SIL-1398 (SS29-004 DSP-07, Folio Ch.4 §4.1.3/§4.1.6 VERBATIM) — xe ngoài
+  // gán rồi nhưng BIỂN SỐ TRỐNG đọc trạng thái RIÊNG 'Chờ bổ sung biển'
+  // ("nhà xe ngoài chưa biển hiện gọn một nhãn `Chờ bổ sung biển`" — nhãn KB
+  // không có 'số'). Nhập biển xong → PLATED_NOT_ISSUED (biển là câu trả lời,
+  // hết nhãn chờ). Copy THỐNG NHẤT cùng nhãn này trên mọi bề mặt (chip K7.20
+  // chuyến đã phát lệnh, bộ lọc/counters 'Đã gán nhà xe · Chờ bổ sung biển',
+  // khe biển CUS) — đúng MỘT nhãn chờ (QA #12018/#12149).
+  AWAITING_PLATE: 'Chờ bổ sung biển',
   PLATED_NOT_ISSUED: 'Đã điều xe',
   ISSUED: 'Đã phát lệnh',
   ACCEPTED: 'Đã nhận lệnh',

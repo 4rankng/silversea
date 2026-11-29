@@ -1,4 +1,4 @@
-// SIL-935 (KB §7.2.1 K7.20) — the 'Chờ biển' chip names the external-carrier
+// SIL-935 (KB §7.2.1 K7.20) — the 'Chờ bổ sung biển' chip names the external-carrier
 // awaiting-plate state on the dispatch line (/dispatch-detail): the desktop
 // Điều phối cell (where QA saw only '4GS | Đã phát lệnh') and the <640px
 // phone card (whose plate line was silently absent for external rows).
@@ -98,12 +98,12 @@ const renderCards = (items: DispatchDetailPlanRow[]) => {
   );
 };
 
-describe('SIL-935 — dòng điều vận hiển thị chip Chờ biển', () => {
-  it('grid: xe ngoài 4GS chưa có biển → chip Chờ biển trong ô Điều phối', () => {
+describe('SIL-935 — dòng điều vận hiển thị chip Chờ bổ sung biển', () => {
+  it('grid: xe ngoài 4GS chưa có biển → chip Chờ bổ sung biển trong ô Điều phối', () => {
     renderGrid([externalRow()]);
     const cell = document.querySelector('td[data-label="Điều phối"]') as HTMLElement;
     expect(within(cell).getByText('4GS')).toBeTruthy();
-    expect(within(cell).getByText('Chờ biển')).toBeTruthy();
+    expect(within(cell).getByText('Chờ bổ sung biển')).toBeTruthy();
   });
 
   it('grid: xe ngoài ĐÃ có biển → không chip (biển số là câu trả lời)', () => {
@@ -114,7 +114,7 @@ describe('SIL-935 — dòng điều vận hiển thị chip Chờ biển', () =>
       },
     })]);
     expect(screen.getByText('29K-999.99')).toBeTruthy();
-    expect(screen.queryByText('Chờ biển')).toBeNull();
+    expect(screen.queryByText('Chờ bổ sung biển')).toBeNull();
   });
 
   it('grid: đội nội bộ và dòng chưa phân xe giữ nguyên dáng cũ — không chip', () => {
@@ -133,19 +133,19 @@ describe('SIL-935 — dòng điều vận hiển thị chip Chờ biển', () =>
         },
       }),
     ]);
-    expect(screen.queryByText('Chờ biển')).toBeNull();
+    expect(screen.queryByText('Chờ bổ sung biển')).toBeNull();
     // HOT-03 (CR-011.2): explicit OWN fleet allocation without plate shows
     // 'SilverSea' + 'Chờ chọn xe'; unassigned (carrierType: null) shows 'Chưa phân xe'.
     expect(screen.getByText('Chờ chọn xe')).toBeTruthy();
     expect(screen.getByText('Chưa phân xe')).toBeTruthy();
   });
 
-  it('card <640px: xe ngoài chưa biển → chip Chờ biển trên card', () => {
+  it('card <640px: xe ngoài chưa biển → chip Chờ bổ sung biển trên card', () => {
     renderCards([externalRow()]);
     const card = document.querySelector('li.dpcard') as HTMLElement;
     // The card mounts a hidden editor cell too — both views carry the state.
     expect(within(card).getAllByText('4GS').length).toBeGreaterThanOrEqual(1);
-    expect(within(card).getAllByText('Chờ biển').length).toBeGreaterThanOrEqual(1);
+    expect(within(card).getAllByText('Chờ bổ sung biển').length).toBeGreaterThanOrEqual(1);
   });
 
   it('card <640px: xe ngoài có biển → plate line như cũ, không chip', () => {
@@ -157,6 +157,6 @@ describe('SIL-935 — dòng điều vận hiển thị chip Chờ biển', () =>
     })]);
     const card = document.querySelector('li.dpcard') as HTMLElement;
     expect(within(card).getAllByText('29K-999.99').length).toBeGreaterThanOrEqual(1);
-    expect(within(card).queryAllByText('Chờ biển')).toHaveLength(0);
+    expect(within(card).queryAllByText('Chờ bổ sung biển')).toHaveLength(0);
   });
 });

@@ -10,9 +10,9 @@ import { DispatchPlanCardList } from './DispatchPlanCardList';
  *
  * The desktop Điều phối cell was unified in SIL-932: a row with NO carrier
  * reads 'Chưa phân xe' on the carrier line and nothing else. The <640px phone
- * card kept a SECOND label source — the 'Chờ biển' chip (SIL-935 / KB §7.2.1
+ * card kept a SECOND label source — the 'Chờ bổ sung biển' chip (SIL-935 / KB §7.2.1
  * K7.20) — and rendered it for EVERY external row without a plate, including
- * the carrier-less ones that own no vehicle at all. 'Chờ biển' names an
+ * the carrier-less ones that own no vehicle at all. 'Chờ bổ sung biển' names an
  * external vehicle that IS assigned but has no plate yet; on a carrier-less
  * row it is a second, wrong label for the same state QA counted mixed.
  *
@@ -20,7 +20,7 @@ import { DispatchPlanCardList } from './DispatchPlanCardList';
  *   - carrier-less row (OWN or EXTERNAL) → the muted 'Chưa phân xe', NO chip;
  *   - external row WITH a carrier and no plate → the single 'Chờ bổ sung
  *     biển' head label while unissued (SIL-1157 / K4.71 one-label law); the
- *     K7.20 'Chờ biển' pill stays the answer for ISSUED runs (sil935 pin).
+ *     K7.20 'Chờ bổ sung biển' pill stays the answer for ISSUED runs (sil935 pin).
  */
 
 const editorProps = {
@@ -91,24 +91,24 @@ const carrierLessRow = (carrierType: 'OWN' | 'EXTERNAL') => row({
 });
 
 describe('SIL-932 / K3.98 — the phone card reads ONE unassigned label', () => {
-  it('a carrier-less OWN row reads the muted Chưa phân xe and never the Chờ biển chip', () => {
+  it('a carrier-less OWN row reads the muted Chưa phân xe and never the Chờ bổ sung biển chip', () => {
     renderCards([carrierLessRow('OWN')]);
     const info = document.querySelector('.dpcard__info') as HTMLElement;
     expect(info.querySelector('.dpcard__plate')?.textContent).toBe('Chưa phân xe');
-    expect(info.textContent).not.toContain('Chờ biển');
+    expect(info.textContent).not.toContain('Chờ bổ sung biển');
   });
 
-  it('a carrier-less EXTERNAL row reads the muted Chưa phân xe, not the Chờ biển chip', () => {
+  it('a carrier-less EXTERNAL row reads the muted Chưa phân xe, not the Chờ bổ sung biển chip', () => {
     // The shape QA counted on the page (RTAU1234582 & friends): an external
-    // row with NO carrier owns no vehicle — 'Chờ biển' would be a second,
+    // row with NO carrier owns no vehicle — 'Chờ bổ sung biển' would be a second,
     // wrong label for the same state.
     renderCards([carrierLessRow('EXTERNAL')]);
     const info = document.querySelector('.dpcard__info') as HTMLElement;
     expect(info.querySelector('.dpcard__plate')?.textContent).toBe('Chưa phân xe');
-    expect(info.textContent).not.toContain('Chờ biển');
+    expect(info.textContent).not.toContain('Chờ bổ sung biển');
   });
 
-  it('an EXTERNAL row WITH a carrier and no plate reads the single Chờ bổ sung biển số label (K4.71, SIL-1157)', () => {
+  it('an EXTERNAL row WITH a carrier and no plate reads the single Chờ bổ sung biển label (K4.71, SIL-1157)', () => {
     renderCards([row({
       dispatch: {
         carrierType: 'EXTERNAL',
@@ -124,12 +124,12 @@ describe('SIL-932 / K3.98 — the phone card reads ONE unassigned label', () => 
     const info = card.querySelector('.dpcard__info') as HTMLElement;
     expect(info.querySelector('.dpcard__plate')).toBeNull();
     // SIL-1157 (KB Ch.4 §4.1.3 K4.71): an unissued pending-plate card wears
-    // ONE label — the head chip. The 'Chờ biển' pill was the second,
+    // ONE label — the head chip. The 'Chờ bổ sung biển' pill was the second,
     // duplicate label QA counted (K7.20's pill stays the answer for ISSUED
     // runs — pinned in DetailedPlanGrid.sil935-cho-bien.test). SIL-1398
     // (DSP-07) names that state the Folio separate status 'Chờ bổ sung
     // biển số'.
-    expect(info.textContent).not.toContain('Chờ biển');
-    expect(card.querySelector('.dpcard__issue')?.textContent).toBe('Chờ bổ sung biển số');
+    expect(info.textContent).not.toContain('Chờ bổ sung biển');
+    expect(card.querySelector('.dpcard__issue')?.textContent).toBe('Chờ bổ sung biển');
   });
 });

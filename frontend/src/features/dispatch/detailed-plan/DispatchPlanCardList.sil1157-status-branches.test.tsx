@@ -3,13 +3,13 @@
 // Điều phối cell, one label per state:
 //   • chưa phân xe (no carrier) → the single muted 'Chưa phân xe';
 //   • đã phân xe chưa biển → xe nhà: carrier name + 'Chờ chọn xe' (never
-//     'Chưa phân xe'); xe ngoài: the single 'Chờ bổ sung biển số' the
-//     head chip already carries (no duplicate 'Chờ biển' pill; SIL-1398
+//     'Chưa phân xe'); xe ngoài: the single 'Chờ bổ sung biển' the
+//     head chip already carries (no duplicate 'Chờ bổ sung biển' pill; SIL-1398
 //     DSP-07 restores the Folio separate status for an empty plate);
 //   • đã có biển → the plate itself, no waiting label.
 // The QA defect: xe nhà chưa biển printed 'Chưa phân xe' on the card, and an
-// external pending-plate card wore 'Chờ bổ sung biển' + a 'Chờ biển' pill at
-// the same time. Scoping note: the card mounts a hidden plan editor (desktop
+// external pending-plate card wore the status label + a duplicate 'Chờ biển'
+// pill (the pill's old label) at the same time. Scoping note: the card mounts a hidden plan editor (desktop
 // cell) for its ⋯ dialog — positives assert inside `.dpcard__info` /
 // `.dpcard__issue`, negatives scan the whole card (both surfaces agree).
 import { render, within } from '@testing-library/react';
@@ -79,10 +79,10 @@ describe('SIL-1157 / K4.71 — phone card status branches', () => {
     expect(info.querySelector('.dpcard__plate')?.textContent).toBe('SilverSea');
     expect(within(info).getByText('Chờ chọn xe')).toBeTruthy();
     expect(card.textContent).not.toContain('Chưa phân xe');
-    expect(card.textContent).not.toContain('Chờ biển');
+    expect(card.textContent).not.toContain('Chờ bổ sung biển');
   });
 
-  it('xe ngoài đã gán chưa biển, chưa phát lệnh: ONE waiting label — the Chờ bổ sung biển số chip', () => {
+  it('xe ngoài đã gán chưa biển, chưa phát lệnh: ONE waiting label — the Chờ bổ sung biển chip', () => {
     renderCards([baseRow({
       dispatch: {
         carrierType: 'EXTERNAL',
@@ -99,16 +99,16 @@ describe('SIL-1157 / K4.71 — phone card status branches', () => {
     const card = document.querySelector('li.dpcard') as HTMLElement;
     const info = card.querySelector('.dpcard__info') as HTMLElement;
     // SIL-1398 (SS29-004 DSP-07, Folio) — biển trống đọc trạng thái RIÊNG
-    // 'Chờ bổ sung biển số' (không còn 'Đã gán nhà xe · Chờ biển').
-    expect(card.querySelector('.dpcard__issue')?.textContent).toBe('Chờ bổ sung biển số');
-    expect(within(info).queryByText('Chờ biển')).toBeNull();
+    // 'Chờ bổ sung biển' (không còn 'Đã gán nhà xe · Chờ bổ sung biển').
+    expect(card.querySelector('.dpcard__issue')?.textContent).toBe('Chờ bổ sung biển');
+    expect(within(info).queryByText('Chờ bổ sung biển')).toBeNull();
     // Still exactly ONE waiting label on the VISIBLE card — the chip. Count
     // the occurrences after detaching the hidden plan editor mount (it
     // renders the same chip for the ⋯ dialog and is not part of the card's
     // readable surface).
     const visible = card.cloneNode(true) as HTMLElement;
     visible.querySelector('.dpcard__editor')?.remove();
-    expect((visible.textContent.match(/Chờ bổ sung biển số/g) ?? []).length).toBe(1);
+    expect((visible.textContent.match(/Chờ bổ sung biển/g) ?? []).length).toBe(1);
   });
 
   it('đã có biển: plate is the answer — no waiting label anywhere', () => {
@@ -117,7 +117,7 @@ describe('SIL-1157 / K4.71 — phone card status branches', () => {
     const info = card.querySelector('.dpcard__info') as HTMLElement;
     expect(info.querySelector('.dpcard__plate')?.textContent).toBe('15E-012.34');
     expect(card.textContent).not.toContain('Chờ chọn xe');
-    expect(card.textContent).not.toContain('Chờ biển');
+    expect(card.textContent).not.toContain('Chờ bổ sung biển');
     expect(card.textContent).not.toContain('Chờ bổ sung biển');
     expect(card.textContent).not.toContain('Chưa phân xe');
   });
