@@ -992,13 +992,17 @@ export function driverBoardPairLocked(facts: KetHopGateFacts): boolean {
  */
 
 /** One blocking plan-row holder — the facts the label law reads (narrow view;
- *  structurally the rig guards' RigHolderFacts). */
+ *  structurally the rig guards' RigHolderFacts). DSP-03 (SS29) — the line the
+ *  dispatcher reads must carry the business identifiers (customer + claimed
+ *  window END), not just the internal code. */
 export interface RigConflictRowRef {
   shipmentId: number;
   shipmentCode: string | null;
   blNumber: string | null;
   bookingRef: string | null;
   slotAt: Date | string | null;
+  slotEndAt?: Date | string | null;
+  customerName?: string | null;
 }
 
 /** One blocking dispatched trip — the trip's own identity plus its origin
@@ -1007,10 +1011,12 @@ export interface RigConflictTripRef {
   tripId: number;
   tripCode: string | null;
   plannedStartAt: Date | string | null;
+  plannedEndAt?: Date | string | null;
   shipmentId: number | null;
   shipmentCode: string | null;
   blNumber: string | null;
   bookingRef: string | null;
+  customerName?: string | null;
 }
 
 /** The scan's slot coalesce mixes timestamptz columns with day-claim
@@ -1038,17 +1044,31 @@ const viInstant = new Intl.DateTimeFormat('vi-VN', {
   minute: '2-digit',
 });
 
-/** " (từ 26/08 07:00)" — the claimed-window suffix the refusal shows. */
-export function rigHolderSlotSuffix(value: Date | string | null): string {
+/** " (từ 26/08 07:00)" — the claimed-window suffix the refusal shows; with a
+ *  known END it reads the full window " (26/08 07:00–09:00)" (DSP-03 — the
+ *  dispatcher decides on a conflict against a TIME range, never a point). */
+export function rigHolderSlotSuffix(value: Date | string | null, endValue?: Date | string | null): string {
   const slot = rigConflictSlotDate(value);
-  return slot ? ` (từ ${viInstant.format(slot)})` : '';
+  if (!slot) return '';
+  const end = rigConflictSlotDate(endValue ?? null);
+  return end ? ` (${viInstant.format(slot)}–${viInstant.format(end)})` : ` (từ ${viInstant.format(slot)})`;
 }
 
-/** "Lô BLCUSa29BD" / "Lô SHP-2610-01349" / "Lô #61959" — the reference the
- *  dispatcher reads in the grid, best available first. */
-export function rigHolderLabel(holder: Pick<RigConflictRowRef, 'shipmentId' | 'shipmentCode' | 'blNumber' | 'bookingRef'>): string {
-  const ref = holder.shipmentCode?.trim() || holder.blNumber?.trim() || holder.bookingRef?.trim();
-  return ref ? `Lô ${ref}` : `Lô #${holder.shipmentId}`;
+/** "Lô BLCUSa29BD (SHP-2610-01349)" — DSP-03: the BUSINESS reference first
+ *  (số Bill/Booking), the internal code as secondary detail, and the internal
+ *  code alone only when the lot carries no business reference ("Lô #61959"
+ *  fallback unchanged). */
+export function rigConflictRefLabel(ref: {
+  shipmentCode: string | null;
+  blNumber: string | null;
+  bookingRef: string | null;
+  shipmentId?: number | null;
+}): string {
+  const bill = ref.blNumber?.trim() || ref.bookingRef?.trim() || null;
+  const internal = ref.shipmentCode?.trim() || null;
+  if (bill && internal && internal !== bill) return `Lô ${bill} (${internal})`;
+  const primary = bill ?? internal;
+  return primary ? `Lô ${primary}` : `Lô #${ref.shipmentId ?? '?'}`;
 }
 
 /** The dispatched-trip variant of the label law: a trip conflicts through its
@@ -1056,30 +1076,61 @@ export function rigHolderLabel(holder: Pick<RigConflictRowRef, 'shipmentId' | 's
  *  for a fulfillment-less task (BULK runs), through its own trip code — the
  *  "tác vụ khác" half of the message copy. */
 export function rigTripHolderLabel(trip: RigConflictTripRef): string {
-  const ref = trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim();
-  if (ref) return `Lô ${ref}${rigHolderSlotSuffix(trip.plannedStartAt)}`;
+  const hasLotRef = trip.shipmentId != null
+    || trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim();
+  if (hasLotRef) {
+    return `${rigConflictRefLabel(trip)}${rigHolderSlotSuffix(trip.plannedStartAt, trip.plannedEndAt)}`;
+  }
   const code = trip.tripCode?.trim();
-  return code ? `Lệnh ${code}${rigHolderSlotSuffix(trip.plannedStartAt)}` : `Lệnh #${trip.tripId}`;
+  return code ? `Lệnh ${code}${rigHolderSlotSuffix(trip.plannedStartAt, trip.plannedEndAt)}` : `Lệnh #${trip.tripId}`;
 }
 
-/** Both conflict sources in one reference list, plan rows first. Empty only
- *  when both scans came back empty.
- *  SIL-1032 wording sweep: one physical claim that holds the rig through
- *  BOTH its plan row and its issued trip must not read twice — QA's hard
- *  block named "Lô SHP-2611-00630" twice because the holder appeared in both
- *  scans. A trip whose lot already rides a plan-row label is dropped (same
- *  shipmentId); fulfillment-less trips (BULK tasks, shipmentId null) keep
- *  their own label. */
+/** DSP-03 (SS29) — one line per DISTINCT conflict carrying the business
+ *  record the dispatcher decides on (ngày-giờ, số Bill/Booking, khách); the
+ *  internal code stays as secondary detail. Repeated claims of the same
+ *  holder + window collapse into one line ("gộp trùng" — QA saw
+ *  "Lô SHP-2611-01039 ×5 lần" from one lot's five container rows while the
+ *  real conflict set listed five distinct facts). SIL-1032 wording sweep
+ *  kept: one physical claim holding the rig through BOTH its plan row and
+ *  its issued trip must not read twice — a trip whose lot already rides a
+ *  plan-row line is dropped (same shipmentId); fulfillment-less trips (BULK
+ *  tasks, shipmentId null) keep their own line. */
 export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: readonly RigConflictTripRef[]): string {
-  const rowLabels = rows.map((holder) => {
-    const ref = holder.shipmentCode?.trim() || holder.blNumber?.trim() || holder.bookingRef?.trim();
-    return `${ref ? `Lô ${ref}` : `Lô #${holder.shipmentId}`}${rigHolderSlotSuffix(holder.slotAt)}`;
-  });
+  const lines: string[] = [];
+  const seen = new Set<string>();
+  const push = (id: string, refLabel: string, windowSuffix: string, customer: string | null | undefined) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const parts = [refLabel + windowSuffix];
+    const name = customer?.trim();
+    if (name) parts.push(name);
+    lines.push(parts.join(' · '));
+  };
+  for (const holder of rows) {
+    const start = rigConflictSlotDate(holder.slotAt);
+    const end = rigConflictSlotDate(holder.slotEndAt ?? null);
+    push(
+      `s${holder.shipmentId}|${start?.toISOString() ?? ''}|${end?.toISOString() ?? ''}`,
+      rigConflictRefLabel(holder),
+      rigHolderSlotSuffix(holder.slotAt, holder.slotEndAt),
+      holder.customerName,
+    );
+  }
   const rowClaimedShipments = new Set(rows.map((holder) => holder.shipmentId));
-  const tripLabels = trips
-    .filter((trip) => trip.shipmentId == null || !rowClaimedShipments.has(trip.shipmentId))
-    .map(rigTripHolderLabel);
-  return [...rowLabels, ...tripLabels].join(', ');
+  for (const trip of trips) {
+    if (trip.shipmentId != null && rowClaimedShipments.has(trip.shipmentId)) continue;
+    const start = rigConflictSlotDate(trip.plannedStartAt);
+    const end = rigConflictSlotDate(trip.plannedEndAt ?? null);
+    push(
+      `t${trip.tripId}|${start?.toISOString() ?? ''}|${end?.toISOString() ?? ''}`,
+      trip.shipmentId != null || trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim()
+        ? rigConflictRefLabel(trip)
+        : (trip.tripCode?.trim() ? `Lệnh ${trip.tripCode.trim()}` : `Lệnh #${trip.tripId}`),
+      rigHolderSlotSuffix(trip.plannedStartAt, trip.plannedEndAt),
+      trip.customerName,
+    );
+  }
+  return lines.join('\n');
 }
 
 /**

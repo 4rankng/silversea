@@ -65,7 +65,7 @@ describe('SIL-1032 wording — one claim never reads twice in the busy copy', ()
       [row(7, 'SHP-2611-00630')],
       [trip(900, null, null)],
     );
-    assert.match(message, /Lô SHP-2611-00630, Lệnh #900/);
+    assert.match(message, /Lô SHP-2611-00630\nLệnh #900/);
   });
 
   it('two different lots still both list', () => {

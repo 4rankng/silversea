@@ -859,16 +859,19 @@ async function assertPlanRowRigAvailable(
     id: s.trips.id,
     code: s.trips.tripCode,
     plannedStartAt: s.trips.plannedStartAt,
+    plannedEndAt: s.trips.plannedEndAt,
     partnerClassification: s.shipmentFulfillments.dispatchClassification,
     shipmentId: s.shipmentFulfillments.shipmentId,
     shipmentCode: s.shipments.shipmentCode,
     blNumber: s.shipments.blNumber,
     bookingRef: s.shipments.bookingRef,
+    customerName: CUSTOMER_OPERATIONAL_NAME,
   })
     .from(s.trips)
     .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
     .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
     .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
     .where(and(
       eq(s.trucks.licensePlate, plate),
       notInArray(s.trips.status, [TripStatus.CANCELED, TripStatus.COMPLETED]),

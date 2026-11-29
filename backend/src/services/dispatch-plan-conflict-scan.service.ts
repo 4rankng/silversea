@@ -10,9 +10,11 @@
 import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { localDateInBusinessZone, TripStatus, type DispatchClassification } from '@tingting/shared';
 import * as s from '../db/schema';
+import { operationalName } from '../db/master-data-name';
 import type { Tx } from '../db';
 import { ApiError } from '../errors';
 import {
+  describeRigConflicts,
   finishedTripSlotBlockedMessage,
   RIG_OVERLAP_FINISHED_TRIP_CODE,
   rigConflictBusyMessage,
@@ -76,6 +78,10 @@ export interface RigHolderFacts {
   blNumber: string | null;
   bookingRef: string | null;
   slotAt: Date | null;
+  /** DSP-03 — the claimed window END + the customer: the conflict line the
+   *  dispatcher reads carries ngày-giờ đầy đủ and khách. */
+  slotEndAt?: Date | null;
+  customerName?: string | null;
   /** SIL-638 TC2 (QA 01/11) — the holder fulfillment's Phân loại: the
    *  classification-mismatch refusal must also answer when the Kẹp/Kết hợp
    *  holder is still a PLAN ROW (not yet issued), not only when its trip
@@ -121,12 +127,9 @@ const holderTripStartSql = sql`(select ht.planned_start_at from ${s.trips} ht
  *  customer asked the refusal to name WHAT is holding the rig and WHEN
  *  ("đã gáp cho lô tác vụ khác trong khung giờ trùng"). */
 export function describeRigHolders(holders: RigHolderFacts[]): string {
-  return holders
-    .map((holder) => {
-      const ref = holder.shipmentCode?.trim() || holder.blNumber?.trim() || holder.bookingRef?.trim();
-      return `${ref ? `Lô ${ref}` : `Lô #${holder.shipmentId}`}${rigHolderSlotSuffix(holder.slotAt)}`;
-    })
-    .join(', ');
+  // DSP-03 — the SAME line law as the busy copy (business ref first, window +
+  // customer per line, duplicates collapsed), plan rows only.
+  return describeRigConflicts(holders, []);
 }
 
 /** SIL-666 — a dispatched-trip conflict row of either rig guard → the
@@ -137,20 +140,24 @@ export function tripConflictRefs<
     id: number;
     code: string | null;
     plannedStartAt: Date | null;
+    plannedEndAt?: Date | null;
     shipmentId: number | null;
     shipmentCode: string | null;
     blNumber: string | null;
     bookingRef: string | null;
+    customerName?: string | null;
   },
 >(trips: readonly T[]): RigConflictTripRef[] {
   return trips.map((trip) => ({
     tripId: trip.id,
     tripCode: trip.code,
     plannedStartAt: trip.plannedStartAt,
+    plannedEndAt: trip.plannedEndAt ?? null,
     shipmentId: trip.shipmentId,
     shipmentCode: trip.shipmentCode,
     blNumber: trip.blNumber,
     bookingRef: trip.bookingRef,
+    customerName: trip.customerName ?? null,
   }));
 }
 
@@ -273,6 +280,8 @@ export async function scanPlanRowHolders(
     blNumber: s.shipments.blNumber,
     bookingRef: s.shipments.bookingRef,
     slotAt: sql<Date>`${holderStartSql}`,
+    slotEndAt: sql<Date>`${holderEndSql}`,
+    customerName: operationalName(s.customers.shortName, s.customers.name),
   })
     .from(s.shipmentFulfillments)
     // Review M1 (card 171026121100): the left join admits container-less
@@ -286,6 +295,7 @@ export async function scanPlanRowHolders(
     // a warn over either a silent save or a new guessed hard block.
     .leftJoin(s.shipmentContainers, eq(s.shipmentContainers.id, s.shipmentFulfillments.shipmentContainerId))
     .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
     .where(and(
       ne(s.shipmentFulfillments.id, excludeFulfillmentId),
       ne(s.shipmentFulfillments.fulfillmentType, 'LCL_SHIPMENT'),
@@ -351,9 +361,12 @@ export async function scanLclPlanRowHolders(
     blNumber: s.shipments.blNumber,
     bookingRef: s.shipments.bookingRef,
     slotAt: sql<Date>`${lclHolderStartSql}`,
+    slotEndAt: sql<Date>`${lclHolderEndSql}`,
+    customerName: operationalName(s.customers.shortName, s.customers.name),
   })
     .from(s.shipmentFulfillments)
     .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
     .where(and(
       ne(s.shipmentFulfillments.id, excludeFulfillmentId),
       isNull(s.shipmentFulfillments.canceledAt),
@@ -504,16 +517,19 @@ export async function assertTripRigAvailable(
     id: s.trips.id,
     code: s.trips.tripCode,
     plannedStartAt: s.trips.plannedStartAt,
+    plannedEndAt: s.trips.plannedEndAt,
     shipmentId: s.shipmentFulfillments.shipmentId,
     shipmentCode: s.shipments.shipmentCode,
     blNumber: s.shipments.blNumber,
     bookingRef: s.shipments.bookingRef,
+    customerName: operationalName(s.customers.shortName, s.customers.name),
     weak: sql`${s.trips.plannedStartAt} is null`,
   })
     .from(s.trips)
     .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
     .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
     .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
     .where(and(
       eq(s.trucks.licensePlate, plate),
       notInArray(s.trips.status, [TripStatus.CANCELED, TripStatus.COMPLETED]),

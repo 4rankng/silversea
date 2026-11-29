@@ -98,7 +98,7 @@ describe('SIL-666 — the busy message names the conflicting trip', () => {
   it('both conflict sources render in one list, plan rows first', () => {
     const msg = rigConflictBusyMessage('15H-061.14', [planRowHolder], [bulkTask, lotBackedTrip]);
     const colonPart = (msg.split('khung giờ trùng lặp:')[1] ?? '').trim().replace(/\.$/, '');
-    const refs = colonPart.split(', ');
+    const refs = colonPart.split('\n');
     assert.equal(refs.length, 3);
     assert.match(refs[0], /^Lô SHP-2610-00092 \(từ \d{2}:\d{2} \d{2}-\d{2}\)$/);
     assert.match(refs[1], /^Lệnh BULK-TR-0180/);
