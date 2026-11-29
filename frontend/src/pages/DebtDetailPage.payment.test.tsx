@@ -472,4 +472,35 @@ describe('DebtDetailPage payment flow', () => {
     expect(within(dialog).queryByText(/Đã xảy ra lỗi|Lỗi khi ghi nhận/)).not.toBeInTheDocument();
     expect(within(dialog).getByText(/Còn lại chưa phân bổ/)).toBeTruthy();
   });
+
+  it('SIL-1445 (id 1918): resubmitting the receipt already on file shows "đã được ghi nhận trước đó" and points at the old receipt', { timeout: 15000 }, async () => {
+    apiPostMock.mockResolvedValue({
+      result: {
+        id: 91,
+        receiptId: 'QA-AUD/00862',
+        customerId: 7,
+        receivedAmount: 17_863,
+        allocatedTotal: 0,
+        unappliedAmount: 17_863,
+        refundedAmount: 0,
+        allocations: [],
+        version: 1,
+        allocationMethod: 'OLDEST_DUE',
+        createdAt: '2026-11-29T09:00:00.000Z',
+      },
+      replayed: true,
+    });
+
+    renderPage('/debt/7?pay=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Ghi nhận thanh toán — Công ty Minh Hải' });
+    fireEvent.change(within(dialog).getByLabelText(/Số tiền nhận/), { target: { value: '17863' } });
+    fireEvent.change(within(dialog).getByLabelText(/Mã biên lai/), { target: { value: 'QA-AUD/00862' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ghi nhận' }));
+
+    await waitFor(() => expect(apiPostMock).toHaveBeenCalled());
+    // "trả kết quả đã ghi nhận và chỉ rõ phiếu cũ": the panel names the receipt
+    // already on file with its record date instead of claiming a new record.
+    expect(await within(dialog).findByText(/đã được ghi nhận trước đó \(ngày 29\/11\/2026\)/)).toBeTruthy();
+    expect(within(dialog).getByText('QA-AUD/00862')).toBeTruthy();
+  });
 });

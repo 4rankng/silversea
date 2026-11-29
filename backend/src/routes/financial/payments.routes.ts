@@ -105,7 +105,7 @@ router.post('/payments/receive', declareMaterialWrite('payments.receive', { meth
   const actor = getUser(req);
   const idempotencyKey = getRequestIdempotencyKey(req);
   const data = createPaymentWithTreasurySchema.parse(req.body);
-  const { result, replayed } = await runIdempotent({
+  const { result, replayed: idempotentReplay } = await runIdempotent({
     endpoint: IDEMPOTENCY_ENDPOINTS.PAYMENTS_RECEIVE,
     idempotencyKey,
     payload: receiptCommandIdentity(data),
@@ -139,7 +139,6 @@ router.post('/payments/receive', declareMaterialWrite('payments.receive', { meth
   });
   // Money now applies at request time (phê duyệt removed 2026-09-10) — refresh
   // report caches the way the old approve step did.
-  if (!replayed) await invalidateReportCaches();
   res.locals.auditEntityId = result.id;
   res.locals.auditEntityKey = result.subjectKey ?? data.receiptId;
   // SIL-1247 — the wire contract is PaymentReceiptResponse: the dialog's
@@ -155,6 +154,13 @@ router.post('/payments/receive', declareMaterialWrite('payments.receive', { meth
   const paymentReceiptId = (applied !== null && typeof applied === 'object' && 'paymentReceiptId' in applied && typeof applied.paymentReceiptId === 'number')
     ? applied.paymentReceiptId
     : null;
+  // SIL-1445 — an identical re-submit replays at apply level (created:false)
+  // even under a fresh idempotency key: serve it as a replay (200) whose
+  // result points at the receipt already on file ("trả kết quả đã ghi nhận và
+  // chỉ rõ phiếu cũ") instead of pretending a new one was recorded.
+  const applyReplayed = applied !== null && typeof applied === 'object' && 'created' in applied && applied.created === false;
+  const replayed = idempotentReplay || applyReplayed;
+  if (!replayed) await invalidateReportCaches();
   const wireResult = paymentReceiptId != null
     ? await loadPaymentReceiptResultTx(db, paymentReceiptId)
     : result;

@@ -95,6 +95,38 @@ function buildPaymentReceiptSubjectKey(input: NormalizedPaymentReceiptInput): st
   return `customer:${input.customerId}:receipt:${input.receiptId}`;
 }
 
+// SIL-1445 — an identical re-submit of the same receipt is a REPLAY ("đã ghi
+// nhận trước đó", pointing at the receipt already on file), never a conflict.
+// Content identity is customer + requestHash (the hash covers amount,
+// payments, unappliedOnly and the treasury triple). A different content under
+// the same code is a conflict to reconcile (đối chiếu) first — and NO message
+// may ever tell the accountant to mint a new code for the same payment (owner
+// AC: "Không hướng dẫn tạo mã mới cho cùng khoản thu").
+export function isIdenticalPaymentReceipt(
+  existing: { customerId: number; requestHash: string },
+  input: { customerId: number; requestHash: string },
+): boolean {
+  return existing.customerId === input.customerId && existing.requestHash === input.requestHash;
+}
+
+export function paymentReceiptConflictMessage(
+  receiptId: string,
+  existing: { customerId: number; receivedAmount: number | string; createdAt: Date | string },
+): string {
+  const when = new Date(existing.createdAt).toLocaleDateString('vi-VN');
+  return `Mã biên lai ${receiptId} đã được ghi nhận trước đó với nội dung khác (khách hàng #${existing.customerId}, số tiền ${Number(existing.receivedAmount).toLocaleString('vi-VN')} ₫, ngày ${when}). Đối chiếu với phiếu cũ trước khi xử lý; cùng một khoản thu giữ nguyên mã đang có.`;
+}
+
+export function paymentReceiptLegacyMessage(
+  receiptId: string,
+  legacy: { entityId: number; total: number; timestamp: Date | string } | null,
+): string {
+  const detail = legacy
+    ? ` (khách hàng #${legacy.entityId}, tổng ${legacy.total.toLocaleString('vi-VN')} ₫, ngày ${new Date(legacy.timestamp).toLocaleDateString('vi-VN')})`
+    : '';
+  return `Mã biên lai ${receiptId} đã có trên sổ quỹ từ dữ liệu trước${detail}. Không ghi nhận lại để tránh trùng thu — đối chiếu phiếu cũ với sao kê/sổ quỹ và giữ nguyên mã đang có.`;
+}
+
 function assertPositiveWholeAmount(value: number, field: string): void {
   if (!Number.isSafeInteger(value) || !Number.isInteger(value) || value <= 0) {
     throw new ApiError(400, `${field} phải là số nguyên dương hợp lệ`);
@@ -719,6 +751,27 @@ async function getLegacyReceiptConflict(executor: Executor, receiptId: string): 
   return Boolean(allocationRow);
 }
 
+// SIL-1445 — the old journal rows behind a legacy collision, for the conflict
+// message's "chỉ rõ phiếu cũ" (customer + total + date). Best-effort:
+// allocation-only legacies carry no journal rows and fall back to the
+// numberless message.
+async function getLegacyReceiptSummary(executor: Executor, receiptId: string): Promise<{ entityId: number; total: number; timestamp: Date } | null> {
+  const rows = await executor.select({
+    entityId: s.ledger.entityId,
+    credit: s.ledger.credit,
+    timestamp: s.ledger.timestamp,
+  })
+    .from(s.ledger)
+    .where(eq(s.ledger.receiptId, receiptId))
+    .orderBy(asc(s.ledger.id));
+  if (rows.length === 0) return null;
+  return {
+    entityId: rows[0].entityId,
+    total: rows.reduce((sum, row) => sum + Number(row.credit ?? 0), 0),
+    timestamp: rows[0].timestamp,
+  };
+}
+
 export async function loadPaymentReceiptResultTx(executor: Executor, paymentReceiptId: number): Promise<PaymentReceiptResult> {
   const [receipt] = await executor.select({
     id: s.paymentReceipts.id,
@@ -793,16 +846,18 @@ async function createOrReplayPaymentReceiptTx(
     id: s.paymentReceipts.id,
     customerId: s.paymentReceipts.customerId,
     requestHash: s.paymentReceipts.requestHash,
+    receivedAmount: s.paymentReceipts.receivedAmount,
+    createdAt: s.paymentReceipts.createdAt,
   })
     .from(s.paymentReceipts)
     .where(eq(s.paymentReceipts.receiptId, input.receiptId))
     .limit(1);
 
   if (existing) {
-    if (existing.customerId !== input.customerId || existing.requestHash !== input.requestHash) {
+    if (!isIdenticalPaymentReceipt(existing, input)) {
       throw new ApiError(
         409,
-        'Mã biên lai đã tồn tại với khách hàng hoặc nội dung khác.',
+        paymentReceiptConflictMessage(input.receiptId, existing),
         `receipt_id=${input.receiptId}`,
       );
     }
@@ -812,7 +867,7 @@ async function createOrReplayPaymentReceiptTx(
   if (await getLegacyReceiptConflict(executor, input.receiptId)) {
     throw new ApiError(
       409,
-      'Mã biên lai đã tồn tại trong dữ liệu cũ và không thể phát lại an toàn. Vui lòng dùng mã biên lai mới.',
+      paymentReceiptLegacyMessage(input.receiptId, await getLegacyReceiptSummary(executor, input.receiptId)),
       `receipt_id=${input.receiptId}`,
     );
   }
@@ -999,20 +1054,34 @@ export async function requestPaymentReceiptGovernance(input: {
       allocatedBy: input.makerId,
     }, treasury);
     await acquireAdvisoryLock(tx, lockKeys.paymentReceipt(normalized.receiptId));
-    if (await getLegacyReceiptConflict(tx, normalized.receiptId)) {
-      throw new ApiError(
-        409,
-        'Mã biên lai đã tồn tại trong dữ liệu cũ và không thể phát lại an toàn. Vui lòng dùng mã biên lai mới.',
-        `receipt_id=${normalized.receiptId}`,
-      );
-    }
-
-    const [existingReceipt] = await tx.select({ id: s.paymentReceipts.id })
+    const [existingReceipt] = await tx.select({
+      id: s.paymentReceipts.id,
+      customerId: s.paymentReceipts.customerId,
+      requestHash: s.paymentReceipts.requestHash,
+      receivedAmount: s.paymentReceipts.receivedAmount,
+      createdAt: s.paymentReceipts.createdAt,
+    })
       .from(s.paymentReceipts)
       .where(eq(s.paymentReceipts.receiptId, normalized.receiptId))
       .limit(1);
     if (existingReceipt) {
-      throw new ApiError(409, 'Mã biên lai đã tồn tại.');
+      // SIL-1445 — an identical re-submit is a REPLAY, not a conflict: fall
+      // through so the apply step replays it idempotently (created:false) and
+      // the response "trả kết quả đã ghi nhận và chỉ rõ phiếu cũ". A different
+      // content under the same code must be reconciled (đối chiếu) first.
+      if (!isIdenticalPaymentReceipt(existingReceipt, normalized)) {
+        throw new ApiError(
+          409,
+          paymentReceiptConflictMessage(normalized.receiptId, existingReceipt),
+          `receipt_id=${normalized.receiptId}`,
+        );
+      }
+    } else if (await getLegacyReceiptConflict(tx, normalized.receiptId)) {
+      throw new ApiError(
+        409,
+        paymentReceiptLegacyMessage(normalized.receiptId, await getLegacyReceiptSummary(tx, normalized.receiptId)),
+        `receipt_id=${normalized.receiptId}`,
+      );
     }
 
     await LedgerService.lockEntity(tx, 'CUSTOMER', normalized.customerId);
@@ -1114,7 +1183,8 @@ export async function applyPaymentReceiptGovernanceAction(
 
   let treasuryMovementId: number | null = null;
   if (
-    treasury.paymentContractVersion >= 2
+    persisted.created
+    && treasury.paymentContractVersion >= 2
     && treasury.treasuryAccountId
     && treasury.valueDate
     && treasury.physicalReference
@@ -1155,6 +1225,7 @@ export async function applyPaymentReceiptGovernanceAction(
       unappliedAmount: persisted.unappliedAmount,
       treasuryMovementId,
       paymentContractVersion: treasury.paymentContractVersion,
+      created: persisted.created,
     },
   };
 }
@@ -1351,7 +1422,9 @@ export async function applyPaymentRefundGovernanceAction(
 export async function recordPaymentReceiptTx(executor: Executor, input: PaymentReceiptInput): Promise<PersistedPaymentReceiptResult> {
   const treasury = await resolveTreasuryPaymentContract(executor, input, new Date());
   const result = await createOrReplayPaymentReceiptTx(executor, normalizePaymentReceiptInput(input, treasury));
-  if (treasury.treasuryAccountId && treasury.valueDate && treasury.physicalReference) {
+  // SIL-1445 — a replayed receipt keeps its single treasury movement: only a
+  // freshly created receipt posts one.
+  if (result.created && treasury.treasuryAccountId && treasury.valueDate && treasury.physicalReference) {
     if (!input.allocatedBy) throw new ApiError(400, 'Thiếu người ghi nhận phiếu thu.');
     await insertTreasuryMovement(executor, { treasuryAccountId: treasury.treasuryAccountId, direction: 'IN',
       amount: result.receivedAmount, valueDate: treasury.valueDate, physicalReference: treasury.physicalReference,

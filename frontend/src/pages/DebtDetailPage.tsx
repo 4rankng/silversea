@@ -122,6 +122,9 @@ export default function DebtDetailPage() {
   // SIL-1247 — kết quả ghi nhận giữ hộp thoại mở với bảng phân bổ (tiền vào
   // khoản nào, còn lại bao nhiêu chưa phân bổ) thay vì chỉ toast rồi đóng.
   const [payResult, setPayResult] = useState<PaymentReceiptResult | null>(null);
+  // SIL-1445 — replayed resubmit of the same receipt: the result panel must
+  // "chỉ rõ phiếu cũ" (mã + ngày ghi nhận) instead of claiming a new record.
+  const [payReplayed, setPayReplayed] = useState(false);
   const [payRequestKey, setPayRequestKey] = useState(() => nextPaymentRequestKey());
   const queryClient = useQueryClient();
   const { toast: showToast } = useToast();
@@ -337,6 +340,7 @@ export default function DebtDetailPage() {
     setPayError('');
     setPayInvalidField(null);
     setPayResult(null);
+    setPayReplayed(false);
     setPayRequestKey(nextPaymentRequestKey());
     setShowPay(true);
   };
@@ -384,6 +388,7 @@ export default function DebtDetailPage() {
       // SIL-1247 — hộp thoại chuyển sang trạng thái kết quả với bảng phân bổ
       // (tiền vào khoản nào, còn lại bao nhiêu chưa phân bổ).
       setPayResult(response.result);
+      setPayReplayed(Boolean(response.replayed));
     } catch (e: unknown) {
       setPayError((e as Error)?.message || 'Lỗi khi ghi nhận thanh toán.');
     } finally {
@@ -827,16 +832,16 @@ export default function DebtDetailPage() {
       <Modal
         isOpen={showPay}
         title={`Ghi nhận thanh toán — ${customer.name}`}
-        onClose={() => { setShowPay(false); setPayResult(null); }}
+        onClose={() => { setShowPay(false); setPayResult(null); setPayReplayed(false); }}
         onConfirm={payResult ? undefined : submitPayment}
         footer={
           payResult ? (
-            <button className="btn btn--primary btn--sm" onClick={() => { setShowPay(false); setPayResult(null); }}>
+            <button className="btn btn--primary btn--sm" onClick={() => { setShowPay(false); setPayResult(null); setPayReplayed(false); }}>
               <X size={14} /> Đóng
             </button>
           ) : (
           <>
-            <button className="btn btn--ghost btn--sm" onClick={() => { setShowPay(false); setPayResult(null); }}>
+            <button className="btn btn--ghost btn--sm" onClick={() => { setShowPay(false); setPayResult(null); setPayReplayed(false); }}>
               <X size={14} /> Hủy
             </button>
             <button
@@ -865,7 +870,9 @@ export default function DebtDetailPage() {
           {payResult ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <p role="status" style={{ fontSize: 'var(--text-data-size)', color: 'var(--fg-2)', margin: 0 }}>
-                Đã ghi nhận phiếu thu <strong>{payResult.receiptId}</strong>: phân bổ <strong>{formatCurrency(payResult.allocatedTotal)}</strong> vào {payAllocationRows.length} khoản nợ.
+                {payReplayed
+                  ? <>Phiếu thu <strong>{payResult.receiptId}</strong> đã được ghi nhận trước đó (ngày {formatDate(payResult.createdAt)}): phân bổ <strong>{formatCurrency(payResult.allocatedTotal)}</strong> vào {payAllocationRows.length} khoản nợ.</>
+                  : <>Đã ghi nhận phiếu thu <strong>{payResult.receiptId}</strong>: phân bổ <strong>{formatCurrency(payResult.allocatedTotal)}</strong> vào {payAllocationRows.length} khoản nợ.</>}
               </p>
               {payAllocationRows.length > 0 && (
                 <table className="dd-table">
