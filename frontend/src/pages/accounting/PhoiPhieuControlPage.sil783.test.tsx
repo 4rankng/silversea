@@ -31,10 +31,12 @@ vi.mock('../../api/phoiPhieuClient', () => ({
 }));
 
 // Stub drawer — the test asserts the board OPENS it for the right trip, not
-// the drawer's own internals (they have their own suite).
+// the drawer's own internals (they have their own suite). SIL-1246 reopen:
+// the mount also passes `completed` (the lot status) — captured so the
+// warning-banner wiring is assertable at the board level.
 vi.mock('../../features/expense-accounting/ExpenseCreateDrawer', () => ({
-  ExpenseCreateDrawer: ({ work }: { work: { tripId: number } }) => (
-    <div data-testid="expense-drawer" data-trip={work.tripId} />
+  ExpenseCreateDrawer: ({ work, completed }: { work: { tripId: number }; completed?: boolean }) => (
+    <div data-testid="expense-drawer" data-trip={work.tripId} data-completed={completed ? 'true' : 'false'} />
   ),
 }));
 
@@ -258,5 +260,32 @@ describe('PhoiPhieuControlPage — "+ Chi phí" ngay trên bảng (SIL-783)', ()
     renderWithRows([phoiRow({ chiHoRows: [] })]);
     await screen.findByText('BILL-783');
     expect(screen.getByRole('button', { name: 'Thêm chi phí phát sinh BILL-783' })).toBeTruthy();
+  });
+});
+
+// SIL-1246 reopen (29/11, QA fail build 7410b149) — đường Kế toán qua
+// /accounting/phoi-phieu: drawer '+ Chi phí' phải nhận `completed` theo
+// TRẠNG THÁI LÔ (shipmentStatus), để banner cảnh báo đối soát hiển thị
+// đúng như đường chi tiết lô và popup Ops (KB §1.1.4).
+describe('PhoiPhieuControlPage — + Chi phí mang completed theo trạng thái lô (SIL-1246)', () => {
+  it('lô COMPLETED: drawer mount với completed=true (banner đối soát hiển thị)', async () => {
+    renderWithRows([phoiRow({ shipmentStatus: 'COMPLETED' })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm chi phí phát sinh BILL-783' }));
+    const drawer = await screen.findByTestId('expense-drawer');
+    expect(drawer.getAttribute('data-completed')).toBe('true');
+  });
+
+  it('lô chưa hoàn thành: drawer mount với completed=false (không banner)', async () => {
+    renderWithRows([phoiRow({ shipmentStatus: 'IN_TRANSIT' })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm chi phí phát sinh BILL-783' }));
+    const drawer = await screen.findByTestId('expense-drawer');
+    expect(drawer.getAttribute('data-completed')).toBe('false');
+  });
+
+  it('row cũ không mang shipmentStatus (payload cũ): completed=false, không banner', async () => {
+    renderWithRows([phoiRow({ shipmentStatus: undefined })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm chi phí phát sinh BILL-783' }));
+    const drawer = await screen.findByTestId('expense-drawer');
+    expect(drawer.getAttribute('data-completed')).toBe('false');
   });
 });

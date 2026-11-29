@@ -36,6 +36,9 @@ export interface PhoiPhieuRow {
   /** Appointment day in Vietnam, or the established shipment schedule fallback. */
   transportDate?: string | null;
   tripStatus: string | null;
+  /** SIL-1246 reopen — the LOT (shipment) status: keys the '+ Chi phí'
+   *  drawer's completed-lot reconciliation warning (KB §1.1.4). */
+  shipmentStatus?: string | null;
   /** The day the POD paper was taken (ngày lấy phơi) as entered on the desktop
    *  detail dialog — the board's "đã nhận phơi / chưa nhận phơi" state and its
    *  date read from this pair. Optional so an older in-flight payload renders. */

@@ -437,6 +437,11 @@ export async function listPhoiPhieuRows(query: {
     tripNotes: s.trips.notes,
     shipmentId: s.shipments.id,
     shipmentCode: s.shipments.shipmentCode,
+    // SIL-1246 reopen (29/11) — the '+ Chi phí' drawer's completed-lot
+    // warning keys on the LOT status (KB §1.1.4, same law the Ops popup
+    // uses): the row carries it so the accountant's board mount can pass
+    // `completed` to the shared ExpenseCreateDrawer.
+    shipmentStatus: s.shipments.status,
     blNumber: s.shipments.blNumber,
     bookingRef: s.shipments.bookingRef,
     tradeDirection: s.shipments.tradeDirection,
@@ -896,6 +901,7 @@ export async function listPhoiPhieuRows(query: {
       departureDate: row.departureDate,
       transportDate: row.transportDate,
       tripStatus: row.tripStatus,
+      shipmentStatus: row.shipmentStatus,
       phoiTakenDate: row.phoiTakenDate,
       phoiTakeStatus: row.phoiTakeStatus,
       chiHoTra,

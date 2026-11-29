@@ -892,6 +892,10 @@ export default function PhoiPhieuControlPage() {
         <ExpenseCreateDrawer
           work={{ tripId: addExpenseRow.tripId, shipmentId: addExpenseRow.shipmentId, shipmentCode: billBookingReference(addExpenseRow.billOrBooking), containerNumber: null }}
           catalog={catalogQuery.data}
+          /* SIL-1246 reopen (KB §1.1.4) — lô COMPLETED: cùng banner cảnh báo
+             đối soát với đường chi tiết lô và popup Ops (chuỗi dùng chung
+             lib/shipment-completed-expense-warning). Lưu KHÔNG bị chặn. */
+          completed={addExpenseRow.shipmentStatus === 'COMPLETED'}
           /* Card 191026160000: manual entry carries ONLY the two DRIVER tabs —
              the drawer rejects any other initialGroup, so none is passed here. */
           entryScope="OPS"
