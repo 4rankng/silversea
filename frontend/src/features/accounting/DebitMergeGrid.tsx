@@ -891,18 +891,22 @@ export function DebitMergeGrid({
               Chọn Debit
             </button>
           </DisabledActionTip>
-          {onExportDebitNote != null && (
-            <DisabledActionTip id={tipId('export')} reason={exportDisabledReason}>
-              <button
-                type="button"
-                className="debit-merge__action"
-                aria-disabled={exportDisabledReason != null || undefined}
-                onClick={() => { if (exportDisabledReason == null) onExportDebitNote(selectedRows); }}
-              >
-                {exportDebitPending ? 'Đang xuất…' : 'Xuất Debit Note'}
-              </button>
-            </DisabledActionTip>
-          )}
+          {/* SIL-1416 (BUG-06) — the action RENDERS for every role with its
+              disabled-reason tooltip (3-action toolbar law; Folio §6.3 names
+              Lock for both roles and stays silent on Export's role — ruling
+              29/11 assigns it per the issue endpoint, CUS like Accounting).
+              A role without the clearance reads the role reason; the click
+              stays guarded by the reason. */}
+          <DisabledActionTip id={tipId('export')} reason={exportDisabledReason}>
+            <button
+              type="button"
+              className="debit-merge__action"
+              aria-disabled={exportDisabledReason != null || undefined}
+              onClick={() => { if (exportDisabledReason == null) onExportDebitNote?.(selectedRows); }}
+            >
+              {exportDebitPending ? 'Đang xuất…' : 'Xuất Debit Note'}
+            </button>
+          </DisabledActionTip>
       </>
     );
   };
