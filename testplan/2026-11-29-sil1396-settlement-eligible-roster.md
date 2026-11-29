@@ -27,3 +27,24 @@ Feature: /admin/advances + /admin/advance-settlements (AdminAdvanceSettlementCre
 - getOutstandingAdvanceBalances / getSignedOutstandingAdvanceBalances (drop sổ ≠ 0/0 dương) — hai surface khác (Ví Ops / Số dư quỹ), khác luật với roster quyết toán; không đụng.
 - Đối soát theo kỳ (report period scope) vs roster all-time: verify 5=5 trên data QA kỳ PT-2611-0027; lệch kỳ khác nếu nhân viên hoạt động ngoài kỳ — đặc tả báo cáo, không thuộc ticket.
 - Integration sil911-advance-held-parity (DB) — không chạy ở lane unit-only; wire shape giữ nguyên nên không có mặt cắt hành vi mới.
+
+## Bounce 29/11 — SSQA5-A / SS_QA 004 / SSQA6-C đều là build 134baa67 stale
+
+Cả 3 fail (#12265, #12297, #12458) đo trên **staging build 134baa67** (12:22:35
++0800) — git topology: TRƯỚC `86935706` (16:07:09) lẫn `19ee5f82` (19:33:46).
+Khoảng trống SSQA6-C đo được ("Trần Thiên Dương — 0 ₫ WITH activity missing
+everywhere except the report") đúng là trạng thái TRƯỚC bộ đôi fix — không
+phải thiếu fix trên main.
+
+Re-run trên main (sau lane song song): BE unit
+advance-settlement-eligible-activity + sil1146 7/7 ('a 0-balance staff WITH
+activity stays eligible — 5 report = 5 selection'; chỉ dòng toàn 0 bị loại) ·
+integration sil1083-advance-balance-consistency 5/5 (dev DB — includeAll giữ
+dòng 0₫ settled, cùng người cùng số với report) · FE
+AdminAdvanceSettlementCreateDialog + AdminAdvanceSettlementsPage (KPI
+population) + AdminAdvancesPage 7 files/65 tests xanh.
+
+Chuỗi fix hoàn tất trên main: `86935706` (luật dân số isSettlementEligibleRow)
++ `19ee5f82` (contract sil1083 theo luật mới + dòng 0₫ giải thích 'Không còn
+số dư phải quyết toán' — SUPERSEDE câu 'Còn tạm ứng 0₫' ở mục Quy tắc hiển
+thị phía trên — + pin KPI count 5). Retest cần build chứa `19ee5f82` trở đi.
