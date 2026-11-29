@@ -90,6 +90,53 @@ describe('DebitKhongHdBlock — the editable Phí Không HĐ block (SIL-837)', (
     expect(delta.freightEdits).toEqual([{ containerNumber: 'QATU1234569', psActual: 999, note: 'x' }]);
   });
 
+  // SIL-1339 (QA fail 29/11, staging RTAU4011047 / RTAU4011052 each twice) —
+  // one row per container, unconditionally: a fee-less chiHo entry painted a
+  // plain row re-printing the container under its PS row, and a fee-bearing
+  // one painted a second labelled row. The row now carries the PS editor AND
+  // the container's fees together; the draft fee form folds in the same way.
+  it('a fee-less chiHo entry never re-prints the container — one row per container (SIL-1339)', () => {
+    const value = detail();
+    value.freightRows = [
+      { ...value.freightRows[0]!, tripId: 601 },
+      { ...value.freightRows[0]!, tripId: 602 },
+      { ...value.freightRows[0]!, containerNumber: 'QATU1234570', tripId: 603 },
+    ];
+    value.chiHoRows = [
+      { tripId: 601, containerNumber: 'QATU1234569', containerTypeLabel: null, items: [], otherFees: [], carrierDetention: null, repairAdvance: null, opsDocsStatus: 'PENDING' },
+      { tripId: 603, containerNumber: 'QATU1234570', containerTypeLabel: null, items: [], otherFees: [], carrierDetention: null, repairAdvance: null, opsDocsStatus: 'PENDING' },
+    ];
+    const { container } = render(<DebitKhongHdBlock detail={value} draft={buildDraft(value)} frozen={false} setFreight={vi.fn()} setFeeSell={vi.fn()} addFee={vi.fn()} removeFee={vi.fn()} setAddedFee={vi.fn()} />);
+    const labels = [...container.querySelectorAll('.csc-debit-block__container')].map((el) => el.textContent);
+    expect(labels).toEqual(['QATU1234569', 'QATU1234570']);
+  });
+
+  it('merges a container fees into its PS row and renders a per-trip fee copy once (SIL-1339)', () => {
+    const value = detail();
+    value.chiHoRows = [
+      { tripId: 601, containerNumber: 'QATU1234569', containerTypeLabel: null, items: [],
+        otherFees: [{ id: 5, name: 'Phí cầu đường', amount: 100, thuKhach: null }],
+        carrierDetention: null, repairAdvance: null, opsDocsStatus: 'PENDING' },
+      { tripId: 602, containerNumber: 'QATU1234569', containerTypeLabel: null, items: [],
+        otherFees: [{ id: 5, name: 'Phí cầu đường', amount: 100, thuKhach: null }],
+        carrierDetention: null, repairAdvance: null, opsDocsStatus: 'PENDING' },
+    ];
+    const { container } = render(<DebitKhongHdBlock detail={value} draft={buildDraft(value)} frozen={false} setFreight={vi.fn()} setFeeSell={vi.fn()} addFee={vi.fn()} removeFee={vi.fn()} setAddedFee={vi.fn()} />);
+    expect(container.querySelectorAll('.csc-debit-block__row')).toHaveLength(1);
+    expect(screen.getAllByLabelText('PS thực tế QATU1234569')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Thu khách hàng phí khác Phí cầu đường QATU1234569')).toHaveLength(1);
+  });
+
+  it('folds the draft fee form into its anchor container row — never a second row (SIL-1339)', () => {
+    const value = detail();
+    value.chiHoRows = [{ tripId: 601, containerNumber: 'QATU1234569', containerTypeLabel: null, items: [], otherFees: [], carrierDetention: null, repairAdvance: null, opsDocsStatus: 'PENDING' }];
+    const draft = { ...buildDraft(value), addedFees: [{ key: 'new-1', tripId: 601, name: '', amount: '', sell: '' }] };
+    const { container } = render(<DebitKhongHdBlock detail={value} draft={draft} frozen={false} setFreight={vi.fn()} setFeeSell={vi.fn()} addFee={vi.fn()} removeFee={vi.fn()} setAddedFee={vi.fn()} />);
+    const labels = [...container.querySelectorAll('.csc-debit-block__container')].map((el) => el.textContent);
+    expect(labels).toEqual(['QATU1234569']);
+    expect(screen.getByLabelText('Tên phí mới QATU1234569')).toBeInTheDocument();
+  });
+
   it('names itself Phí Không HĐ and mounts the PS thực tế editor once', () => {
     const changes: unknown[] = [];
     const value = detail({ customsCustomerCharge: 150000 });

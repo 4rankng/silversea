@@ -100,20 +100,52 @@ export function DebitKhongHdBlock({ detail, draft, frozen, setFreight, setFeeSel
   removeFee: (feeId: number) => void;
   setAddedFee: (key: string, patch: Partial<{ name: string; amount: string; sell: string }>) => void;
 }) {
-  // QA 28/11 T13 — the tab painted ONE PS row PER freightRows entry, and the
-  // wire may carry the same container twice (one entry per trip), so a
-  // container on two trips (RTAU4011047 / RTAU4011052 on staging) rendered
-  // two identical editable rows. The identity is the containerNumber: the
-  // draft and the delta both key freight edits by it
-  // (ShipmentDebitTables.draft), so the block renders ONE row per container —
-  // first occurrence wins. API-side dedupe (one entry per container) is the
-  // backend's to make; this render-side guard keeps the drawer honest today.
-  const seenContainers = new Set<string>();
-  const psRows = detail.freightRows.filter((row) => {
-    if (row.containerNumber == null) return false;
-    if (seenContainers.has(row.containerNumber)) return false;
-    seenContainers.add(row.containerNumber);
-    return true;
+  // SIL-1339 (QA fail 29/11) — ONE row per container. The wire carries one
+  // freightRows entry AND one chiHoRows entry per TRIP, so a container on two
+  // trips painted two PS rows, and a fee-less chiHo entry painted a plain row
+  // re-printing the container under its PS row (RTAU4011047 / RTAU4011052
+  // each twice on staging). The identity is the containerNumber — the draft
+  // and the delta key freight edits by it (ShipmentDebitTables.draft): the
+  // row carries the container's PS editor and its Phí khác fees together, the
+  // first freight occurrence seeds the PS cells (QA 28/11 T13), fees merge by
+  // fee id (a per-trip copy renders once), and a fee-less entry drops out.
+  // API-side dedupe (one entry per container) is the backend's to make; this
+  // render-side guard keeps the drawer honest today.
+  type Fee = ShipmentDebitDetail['chiHoRows'][number]['otherFees'][number];
+  const containerRows: Array<{ containerNumber: string; psRow: ShipmentDebitDetail['freightRows'][number] | null; fees: Fee[] }> = [];
+  const rowByContainer = new Map<string, (typeof containerRows)[number]>();
+  const rowFor = (containerNumber: string) => {
+    const existing = rowByContainer.get(containerNumber);
+    if (existing) return existing;
+    const created = { containerNumber, psRow: null, fees: [] as Fee[] };
+    rowByContainer.set(containerNumber, created);
+    containerRows.push(created);
+    return created;
+  };
+  const seenFeeIds = new Set<number>();
+  const takeFees = (target: { fees: Fee[] }, fees: Fee[]) => {
+    for (const fee of fees) {
+      if (seenFeeIds.has(fee.id)) continue;
+      seenFeeIds.add(fee.id);
+      target.fees.push(fee);
+    }
+  };
+  for (const row of detail.freightRows) {
+    if (row.containerNumber == null) continue;
+    const entry = rowFor(row.containerNumber);
+    if (entry.psRow == null) entry.psRow = row;
+  }
+  const lotRows: Array<{ index: number; fees: Fee[] }> = [];
+  detail.chiHoRows.forEach((row, index) => {
+    if (row.containerNumber != null) {
+      takeFees(rowFor(row.containerNumber), row.otherFees);
+      return;
+    }
+    // A lot-scope fee row (no containerNumber) keeps its own 'Hàng N' row —
+    // it is not a container, and the row renders only when it carries fees.
+    const entry = { index, fees: [] as Fee[] };
+    takeFees(entry, row.otherFees);
+    if (entry.fees.length > 0) lotRows.push(entry);
   });
   // SIL-837 — the add entry acts LOT-wide: a draft needs SOME tripId (the
   // addOtherFees wire requires one), so fall back to the lot's first known
@@ -123,117 +155,138 @@ export function DebitKhongHdBlock({ detail, draft, frozen, setFreight, setFeeSel
   const anyTripId = detail.chiHoRows.find((row) => row.tripId != null)?.tripId
     ?? detail.freightRows.find((row) => row.tripId != null)?.tripId
     ?? null;
-  // Draft rows render as ONE block-level group under the lot's first known
-  // container label — a lot-scope fallback trip (fee row with tripId null)
-  // has no chi-hộ anchor of its own, and a per-trip anchor would duplicate
-  // the draft on every container of the same trip.
+  // SIL-1339 — the draft fee form folds into its anchor container row (the
+  // lot's first known container label): a second row re-printing the same
+  // container is exactly the duplicate-row defect. A lot-scope fallback trip
+  // (fee row with tripId null) has no chi-hộ anchor of its own — that draft
+  // keeps one standalone row, and a per-trip anchor never duplicates the
+  // draft across containers of the same trip.
   const draftLabel = detail.chiHoRows[0]?.containerNumber ?? 'lô';
-  const otherOf = (row: ShipmentDebitDetail['chiHoRows'][number], index: number) => (
-    <>
-      {row.otherFees.map((fee) => (
-        <div className="csc-debit-otherfee" key={fee.id}>
-          <span className="csc-debit-item__name">{fee.name}</span>
-          <div className="csc-debit-otherfee__dual">
-            <label className="csc-debit-otherfee__field">
-              <span className="csc-debit-otherfee__label">Thực chi Ops</span>
-              <span className="csc-debit-otherfee__ro" aria-label={`Thực chi Ops phí khác ${fee.name} ${row.containerNumber ?? `hàng ${index + 1}`}`}>{fee.amount == null ? '—' : formatMoney(fee.amount)}</span>
-            </label>
-            <label className="csc-debit-otherfee__field">
-              <span className="csc-debit-otherfee__label">Thu khách hàng</span>
-              <input
-                className="csc-debit-input csc-debit-input--amount"
-                aria-label={`Thu khách hàng phí khác ${fee.name} ${row.containerNumber ?? `hàng ${index + 1}`}`}
-                value={draft.feeSells[fee.id] ?? ''}
-                disabled={frozen}
-                onChange={(event) => setFeeSell(fee.id, event.target.value)}
-              />
-            </label>
-          </div>
-          <button type="button" className="csc-debit-otherfee__remove" aria-label={`Xóa phí khác ${fee.name}`} disabled={frozen} onClick={() => removeFee(fee.id)}>×</button>
-          {fee.readOnly && <small className="csc-debit-otherfee__source">Thực chi Ops do nguồn chi phí kế toán quản lý — chỉ xem.</small>}
-        </div>
-      ))}
-    </>
-  );
+  const anchorRow = rowByContainer.get(draftLabel);
+  // The rendered row list: one entry per container (PS editor + its fees +
+  // folded drafts), one per lot-scope fee row ('Hàng N' — visible label, but
+  // the fee aria-labels keep the lowercase 'hàng N' business key of the
+  // matrix era), and one standalone row for an unanchorable draft.
+  const rows = [
+    ...containerRows
+      .filter((entry) => entry.psRow != null || entry.fees.length > 0 || (entry === anchorRow && draft.addedFees.length > 0))
+      .map((entry) => ({
+        key: entry.containerNumber,
+        label: entry.containerNumber,
+        labelKey: entry.containerNumber,
+        psRow: entry.psRow,
+        fees: entry.fees,
+        drafts: entry === anchorRow ? draft.addedFees : [],
+      })),
+    ...lotRows.map(({ index, fees }) => ({
+      key: `fee-${index}`,
+      label: `Hàng ${index + 1}`,
+      labelKey: `hàng ${index + 1}`,
+      psRow: null,
+      fees,
+      drafts: [] as DraftState['addedFees'],
+    })),
+    ...(anchorRow == null && draft.addedFees.length > 0
+      ? [{ key: 'fee-drafts', label: draftLabel, labelKey: draftLabel, psRow: null, fees: [] as Fee[], drafts: draft.addedFees }]
+      : []),
+  ];
   return (
     <section className="csc-debit-block" aria-label="Phí Không HĐ">
       <h3 className="csc-debit-block__title">Phí Không HĐ <small className="csc-debit-block__tag">nhập được</small></h3>
-      {detail.chiHoRows.length === 0 && (
+      {seenFeeIds.size === 0 && draft.addedFees.length === 0 && (
         <div className="csc-debit-otherfee--empty" data-testid="debit-no-fee-block">
           <span>Thực chi Ops: 0 ₫ (chỉ xem)</span>
           <span>Thu khách hàng: chưa có phí không hóa đơn trên lô — khi Ops khai phí phát sinh, cặp ô Thực chi Ops / Thu khách hàng hiện tại đây.</span>
         </div>
       )}
-      {psRows.map((row) => {
-        const cells = draft.freight[row.containerNumber!] ?? { psActual: '', note: '' };
+      {rows.map((row) => {
+        const cells = draft.freight[row.labelKey] ?? { psActual: '', note: '' };
         return (
-          <div className="csc-debit-block__row csc-debit-block__row--edit" key={row.containerNumber}>
-            <span className="csc-debit-block__container">{row.containerNumber}</span>
-            <label className="csc-debit-otherfee__field">
-              <span className="csc-debit-otherfee__label">Phát sinh thực tế</span>
-              <input
-                className="csc-debit-input"
-                aria-label={`PS thực tế ${row.containerNumber}`}
-                placeholder="PS thực tế"
-                value={cells.psActual}
-                disabled={frozen}
-                onChange={(event) => setFreight(row.containerNumber!, { psActual: event.target.value })}
-              />
-            </label>
-            <label className="csc-debit-otherfee__field">
-              <span className="csc-debit-otherfee__label">Ghi chú PS</span>
-              <input
-                className="csc-debit-input"
-                aria-label={`Ghi chú PS ${row.containerNumber}`}
-                placeholder="Ghi chú phí PS"
-                value={cells.note}
-                disabled={frozen}
-                onChange={(event) => setFreight(row.containerNumber!, { note: event.target.value })}
-              />
-            </label>
+          <div className="csc-debit-block__row csc-debit-block__row--edit" key={row.key}>
+            <span className="csc-debit-block__container">{row.label}</span>
+            {row.psRow != null && (
+              <>
+                <label className="csc-debit-otherfee__field">
+                  <span className="csc-debit-otherfee__label">Phát sinh thực tế</span>
+                  <input
+                    className="csc-debit-input"
+                    aria-label={`PS thực tế ${row.labelKey}`}
+                    placeholder="PS thực tế"
+                    value={cells.psActual}
+                    disabled={frozen}
+                    onChange={(event) => setFreight(row.labelKey, { psActual: event.target.value })}
+                  />
+                </label>
+                <label className="csc-debit-otherfee__field">
+                  <span className="csc-debit-otherfee__label">Ghi chú PS</span>
+                  <input
+                    className="csc-debit-input"
+                    aria-label={`Ghi chú PS ${row.labelKey}`}
+                    placeholder="Ghi chú phí PS"
+                    value={cells.note}
+                    disabled={frozen}
+                    onChange={(event) => setFreight(row.labelKey, { note: event.target.value })}
+                  />
+                </label>
+              </>
+            )}
+            {row.fees.map((fee) => (
+              <div className="csc-debit-otherfee" key={fee.id}>
+                <span className="csc-debit-item__name">{fee.name}</span>
+                <div className="csc-debit-otherfee__dual">
+                  <label className="csc-debit-otherfee__field">
+                    <span className="csc-debit-otherfee__label">Thực chi Ops</span>
+                    <span className="csc-debit-otherfee__ro" aria-label={`Thực chi Ops phí khác ${fee.name} ${row.labelKey}`}>{fee.amount == null ? '—' : formatMoney(fee.amount)}</span>
+                  </label>
+                  <label className="csc-debit-otherfee__field">
+                    <span className="csc-debit-otherfee__label">Thu khách hàng</span>
+                    <input
+                      className="csc-debit-input csc-debit-input--amount"
+                      aria-label={`Thu khách hàng phí khác ${fee.name} ${row.labelKey}`}
+                      value={draft.feeSells[fee.id] ?? ''}
+                      disabled={frozen}
+                      onChange={(event) => setFeeSell(fee.id, event.target.value)}
+                    />
+                  </label>
+                </div>
+                <button type="button" className="csc-debit-otherfee__remove" aria-label={`Xóa phí khác ${fee.name}`} disabled={frozen} onClick={() => removeFee(fee.id)}>×</button>
+                {fee.readOnly && <small className="csc-debit-otherfee__source">Thực chi Ops do nguồn chi phí kế toán quản lý — chỉ xem.</small>}
+              </div>
+            ))}
+            {row.drafts.map((fee) => (
+              <div className="csc-debit-otherfee" key={fee.key}>
+                <div className="csc-debit-otherfee__grid">
+                  <label className="csc-debit-otherfee__field">
+                    <span className="csc-debit-otherfee__label">Tên phí</span>
+                    <input className="csc-debit-input" aria-label={`Tên phí mới ${draftLabel}`} value={fee.name} disabled={frozen}
+                      onChange={(event) => setAddedFee(fee.key, { name: event.target.value })} />
+                  </label>
+                  <label className="csc-debit-otherfee__field">
+                    <span className="csc-debit-otherfee__label">Số tiền</span>
+                    <input className="csc-debit-input csc-debit-input--amount" aria-label={`Số tiền phí mới ${draftLabel}`} value={fee.amount} disabled={frozen}
+                      onChange={(event) => setAddedFee(fee.key, { amount: event.target.value })} />
+                  </label>
+                </div>
+                {/* SIL-790 — the draft row pairs the same [Thực chi Ops |
+                    Thu khách hàng] as saved rows: Ops amount is '—' (nguồn chi
+                    phí kế toán fills it later); CUS types the sell straight here
+                    and Lưu creates the fee with it. */}
+                <div className="csc-debit-otherfee__dual">
+                  <label className="csc-debit-otherfee__field">
+                    <span className="csc-debit-otherfee__label">Thực chi Ops</span>
+                    <span className="csc-debit-otherfee__ro" aria-label={`Thực chi Ops phí mới ${draftLabel}`}>—</span>
+                  </label>
+                  <label className="csc-debit-otherfee__field">
+                    <span className="csc-debit-otherfee__label">Thu khách hàng</span>
+                    <input className="csc-debit-input csc-debit-input--amount" aria-label={`Thu khách hàng phí mới ${draftLabel}`} value={fee.sell} disabled={frozen}
+                      onChange={(event) => setAddedFee(fee.key, { sell: event.target.value })} />
+                  </label>
+                </div>
+              </div>
+            ))}
           </div>
         );
       })}
-      {detail.chiHoRows.map((row, index) => (
-        <div className="csc-debit-block__row csc-debit-block__row--edit" key={row.containerNumber ?? `fee-${index}`}>
-          <span className="csc-debit-block__container">{row.containerNumber ?? `Hàng ${index + 1}`}</span>
-          {otherOf(row, index)}
-        </div>
-      ))}
-      {draft.addedFees.map((fee) => (
-        <div className="csc-debit-block__row csc-debit-block__row--edit" key={fee.key}>
-          <span className="csc-debit-block__container">{draftLabel}</span>
-          <div className="csc-debit-otherfee">
-            <div className="csc-debit-otherfee__grid">
-              <label className="csc-debit-otherfee__field">
-                <span className="csc-debit-otherfee__label">Tên phí</span>
-                <input className="csc-debit-input" aria-label={`Tên phí mới ${draftLabel}`} value={fee.name} disabled={frozen}
-                  onChange={(event) => setAddedFee(fee.key, { name: event.target.value })} />
-              </label>
-              <label className="csc-debit-otherfee__field">
-                <span className="csc-debit-otherfee__label">Số tiền</span>
-                <input className="csc-debit-input csc-debit-input--amount" aria-label={`Số tiền phí mới ${draftLabel}`} value={fee.amount} disabled={frozen}
-                  onChange={(event) => setAddedFee(fee.key, { amount: event.target.value })} />
-              </label>
-            </div>
-            {/* SIL-790 — the draft row pairs the same [Thực chi Ops |
-                Thu khách hàng] as saved rows: Ops amount is '—' (nguồn chi
-                phí kế toán fills it later); CUS types the sell straight here
-                and Lưu creates the fee with it. */}
-            <div className="csc-debit-otherfee__dual">
-              <label className="csc-debit-otherfee__field">
-                <span className="csc-debit-otherfee__label">Thực chi Ops</span>
-                <span className="csc-debit-otherfee__ro" aria-label={`Thực chi Ops phí mới ${draftLabel}`}>—</span>
-              </label>
-              <label className="csc-debit-otherfee__field">
-                <span className="csc-debit-otherfee__label">Thu khách hàng</span>
-                <input className="csc-debit-input csc-debit-input--amount" aria-label={`Thu khách hàng phí mới ${draftLabel}`} value={fee.sell} disabled={frozen}
-                  onChange={(event) => setAddedFee(fee.key, { sell: event.target.value })} />
-              </label>
-            </div>
-          </div>
-        </div>
-      ))}
       <button
         type="button"
         className="csc-debit-addfee"
