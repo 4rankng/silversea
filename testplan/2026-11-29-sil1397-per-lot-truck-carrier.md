@@ -33,3 +33,7 @@ Feature: /dispatch-detail — badge menu / row ⋯ menu 'Đổi nhà xe/BKS' c�
 - Thành viên ở trang khác (groupMenuMissing): ngoài form — đã ghi rõ trong UI; edit chúng qua lật trang/lô riêng.
 - Sourcing rule 'Hàng lẻ xe tải 100% xe ngoài' khi chọn OWN per-lot: server assignDispatchDetailCarrier là luật per-lot sẵn có; không thêm enforcement mới ngoài phạm vi ticket.
 - Nhóm REV (Gộp hàng) — 'Đổi nhà xe/BKS' vẫn là verb cost-side (SIL-1166) như cũ.
+
+## Bounce analysis + re-run (29/11 QA-R13/R14)
+- Evidence QA-R13 (hermes-ops 20:25 +08 "dialog đổi nhà xe/biển số của nhóm ghép vẫn chỉ có ô biển số") + QA fail #12444 (SSQA6-B 20:48 +08, kebab dòng nhóm → 'Đổi nhà xe/BKS' vẫn ra hộp 'Nhóm ghép trả ĐV · Lẻ (1/2)' chỉ 1 ô 'BKS thực (cả nhóm ghép)'): cả hai chạy build 134baa67 (cut 12:22 +08) — CHƯA chứa 58624206/b997d12f (#12444 tự ghi nhận). Bounce = stale build, KHÔNG phải thiếu fix trên main.
+- Re-run trên main: DetailedPlanGrid.lcl-truck-edit + DetailedPlanGrid.row-menu = 35/35 xanh — kebab → form per-lot (không còn ô '(cả nhóm ghép)'), mỗi thành viên ô BKS riêng + nhà xe searchable 'KHÁCH TỰ VC', lưu CHỈ lô đổi (applyToGroup:false). Đúng verify ticket: 2 lô đổi được riêng, không ép 1 biển số chung.
