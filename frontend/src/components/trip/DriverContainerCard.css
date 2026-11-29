@@ -314,6 +314,14 @@
   opacity: 0.6;
 }
 
+/* Over-limit photo guidance (QA-R13): the evidence strip is complete —
+   extra uploads never inflate the 3/3 progress and the card says so. */
+.dcc-photo-limit {
+  margin: 6px 0 0;
+  font-size: var(--text-caption-size);
+  color: var(--warning-text);
+}
+
 /* Number fields + actions. TextField is a design-system component; only the
    grid + advisory chrome live here. */
 .dcc-fields {

@@ -732,4 +732,24 @@ describe('DriverContainerCard — SIL-665 clickable cont/seal photo frames', () 
     expect(screen.queryByRole('button', { name: 'Thêm ảnh seal' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Thêm ảnh biên bản' })).toBeNull();
   });
+
+  it('at 3/3 the card guides the user instead of staying silent — over-limit hint, uploads stay available', async () => {
+    stubPhotoTransport();
+    renderCard({
+      containers: [declaredContainer('MSKU1234567')],
+      photoLimitReached: true,
+    });
+
+    expect(await screen.findByText(/Đã đủ 3\/3 ảnh chứng cứ/)).toBeTruthy();
+    // A clear warning, not a hard block — a multi-page biên bản still uploads.
+    expect(screen.getByRole('button', { name: 'Thêm ảnh biên bản' })).toBeTruthy();
+  });
+
+  it('below the limit the over-limit hint never shows', async () => {
+    stubPhotoTransport();
+    renderCard({ containers: [declaredContainer('MSKU1234567')] });
+
+    await screen.findByText('MSKU1234567');
+    expect(screen.queryByText(/Đã đủ 3\/3 ảnh chứng cứ/)).toBeNull();
+  });
 });

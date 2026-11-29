@@ -720,6 +720,7 @@ function DriverTripDetailContent() {
             tradeDirection={trip.tradeDirection ?? null}
             pairTagLabel={pairTagLabel}
             contNumberTotal={screenContTotal}
+            photoLimitReached={photoHave >= 3}
             onSaved={handleContainerSaved}
           />
           {/* SIL-1382 (DRI-03) — a Kẹp/Kết-hợp pair shows BOTH container

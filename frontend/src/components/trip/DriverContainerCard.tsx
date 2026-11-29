@@ -73,12 +73,17 @@ interface Props {
    *  one; a lone container keeps the plain 'Số cont' / 'Sửa số cont' names.
    *  Defaults to this card's own count (the unpaired single-card case). */
   contNumberTotal?: number;
+  /** All three evidence photo categories (container, seal, biên bản) hold a
+   *  photo — the strip's 3/3 is complete. Further uploads never inflate the
+   *  progress and the card must say so (QA-R13: at 3 the user is guided,
+   *  never silently left uploading). */
+  photoLimitReached?: boolean;
   onSaved: () => void;
 }
 
 // AuthedPhotoImg + renderThumb/BentoThumb primitives live in ./DriverTripPhotos
 // (structure-guard split shared across the driver photo surfaces).
-export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys = [], tradeDirection, pairTagLabel, contNumberBase = 0, contNumberTotal, onSaved }: Props) {
+export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys = [], tradeDirection, pairTagLabel, contNumberBase = 0, contNumberTotal, photoLimitReached = false, onSaved }: Props) {
   const { toast } = useToast();
   const [draft, setDraft] = useState({ containerNumber: '', sealNumber: '', containerTypeId: '' });
   const [lastPhotos, setLastPhotos] = useState<{ cont: string | null; seal: string | null }>({ cont: null, seal: null });
@@ -551,6 +556,14 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
                   {uploadingNote ? <Loader2 size={20} className="spin" /> : <Camera size={20} />}
                   <span>Thêm ảnh biên bản</span>
                 </button>
+              )}
+              {/* At 3/3 the user is guided, never silently left uploading
+                  (QA-R13): extra uploads (e.g. a multi-page biên bản) still
+                  work but never inflate the progress, and the card says so. */}
+              {photoLimitReached && (
+                <p className="dcc-photo-limit" role="status">
+                  Đã đủ 3/3 ảnh chứng cứ — ảnh thêm không tính vào tiến trình; xóa ảnh cũ nếu muốn thay.
+                </p>
               )}
             </div>
           </div>
