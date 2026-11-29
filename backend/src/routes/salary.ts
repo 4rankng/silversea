@@ -7,6 +7,7 @@ import { Role } from '@tingting/shared';
 import {
   computeSalary,
   batchUpsertWorkDays,
+  assertWorkDaysEditable,
   computeAllDriverSalaries,
 } from '../services/attendance.service';
 import { getWorkDays, getBoardTripDays, getCompletedTripLabelByDay } from '../services/attendance-summary.service';
@@ -28,7 +29,6 @@ import {
   requestSalaryPeriodFinalization,
 } from '../services/salary-period-finalization-governance.service';
 import { resolveSalaryPeriodDateRange } from '../services/salary-period.service';
-import { getClosedPeriodLock, resolveSalaryPeriodAuthority } from '../services/period-lock.service';
 import * as s from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { ApiError } from '../errors';
@@ -410,26 +410,8 @@ router.put('/:driverId/:year/:month/workdays', declareMaterialWrite('salary.work
     createdBy: actor.userId,
     entityType: 'salary_confirmation',
     create: async (tx) => {
-      const [confirmation] = await tx.select({ status: s.salaryConfirmations.status })
-        .from(s.salaryConfirmations)
-        .where(and(
-          eq(s.salaryConfirmations.driverId, driverId),
-          eq(s.salaryConfirmations.year, year),
-          eq(s.salaryConfirmations.month, month),
-        )).limit(1);
-      if (confirmation?.status === 'CONFIRMED') {
-        throw new ApiError(400, 'Kỳ lương đã xác nhận, không thể chỉnh sửa ngày công');
-      }
-      const closedLock = await getClosedPeriodLock(
-        tx,
-        await resolveSalaryPeriodAuthority(`${year}-${String(month).padStart(2, '0')}`),
-      );
-      if (closedLock) {
-        throw new ApiError(
-          409,
-          `Kỳ lương ${closedLock.periodKey} đã khóa. Sau khi chốt chỉ được xử lý bằng điều chỉnh bổ sung, không sửa trực tiếp ngày công cũ.`,
-        );
-      }
+      // SIL-1421 — one gate, worded by lock scope (per-driver confirm vs chốt kỳ).
+      await assertWorkDaysEditable(tx, driverId, year, month);
       const results = await batchUpsertWorkDays(driverId, items, actor.userId, tx);
       const salary = await computeSalary(driverId, year, month, undefined, tx);
       return { results, salary };

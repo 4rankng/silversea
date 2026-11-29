@@ -8,6 +8,7 @@ import { LedgerService } from './ledger.service';
 import { computeLiveSalary } from './salary-calculation.service';
 import { restoreSalarySnapshot, attendanceFingerprint } from './salary-confirmed-snapshot';
 import { lockApplicationOwnedUniqueness, lockApplicationOwnedUniquenessSet } from './application-owned-uniqueness.service';
+import { getClosedPeriodLock, resolveSalaryPeriodAuthority } from './period-lock.service';
 import { getWorkDays, type ConfirmationMap } from './attendance-summary.service';
 
 
@@ -36,6 +37,43 @@ function parseIsoDate(date: string): Date {
     throw new ApiError(400, `Ngày không hợp lệ: ${date}`);
   }
   return parsed;
+}
+
+/**
+ * SIL-1421 — the two locks word themselves by SCOPE. A per-driver confirm locks
+ * THAT driver's bảng công and says so; only a real chốt kỳ locks the whole kỳ
+ * and may say 'Kỳ lương … đã khóa'. QA saw the summary say 'Kỳ lương chưa được
+ * chốt' (period still open) while the calendar claimed the period was confirmed
+ * — the per-driver gate was borrowing the period's wording. When both locks
+ * stand the PERIOD lock wins the wording, matching the calendar banner.
+ */
+export async function assertWorkDaysEditable(
+  executor: Executor,
+  driverId: number,
+  year: number,
+  month: number,
+): Promise<void> {
+  const closedLock = await getClosedPeriodLock(
+    executor,
+    await resolveSalaryPeriodAuthority(`${year}-${String(month).padStart(2, '0')}`),
+  );
+  if (closedLock) {
+    throw new ApiError(
+      409,
+      `Kỳ lương ${closedLock.periodKey} đã khóa. Sau khi chốt chỉ được xử lý bằng điều chỉnh bổ sung, không sửa trực tiếp ngày công cũ.`,
+    );
+  }
+  const [confirmation] = await executor.select({ status: s.salaryConfirmations.status })
+    .from(s.salaryConfirmations)
+    .where(and(
+      eq(s.salaryConfirmations.driverId, driverId),
+      eq(s.salaryConfirmations.year, year),
+      eq(s.salaryConfirmations.month, month),
+    ))
+    .limit(1);
+  if (confirmation?.status === 'CONFIRMED') {
+    throw new ApiError(400, 'Bảng công của lái xe này đã xác nhận, không thể chỉnh sửa ngày công');
+  }
 }
 
 /**

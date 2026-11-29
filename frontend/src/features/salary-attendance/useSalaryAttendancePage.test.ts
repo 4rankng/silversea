@@ -89,3 +89,36 @@ describe('useSalaryAttendancePage — one roster, one count law (ticket 18/11 Ta
     expect(result.current.filteredDrivers.map(d => d.name)).toEqual(['Trần Bình']);
   });
 });
+
+/** SIL-1421 — hai trạng thái nhất quán sau confirm riêng và sau chốt kỳ: khóa
+ *  lịch công phải nói đúng phạm vi nó khóa (lái xe hay cả kỳ), vì banner đọc
+ *  workdayLockReason để chọn lời. */
+describe('SIL-1421 — khóa lịch công phân biệt phạm vi lái xe / trọn kỳ', () => {
+  it('sau confirm riêng: khóa theo lái xe trong khi kỳ vẫn mở', () => {
+    salaryQueriesMock.useDriverSalary.mockReturnValue({
+      data: { confirmationStatus: 'CONFIRMED', netSalary: 100_000 },
+      isLoading: false,
+    });
+    const { result } = renderHook(() => useSalaryAttendancePage(''));
+
+    expect(result.current.periodClosed).toBe(false);
+    expect(result.current.workdayEditLocked).toBe(true);
+    expect(result.current.workdayLockReason).toBe('driver');
+  });
+
+  it('sau chốt kỳ: khóa theo kỳ, kể cả khi bảng công lái xe đã xác nhận', () => {
+    salaryQueriesMock.useDriverSalary.mockReturnValue({
+      data: { confirmationStatus: 'CONFIRMED', netSalary: 100_000 },
+      isLoading: false,
+    });
+    salaryQueriesMock.useSalaryPeriodOverview.mockReturnValue({
+      data: { lifecycle: { status: 'CLOSED' }, adjustments: [] },
+      isLoading: false,
+    });
+    const { result } = renderHook(() => useSalaryAttendancePage(''));
+
+    expect(result.current.periodClosed).toBe(true);
+    expect(result.current.workdayEditLocked).toBe(true);
+    expect(result.current.workdayLockReason).toBe('period');
+  });
+});
