@@ -97,10 +97,12 @@ describe('topbar visibility contract', () => {
     // Vertical padding must be compact (2px) so text and controls determine height.
     expect(topbarCss).toMatch(/\.topbar--driver\s*\{[\s\S]*?padding:\s*2px\s+max\(/);
     // Notification badge anchors the bell's top-right corner; a transform
-    // (never a layout offset) lifts it a quarter above the edge so it reads
-    // clear of the glyph without growing the header (SIL-670 height ruling,
-    // SIL-1346 clip fix).
-    expect(topbarCss).toMatch(/\.icon-btn \.badge\s*\{[\s\S]*?top:\s*0; right: 0;\s*transform:\s*translateY\(-25%\);/);
+    // (never a layout offset) lifts it a BOUNDED 2px above the edge so it
+    // reads clear of the glyph without growing the header (SIL-670 height
+    // ruling). The lift may never exceed the compact driver topbar's ~3.5px
+    // viewport margin — SIL-1348 QA measured the old quarter-height lift
+    // (-25% = -4px) clipping the chip's top at 1440/390/360.
+    expect(topbarCss).toMatch(/\.icon-btn \.badge\s*\{[\s\S]*?top:\s*0; right: 0;\s*transform:\s*translateY\(-2px\);/);
     // Driver controls are compact 32px
     expect(topbarCss).toMatch(/\.topbar--driver \.icon-btn\s*\{[\s\S]*?height:\s*32px;/);
     expect(topbarCss).toMatch(/\.topbar--driver \.topbar-date__trigger\s*\{[\s\S]*?height:\s*32px;/);
