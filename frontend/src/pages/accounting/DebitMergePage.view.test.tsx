@@ -165,7 +165,7 @@ describe('DebitMergePage — mục Ngoài chốt dưới Bảng 2.3 (SIL-974)', 
     await screen.findByText('BL-ONE');
     const section = document.querySelector('.debit-merge-unattached') as HTMLElement;
     expect(section).toBeTruthy();
-    expect(within(section).getByText('Tổng tiền bị loại khỏi chốt: 150.000')).toBeTruthy();
+    expect(within(section).getByText('Tổng tiền bị loại khỏi chốt: 150.000 ₫')).toBeTruthy();
     // The section rides the ONE shared unattached-trips table (card 20260924_3):
     // business keys, fees, and the per-trip chốt label — display-only caption.
     expect(within(section).getByText('Chuyến chưa gán đầu việc vận chuyển — chỉ hiển thị, không vào tổng chốt')).toBeTruthy();

@@ -146,9 +146,9 @@ describe('DebitMergeGrid — 6 nhóm cột với tiêu đề CHÍNH XÁC', () =>
     const table = document.querySelector('table.debit-merge__table') as HTMLElement;
     const hd = (label: string) => within(table).getAllByText(label);
     expect(hd('HD-CS1')).toHaveLength(1);
-    expect(within(table).getAllByText('50.000').length).toBeGreaterThan(0);
+    expect(within(table).getAllByText('50.000 ₫').length).toBeGreaterThan(0);
     expect(hd('HD-L1')).toHaveLength(1);
-    expect(within(table).getAllByText('1.150.000').length).toBeGreaterThan(0);
+    expect(within(table).getAllByText('1.150.000 ₫').length).toBeGreaterThan(0);
     expect(hd('HD-D1')).toHaveLength(1);
     expect(hd('HD-K1')).toHaveLength(1);
     expect(within(table).getAllByText('Phí vệ sinh').length).toBeGreaterThan(0);
@@ -173,19 +173,19 @@ describe('DebitMergeGrid — money laws', () => {
     renderGrid({}, [mergeRow({
       revenue: { cuoc: '7904000', lachHuyen: null, phuPhi: null, phatSinh: null, tong: '7904000' },
     })]);
-    // The grid's money face is formatMoney (suffix-less) — the ' ₫' suffix is
-    // the chot-debit board's formatCurrency face, not this grid's.
-    expect(document.querySelector('td[data-col="cuoc"]')!.textContent).toBe('7.904.000');
+    // SIL-1390 (id 1777, cùng loại SIL-1285): the money face is the house
+    // money law — grouped digits + ' ₫' (formatCurrency, empty '—').
+    expect(document.querySelector('td[data-col="cuoc"]')!.textContent).toBe('7.904.000 ₫');
     for (const col of ['lachHuyen', 'phuPhi', 'phatSinh']) {
       expect(document.querySelector(`td[data-col="${col}"]`)!.textContent!.trim(), col).toBe('—');
     }
-    expect(document.querySelector('td[data-col="tong"]')!.textContent).toBe('7.904.000');
+    expect(document.querySelector('td[data-col="tong"]')!.textContent).toBe('7.904.000 ₫');
   });
 
   it('SIL-1081: 0 thật vẫn định dạng 0 muted (computed zero is a value, không nhầm —)', () => {
     renderGrid({}, [mergeRow({ revenue: { cuoc: '0', lachHuyen: null, phuPhi: null, phatSinh: null, tong: '0' } })]);
     const cuocCell = document.querySelector('td[data-col="cuoc"]')!;
-    expect(cuocCell.textContent).toBe('0');
+    expect(cuocCell.textContent).toBe('0 ₫');
     expect(cuocCell.querySelector('.debit-merge-money__zero')).toBeTruthy();
   });
 
@@ -326,8 +326,8 @@ describe('DebitMergeGrid — containers (SIL-912: mỗi container một dòng ri
     ]);
     const foot = (key: string) => document.querySelector(`tfoot td[data-col="${key}"]`)!;
     // 1.000 (lot A, counted ONCE despite its two container rows) + 250.000.
-    expect(foot('cuoc').textContent).toBe('251.000');
-    expect(foot('tongTc').textContent).toBe('5.000');
+    expect(foot('cuoc').textContent).toBe('251.000 ₫');
+    expect(foot('tongTc').textContent).toBe('5.000 ₫');
     // The visible money column agrees with the foot: only ONE rendered cước
     // value per lot (lot A's continuation row is empty).
     expect([...document.querySelectorAll('tbody td[data-col="cuoc"]')]
@@ -549,12 +549,12 @@ describe('DebitMergeGrid — toolbar: pagination, column picker, actions', () =>
       mergeRow({ shipmentId: 2, billOrBookNumber: 'BL-2', revenue: { cuoc: '250000', lachHuyen: null, phuPhi: null, phatSinh: null, tong: null }, control: { tongTc: null, lockStatus: 'OPEN', lockedAt: null } }),
     ]);
     const foot = (key: string) => document.querySelector(`tfoot td[data-col="${key}"]`)!;
-    expect(foot('cuoc').textContent).toBe('251.000');
+    expect(foot('cuoc').textContent).toBe('251.000 ₫');
     // No known value behind Lạch Huyện → '—', never 0.
     expect(foot('lachHuyen').textContent).toBe('—');
     // Tổng ignores the null (knowns-sum) and still shows 1.000 from row 1.
-    expect(foot('tong').textContent).toBe('1.000');
-    expect(foot('tongTc').textContent).toBe('250.000');
+    expect(foot('tong').textContent).toBe('1.000 ₫');
+    expect(foot('tongTc').textContent).toBe('250.000 ₫');
     // Amber on the known non-zero Tổng TC sum only.
     expect(foot('tongTc').classList.contains('debit-merge__totals-cell--warn')).toBe(true);
     first.unmount();
@@ -582,7 +582,7 @@ describe('SIL-883 — chi phí đỏ/đen tức thời + hard-block', () => {
     for (const line of pending) expect(line.className).toContain('debit-merge-cell__line--pending');
     expect(pending.map((line) => line.textContent).join(' ')).toContain('7.603.200');
     // the approved sibling carries neither the class nor the tooltip
-    const approved = screen.getByText('1.200.000');
+    const approved = screen.getByText('1.200.000 ₫');
     expect(approved.className).not.toContain('debit-merge-cell__line--pending');
     expect(approved.getAttribute('title')).toBeNull();
   });
@@ -593,7 +593,7 @@ describe('SIL-883 — chi phí đỏ/đen tức thời + hard-block', () => {
     expect(line).toBeTruthy();
     expect(line!.className).toContain('debit-merge-cell__line--pending');
     expect(line!.getAttribute('title')).toBe(PENDING_TIP);
-    expect(line!.textContent).toBe('200.000');
+    expect(line!.textContent).toBe('200.000 ₫');
     const psCell = document.querySelector('td[data-col="psFee"]')!;
     expect(psCell.querySelector('.debit-merge-cell__line')).toBeNull();
     expect(psCell.querySelector('.debit-merge-money')).toBeTruthy();

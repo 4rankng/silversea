@@ -11,7 +11,7 @@
 // or filters change. The desktop grid (≥768px) is untouched.
 import { useState } from 'react';
 import type { DebitMergeItem } from '@tingting/shared';
-import { formatMoney } from '../../lib/format';
+import { formatCurrency } from '../../lib/format';
 import { PENDING_FEE_TIP } from './DebitMergeGrid';
 import './DebitMergeMobileList.css';
 
@@ -51,7 +51,7 @@ function cardFeeLines(row: DebitMergeItem): CardFeeLine[] {
   const lines: CardFeeLine[] = REVENUE_ROWS.map(({ key, label }) => ({
     key,
     label,
-    value: formatMoney(row.revenue[key]),
+    value: formatCurrency(row.revenue[key], { empty: '—' }),
     pending: false,
   }));
   for (const group of CHI_HO_GROUPS) {
@@ -59,18 +59,18 @@ function cardFeeLines(row: DebitMergeItem): CardFeeLine[] {
       lines.push({
         key: `${group.key}-${index}`,
         label: fee.invoiceNumber ?? fee.feeName ?? '—',
-        value: formatMoney(fee.amount),
+        value: formatCurrency(fee.amount, { empty: '—' }),
         pending: fee.pending === true,
       });
     });
   }
   const noInvoice = row.noInvoice;
-  if (noInvoice.gnFee != null) lines.push({ key: 'gn-fee', label: 'Phí GN OP TC', value: formatMoney(noInvoice.gnFee), pending: noInvoice.gnFeePending === true });
-  if (noInvoice.gnPaid != null) lines.push({ key: 'gn-paid', label: 'Thực thu (GN OP TC)', value: formatMoney(noInvoice.gnPaid), pending: noInvoice.gnPaidPending === true });
-  if (noInvoice.psFee != null) lines.push({ key: 'ps-fee', label: 'Phí PS OP TC', value: formatMoney(noInvoice.psFee), pending: noInvoice.psFeePending === true });
-  if (noInvoice.psPaid != null) lines.push({ key: 'ps-paid', label: 'Thực thu (PS OP TC)', value: formatMoney(noInvoice.psPaid), pending: noInvoice.psPaidPending === true });
+  if (noInvoice.gnFee != null) lines.push({ key: 'gn-fee', label: 'Phí GN OP TC', value: formatCurrency(noInvoice.gnFee, { empty: '—' }), pending: noInvoice.gnFeePending === true });
+  if (noInvoice.gnPaid != null) lines.push({ key: 'gn-paid', label: 'Thực thu (GN OP TC)', value: formatCurrency(noInvoice.gnPaid, { empty: '—' }), pending: noInvoice.gnPaidPending === true });
+  if (noInvoice.psFee != null) lines.push({ key: 'ps-fee', label: 'Phí PS OP TC', value: formatCurrency(noInvoice.psFee, { empty: '—' }), pending: noInvoice.psFeePending === true });
+  if (noInvoice.psPaid != null) lines.push({ key: 'ps-paid', label: 'Thực thu (PS OP TC)', value: formatCurrency(noInvoice.psPaid, { empty: '—' }), pending: noInvoice.psPaidPending === true });
   noInvoice.fees.forEach((fee, index) => {
-    lines.push({ key: `fee-${index}`, label: fee.name ?? '—', value: formatMoney(fee.amount), pending: fee.pending === true });
+    lines.push({ key: `fee-${index}`, label: fee.name ?? '—', value: formatCurrency(fee.amount, { empty: '—' }), pending: fee.pending === true });
   });
   return lines;
 }
@@ -119,7 +119,7 @@ function DebitMergeCard({
             as the same card. */}
         <div className="debit-merge-card__amount-row">
           <span className="debit-merge-card__amount-label">Cước phải thu</span>
-          <span className="debit-merge-card__amount">{formatMoney(row.revenue.tong)}</span>
+          <span className="debit-merge-card__amount">{formatCurrency(row.revenue.tong, { empty: '—' })}</span>
         </div>
         {row.containers.length > 0 && (
           <div className="debit-merge-card__containers">

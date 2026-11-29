@@ -80,6 +80,9 @@
 .debit-merge-card__amount {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  /* SIL-1390 — số + ' ₫' là cặp nguyên tử: không gãy '4.638.000' / '₫'
+     giữa hai dòng (lỗi gãy đôi kiểu SIL-1392). */
+  white-space: nowrap;
 }
 
 .debit-merge-card__containers {

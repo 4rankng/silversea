@@ -27,7 +27,7 @@ import { UuiSelectField } from '../../design-system/forms/UuiSelectField';
 import { qk } from '../../api/keys';
 import { Skeleton } from '../../components/shared/Skeleton';
 import { Btn, Modal } from '../../components/UI';
-import { formatCurrency, formatMoney } from '../../lib/format';
+import { formatCurrency } from '../../lib/format';
 import { downloadCSV } from '../../lib/csv';
 import { DateRangeFields } from '../../design-system';
 import { filterDebitMergeRows, sortDebitMergeRowsDesc } from '../../features/accounting/debit-merge-view';
@@ -590,7 +590,7 @@ export function DebitMergePage() {
           <section className="debit-merge-unattached" aria-label="Ngoài chốt">
             <h2 className="debit-merge-unattached__title">Ngoài chốt</h2>
             <p className="debit-merge-unattached__excluded">
-              Tổng tiền bị loại khỏi chốt: {excludedTotal == null ? 'Chưa xác định' : formatMoney(excludedTotal)}
+              Tổng tiền bị loại khỏi chốt: {excludedTotal == null ? 'Chưa xác định' : formatCurrency(excludedTotal)}
             </p>
             <UnattachedTripsTable trips={unattachedTrips} />
           </section>

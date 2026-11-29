@@ -87,8 +87,8 @@ describe('DebitMergeMobileList — UX-02 card face', () => {
     // 60.000 + 60.000 = 120.000 ₫ on its two cards.
     const cardA = card('QA-S6-LCL-A');
     const cardB = card('QA-S6-LCL-B');
-    expect(cardA.getByText('60.000')).toBeTruthy();
-    expect(cardB.getByText('60.000')).toBeTruthy();
+    expect(cardA.getByText('60.000 ₫')).toBeTruthy();
+    expect(cardB.getByText('60.000 ₫')).toBeTruthy();
     // Both stay individually selectable: one tap per card, each its own id.
     fireEvent.click(cardA.getByLabelText('Chọn lô QA-S6-LCL-A'));
     fireEvent.click(cardB.getByLabelText('Chọn lô QA-S6-LCL-B'));
@@ -113,9 +113,9 @@ describe('DebitMergeMobileList — UX-02 card face', () => {
     expect(detail).not.toBeNull();
     // The cước leaf + the pending chi-hộ invoice line, the money law's '—'
     // on the unknown leaves.
-    expect(within(detail as HTMLElement).getByText('60.000')).toBeTruthy();
+    expect(within(detail as HTMLElement).getByText('60.000 ₫')).toBeTruthy();
     expect(within(detail as HTMLElement).getByText('HD-S6-01')).toBeTruthy();
-    expect(within(detail as HTMLElement).getByText('12.000').className).toContain('debit-merge-card__fee-value--pending');
+    expect(within(detail as HTMLElement).getByText('12.000 ₫').className).toContain('debit-merge-card__fee-value--pending');
     expect(within(detail as HTMLElement).getAllByText('—').length).toBeGreaterThanOrEqual(3);
     // Collapse removes the detail again.
     fireEvent.click(cardB.getByRole('button', { name: 'Ẩn phí' }));

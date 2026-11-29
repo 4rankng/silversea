@@ -38,7 +38,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { ColumnPicker } from '../../components/ColumnPicker';
 import { Pagination } from '../../design-system';
 import { DisabledActionTip } from '../../components/shared/DisabledActionTip';
-import { formatISODate, formatMoney } from '../../lib/format';
+import { formatCurrency, formatISODate } from '../../lib/format';
 import './DebitMergeGrid.css';
 
 export const DEBIT_MERGE_PAGE_SIZES = [20, 50] as const;
@@ -299,7 +299,8 @@ export interface DebitMergeGridProps {
 
 /** Money-state cell (SIL-1081 K2.120, KB Ch.10 money law): null/absent →
  *  ghost '—' (chưa xác định — never an empty face, never a fabricated 0);
- *  0 → muted '0 ₫'; known → formatted. `warn` = the SIL-801 amber tone on
+ *  0 → muted '0 ₫'; known → the house money face (SIL-1390, cùng loại
+ *  SIL-1285): grouped digits + ' ₫' via formatCurrency. `warn` = the SIL-801 amber tone on
  *  a known NON-zero value (a settled 0 stays muted). `pending` = the SIL-883
  *  red: the money is saved but Kế toán chưa duyệt — the state beats both the
  *  zero mute and the amber (declared last in the CSS cascade). SIL-1072
@@ -322,7 +323,7 @@ function MoneyCell({ value, warn, mergeTag, pending }: {
         className={`debit-merge-money__value${num === 0 ? ' debit-merge-money__zero' : ''}${num !== 0 && warn ? ' debit-merge-money__warn' : ''}${pending ? ' debit-merge-money__pending' : ''}`}
         title={pending ? PENDING_FEE_TIP : undefined}
       >
-        {formatMoney(num)}
+        {formatCurrency(num, { empty: '—' })}
       </span>
       {pending && (
         <span className="debit-merge-money__tentative" title={PENDING_FEE_TIP}>tạm tính</span>
@@ -361,8 +362,8 @@ function FeeStack({ fees, mode }: {
           title={fee.pending ? PENDING_FEE_TIP : undefined}
         >
           {mode === 'hd' && (fee.invoiceNumber ?? '—')}
-          {mode === 'amount' && formatMoney(Number(fee.amount))}
-          {mode === 'actual' && (fee.actualAmount == null ? '' : formatMoney(Number(fee.actualAmount)))}
+          {mode === 'amount' && formatCurrency(Number(fee.amount), { empty: '—' })}
+          {mode === 'actual' && (fee.actualAmount == null ? '' : formatCurrency(Number(fee.actualAmount), { empty: '—' }))}
           {mode === 'name' && <>{fee.feeName ?? '—'}{pendingSavedAtSuffix(fee)}</>}
         </span>
       ))}
@@ -405,7 +406,7 @@ function NoInvoiceFeeStack({ fees, side }: {
           key={`${fee.name ?? 'khong-ten'}-${index}`}
           title={fee.pending ? PENDING_FEE_TIP : undefined}
         >
-          {formatMoney(Number(fee.amount))}
+          {formatCurrency(Number(fee.amount), { empty: '—' })}
         </span>
       ))}
     </span>
@@ -1150,7 +1151,7 @@ export function DebitMergeGrid({
                     className={`debit-merge__totals-cell debit-merge__totals-cell--${column.key}${column.key === 'tongTc' && total != null && Number(total) !== 0 ? ' debit-merge__totals-cell--warn' : ''}`}
                     {...(stickyKeySet.has(column.key) ? stickyProps(column.key) : {})}
                   >
-                    {isMoney ? (total == null ? '—' : formatMoney(Number(total))) : column.key === 'lot' ? 'Tổng cộng' : ''}
+                    {isMoney ? (total == null ? '—' : formatCurrency(Number(total), { empty: '—' })) : column.key === 'lot' ? 'Tổng cộng' : ''}
                   </td>
                 );
               })}

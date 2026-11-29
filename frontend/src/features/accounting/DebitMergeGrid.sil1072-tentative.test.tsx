@@ -66,7 +66,7 @@ describe('SIL-1072 — TỔNG TC ghi rõ tạm tính khi còn phí chờ duyệt
     })]);
     const cell = document.querySelector<HTMLElement>('tbody td[data-col="tongTc"]')!;
     const value = cell.querySelector('.debit-merge-money__value')!;
-    expect(value.textContent).toBe('3.954.000');
+    expect(value.textContent).toBe('3.954.000 ₫');
     expect(value.className).toContain('debit-merge-money__pending');
     expect(value.getAttribute('title')).toBe(PENDING_FEE_TIP);
     const tag = cell.querySelector('.debit-merge-money__tentative')!;
