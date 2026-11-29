@@ -45,15 +45,17 @@ interface Props {
   readOnly?: boolean;
   /** Existing containers for this trip (read-only display; refreshed by parent). */
   containers: ExistingContainer[];
-  /** Storage key of the latest container photo — shown as a thumbnail once saved. */
-  contPhotoKey: string | null;
+  /** Storage key of the latest container photo — shown as a thumbnail once saved.
+   *  SIL-1382: optional — the Kẹp partner card omits photo keys (capture
+   *  zones stay on each leg's own screen). */
+  contPhotoKey?: string | null;
   /** Storage key of the latest seal photo — shown as a thumbnail once saved. */
-  sealPhotoKey: string | null;
+  sealPhotoKey?: string | null;
   /** Every biên bản giao hàng photo (trip_photos DELIVERY_NOTE), newest
    *  first. Each upload is its own row in storage — the card renders ALL of
    *  them, because collapsing to the latest silently hid the driver's earlier
-   *  uploads (P1 data loss). */
-  deliveryNotePhotoKeys: string[];
+   *  uploads (P1 data loss). Optional on the SIL-1382 partner card. */
+  deliveryNotePhotoKeys?: string[];
   /** Shipment trade direction. IMPORT (trả hàng) scans are cross-checked
    *  against the declared container number (spec A6, advisory only). */
   tradeDirection: string | null;
@@ -65,7 +67,7 @@ interface Props {
 
 // AuthedPhotoImg + renderThumb/BentoThumb primitives live in ./DriverTripPhotos
 // (structure-guard split shared across the driver photo surfaces).
-export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys, tradeDirection, pairTagLabel, onSaved }: Props) {
+export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys = [], tradeDirection, pairTagLabel, onSaved }: Props) {
   const { toast } = useToast();
   const [draft, setDraft] = useState({ containerNumber: '', sealNumber: '', containerTypeId: '' });
   const [lastPhotos, setLastPhotos] = useState<{ cont: string | null; seal: string | null }>({ cont: null, seal: null });
@@ -114,7 +116,7 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
     // Seed the photo strip with the currently-saved photos so the driver can see
     // what was on file before they decide to re-capture. Re-capture overwrites
     // these in-place, and the parent refetch updates contPhotoKey/sealPhotoKey.
-    setLastPhotos({ cont: contPhotoKey, seal: sealPhotoKey });
+    setLastPhotos({ cont: contPhotoKey ?? null, seal: sealPhotoKey ?? null });
     setError(null);
     setContainerError(null);
     setScanCheck(null);
@@ -478,8 +480,8 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
             <div className="dcc-bento__photos">
               <div className="dcc-bento__eyebrow">Hình ảnh</div>
               <div className="dcc-bento__thumbs">
-                {attachmentTile(effectiveContKey, 'Cont', 'CONTAINER')}
-                {attachmentTile(effectiveSealKey, 'Seal', 'SEAL')}
+                {attachmentTile(effectiveContKey ?? null, 'Cont', 'CONTAINER')}
+                {attachmentTile(effectiveSealKey ?? null, 'Seal', 'SEAL')}
                 {/* Every biên bản photo is its own slot with its own delete —
                     the photo block is the single display + management surface
                     for all 3 types, and an upload never replaces its

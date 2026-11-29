@@ -246,6 +246,25 @@ function DriverTripDetailContent() {
     void refreshAll();
   }
 
+  // SIL-1382 (DRI-03) — the Kẹp partner leg's container cards ride the SAME
+  // screen: after a partner-card save, refresh ONLY the partner slice (its
+  // own fulfillment detail) so the main card's photo keys stay untouched.
+  const partnerSource = trip?.partner ?? null;
+  const [partnerContainers, setPartnerContainers] = useState(partnerSource?.containers ?? null);
+  useEffect(() => {
+    setPartnerContainers(partnerSource?.containers ?? null);
+  }, [partnerSource]);
+  async function handlePartnerContainerSaved() {
+    if (!partnerSource) return;
+    try {
+      const fresh = await driverClient.getTaskDetail(partnerSource.fulfillmentId);
+      setPartnerContainers(fresh.containers);
+    } catch {
+      // The partner slice stays as-is on a refresh hiccup — the next save
+      // retries the fetch; never blank the card on a transient error.
+    }
+  }
+
   // SIL-638 TC9 (id 742): completing transport order directly from the detail
   // screen. SIL-697 RE-OPEN (owner 07:42 27/11 — Frank 06/11 law stands, KB
   // Ch.4 §4.2.4/§4.2.6 + §10.4.3 BẮT BUỘC): the lot's own evidence set
@@ -692,6 +711,21 @@ function DriverTripDetailContent() {
             pairTagLabel={pairTagLabel}
             onSaved={handleContainerSaved}
           />
+          {/* SIL-1382 (DRI-03) — a Kẹp/Kết-hợp pair shows BOTH container
+              cards side by side on this screen: the partner leg's own card
+              (number/seal/weight) with its own Sửa, so the driver no longer
+              leaves the detail to open the other order. Photo capture zones
+              stay on each leg's own screen — this card is the container
+              facts + edit surface. */}
+          {!closed && partnerContainers != null && partnerContainers.length > 0 && partnerSource && (
+            <DriverContainerCard
+              tripId={partnerSource.tripId}
+              containers={partnerContainers}
+              tradeDirection={trip.tradeDirection ?? null}
+              pairTagLabel={pairTagLabel}
+              onSaved={() => void handlePartnerContainerSaved()}
+            />
+          )}
         </section>
       )}
 

@@ -730,10 +730,38 @@ export interface DriverFulfillmentDetail {
   /** The other leg's trip id for the ACTIVE pair — internal key only, never
    *  rendered on a driver surface (internal-ids law). */
   partnerTripId: number | null;
+  /** SIL-1382 (DRI-03) — the ACTIVE Kẹp/Kết-hợp partner leg's driver task
+   *  slice: its own containers (number/seal/type/weight) and its fulfillment
+   *  id, so 'Số cont & seal' renders BOTH cards of the pair side by side,
+   *  each card editing its own container. Null when unpaired or the pair is
+   *  broken. The partner leg belongs to the SAME driver (pair law), so its
+   *  container edits authorize identically. */
+  partner: DriverPartnerLegTask | null;
   evidenceStatus: DriverCompletionEvidenceStatus;
   milestones: DriverProgressEvent[];
   podSubmissions: Awaited<ReturnType<typeof listPodSubmissionsForDriver>>;
   trip: Awaited<ReturnType<typeof getDriverTripDetail>>;
+}
+
+/** SIL-1382 (DRI-03) — the partner leg's driver-task slice riding the
+ *  fulfillment detail wire: the fields the 'Số cont & seal' partner card
+ *  renders (same grain as listTripContainers) plus the fulfillment id its
+ *  container edits authorize against. */
+export interface DriverPartnerContainerRow {
+  id: number;
+  updatedAt: string;
+  containerNumber: string;
+  sealNumber: string | null;
+  containerTypeId: number | null;
+  containerTypeName: string | null;
+  containerTypeCode: string | null;
+  cargoWeightKg: string | null;
+}
+
+export interface DriverPartnerLegTask {
+  tripId: number;
+  fulfillmentId: number;
+  containers: DriverPartnerContainerRow[];
 }
 
 export async function getDriverFulfillmentDetail(
@@ -836,6 +864,28 @@ export async function getDriverFulfillmentDetail(
   const pairKind = pairActive ? (pairRow.pairKind as 'KEP' | 'KET_HOP') : null;
   const partnerTripId = pairActive
     ? (pairRow.firstTripId === ownedTrip.tripId ? pairRow.secondTripId : pairRow.firstTripId)
+    : null;
+  // SIL-1382 (DRI-03) — the pair's other leg rides the SAME driver (pair
+  // law), so its task detail is safe to embed wholesale; a data hiccup on the
+  // leg must not take the whole detail down (null partner → single card).
+  const partnerDetail = partnerTripId != null
+    ? await getDriverTripDetail(driverId, partnerTripId).catch(() => null)
+    : null;
+  const partner: DriverPartnerLegTask | null = partnerDetail
+    ? {
+      tripId: partnerDetail.id,
+      fulfillmentId: partnerDetail.fulfillmentId,
+      containers: partnerDetail.containers.map((container) => ({
+        id: container.id,
+        updatedAt: container.updatedAt,
+        containerNumber: container.containerNumber,
+        sealNumber: container.sealNumber,
+        containerTypeId: container.containerTypeId,
+        containerTypeName: container.containerTypeName,
+        containerTypeCode: container.containerTypeCode,
+        cargoWeightKg: container.cargoWeightKg,
+      })),
+    }
     : null;
 
   const [evidenceStatus, milestones, podSubmissions, containerSealPhotoRows, tagPool] = await Promise.all([
@@ -974,6 +1024,7 @@ export async function getDriverFulfillmentDetail(
     containerSealPhotos,
     pairKind,
     partnerTripId,
+    partner,
     evidenceStatus,
     milestones,
     podSubmissions,

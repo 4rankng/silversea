@@ -269,6 +269,14 @@ export interface DriverTaskDetail {
   } | null;
   fuelEvidenceReviews?: FuelEvidenceReviewRecord[];
   containers: DriverTaskContainer[];
+  /** SIL-1382 (DRI-03) — the ACTIVE Kẹp/Kết-hợp partner leg's own container
+   *  cards + fulfillment id (its edits authorize against its own trip; the
+   *  partner belongs to the same driver). Null when unpaired/broken. */
+  partner?: {
+    tripId: number;
+    fulfillmentId: number;
+    containers: DriverTaskContainer[];
+  } | null;
   legs: DriverTaskLeg[];
   fulfillment?: {
     id: number;
@@ -390,6 +398,14 @@ interface DriverFulfillmentDetailResponse {
    *  tradeDirection: spreading wire.trip alone would drop it). */
   pairKind?: 'KEP' | 'KET_HOP' | null;
   partnerTripId?: number | null;
+  /** SIL-1382 (DRI-03) — the partner leg's own container cards (number/
+   *  seal/type/weight) + its fulfillment id, so 'Số cont & seal' renders
+   *  both cards of a Kẹp pair side by side. */
+  partner?: {
+    tripId: number;
+    fulfillmentId: number;
+    containers: DriverTaskContainer[];
+  } | null;
   evidenceStatus: {
     ready: boolean;
     missing: string[];
@@ -432,6 +448,8 @@ function mapFulfillmentDetail(wire: DriverFulfillmentDetailResponse): DriverTask
     // wire next to tradeDirection and must be mapped explicitly.
     pairKind: wire.pairKind ?? null,
     partnerTripId: wire.partnerTripId ?? null,
+    // SIL-1382 (DRI-03): the partner leg's own container cards.
+    partner: wire.partner ?? null,
     fulfillment: {
       id: wire.fulfillmentId,
       code: wire.shipmentCode,
