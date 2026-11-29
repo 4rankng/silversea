@@ -871,14 +871,14 @@ export async function getDriverFulfillmentDetail(
   const partnerDetail = partnerTripId != null
     ? await getDriverTripDetail(driverId, partnerTripId).catch(() => null)
     : null;
-  const partner: DriverPartnerLegTask | null = partnerDetail
+  const partner: DriverPartnerLegTask | null = partnerDetail?.fulfillmentId != null
     ? {
       tripId: partnerDetail.id,
       fulfillmentId: partnerDetail.fulfillmentId,
       containers: partnerDetail.containers.map((container) => ({
         id: container.id,
-        updatedAt: container.updatedAt,
-        containerNumber: container.containerNumber,
+        updatedAt: container.updatedAt instanceof Date ? container.updatedAt.toISOString() : String(container.updatedAt),
+        containerNumber: container.containerNumber ?? '',
         sealNumber: container.sealNumber,
         containerTypeId: container.containerTypeId,
         containerTypeName: container.containerTypeName,
