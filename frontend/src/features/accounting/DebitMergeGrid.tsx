@@ -1058,9 +1058,11 @@ export function DebitMergeGrid({
                         {onOpenLot != null ? (
                           <button type="button" className="debit-merge__lot-link" onClick={() => onOpenLot(lot)} aria-label={`Mở lô ${lotLabel}`}>{lotLabel}</button>
                         ) : lotLabel}
-                        {/* CR-011.2 Q6 — the lot's live KẸP pair code chip. */}
+                        {/* CR-011.2 Q6 — the lot's live KẸP pair chip. The chip
+                            states the pairing fact only: trip_pairs row ids are
+                            internal keys, never user-facing text. */}
                         {lot.pairId != null && (
-                          <span className="debit-merge-pair-chip" title="Mã cặp ghép chuyến (Kẹp)">Cặp #{lot.pairId}</span>
+                          <span className="debit-merge-pair-chip" title="Các lô của bill này ghép chung một lệnh xe (Kẹp)">Ghép cước cùng Bill</span>
                         )}
                       </td>
                     );

@@ -69,22 +69,26 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('DebitMergeGrid — CR-011.2 Q6 mã cặp', () => {
-  it('renders the Cặp #N chip on rows with a live pair and omits it otherwise', () => {
+describe('DebitMergeGrid — CR-011.2 Q6 pair chip', () => {
+  it('renders the pairing chip on rows with a live pair and omits it otherwise', () => {
     renderGrid({}, [
       mergeRow({ shipmentId: 101, pairId: 42 }),
       mergeRow({ shipmentId: 102, code: 'SHP-26-0002', billOrBookNumber: 'BL-2', pairId: null }),
     ]);
-    expect(screen.getByText('Cặp #42')).toBeTruthy();
-    expect(screen.queryByText(/Cặp #\d/)).not.toBeNull();
+    expect(screen.getByText('Ghép cước cùng Bill')).toBeTruthy();
+    // Owner ruling: internal trip_pairs row ids never reach the screen —
+    // the chip says the pairing fact, not 'Cặp #<row id>'.
+    expect(screen.queryByText(/Cặp #\d/)).toBeNull();
     // The unpaired lot carries no chip of its own.
     const unpairedCell = screen.getByText('BL-2').closest('td');
     expect(unpairedCell?.querySelector('.debit-merge-pair-chip')).toBeNull();
   });
 
-  it('the chip names the Kẹp pair code in a tooltip', () => {
+  it('the chip explains the Kẹp pairing in a tooltip without exposing the pair row id', () => {
     renderGrid({}, [mergeRow({ pairId: 7 })]);
-    expect(screen.getByTitle('Mã cặp ghép chuyến (Kẹp)').textContent).toBe('Cặp #7');
+    const chip = screen.getByTitle('Các lô của bill này ghép chung một lệnh xe (Kẹp)');
+    expect(chip.textContent).toBe('Ghép cước cùng Bill');
+    expect(chip.textContent).not.toMatch(/\d/);
   });
 });
 
@@ -1029,7 +1033,7 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
     // P2-02 stacks .debit-merge-filter label-over-control (flex-direction:
     // column) at every width, so a flex-basis on the input sizes its HEIGHT:
     // the band's `flex: 1 1 120px` measured the /shipments-debit Tìm kiếm /
-    // Lọc tuyến / Mã cặp boxes 120px tall at 390px (desktop 27px). The band's
+    // Lọc tuyến boxes 120px tall at 390px (desktop 27px). The band's
     // width intent stays (width: 100% + min-width: 0); the height must come
     // from content, so no px flex-basis may ever return to this rule.
     const css = readFileSync(resolve(process.cwd(), 'src/features/accounting/DebitMergeGrid.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
