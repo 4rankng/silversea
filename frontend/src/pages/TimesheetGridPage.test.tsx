@@ -669,3 +669,14 @@ describe('SIL-1429 — toolbar cluster gom month picker + lái xe một cụm', 
     expect(sheet).toMatch(/@media \(max-width: 767px\)[\s\S]*\.ts-driver-step/);
   });
 });
+
+// SIL-1430 — AC 'Legend có dòng hint phím mới (nowrap ≥769px vẫn một mảnh)':
+// span cuối legend dạy phím tắt; pin nguyên văn (nowrap do luật .ts-legend
+// span sẵn có trong media block SIL-1299 — styles.test pin giữ).
+describe('SIL-1430 — legend có dòng hint phím', () => {
+  it('legend chứa span hint phím tắt nguyên văn', async () => {
+    page();
+    await screen.findAllByRole('textbox');
+    expect(screen.getByText('Gõ phím K Q Đ L N P · Enter ô kế tiếp · Backspace về ô trước · Esc xóa')).toBeTruthy();
+  });
+});
