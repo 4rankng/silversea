@@ -439,6 +439,17 @@ export interface RigHolderClaim {
   driverName: string | null;
   tripCode: string | null;
   lotCode: string | null;
+  /** SIL-1426 (SS29-007) — the lot's business references: the label renders
+   *  Số Bill/Booking first (DSP-03 law), the internal code only as secondary
+   *  detail or when the lot carries no business reference at all. Optional so
+   *  every older claim feed keeps compiling. */
+  blNumber?: string | null;
+  bookingRef?: string | null;
+  /** SIL-1426 — the holder's claimed window (planned start/end): the
+   *  dispatcher confirms a share against HOURS, never a bare code. When the
+   *  window prints, its own date replaces the day label below. */
+  slotStart?: Date | string | null;
+  slotEnd?: Date | string | null;
   /** Vietnam business day (YYYY-MM-DD) the holder claims. */
   day: string | null;
 }
@@ -456,18 +467,36 @@ function rigHolderIdentityClause(claim: RigHolderClaim): string {
   const identity = identityParts.length > 0
     ? `Đầu xe ${claim.plate} (${identityParts.join(', ')})`
     : `Đầu xe ${claim.plate}`;
+  // SIL-1426 (SS29-007) — the lot rides the DSP-03 business-reference label
+  // law (Số Bill/Booking first, internal code secondary), so the dispatcher
+  // reads «Lô <Bill> (<mã nội bộ>)», never a bare internal code (KB Ch.1).
+  const hasLotRef = nonEmpty(claim.lotCode) || nonEmpty(claim.blNumber) || nonEmpty(claim.bookingRef);
+  const lotLabel = hasLotRef
+    ? rigConflictRefLabel({
+      shipmentCode: claim.lotCode ?? null,
+      blNumber: claim.blNumber ?? null,
+      bookingRef: claim.bookingRef ?? null,
+    })
+    : null;
   const usageParts: string[] = [];
-  if (nonEmpty(claim.tripCode) && nonEmpty(claim.lotCode)) {
-    usageParts.push(`chuyến ${claim.tripCode.trim()} của lô ${claim.lotCode.trim()}`);
+  if (nonEmpty(claim.tripCode) && lotLabel) {
+    usageParts.push(`chuyến ${claim.tripCode.trim()} của ${lotLabel}`);
   } else if (nonEmpty(claim.tripCode)) {
     usageParts.push(`chuyến ${claim.tripCode.trim()}`);
-  } else if (nonEmpty(claim.lotCode)) {
-    usageParts.push(`lô ${claim.lotCode.trim()}`);
+  } else if (lotLabel) {
+    usageParts.push(lotLabel);
   }
-  // dd/MM from the YYYY-MM-DD business day; a malformed day omits the date
-  // instead of printing a broken label.
-  const [claimYear, claimMonth, claimDate] = (claim.day ?? '').split('-');
-  if (claimYear && claimMonth && claimDate) usageParts.push(`ngày ${claimDate}/${claimMonth}`);
+  // SIL-1426 — the claimed window when the feed carries one (its own date
+  // replaces the day label); otherwise dd/MM from the YYYY-MM-DD business
+  // day, and a malformed day omits the date instead of printing a broken
+  // label.
+  const windowSuffix = rigHolderSlotSuffix(claim.slotStart ?? null, claim.slotEnd ?? null);
+  if (windowSuffix) {
+    usageParts.push(windowSuffix.trim());
+  } else {
+    const [claimYear, claimMonth, claimDate] = (claim.day ?? '').split('-');
+    if (claimYear && claimMonth && claimDate) usageParts.push(`ngày ${claimDate}/${claimMonth}`);
+  }
   return usageParts.length > 0 ? `${identity} đang chạy ${usageParts.join(' ')}` : identity;
 }
 

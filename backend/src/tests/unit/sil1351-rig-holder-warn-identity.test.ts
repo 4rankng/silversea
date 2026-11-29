@@ -54,8 +54,45 @@ describe('SIL-1351 — the rig-holder identity clause names all four facts', () 
     const message = sameDayRigOverlapWarnMessage([fullClaim]);
     assert.match(message, /Đầu xe 15H-209\.51/);
     assert.match(message, /\(moóc 15RM-077\.01, tài xế Phí Xuân Hoàn\)/);
-    assert.match(message, /đang chạy chuyến TRP-202611-0488 của lô P2-R9-QA ngày 29\/11/);
+    assert.match(message, /đang chạy chuyến TRP-202611-0488 của Lô P2-R9-QA ngày 29\/11/);
     assert.match(message, /Vẫn lưu\?$/);
+  });
+
+  // SIL-1426 (SS29-007) — the label rides the DSP-03 business-reference law:
+  // «Lô <Bill> (<mã nội bộ>)» first, the claimed window in place of the bare
+  // day label, so QA-R14's «Lô SHP-2611-01133» alone can never return when the
+  // lot carries a Số Bill/Booking.
+  it('a claim with a business reference + window renders Bill/Booking and the claimed hours', () => {
+    const message = sameDayRigOverlapWarnMessage([{
+      plate: '15H-061.14',
+      trailerPlate: null,
+      driverName: null,
+      tripCode: 'TRP-202611-0900',
+      lotCode: 'SHP-2611-01133',
+      blNumber: 'BL-QA-BIZ29-A',
+      slotStart: '2026-11-29T08:00:00+07:00',
+      slotEnd: '2026-11-29T10:00:00+07:00',
+      day: '2026-11-29',
+    }]);
+    assert.match(message, /của Lô BL-QA-BIZ29-A \(SHP-2611-01133\)/);
+    assert.ok(!message.includes('SHP-2611-01133 ngày'), 'the window replaces the bare day label');
+    assert.ok(/08:00/.test(message) && /10:00/.test(message), 'the claimed window prints both hours');
+    assert.match(message, /\(không trùng giờ chạy\)\. Vẫn lưu\?$/);
+  });
+
+  it('bookingRef backs the bill when no BL exists', () => {
+    const message = sameDayRigOverlapWarnMessage([{
+      plate: '15H-061.14',
+      trailerPlate: null,
+      driverName: null,
+      tripCode: null,
+      lotCode: 'SHP-2611-01133',
+      blNumber: null,
+      bookingRef: 'BK-77',
+      day: '2026-11-29',
+    }]);
+    assert.match(message, /Lô BK-77 \(SHP-2611-01133\)/);
+    assert.match(message, /ngày 29\/11/, 'no window → the day label still prints');
   });
 
   it('the weak-tier copy keeps the (không trùng giờ chạy) signature', () => {
@@ -67,7 +104,7 @@ describe('SIL-1351 — the rig-holder identity clause names all four facts', () 
     const message = kepFormingOverlapWarnMessage(fullClaim);
     assert.match(
       message,
-      /^Đầu xe 15H-209\.51 \(moóc 15RM-077\.01, tài xế Phí Xuân Hoàn\) đang chạy chuyến TRP-202611-0488 của lô P2-R9-QA ngày 29\/11 — ghép Kẹp sẽ dùng chung xe này\. Vẫn lưu\?$/,
+      /^Đầu xe 15H-209\.51 \(moóc 15RM-077\.01, tài xế Phí Xuân Hoàn\) đang chạy chuyến TRP-202611-0488 của Lô P2-R9-QA ngày 29\/11 — ghép Kẹp sẽ dùng chung xe này\. Vẫn lưu\?$/,
     );
   });
 
@@ -104,7 +141,7 @@ describe('SIL-1351 — the rig-holder identity clause names all four facts', () 
       lotCode: 'SHP-2611-00671',
       day: '2026-11-28',
     }]);
-    assert.match(message, /đang chạy lô SHP-2611-00671 ngày 28\/11 \(không trùng giờ chạy\)\. Vẫn lưu\?/);
+    assert.match(message, /đang chạy Lô SHP-2611-00671 ngày 28\/11 \(không trùng giờ chạy\)\. Vẫn lưu\?/);
   });
 
   it('multiple same-day holders each get their clause, joined, one shared signature', () => {
@@ -119,24 +156,32 @@ describe('SIL-1351 — the rig-holder identity clause names all four facts', () 
 });
 
 describe('SIL-1351 — the weak tier feeds the builder from the claim query', () => {
-  it('the same-day claim query selects trip code, driver, moóc and lot code', () => {
+  it('the same-day claim query selects trip code, driver, moóc, lot code and the business references + window', () => {
     const tierStart = planSource.indexOf('const sameDayTripClaims = await tx.select({');
     assert.ok(tierStart > 0, 'the weak-tier claim query exists');
     const block = planSource.slice(tierStart, planSource.indexOf('if (sameDayTripClaims.length > 0)', tierStart));
     assert.match(block, /tripCode: s\.trips\.tripCode/);
     assert.match(block, /driverName: s\.drivers\.name/);
     assert.match(block, /trailerPlate: s\.trailers\.licensePlate/);
-    assert.match(block, /truckTrailerPlate: s\.trucks\.trailerPlateNumber/);
-    assert.match(block, /lotCode: s\.shipments\.code/);
+    assert.match(block, /truckTrailerPlate: s\.trucks\.truckTrailerPlate|truckTrailerPlate: s\.trucks\.trailerPlateNumber/);
+    assert.match(block, /lotCode: s\.shipments\.shipmentCode/);
+    assert.match(block, /blNumber: s\.shipments\.blNumber/);
+    assert.match(block, /bookingRef: s\.shipments\.bookingRef/);
+    assert.match(block, /plannedStartAt: s\.trips\.plannedStartAt/);
+    assert.match(block, /plannedEndAt: s\.trips\.plannedEndAt/);
     assert.match(block, /leftJoin\(s\.drivers, eq\(s\.drivers\.id, s\.trips\.driverId\)\)/);
     assert.match(block, /leftJoin\(s\.trailers, eq\(s\.trailers\.id, s\.trips\.trailerId\)\)/);
   });
 
-  it('the throw rides sameDayRigOverlapWarnMessage with the moóc fallback order', () => {
+  it('the throw rides sameDayRigOverlapWarnMessage with the moóc fallback order and the refs + window', () => {
     const throwStart = planSource.indexOf('if (sameDayTripClaims.length > 0)');
     const throwBlock = planSource.slice(throwStart, planSource.indexOf("code: 'RIG_OVERLAP_COMPLETED'", throwStart));
     assert.match(throwBlock, /sameDayRigOverlapWarnMessage\(sameDayTripClaims\.map/);
     assert.match(throwBlock, /trailerPlate: claim\.trailerPlate \?\? claim\.truckTrailerPlate \?\? null/);
+    assert.match(throwBlock, /blNumber: claim\.blNumber \?\? null/);
+    assert.match(throwBlock, /bookingRef: claim\.bookingRef \?\? null/);
+    assert.match(throwBlock, /slotStart: claim\.plannedStartAt \?\? null/);
+    assert.match(throwBlock, /slotEnd: claim\.plannedEndAt \?\? null/);
     assert.match(throwBlock, /day: localDateInBusinessZone\(windowStart\)/);
   });
 });

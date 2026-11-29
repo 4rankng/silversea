@@ -94,7 +94,9 @@ describe('SIL-1032 — the Trùng YẾU tier in the plan-save rig guard', () => 
   });
 
   it('the scan judges same-day NON-overlap, after the strong window scans', () => {
-    const block = planSource.slice(tierIdx(), tierIdx() + 3600);
+    // SIL-1426 added the refs + window fields to the claim query, so the
+    // slice runs past the old 3600-char window to reach the WHERE carves.
+    const block = planSource.slice(tierIdx(), tierIdx() + 5200);
     assert.match(block, /not \(\$\{s\.trips\.plannedStartAt\} < \$\{windowEnd\.toISOString\(\)\}::timestamptz/,
       'the tier must scan the NON-overlap complement — the weak half of K4.27');
     assert.match(block, /at time zone 'Asia\/Ho_Chi_Minh'\)::date/,

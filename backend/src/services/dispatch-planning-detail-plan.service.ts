@@ -1211,6 +1211,13 @@ if (planRowBlocked || tripConflicts.length > 0) {
         trailerPlate: s.trailers.licensePlate,
         truckTrailerPlate: s.trucks.trailerPlateNumber,
         lotCode: s.shipments.shipmentCode,
+        // SIL-1426 (SS29-007) — the business references + the claimed window:
+        // the warn line renders Bill/Booking first and the holder's hours, so
+        // the dispatcher confirms a share knowing WHICH lot and WHICH window.
+        blNumber: s.shipments.blNumber,
+        bookingRef: s.shipments.bookingRef,
+        plannedStartAt: s.trips.plannedStartAt,
+        plannedEndAt: s.trips.plannedEndAt,
       })
         .from(s.trips)
         .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
@@ -1248,6 +1255,10 @@ if (planRowBlocked || tripConflicts.length > 0) {
             driverName: claim.driverName ?? null,
             tripCode: claim.tripCode ?? null,
             lotCode: claim.lotCode ?? null,
+            blNumber: claim.blNumber ?? null,
+            bookingRef: claim.bookingRef ?? null,
+            slotStart: claim.plannedStartAt ?? null,
+            slotEnd: claim.plannedEndAt ?? null,
             // The tier's WHERE pins every claim to the window's Vietnam
             // business day — one label serves all clauses.
             day: localDateInBusinessZone(windowStart),
@@ -1769,6 +1780,16 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
     shipmentVersion = updatedShipment.version;
     storedNote = updatedShipment.operationalNotes;
     storedIsCombined = updatedShipment.isCombined;
+  }
+  // The driver board's GHI CHÚ is per card (QA-R13): the note written on this
+  // row's dialog belongs to THIS row's container and lands on its
+  // shipment_containers.notes — while the lot note keeps the latest write for
+  // the lot-level screens (phơi phiếu, Debit) unchanged.
+  if (notesChanged && fulfillment.shipmentContainerId != null) {
+    await tx.update(s.shipmentContainers).set({
+      notes: nextNote === '' ? null : nextNote,
+      updatedAt: new Date(),
+    }).where(eq(s.shipmentContainers.id, fulfillment.shipmentContainerId));
   }
 
   const lotFullyPlated = await recomputeLotFullyPlated(tx, shipment.id);

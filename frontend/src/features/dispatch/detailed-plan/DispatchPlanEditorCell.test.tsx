@@ -617,13 +617,14 @@ describe('DispatchPlanEditorCell — single datetime field (id 712, owner 30/10)
 });
 
 describe('DispatchPlanEditorCell — driver note composer', () => {
-  it('card 081026091120: the note field states it is the lot-shared note, not per-container', async () => {
+  it('the note field states it is the per-container note (per-card GHI CHÚ, QA-R13)', async () => {
     mockFleetResources();
     renderCell(row({ notes: { vehicleNote: null, customerNote: null } }), { onAtomicSave: vi.fn() });
     await openDialog();
-    // The note is stored at the lot level — every container in the lot shows
-    // it. The dialog must say so, or dispatchers read it as per-container.
-    expect(await screen.findByText(/Ghi chú dùng chung cả lô/)).toBeTruthy();
+    // The note is stored on this row's container and shows on the driver
+    // board's own card — the dialog must say so, or dispatchers read it as a
+    // lot-wide note and expect it on sibling cards.
+    expect(await screen.findByText(/Ghi chú của container này/)).toBeTruthy();
   });
 
   it('composes chips + manual text into the atomic save body and re-anchors', async () => {
@@ -2143,6 +2144,30 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
     const retryBody = onAtomicSave.mock.calls[1][1] as { rigOverlapCompletedConfirmed?: boolean };
     expect(retryBody.rigOverlapCompletedConfirmed).toBe(true);
     await waitFor(() => expect(screen.queryByText(/Chỉnh sửa điều phối/)).toBeNull());
+  });
+
+  // SIL-1426 (SS29-007) — the override contract both halves: 'Hủy' keeps the
+  // saved assignment untouched (no flagged retry, no partial save), while
+  // 'Xác nhận' (pinned above) rides rigOverlapCompletedConfirmed — the flag
+  // whose server-side persist makes the confirmed override survive reload.
+  // The box also pins the new conflict line law face: «Lô <Bill> (<mã nội
+  // bộ>)» + khung giờ, never the bare internal code.
+  it('Hủy on the overlap confirm keeps the assignment unchanged — no retry save fires', async () => {
+    const apiError = Object.assign(
+      new Error('Đầu xe 15E-016.26 đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp: Lô BL-QA-BIZ29-A (SHP-2611-01133) (28/11 08:00→16:00). Vẫn lưu?'),
+      { status: 409, raw: { code: 'RIG_OVERLAP_COMPLETED' } },
+    );
+    const onAtomicSave = vi.fn().mockRejectedValue(apiError);
+    renderCell(row({ plannedEndAt: '2026-11-28T01:00:00.000Z' }), { onAtomicSave });
+    await openDialog();
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
+    const confirmDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
+    expect(confirmDialog).toHaveAccessibleDescription(/Lô BL-QA-BIZ29-A \(SHP-2611-01133\)/);
+    expect(confirmDialog).toHaveAccessibleDescription(/28\/11 08:00→16:00/);
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Xác nhận thao tác' })).toBeNull());
+    expect(onAtomicSave).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Chỉnh sửa điều phối/)).toBeTruthy();
   });
 
   // SIL-1351 (KB Ch.3 §3.3.4) — the weak same-day tier's confirm box must
