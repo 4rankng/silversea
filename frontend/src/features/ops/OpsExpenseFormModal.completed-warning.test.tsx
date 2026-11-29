@@ -77,6 +77,10 @@ describe('ops expense form — completed-lot warning (SIL-1246 Ops-path)', { tim
   it('lô COMPLETED: cảnh báo KHÔNG chặn lưu — dòng hợp lệ vẫn lưu được', async () => {
     await show(completedOrder);
     await chooseNoInvoiceType('Chi công nhân');
+    // SIL-1370 — "dòng hợp lệ" now includes a user-entered amount (the
+    // untouched 1.000.000 default is not data); the warning's contract here
+    // is only that it never blocks the save of such a row.
+    fireEvent.change(screen.getByLabelText(/Số tiền \(₫\)/), { target: { value: '1000000' } });
     const save = screen.getByRole('button', { name: 'Lưu' });
     await waitFor(() => expect(save).toBeEnabled());
   });

@@ -1,8 +1,10 @@
 // SIL-1240 (K5.34 — KB Ch.5 §5.4.5) — the Ops "Khai báo chi phí" popup opens
 // its Số tiền cell at the 1.000.000 default. QA 28/11 saw 0 right after
-// picking a fee type; the law says the default is 1,000,000. The untouched
-// default stays a placeholder row (never saves, never blocks Lưu) via
-// isEmptyDraft — only a picked type turns it into the real 1.000.000 record.
+// picking a fee type; the law says the default is 1,000,000. SIL-1370
+// (OPS-02, owner ruling 29/11) supersedes the earlier "a picked type turns
+// the default into the real record" limb: the untouched default is NOT data
+// — it never moves the total, never opens Lưu and never saves; only an
+// entered/edited amount does (typing the default value counts).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -79,11 +81,25 @@ describe('ops expense form — K5.34 default amount (SIL-1240)', { timeout: 20_0
     expect(await screen.findByText(/Chưa điền khoản chi nào/)).toBeTruthy();
   });
 
-  it('picking the fee type saves 1.000.000 without touching the amount', async () => {
+  it('picking the fee type keeps Lưu disabled — the untouched default is not data (SIL-1370)', async () => {
     await show();
     await chooseType('Phí không hóa đơn', 'Chi công nhân');
     const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
+    expect(save).toBeDisabled();
+    // SIL-723 — the dead button names its reason; the total stays 0 ₫ because
+    // the 1.000.000 default is display-only.
+    expect(await screen.findByText('Chưa nhập "Số tiền" — giá trị mặc định không tính là dữ liệu.')).toBeVisible();
+    expect(screen.getByText('Tổng: 0 ₫')).toBeVisible();
+    expect(api.createExpense).not.toHaveBeenCalled();
+  });
+
+  it('typing the amount makes it data — even typing the default 1.000.000 opens Lưu and saves it', async () => {
+    await show();
+    await chooseType('Phí không hóa đơn', 'Chi công nhân');
+    fireEvent.change(screen.getByLabelText(/Số tiền \(₫\)/), { target: { value: '1000000' } });
+    const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
     await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.getByText('Tổng: 1.000.000 ₫')).toBeVisible();
     fireEvent.submit(save.form!);
     await vi.waitFor(() => expect(api.createExpense).toHaveBeenCalledTimes(1));
     expect(api.createExpense.mock.calls[0][0]).toMatchObject({ expenseTypeCode: 'CONG_NHAN', amount: '1000000' });

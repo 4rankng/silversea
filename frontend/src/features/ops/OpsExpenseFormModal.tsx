@@ -117,6 +117,11 @@ interface FeeDraft {
   key: number;
   typeCode: string;
   amount: number | '';
+  /** SIL-1370 (OPS-02) — "Số tiền đã được người dùng nhập/sửa": the K5.34
+   *  default is display-only and never data. False on a fresh row; true the
+   *  moment the operator types or edits the amount (typing the default value
+   *  counts as data). */
+  amountTouched: boolean;
   /** Thực thu — thu khách (no-invoice block). Display text, parsed server-side. */
   charge: string;
   invoiceNumber: string;
@@ -130,10 +135,10 @@ interface FeeDraft {
 function blankFeeDraft(key: number): FeeDraft {
   // K5.34 (KB Ch.5 §5.4.5, SIL-1240): "Số tiền mặc định là 1,000,000 cho tất
   // cả trường số tiền" — the Số tiền cell opens at the default instead of the
-  // "0" placeholder QA saw (28/11). The untouched default stays a placeholder
-  // row via isEmptyDraft below.
+  // "0" placeholder QA saw (28/11). SIL-1370: the untouched default is NOT
+  // data — it never saves and never opens Lưu (amountTouched below).
   return {
-    key, typeCode: '', amount: DEFAULT_FEE_AMOUNT, charge: '', invoiceNumber: '',
+    key, typeCode: '', amount: DEFAULT_FEE_AMOUNT, amountTouched: false, charge: '', invoiceNumber: '',
     note: '', recoveryNote: '', photos: [], pendingFiles: [],
   };
 }
@@ -167,9 +172,10 @@ function chargeOf(block: 'noInvoice' | 'invoice', draft: FeeDraft, valid: boolea
 
 /** A fully blank draft (nothing typed anywhere) is the placeholder "+ row" —
  *  it never blocks Lưu, never saves, and never shows a validation error.
- *  SIL-1240: the K5.34 default amount is NOT typed data — a row whose amount
- *  still carries the untouched default (or was cleared back to empty) stays a
- *  placeholder until the operator picks a type or edits a field. */
+ *  SIL-1240: the K5.34 default amount is NOT typed data. SIL-1370 tightens
+ *  the earlier "picking a type makes it real" limb: a picked fee type alone
+ *  does NOT turn the untouched default into data — only an entered/edited
+ *  amount does (amountTouched), and until then the row cannot save. */
 function isEmptyDraft(draft: FeeDraft): boolean {
   return !draft.typeCode
     && (draft.amount === '' || draft.amount === DEFAULT_FEE_AMOUNT)
@@ -536,7 +542,8 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   // 'Tổng: 0 ₫'.
   const activeTabRows = feeTab === 'noInvoice' ? noInvoiceRows : invoiceRows;
   const tabTotal = activeTabRows.reduce(
-    (sum, draft) => (!isEmptyDraft(draft) && amountValidOf(draft.amount) ? Number(draft.amount) : 0),
+    // SIL-1370 — the untouched default is not data: it never moves the total.
+    (sum, draft) => (!isEmptyDraft(draft) && draft.amountTouched && amountValidOf(draft.amount) ? Number(draft.amount) : 0),
     0,
   );
   const anyPendingFiles = drafts.some((draft) => draft.pendingFiles.length > 0);
@@ -545,6 +552,10 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   const typesReady = typesQuery.isSuccess && Boolean(typesData?.items.length);
   // A form of untouched "+ rows" has nothing to save.
   const hasAnyRow = drafts.some((draft) => !isEmptyDraft(draft));
+  // SIL-1370 (OPS-02) — the K5.34 default is NOT typed data: a row whose fee
+  // type is picked but whose Số tiền still carries the untouched default
+  // cannot save ("Lưu chỉ bật khi số tiền đã được người dùng nhập/sửa").
+  const rowsMissingAmount = drafts.some((draft) => draft.typeCode !== '' && !draft.amountTouched);
   // SIL-1059 — the yellow duplicate panel is a QUESTION the operator has to
   // answer ([Kiểm tra lại] / [Tiếp tục lưu]); until they do, the footer [Lưu]
   // stays locked so the same batch is never sent twice. The post-409 bounce
@@ -586,7 +597,7 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
     const names = [...new Set(panelHits.map((hit) => hit.expenseTypeName?.trim()).filter(Boolean))];
     return names.length > 0 ? names.join(', ') : 'phí cùng loại';
   }, [panelHits]);
-  const canSubmit = typesReady && hasAnyRow && invalidKeys.size === 0
+  const canSubmit = typesReady && hasAnyRow && invalidKeys.size === 0 && !rowsMissingAmount
     && !scopeBlocked && !createExpense.isPending && !anyPendingFiles && !duplicatePanelOpen;
   // SIL-723 — Lưu must never be disabled in silence: when a non-blank draft
   // blocks the save, the footer repeats the row's message (which NAMES the
@@ -615,6 +626,9 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
     if (invoiceDuplicateNumbers.size > 0) {
       return INVOICE_DUPLICATE_MSG;
     }
+    // SIL-1370 — the untouched default is not data: a picked fee type without
+    // an entered/edited amount cannot save, and the footer names that field.
+    if (rowsMissingAmount) return 'Chưa nhập "Số tiền" — giá trị mặc định không tính là dữ liệu.';
     for (const draft of noInvoiceRows) {
       const message = draftErrors('noInvoice', draft);
       // HOT-07: amount messages stay out of the footer entirely — the untouched
@@ -627,7 +641,7 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
       if (message && !message.startsWith('Số tiền') && !message.startsWith('Nhập số tiền nguyên')) return message;
     }
     return null;
-  }, [typesReady, duplicatePanelOpen, hasAnyRow, scopeBlocked, noInvoiceDuplicateTypes, invoiceDuplicateNumbers, typesData, noInvoiceRows, invoiceRows]);
+  }, [typesReady, duplicatePanelOpen, hasAnyRow, rowsMissingAmount, scopeBlocked, noInvoiceDuplicateTypes, invoiceDuplicateNumbers, typesData, noInvoiceRows, invoiceRows]);
 
   const pendingResume = useRef<{ tasks: SaveTask[]; index: number } | null>(null);
 
@@ -756,8 +770,10 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
       : pickedContainerIds;
     const tasks: SaveTask[] = [];
     // Blank placeholder rows ("+ Thêm chi phí" left untouched) never save.
-    for (const draft of noInvoiceRows) if (!isEmptyDraft(draft)) tasks.push({ block: 'noInvoice', rowKey: draft.key, containerIds });
-    for (const draft of invoiceRows) if (!isEmptyDraft(draft)) tasks.push({ block: 'invoice', rowKey: draft.key, containerIds });
+    // SIL-1370 — the untouched default is not data: a picked-type row whose
+    // amount the operator never entered/edited never becomes a record.
+    for (const draft of noInvoiceRows) if (!isEmptyDraft(draft) && draft.amountTouched) tasks.push({ block: 'noInvoice', rowKey: draft.key, containerIds });
+    for (const draft of invoiceRows) if (!isEmptyDraft(draft) && draft.amountTouched) tasks.push({ block: 'invoice', rowKey: draft.key, containerIds });
     return tasks;
   }
 
@@ -1052,7 +1068,6 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
   // SIL-813 — the inline "new fee type" editor for this row's catalog cell.
   const [addingType, setAddingType] = useState(false);
   const [newTypeName, setNewTypeName] = useState('');
-  const [amountTouched, setAmountTouched] = useState(false);
   const commitNewType = () => {
     const name = newTypeName.trim();
     if (!name) return;
@@ -1070,7 +1085,7 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
   // HOT-07 (CR-011.2): do not show premature red amount validation error right
   // after selecting Loại phí before the operator has interacted with Số tiền.
   const error = rawError?.startsWith('Số tiền')
-    || (rawError?.startsWith('Nhập số tiền nguyên') && !amountTouched && draft.amount === '')
+    || (rawError?.startsWith('Nhập số tiền nguyên') && !draft.amountTouched && draft.amount === '')
     ? null
     : rawError;
   const duplicateTypeError = block === 'noInvoice' && noInvoiceDuplicateTypes.has(draft.typeCode)
@@ -1123,7 +1138,7 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
         </div>
         <div className="ops-fee-row__field ops-fee-row__cell--amount">
           <NumberField controlSize="sm" label="Số tiền (₫)" grouped value={draft.amount}
-            onChange={(amount) => { setAmountTouched(true); patchDraft(block, draft.key, { amount }); }}
+            onChange={(amount) => patchDraft(block, draft.key, { amount, amountTouched: true })}
             min={0} max={AMOUNT_MAX} step={1} required
             /* SIL-1059 — spec §10.6.3: the amount field never carries a 0
                VALUE, it only shows the 0 as a hint. The empty draft keeps
