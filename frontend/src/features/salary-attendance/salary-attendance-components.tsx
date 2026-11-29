@@ -78,6 +78,68 @@ export function CalCell({ dateStr, day: _day, isSunday, dayLabel, workDay, isUpd
   );
 }
 
+// ── Work-day note modal (Nghỉ riêng bắt buộc có lý do) ─────────────────────────
+export function WorkDayNoteModal({
+  isOpen,
+  dateLabel,
+  value,
+  error,
+  isPending,
+  onChange,
+  onClose,
+  onSubmit,
+}: {
+  isOpen: boolean;
+  dateLabel: string;
+  value: string;
+  error: string | null;
+  isPending: boolean;
+  onChange: (v: string) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <Modal
+      isOpen={isOpen}
+      title={`Nghỉ riêng — ${dateLabel}`}
+      onClose={onClose}
+      onConfirm={onSubmit}
+      maxWidth={420}
+      footer={
+        <>
+          <button className="btn btn--secondary btn--sm" onClick={onClose} disabled={isPending}>
+            Hủy bỏ
+          </button>
+          <button className="btn btn--primary btn--sm" onClick={onSubmit} disabled={isPending}>
+            {isPending ? 'Đang lưu...' : 'Lưu ngày công'}
+          </button>
+        </>
+      }
+    >
+      <div className="commission-form">
+        <div className="field">
+          <label htmlFor="work-day-leave-note">
+            Lý do nghỉ riêng <span className="req" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="work-day-leave-note"
+            className="input"
+            type="text"
+            maxLength={500}
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            placeholder="Ví dụ: việc gia đình"
+          />
+          {error && (
+            <div className="commission-form__error" role="alert">{error}</div>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ── Salary Summary Card ───────────────────────────────────────────────────────
 export function SalarySummaryCard({ salary, onEditBaseSalary, driverName, salaryMode }: { salary: AttendanceSalary; onEditBaseSalary?: () => void; driverName?: string; salaryMode?: TimesheetSalaryMode | null }) {
   return (

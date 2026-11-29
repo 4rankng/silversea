@@ -14,6 +14,7 @@ import {
   PostCloseAdjustmentList,
   PostCloseAdjustmentModal,
   SalarySummaryCard,
+  WorkDayNoteModal,
 } from '../features/salary-attendance/salary-attendance-components';
 import { DOW_LABELS, STATUS_CONFIG } from '../features/salary-attendance/salary-attendance-constants';
 import './SalaryAttendancePage.css';
@@ -36,6 +37,7 @@ export default function SalaryAttendancePage() {
     payoutOpen, setPayoutOpen,
     reopenReason, setReopenReason, reopenReasonError, setReopenReasonError,
     workDayMap, handleCellClick, parseLocalDate, dates, calCells,
+    leaveDialogDate, leaveNoteText, setLeaveNoteText, leaveNoteError, submitLeaveNote, cancelLeaveNote,
     closePeriodMutation, issuePeriodMutation, postPeriodMutation, reopenPeriodMutation,
     confirmMutation, unconfirmMutation,
     requestAdjustmentMutation,
@@ -635,6 +637,16 @@ export default function SalaryAttendancePage() {
           drivers={drivers.map(d => ({ id: d.id, name: d.name, code: d.code }))}
         />
       )}
+      <WorkDayNoteModal
+        isOpen={leaveDialogDate !== null}
+        dateLabel={leaveDialogDate ? leaveDialogDate.split('-').reverse().join('/') : ''}
+        value={leaveNoteText}
+        error={leaveNoteError}
+        isPending={isUpdating}
+        onChange={setLeaveNoteText}
+        onClose={cancelLeaveNote}
+        onSubmit={submitLeaveNote}
+      />
 	      <PostCloseAdjustmentModal
         isOpen={adjustmentModalOpen}
         onClose={() => setAdjustmentModalOpen(false)}

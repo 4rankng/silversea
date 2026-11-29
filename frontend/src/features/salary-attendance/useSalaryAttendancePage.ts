@@ -31,6 +31,14 @@ import { STATUS_CONFIG } from './salary-attendance-constants';
  * Returns queries, derived memos, and modal state.
  * No JSX — pure logic hook.
  */
+
+// Máy chủ từ chối mềm từng ngày (HTTP 200 + action 'rejected') — dịch lý do
+// nghiệp vụ sang thông báo lỗi người dùng hiểu được.
+const WORK_DAY_REJECTION_MESSAGES: Record<string, string> = {
+  'PERSONAL_LEAVE requires note': 'ngày nghỉ riêng cần có lý do.',
+  'TRIP_DAY locked (trip-linked)': 'ngày đã gắn chuyến hoàn thành, không sửa được.',
+  'Manual TRIP_DAY is not allowed': 'không thể tự ghi ngày đi chuyến.',
+};
 export function useSalaryAttendancePage(searchTerm: string) {
   const { month, year, goPrev, goNext } = useMonth();
   const [selectedDriverId, setSelectedDriverId] = useState<number | null>(null);
@@ -136,14 +144,26 @@ export function useSalaryAttendancePage(searchTerm: string) {
     }
   };
 
-  const handleCellClick = useCallback(async (dateStr: string, current: WorkDayRecord | undefined) => {
-    if (!selectedDriverId || workdayEditLocked) return;
-    const newStatus = cycleStatus(dateStr, current);
-    if (newStatus === 'TRIP_DAY') return;
+  // Ngày nghỉ riêng bắt buộc có lý do (luật nghiệp vụ — thiếu thì không lưu
+  // được và chặn chốt kỳ). Click chu chuyển sang Nghỉ riêng mở hộp nhập lý do.
+  const [leaveDialogDate, setLeaveDialogDate] = useState<string | null>(null);
+  const [leaveNoteText, setLeaveNoteText] = useState('');
+  const [leaveNoteError, setLeaveNoteError] = useState<string | null>(null);
 
-    const items = [{ date: dateStr, status: newStatus, note: null }];
+  const saveWorkDay = useCallback(async (
+    dateStr: string,
+    newStatus: 'STANDBY' | 'PERSONAL_LEAVE' | 'WEEKLY_OFF' | null,
+    note: string | null,
+  ) => {
     try {
-      await updateMutation.mutateAsync(items);
+      const res = await updateMutation.mutateAsync([{ date: dateStr, status: newStatus, note }]);
+      const rejected = (res?.results ?? []).find((r) => r.date === dateStr && r.action === 'rejected');
+      if (rejected) {
+        // Máy chủ từ chối mềm: tuyệt đối không báo "Đã lưu".
+        const detail = WORK_DAY_REJECTION_MESSAGES[rejected.reason ?? ''] ?? rejected.reason ?? 'thao tác bị từ chối.';
+        toast({ kind: 'error', message: `Không lưu được: ${detail}` });
+        return;
+      }
       // When newStatus is null, the day reverts to its default (STANDBY / WEEKLY_OFF).
       const [cy, cm, cd] = dateStr.split('-').map(Number);
       const isSun = new Date(cy, cm - 1, cd).getDay() === 0;
@@ -153,7 +173,41 @@ export function useSalaryAttendancePage(searchTerm: string) {
     } catch (err) {
       toastActionError(toast, 'cập nhật ngày công', err, 'Không thể cập nhật ngày công.');
     }
-  }, [selectedDriverId, updateMutation, workdayEditLocked, toast]);
+  }, [updateMutation, toast]);
+
+  const handleCellClick = useCallback(async (dateStr: string, current: WorkDayRecord | undefined) => {
+    if (!selectedDriverId || workdayEditLocked) return;
+    const newStatus = cycleStatus(dateStr, current);
+    if (newStatus === 'TRIP_DAY') return;
+
+    if (newStatus === 'PERSONAL_LEAVE') {
+      setLeaveDialogDate(dateStr);
+      setLeaveNoteText('');
+      setLeaveNoteError(null);
+      return;
+    }
+    await saveWorkDay(dateStr, newStatus, null);
+  }, [selectedDriverId, workdayEditLocked, saveWorkDay]);
+
+  const submitLeaveNote = useCallback(async () => {
+    const dateStr = leaveDialogDate;
+    if (!dateStr) return;
+    const note = leaveNoteText.trim();
+    if (!note) {
+      setLeaveNoteError('Nhập lý do nghỉ riêng.');
+      return;
+    }
+    setLeaveDialogDate(null);
+    setLeaveNoteText('');
+    setLeaveNoteError(null);
+    await saveWorkDay(dateStr, 'PERSONAL_LEAVE', note);
+  }, [leaveDialogDate, leaveNoteText, saveWorkDay]);
+
+  const cancelLeaveNote = useCallback(() => {
+    setLeaveDialogDate(null);
+    setLeaveNoteText('');
+    setLeaveNoteError(null);
+  }, []);
 
   // Parse a YYYY-MM-DD string using local timezone (avoids UTC midnight parsing issue)
   const parseLocalDate = useCallback((s: string): Date => {
@@ -213,6 +267,7 @@ export function useSalaryAttendancePage(searchTerm: string) {
     payoutOpen, setPayoutOpen,
     reopenReason, setReopenReason, reopenReasonError, setReopenReasonError,
     workDayMap, handleCellClick, parseLocalDate, dates, calCells,
+    leaveDialogDate, leaveNoteText, setLeaveNoteText, leaveNoteError, submitLeaveNote, cancelLeaveNote,
     closePeriodMutation, issuePeriodMutation, postPeriodMutation, reopenPeriodMutation,
     confirmMutation, unconfirmMutation,
     requestAdjustmentMutation,
