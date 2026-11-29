@@ -1,0 +1,62 @@
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+stderr | src/pages/SettlementPrintPage.fund-trace.test.tsx > SIL-1450 — phiếu hoàn ứng hoàn tác hình chi bù: nghĩa số dư + đối ứng net 0 > nhãn 'Còn dư chưa hoàn' được diễn giải đúng hướng: nhân viên đang giữ tiền ứng, hoàn trả qua Phiếu thu
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `div`. It was passed a child from SettlementPrintPage. See https://react.dev/link/warning-keys for more information.
+
+ ❯ src/pages/SettlementPrintPage.fund-trace.test.tsx (7 tests | 3 failed) 67ms
+     × diễn giải nghĩa số tiền: công ty còn nợ nhân viên 43.648 ₫, tiền thật qua Phiếu chi, link trail 6ms
+     × bút toán ghi/đảo hiển thị hướng đối ứng đúng (dòng đảo credit âm → Nợ) và tổng đối ứng net 0 5ms
+     × nhãn 'Còn dư chưa hoàn' được diễn giải đúng hướng: nhân viên đang giữ tiền ứng, hoàn trả qua Phiếu thu 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/SettlementPrintPage.fund-trace.test.tsx > SIL-1450 — phiếu hoàn ứng hoàn tác hình chi bù: nghĩa số dư + đối ứng net 0 > diễn giải nghĩa số tiền: công ty còn nợ nhân viên 43.648 ₫, tiền thật qua Phiếu chi, link trail
+AssertionError: expected null not to be null
+ ❯ src/pages/SettlementPrintPage.fund-trace.test.tsx:157:25
+    155|     const { container } = page();
+    156|     const meaning = container.querySelector('[data-field-id="settlemen…
+    157|     expect(meaning).not.toBeNull();
+       |                         ^
+    158|     expect(meaning).toHaveTextContent('công ty còn nợ nhân viên');
+    159|     expect(meaning).toHaveTextContent('43.648 ₫');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/pages/SettlementPrintPage.fund-trace.test.tsx > SIL-1450 — phiếu hoàn ứng hoàn tác hình chi bù: nghĩa số dư + đối ứng net 0 > bút toán ghi/đảo hiển thị hướng đối ứng đúng (dòng đảo credit âm → Nợ) và tổng đối ứng net 0
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  Nợ 43.648 ₫
+Received:
+  Bút toán đảo / điều chỉnh — Hoàn tác phiếu hoàn ứng PT-2611-0034: Sai chiều tiền · 21:55:00 29/11/2026 · Có -43.648 ₫
+ ❯ src/pages/SettlementPrintPage.fund-trace.test.tsx:172:21
+    170|     expect(posted).toHaveTextContent('Có 43.648 ₫');
+    171|     const counter = container.querySelector('[data-trace-ledger="ADJUS…
+    172|     expect(counter).toHaveTextContent('Nợ 43.648 ₫');
+       |                     ^
+    173|     expect(counter).not.toHaveTextContent('Có -43.648 ₫');
+    174|     const net = container.querySelector('[data-trace-net]');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/pages/SettlementPrintPage.fund-trace.test.tsx > SIL-1450 — phiếu hoàn ứng hoàn tác hình chi bù: nghĩa số dư + đối ứng net 0 > nhãn 'Còn dư chưa hoàn' được diễn giải đúng hướng: nhân viên đang giữ tiền ứng, hoàn trả qua Phiếu thu
+AssertionError: expected null not to be null
+ ❯ src/pages/SettlementPrintPage.fund-trace.test.tsx:207:25
+    205|     expect(container.querySelector('.settlement-detail__summary-card--…
+    206|     const meaning = container.querySelector('[data-field-id="settlemen…
+    207|     expect(meaning).not.toBeNull();
+       |                         ^
+    208|     expect(meaning).toHaveTextContent('tiền tạm ứng nhân viên đang giữ…
+    209|     expect(meaning).toHaveTextContent('Phiếu thu');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+   Start at  04:33:39
+   Duration  3.03s (transform 776ms, setup 218ms, import 1.92s, tests 67ms, environment 715ms)
+

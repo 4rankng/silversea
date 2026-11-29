@@ -1,0 +1,38 @@
+SIL-1450 (id 1923) — mutation-proof cho các assertion xanh SẴN từ trước thay đổi
+(không commit mutation; mọi file restore byte-identical từ backup cp/mv).
+Red-first evidence: 2026-11-30_sil1450_red-first_be.txt (6 fail) + _red-first_fe.txt (3 fail).
+
+M1 — gỡ tuyên bố cấn trừ khỏi slip FE (đổi data-field-id="settlement-fund-statement" → ...-MUTATED),
+    file frontend/src/pages/SettlementPrintPage.tsx:
+    → fund-trace 'nêu rõ không tạo dòng quỹ…' FAILED (1 failed | 6 passed) — pin a(i) cắn thật.
+    → restore từ /tmp/sil1450-M1.bak.
+
+M2 — ungating dòng quỹ trong đường ghi phiếu (chèn db.insert(s.treasuryMovements) vào
+    advance-settlement.service.ts), file backend/src/services/advance-settlement.service.ts:
+    → sil1450-offset-no-fund-rows 'không service ghi phiếu hoàn ứng nào GHI dòng treasuryMovements'
+      FAILED (1 fail, 3 pass) — pin b cắn thật (không dòng quỹ ma).
+    → restore từ /tmp/sil1450-M2.bak.
+
+M3 — đổi tuyên bố bản in ('Không phát sinh tiền quỹ…' → 'PHIẾU NÀY CÓ PHÁT SINH TIỀN QUỸ;'),
+    file backend/src/services/settlement-export.service.ts:
+    → sil1450-settlement-export 'QA-shape: tuyên bố không phát sinh tiền quỹ (đúng nghĩa cấn trừ)'
+      FAILED (1 fail, 6 pass) — pin a(i) trên export cắn thật.
+    → restore từ /tmp/sil1450-M3.bak.
+
+M4 — tắt luật hướng tiền balance-only (if → if (false && …)) trong shared settlement-balance.ts,
+    rebuild shared:
+    → fund-trace 'negative: không claim "đã ghi quỹ", không copy đảo chiều…' FAILED
+      (1 failed | 6 passed) — pin d cắn thật (shape chi bù hiện lại 'Còn dư chưa hoàn' +
+      'Công ty yêu cầu hoàn trả tạm ứng' đảo chiều).
+    → restore + rebuild shared.
+
+M5 — gỡ nhánh dòng đảo reversal (insert(s.treasuryMovements) → insert(s.treasuryMovementsMUTATED))
+    trong backend/src/services/treasury.service.ts:
+    → sil1450-offset-no-fund-rows 'treasury.service ghi dòng quỹ gốc và dòng đảo reversal'
+      FAILED (1 fail, 3 pass) — pin c (branch-level real-cash statement) cắn thật.
+    → restore từ /tmp/sil1450-M5.bak.
+
+Kiểm tra sạch sau restore: grep "MUTATED|MUTATION PROBE|false &&" trên 5 file = 0 hit.
+Kết quả cuối (post-restore, code cuối): BE scoped 28/28 · FE settlement family 32/32 ·
+tsc FE 0 lỗi · tsc BE đúng 6 lỗi pre-existing (sil1147-freight-preview-query ×5,
+lcl-group-payable-carrier-derivation ×1) — xem 2026-11-30_sil1450_tsc_be.txt / _tsc_fe.txt.

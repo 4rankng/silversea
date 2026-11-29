@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-30 — fix(accounting): phiếu hoàn ứng nói rõ cấn trừ không phát sinh tiền quỹ, truy được lịch sử quyết toán/đảo phiếu (SIL-1450)
+
+PT-2611-0034 (QA UI qaops 1128): Sổ quỹ/Excel không truy được giao dịch
+43.648 ₫ + bút toán đảo. Business truth là offset-only 'chi bù' (Ch.6 §6.4:
+công ty còn nợ nhân viên 43.648 ₫) — thiếu dòng Sổ quỹ KHÔNG phải mất tiền
+(71 dòng không đổi across 4 giai đoạn là đúng nghiệp vụ):
+
+- **Slip + bản in/XLSX nêu rõ 'Không phát sinh tiền quỹ — cấn trừ tạm ứng'**,
+  thêm diễn giải nghĩa số tiền: ai nợ ai (hình chi bù → 'công ty còn nợ nhân
+  viên 43.648 ₫', nhãn 'Còn dư chưa hoàn' → nhân viên đang giữ tiền ứng),
+  tiền thật đi qua Phiếu thu / Phiếu chi (dòng Sổ quỹ tại ngày thu/chi), link
+  sang mục **Lịch sử quyết toán / đảo phiếu** (sự kiện ai/lý do/thời điểm +
+  bút toán ghi/đảo đối ứng, tổng Nợ − Có = 0 ₫).
+- **Bản in/XLSX của phiếu hết đảo chiều**: dùng chung luật
+  `settlementBalanceSummary` với FE (SIL-1420) — shape cân đối số dư refund âm
+  hiện 'Tiền công ty chi bù' + 'Công ty thanh toán hoàn ứng' + 'Chiều tiền:
+  Công ty trả — Nhân viên nhận', không còn 'Còn dư (phải hoàn)' buộc nhân viên
+  hoàn trả ngược báo cáo.
+- **Sổ quỹ giữ nguyên 0 dòng ma** (đúng nghiệm thu — không bịa dòng quỹ): pin
+  static-scan đường ghi phiếu hoàn ứng không ghi treasuryMovements; dòng đảo
+  credit âm hiển thị hướng Nợ đúng quan hệ đối ứng.
+
 ## 2026-11-29 — fix(/accounting/ghep-bo-debit): Debit Note đợt Lần 12 · 2026-11 không xuất được — khóa lô trừ phụ phí dầu vào "Chi phí đã duyệt", hai dòng tổng preview tự mâu thuẫn (SIL-1404)
 
 Đợt chốt "Lần 12 · 2026-11" (lô QA-E2E-1128-28265) 409 mãi: tổng khóa lô

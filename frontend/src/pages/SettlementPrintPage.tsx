@@ -4,7 +4,17 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer, Loader2, FileSpreadsheet, X, Pencil, Save, CheckCircle2, RotateCcw } from 'lucide-react';
 import { formatCurrency } from '../lib/format';
 import { groupExpensesForSettlementSlip, rowContainerLabel } from '../lib/expense-breakdown';
-import { ADVANCE_SETTLEMENT_STATUS_LABELS, type AdvanceSettlementStatus, type SettlementTrace } from '@tingting/shared';
+import {
+  ADVANCE_SETTLEMENT_STATUS_LABELS,
+  settlementBalanceSummary,
+  settlementResidualExplanation,
+  settlementLedgerRowDisplay,
+  settlementTraceCounterTotals,
+  SETTLEMENT_TRACE_ACTION_LABELS as TRACE_ACTION_LABELS,
+  SETTLEMENT_TRACE_LEDGER_LABELS as TRACE_LEDGER_LABELS,
+  type AdvanceSettlementStatus,
+  type SettlementTrace,
+} from '@tingting/shared';
 import {
   useForwarderSettlementDetail,
   useAdminSettlementDetail,
@@ -31,16 +41,9 @@ const EXPENSE_TYPE_LABELS: Record<string, string> = {
   OTHER: 'Khác',
 };
 
-// ─── Lịch sử quyết toán / đảo phiếu (dấu vết §6.2) ───
-const TRACE_ACTION_LABELS: Record<string, string> = {
-  ADVANCE_SETTLEMENT_REVERSAL: 'Hoàn tác phiếu',
-  ADVANCE_SETTLEMENT_CORRECTION: 'Điều chỉnh chi phí trên phiếu',
-};
-
-const TRACE_LEDGER_LABELS: Record<string, string> = {
-  OPS_SETTLEMENT: 'Ghi quyết toán tạm ứng',
-  ADJUSTMENT: 'Bút toán đảo / điều chỉnh',
-};
+// ─── Lịch sử quyết toán / đảo phiếu (dấu vết §6.2) — từ vựng dùng chung với
+// bản in/XLSX (shared settlement-balance.ts): một luật hiển thị cho mọi mặt
+// bằng chứng của phiếu. ───
 
 function settlementStatusVariant(status: AdvanceSettlementStatus): 'neutral' | 'info' | 'warn' | 'success' | 'danger' {
   switch (status) {
@@ -100,52 +103,11 @@ export function settlementActionPermissions(input: {
   };
 }
 
-export function settlementBalanceSummary(
-  totalAdvance: number,
-  totalExpense: number,
-  refund: number,
-) {
-  // SIL-1420 — a balance-only phiếu (no linked tạm ứng/khoản chi) settles the
-  // report's position through the refund ALONE: nothing is left either way
-  // after settlement and who pays whom is the SIGN of the refund (Ch.2 §2.4.6:
-  // số dư âm → công ty trả thêm; dương → cá nhân hoàn trả). Running
-  // 'advanced − spent − refunded' on this shape inverted the direction (QA
-  // 12638: a 'Tiền công ty chi bù' voucher read 'Công ty yêu cầu hoàn trả
-  // tạm ứng' while the report said company-pays).
-  if (totalAdvance === 0 && totalExpense === 0 && refund !== 0) {
-    return {
-      balance: 0,
-      label: 'Chênh lệch sau quyết toán',
-      notice: refund < 0 ? 'Công ty thanh toán hoàn ứng' : 'Công ty yêu cầu hoàn trả tạm ứng',
-    };
-  }
-  const balance = totalAdvance - totalExpense - refund;
-  // Card 2026-10-05_1544 (spec 5.10): the spec asks for a plain notice —
-  // "số tiền còn lại = ĐNTT − đã ứng; dương thì Cty thanh toán hoàn ứng, âm thì
-  // Cty yêu cầu hoàn trả tạm ứng". Its formula leaves `refund` out because the
-  // spec is a high-level document; the persisted refund is deliberately part of
-  // this balance (settlement-review-policy.test.ts pins it as "shown separately
-  // from the remaining difference"), so the notice is derived from the SAME
-  // balance instead of a second, divergent one.
-  //
-  // Sign note: this module's `balance` is advanced − spent − refunded, so it runs
-  // OPPOSITE to the spec's "còn lại". Mapped back: money left with the driver
-  // (balance > 0) means the company asks them to return it.
-  const notice = balance === 0
-    ? null
-    : balance > 0
-      ? 'Công ty yêu cầu hoàn trả tạm ứng'
-      : 'Công ty thanh toán hoàn ứng';
-  return {
-    balance,
-    label: balance === 0
-      ? 'Chênh lệch sau quyết toán'
-      : balance > 0
-        ? 'Còn dư chưa hoàn'
-        : 'Thiếu phải bổ sung',
-    notice,
-  };
-}
+// Luật số dư + diễn giải hướng tiền sống ở shared (một luật cho cả FE slip và
+// bản in/XLSX — @tingting/shared settlement-balance.ts, pin tại
+// settlement-review-policy.test.ts); re-export để contract cũ của module này
+// giữ nguyên (các test import từ './SettlementPrintPage').
+export { settlementBalanceSummary };
 
 // ─── Build table blocks: per-lot identity groups (SIL-811) ───
 // Each block heads its rows with the identity title (KH viết tắt ·
@@ -551,6 +513,21 @@ export default function SettlementPrintPage() {
           </div>
         )}
 
+        {/* ── SIL-1450 — diễn giải nghĩa số tiền còn lại bằng lời: ai nợ ai
+            (QA 1128: 'Còn dư chưa hoàn 43.648 đ' thời build cũ đọc ngược —
+            thực chất công ty còn nợ nhân viên), tiền thật đi qua kênh nào, và
+            link sang dấu vết lịch sử quyết toán / đảo phiếu ngay trên phiếu. ── */}
+        {!s.grouping && (
+          <div className="settlement-detail__note" role="note" data-field-id="settlement-money-meaning">
+            <strong>Diễn giải số tiền:</strong> {settlementResidualExplanation(totalAdvance, totalExpense, refund)}
+            {((s.trace?.events.length ?? 0) + (s.trace?.ledgerEntries.length ?? 0)) > 0 && (
+              <>
+                {' '}Xem <a href="#settlement-trace">Lịch sử quyết toán / đảo phiếu</a>.
+              </>
+            )}
+          </div>
+        )}
+
         {/* ── Note ── */}
         {s.note && (
           <div className="settlement-detail__note">
@@ -599,7 +576,7 @@ export default function SettlementPrintPage() {
         {!s.grouping && (
           (s.trace?.events.length ?? 0) > 0 || (s.trace?.ledgerEntries.length ?? 0) > 0
         ) && (
-          <div className="settlement-detail__section" data-field-id="settlement-trace">
+          <div className="settlement-detail__section" id="settlement-trace" data-field-id="settlement-trace">
             <h2 className="settlement-detail__section-title">Lịch sử quyết toán / đảo phiếu</h2>
             {(s.trace?.events ?? []).map((event, idx) => (
               <div key={`trace-event-${idx}`} className="settlement-detail__confirm" data-trace-kind={event.actionKind}>
@@ -609,21 +586,39 @@ export default function SettlementPrintPage() {
                   {event.reason ? ` — ${event.reason}` : ''}
                   {event.actorName ? ` · ${event.actorName}` : ''}
                   {` · ${new Date(event.at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
-                  {event.reversalAmount ? ` · ${formatCurrency(event.reversalAmount)}` : ''}
+                  {event.reversalAmount ? ` · ${formatCurrency(Math.abs(Number(event.reversalAmount)))}` : ''}
                 </span>
               </div>
             ))}
-            {(s.trace?.ledgerEntries ?? []).map((row) => (
-              <div key={`trace-ledger-${row.id}`} className="settlement-detail__confirm" data-trace-ledger={row.txnType}>
-                <CheckCircle2 size={14} />
-                <span>
-                  <strong>{TRACE_LEDGER_LABELS[row.txnType] ?? row.txnType}</strong>
-                  {row.note ? ` — ${row.note}` : ''}
-                  {` · ${new Date(row.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
-                  {` · ${Number(row.debit ?? 0) > 0 ? 'Nợ' : 'Có'} ${formatCurrency(Number(row.debit ?? 0) || Number(row.credit ?? 0))}`}
-                </span>
-              </div>
-            ))}
+            {(s.trace?.ledgerEntries ?? []).map((row) => {
+              const display = settlementLedgerRowDisplay(row);
+              return (
+                <div key={`trace-ledger-${row.id}`} className="settlement-detail__confirm" data-trace-ledger={row.txnType}>
+                  <CheckCircle2 size={14} />
+                  <span>
+                    <strong>{TRACE_LEDGER_LABELS[row.txnType] ?? row.txnType}</strong>
+                    {row.note ? ` — ${row.note}` : ''}
+                    {` · ${new Date(row.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
+                    {` · ${display.label} ${formatCurrency(display.amount)}`}
+                  </span>
+                </div>
+              );
+            })}
+            {(s.trace?.ledgerEntries.length ?? 0) > 0 && (() => {
+              // SIL-1450 — quan hệ ĐỐI ỨNG nói thẳng: cặp ghi/đảo triệt tiêu
+              // nhau (net 0) là dấu vết của phiếu cấn trừ, không phát sinh tiền quỹ.
+              const totals = settlementTraceCounterTotals(s.trace?.ledgerEntries ?? []);
+              return (
+                <div className="settlement-detail__confirm" data-trace-net>
+                  <CheckCircle2 size={14} />
+                  <span>
+                    <strong>{totals.net === 0 ? 'Bút toán đối ứng trên sổ tạm ứng' : 'Bút toán trên sổ tạm ứng'}:</strong>
+                    {` Nợ ${formatCurrency(totals.totalDebit)} − Có ${formatCurrency(totals.totalCredit)} = ${formatCurrency(totals.net)}`}
+                    {totals.net === 0 ? ' — dòng ghi và dòng đảo triệt tiêu nhau, không phát sinh tiền quỹ.' : '.'}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         )}
 

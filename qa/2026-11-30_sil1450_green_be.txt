@@ -1,0 +1,50 @@
+▶ SIL-487 — admin advance-settlement create + eligibility routes
+  ✔ POST /advance-settlements: material write on the durable envelope, ADMIN/ACCOUNTANT only (0.799083ms)
+  ✔ GET /advance-settlements/eligibility registers BEFORE /:id (parameter route must not swallow it) (0.275166ms)
+  ✔ eligibility read keeps MANAGER (same read authority as the settlement detail) (0.218334ms)
+  ✔ admin payload schema: forwarderId required, signed refundAmount inherited (FB-100 số âm) (3.3785ms)
+✔ SIL-487 — admin advance-settlement create + eligibility routes (6.11975ms)
+▶ SIL-176 — /advance-settlements/:id/check durable command boundary
+  ✔ crosses runIdempotent under the declared enum member (double-submit replays, no double-apply) (0.761167ms)
+  ✔ duyệt stays auditable and finance-review-gated (role + audit envelope) (0.177291ms)
+  ✔ retry with a different key still cannot double-apply (service state-transition guards) (0.180042ms)
+  ✔ runIdempotent refusal laws hold (key required, replay identity enforced) (0.11925ms)
+✔ SIL-176 — /advance-settlements/:id/check durable command boundary (2.199542ms)
+✔ sự kiện ADVANCE_SETTLEMENT_* giữ nguyên lý do, người thực hiện và số đảo (1.507334ms)
+✔ hành động tài chính khác không phải dấu vết của phiếu hoàn ứng (0.092917ms)
+✔ thiếu appliedAt thì lấy thời điểm ghi nhật ký; thiếu delta thì không có số đảo (0.2835ms)
+✔ bút toán sổ tạm ứng giữ nguyên chiều nợ/có, ghi chú và thời điểm (0.265583ms)
+▶ SIL-1450 — phiếu hoàn ứng offset-only: không đường ghi dòng quỹ
+  ✔ không service ghi phiếu hoàn ứng nào GHI dòng treasuryMovements (không dòng quỹ ma trên Sổ quỹ) (8.232417ms)
+  ✔ bút toán của phiếu hoàn ứng là sổ tạm ứng FORWARDER (OPS_SETTLEMENT / ADJUSTMENT), không phải tài khoản quỹ (0.319792ms)
+  ✔ Sổ quỹ / Ngân hàng chỉ đọc dòng treasuryMovements — không có phiếu thu/chi thì không có dòng sổ (0.152667ms)
+✔ SIL-1450 — phiếu hoàn ứng offset-only: không đường ghi dòng quỹ (9.550209ms)
+▶ SIL-1450 — nhánh real-cash: chỉ kênh phiếu tiền, có dòng gốc + dòng đảo
+  ✔ treasury.service ghi dòng quỹ gốc và dòng đảo reversal — real cash chỉ ở Phiếu thu/chi (0.190958ms)
+✔ SIL-1450 — nhánh real-cash: chỉ kênh phiếu tiền, có dòng gốc + dòng đảo (0.314541ms)
+▶ SIL-1450 — bản in HTML phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết
+  ✔ QA-shape: tuyên bố không phát sinh tiền quỹ (đúng nghĩa cấn trừ, assert MEANING) (1.379291ms)
+  ✔ QA-shape: diễn giải nghĩa số dư — công ty còn nợ nhân viên 43.648 ₫, tiền thật qua Phiếu chi, không phải mất tiền (0.543542ms)
+  ✔ QA-shape: lịch sử quyết toán/đảo phiếu (ngày, người, lý do) + bút toán đối ứng net 0, có link trail (0.29575ms)
+  ✔ QA-shape: nguồn cấu thành số tiền (Tiền công ty chi bù) + notice ai nợ ai đúng hướng (0.216125ms)
+  ✔ QA-shape: KHÔNG còn copy đảo chiều thời build 7f3c8512, không claim đã ghi quỹ (0.205625ms)
+  ✔ shape có số dư (advanced > spent): nhãn Còn dư chưa hoàn được diễn giải đúng hướng — nhân viên hoàn trả qua Phiếu thu (0.196875ms)
+✔ SIL-1450 — bản in HTML phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết (3.9775ms)
+▶ SIL-1450 — XLSX phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết
+  ✔ QA-shape: các ô tuyên bố, diễn giải, nguồn tiền, notice, lịch sử và tổng đối ứng net 0 (76.97875ms)
+✔ SIL-1450 — XLSX phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết (77.159083ms)
+▶ SIL-830 — settlement surfaces read the operational (short) customer name
+  ✔ the manual phiếu rows (list groups + detail + KHÁCH HÀNG column) project the short name (4.667208ms)
+  ✔ every advance-settlement reader projects the short name — list snapshot, ops list, ops detail (0.112041ms)
+  ✔ the kế toán "Xem phiếu" sheet + XLSX export derive from short-name entries (0.062875ms)
+  ✔ the print/preview export carries the same short-name label as the screen (0.058916ms)
+  ✔ no settlement surface still projects the raw legal name (0.122833ms)
+✔ SIL-830 — settlement surfaces read the operational (short) customer name (5.482291ms)
+ℹ tests 28
+ℹ suites 7
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2255.022292

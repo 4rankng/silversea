@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  32 passed (32)
+   Start at  04:44:14
+   Duration  4.13s (transform 3.35s, setup 620ms, import 7.29s, tests 724ms, environment 2.35s)
+

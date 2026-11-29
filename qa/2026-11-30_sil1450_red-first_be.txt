@@ -1,0 +1,115 @@
+▶ SIL-1450 — phiếu hoàn ứng offset-only: không đường ghi dòng quỹ
+  ✔ không service ghi phiếu hoàn ứng nào GHI dòng treasuryMovements (không dòng quỹ ma trên Sổ quỹ) (0.334958ms)
+  ✔ bút toán của phiếu hoàn ứng là sổ tạm ứng FORWARDER (OPS_SETTLEMENT / ADJUSTMENT), không phải tài khoản quỹ (0.092125ms)
+  ✔ Sổ quỹ / Ngân hàng chỉ đọc dòng treasuryMovements — không có phiếu thu/chi thì không có dòng sổ (0.065708ms)
+✔ SIL-1450 — phiếu hoàn ứng offset-only: không đường ghi dòng quỹ (0.821667ms)
+▶ SIL-1450 — nhánh real-cash: chỉ kênh phiếu tiền, có dòng gốc + dòng đảo
+  ✔ treasury.service ghi dòng quỹ gốc và dòng đảo reversal — real cash chỉ ở Phiếu thu/chi (0.051833ms)
+✔ SIL-1450 — nhánh real-cash: chỉ kênh phiếu tiền, có dòng gốc + dòng đảo (0.089917ms)
+▶ SIL-1450 — bản in HTML phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết
+  ✔ QA-shape: tuyên bố không phát sinh tiền quỹ (đúng nghĩa cấn trừ, assert MEANING) (4.734917ms)
+  ✖ QA-shape: diễn giải nghĩa số dư — công ty còn nợ nhân viên 43.648 ₫, tiền thật qua Phiếu chi, không phải mất tiền (0.867ms)
+  ✖ QA-shape: lịch sử quyết toán/đảo phiếu (ngày, người, lý do) + bút toán đối ứng net 0, có link trail (0.125875ms)
+  ✖ QA-shape: nguồn cấu thành số tiền (Tiền công ty chi bù) + notice ai nợ ai đúng hướng (0.095958ms)
+  ✖ QA-shape: KHÔNG còn copy đảo chiều thời build 7f3c8512, không claim đã ghi quỹ (0.082833ms)
+  ✖ shape có số dư (advanced > spent): nhãn Còn dư chưa hoàn được diễn giải đúng hướng — nhân viên hoàn trả qua Phiếu thu (0.1775ms)
+✖ SIL-1450 — bản in HTML phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết (6.50375ms)
+▶ SIL-1450 — XLSX phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết
+  ✖ QA-shape: các ô tuyên bố, diễn giải, nguồn tiền, notice, lịch sử và tổng đối ứng net 0 (43.78825ms)
+✖ SIL-1450 — XLSX phiếu hoàn ứng: cấn trừ + diễn giải + dấu vết (43.922875ms)
+ℹ tests 11
+ℹ suites 4
+ℹ pass 5
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1783.286625
+
+✖ failing tests:
+
+test at src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:1:2939
+✖ QA-shape: diễn giải nghĩa số dư — công ty còn nợ nhân viên 43.648 ₫, tiền thật qua Phiếu chi, không phải mất tiền (0.867ms)
+  AssertionError [ERR_ASSERTION]: phải nói rõ ai nợ ai: công ty còn nợ nhân viên
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:113:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:1:3845
+✖ QA-shape: lịch sử quyết toán/đảo phiếu (ngày, người, lý do) + bút toán đối ứng net 0, có link trail (0.125875ms)
+  AssertionError [ERR_ASSERTION]: mục lịch sử phải có trên bản in
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:122:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:1:5474
+✖ QA-shape: nguồn cấu thành số tiền (Tiền công ty chi bù) + notice ai nợ ai đúng hướng (0.095958ms)
+  AssertionError [ERR_ASSERTION]: refund âm là thẻ thành phần riêng — mirror Tiền đã hoàn lại
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:138:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:1:6220
+✖ QA-shape: KHÔNG còn copy đảo chiều thời build 7f3c8512, không claim đã ghi quỹ (0.082833ms)
+  AssertionError [ERR_ASSERTION]: nhãn 'phải hoàn' đảo chiều cho shape chi bù phải biến mất
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:146:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:1:6905
+✖ shape có số dư (advanced > spent): nhãn Còn dư chưa hoàn được diễn giải đúng hướng — nhân viên hoàn trả qua Phiếu thu (0.1775ms)
+  AssertionError [ERR_ASSERTION]: nhãn tồn đúng luật giữ nguyên
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:167:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:1:8554
+✖ QA-shape: các ô tuyên bố, diễn giải, nguồn tiền, notice, lịch sử và tổng đối ứng net 0 (43.78825ms)
+  AssertionError [ERR_ASSERTION]: diễn giải hướng tiền trên XLSX
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1450-settlement-export-offset-trace.test.ts:181:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1619:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

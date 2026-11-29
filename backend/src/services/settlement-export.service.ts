@@ -6,7 +6,16 @@ import { db } from '../db';
 import * as s from '../db/schema';
 import { operationalName } from '../db/master-data-name';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { sumExcludingNegative } from '@tingting/shared';
+import {
+  sumExcludingNegative,
+  settlementBalanceSummary,
+  settlementResidualExplanation,
+  settlementLedgerRowDisplay,
+  settlementTraceCounterTotals,
+  SETTLEMENT_TRACE_ACTION_LABELS,
+  SETTLEMENT_TRACE_LEDGER_LABELS,
+  type SettlementTrace,
+} from '@tingting/shared';
 import type { Tx } from './trip-shared';
 
 const EXPENSE_TYPE_LABELS: Record<string, string> = {
@@ -103,6 +112,8 @@ export interface SettlementExportData {
   note: string | null;
   linkedRequests: LinkedRequest[];
   linkedExpenses: LinkedExpense[];
+  /** Lịch sử quyết toán/đảo phiếu (§6.2 dấu vết) — absent trên phiếu nháp/OS- proxy. */
+  trace?: SettlementTrace | null;
 }
 
 // ── Data loading ──
@@ -113,6 +124,9 @@ export async function buildSettlementExportData(id: number, executor: Tx | typeo
   const createdAtStr = typeof settlement.createdAt === 'string'
     ? settlement.createdAt
     : (settlement.createdAt as Date).toISOString();
+  // Trace chỉ có trên đường phiếu tay (nhánh OS- proxy không có sổ tạm ứng
+  // riêng); `in` guard thay cho cast vì getAdvanceSettlement trả union.
+  const trace = 'trace' in settlement && settlement.trace ? settlement.trace : null;
   return {
     id: settlement.id,
     code: settlement.code,
@@ -120,6 +134,7 @@ export async function buildSettlementExportData(id: number, executor: Tx | typeo
     forwarderName: settlement.forwarderName ?? null,
     refundAmount: settlement.refundAmount,
     note: settlement.note,
+    trace,
     linkedRequests: (settlement.linkedRequests ?? []).map(request => ({
       amount: (request as { allocatedAmount?: string | number; amount?: string | number }).allocatedAmount ?? (request as { amount?: string | number }).amount ?? 0,
       reason: request.reason,
@@ -167,6 +182,43 @@ const PRINT_CSS = `
   @media print { body { margin: 0; } }
 `;
 
+// ── Trace rendering (lịch sử quyết toán / đảo phiếu — dấu vết §6.2) ──
+
+function formatDateVN(value: string | Date): string {
+  return new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
+/** Khối lịch sử + quan hệ ĐỐI ỨNG (ghi/đảo triệt tiêu, net 0) cho bản in. */
+function buildSettlementTraceHtml(trace: SettlementTrace | null | undefined): string {
+  const events = trace?.events ?? [];
+  const entries = trace?.ledgerEntries ?? [];
+  if (events.length === 0 && entries.length === 0) return '';
+  const totals = settlementTraceCounterTotals(entries);
+  const eventRows = events.map((event) => `
+    <div class="advance-item">
+      <span>${SETTLEMENT_TRACE_ACTION_LABELS[event.actionKind] ?? event.actionKind}${event.reason ? ` — ${escapeHtml(event.reason)}` : ''}${event.actorName ? ` · ${escapeHtml(event.actorName)}` : ''} · ${formatDateVN(event.at)}</span>
+      <span>${event.reversalAmount ? formatVND(Math.abs(Number(event.reversalAmount)), true) : ''}</span>
+    </div>`).join('');
+  const entryRows = entries.map((row) => {
+    const display = settlementLedgerRowDisplay(row);
+    return `
+    <div class="advance-item">
+      <span>${SETTLEMENT_TRACE_LEDGER_LABELS[row.txnType] ?? row.txnType}${row.note ? ` — ${escapeHtml(row.note)}` : ''} · ${formatDateVN(row.timestamp)}</span>
+      <span>${display.label} ${formatVND(display.amount, true)}</span>
+    </div>`;
+  }).join('');
+  return `
+<div class="section-title">Lịch sử quyết toán / đảo phiếu</div>
+<div class="advance-list">
+  ${eventRows}
+  ${entryRows}
+  <div class="advance-total">
+    <span>${totals.net === 0 ? 'Bút toán đối ứng trên sổ tạm ứng' : 'Bút toán trên sổ tạm ứng'}:</span>
+    <span>Nợ ${formatVND(totals.totalDebit, true)} − Có ${formatVND(totals.totalCredit, true)} = ${formatVND(totals.net, true)}${totals.net === 0 ? ' — dòng ghi và dòng đảo triệt tiêu nhau, không phát sinh tiền quỹ.' : '.'}</span>
+  </div>
+</div>`;
+}
+
 export async function renderSettlementHtml(data: SettlementExportData): Promise<string> {
   const company = await getCompanyInfo();
   const logoDataUrl = await loadLogoDataUrl(company.logoStorageKey);
@@ -179,9 +231,12 @@ export async function renderSettlementHtml(data: SettlementExportData): Promise<
   // can never disagree when a negative expense row is in the phiếu.
   const totalExpense = sumExcludingNegative(expenses, (e) => e.amount);
   const refund = Number(data.refundAmount || 0);
-  const balance = totalAdvance - totalExpense - refund;
+  // Cùng luật số dư + hướng tiền với slip FE (shared) — bản in/XLSX không bao
+  // giờ đọc ngược hướng với phiếu trên màn hình (SIL-1420 / SIL-1450).
+  const summary = settlementBalanceSummary(totalAdvance, totalExpense, refund);
   const rows = buildPrintRows(expenses);
   const docCode = data.code || `PT-${String(data.id).padStart(4, '0')}`;
+  const traceHtml = buildSettlementTraceHtml(data.trace);
 
   const advanceRows = requests.map((r) => `
     <div class="advance-item">
@@ -240,15 +295,23 @@ ${requests.length > 0 ? `
   <div class="summary-row"><span>Tổng tạm ứng đã sử dụng:</span><strong>${formatVND(totalAdvance, true)}</strong></div>
   <div class="summary-row"><span>Tổng chi phí:</span><strong>${formatVND(totalExpense, true)}</strong></div>
   ${refund > 0 ? `<div class="summary-row"><span>Tiền hoàn lại:</span><strong>${formatVND(refund, true)}</strong></div>` : ''}
+  ${refund < 0 ? `<div class="summary-row"><span>Tiền công ty chi bù:</span><strong>${formatVND(-refund, true)}</strong></div>` : ''}
   <div class="summary-row summary-row--balance">
-    <span>${balance >= 0 ? 'Còn dư (phải hoàn):' : 'Thiếu (phải bổ sung):'}</span>
-    <strong style="color: ${balance >= 0 ? '#16a34a' : '#dc2626'}">${formatVND(Math.abs(balance), true)}</strong>
+    <span>${summary.label}:</span>
+    <strong style="color: ${summary.balance > 0 ? '#16a34a' : summary.balance < 0 ? '#dc2626' : '#1e293b'}">${formatVND(Math.abs(summary.balance), true)}</strong>
   </div>
 </div>
+
+${summary.notice ? `<div class="note"><strong>Quyết toán tạm ứng:</strong> ${summary.notice}.</div>` : ''}
+${refund !== 0 ? `<div class="note"><strong>Chiều tiền:</strong> ${refund < 0 ? 'Công ty trả — Nhân viên nhận.' : 'Nhân viên trả — Công ty nhận.'}</div>` : ''}
 
 ${data.note ? `<div class="note"><strong>Ghi chú:</strong> ${escapeHtml(data.note)}</div>` : ''}
 
 <div class="note"><strong>Không phát sinh tiền quỹ — phiếu hoàn ứng cấn trừ tạm ứng;</strong> tiền thật chỉ đi qua Phiếu thu / Phiếu chi riêng.</div>
+
+<div class="note"><strong>Diễn giải số tiền:</strong> ${settlementResidualExplanation(totalAdvance, totalExpense, refund)}${traceHtml ? ' Xem mục Lịch sử quyết toán / đảo phiếu.' : ''}</div>
+
+${traceHtml}
 
 <div class="signatures">
   <div class="sig-block"><div class="sig-label">Người lập</div><div class="sig-line">(Ký, họ tên)</div></div>
@@ -267,7 +330,9 @@ export function renderSettlementXlsx(data: SettlementExportData, writable: impor
   // Card 20260928_181 — same exclusion rule as the stored settlement total.
   const totalExpense = sumExcludingNegative(expenses, (e) => e.amount);
   const refund = Number(data.refundAmount || 0);
-  const balance = totalAdvance - totalExpense - refund;
+  // Cùng luật số dư + hướng tiền với slip FE (shared) — XLSX không bao giờ đọc
+  // ngược hướng với phiếu trên màn hình (SIL-1420 / SIL-1450).
+  const summary = settlementBalanceSummary(totalAdvance, totalExpense, refund);
   const rows = buildPrintRows(expenses);
   const code = data.code || `PT-${String(data.id).padStart(4, '0')}`;
 
@@ -506,6 +571,7 @@ export function renderSettlementXlsx(data: SettlementExportData, writable: impor
       ['Tổng chi phí phát sinh', totalExpense],
     ];
     if (refund > 0) summaryItems.push(['Tiền hoàn lại', refund]);
+    if (refund < 0) summaryItems.push(['Tiền công ty chi bù', -refund]);
 
     for (const [label, value] of summaryItems) {
       sheet.mergeCells(`A${row}:D${row}`);
@@ -526,15 +592,15 @@ export function renderSettlementXlsx(data: SettlementExportData, writable: impor
     }
 
     // Balance row
-    const balLabel = balance >= 0 ? 'Còn dư (phải hoàn lại)' : 'Thiếu (phải bổ sung)';
-    const balClr = balance >= 0 ? CLR.green : CLR.red;
+    const balLabel = summary.label;
+    const balClr = summary.balance > 0 ? CLR.green : summary.balance < 0 ? CLR.red : CLR.dark;
 
     sheet.mergeCells(`A${row}:D${row}`);
     sheet.getCell(`A${row}`).value = balLabel;
     sheet.getCell(`A${row}`).font = { name: F, size: 11, bold: true, color: { argb: balClr } };
     sheet.getCell(`A${row}`).alignment = { horizontal: 'right', vertical: 'middle' };
     sheet.mergeCells(`E${row}:F${row}`);
-    sheet.getCell(`E${row}`).value = Math.abs(balance);
+    sheet.getCell(`E${row}`).value = Math.abs(summary.balance);
     sheet.getCell(`E${row}`).numFmt = '#,##0';
     sheet.getCell(`E${row}`).font = { name: F, size: 12, bold: true, color: { argb: balClr } };
     sheet.getCell(`E${row}`).alignment = { horizontal: 'right', vertical: 'middle' };
@@ -566,6 +632,66 @@ export function renderSettlementXlsx(data: SettlementExportData, writable: impor
     sheet.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'middle' };
     sheet.getRow(row).height = 30;
     row += 2;
+
+    // ── 7c. Notice ai nợ ai + diễn giải nghĩa số tiền (SIL-1450) ──
+    const infoLines: string[] = [];
+    if (summary.notice) infoLines.push(`Quyết toán tạm ứng: ${summary.notice}.`);
+    if (refund !== 0) infoLines.push(`Chiều tiền: ${refund < 0 ? 'Công ty trả — Nhân viên nhận.' : 'Nhân viên trả — Công ty nhận.'}`);
+    const trace = data.trace;
+    const hasTrace = (trace?.events.length ?? 0) > 0 || (trace?.ledgerEntries.length ?? 0) > 0;
+    infoLines.push(`Diễn giải số tiền: ${settlementResidualExplanation(totalAdvance, totalExpense, refund)}${hasTrace ? ' Xem mục Lịch sử quyết toán / đảo phiếu.' : ''}`);
+    for (const line of infoLines) {
+      sheet.mergeCells(`A${row}:F${row}`);
+      sheet.getCell(`A${row}`).value = line;
+      sheet.getCell(`A${row}`).font = { name: F, size: 9, italic: true, color: { argb: CLR.ink } };
+      sheet.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'middle' };
+      sheet.getRow(row).height = 30;
+      row++;
+    }
+    row++;
+
+    // ── 7d. Lịch sử quyết toán / đảo phiếu + quan hệ đối ứng net 0 ──
+    if (hasTrace && trace) {
+      sheet.mergeCells(`A${row}:F${row}`);
+      sheet.getCell(`A${row}`).value = 'LỊCH SỬ QUYẾT TOÁN / ĐẢO PHIẾU';
+      sheet.getCell(`A${row}`).font = { name: F, size: 11, bold: true, color: { argb: CLR.accent } };
+      sheet.getRow(row).height = 22;
+      row++;
+      const traceLines: string[] = [];
+      for (const event of trace.events) {
+        traceLines.push(
+          `${SETTLEMENT_TRACE_ACTION_LABELS[event.actionKind] ?? event.actionKind}`
+          + `${event.reason ? ` — ${event.reason}` : ''}`
+          + `${event.actorName ? ` · ${event.actorName}` : ''}`
+          + ` · ${formatDateVN(event.at)}`
+          + `${event.reversalAmount ? ` · ${formatVND(Math.abs(Number(event.reversalAmount)), true)}` : ''}`,
+        );
+      }
+      for (const entry of trace.ledgerEntries) {
+        const display = settlementLedgerRowDisplay(entry);
+        traceLines.push(
+          `${SETTLEMENT_TRACE_LEDGER_LABELS[entry.txnType] ?? entry.txnType}`
+          + `${entry.note ? ` — ${entry.note}` : ''}`
+          + ` · ${formatDateVN(entry.timestamp)}`
+          + ` · ${display.label} ${formatVND(display.amount, true)}`,
+        );
+      }
+      const totals = settlementTraceCounterTotals(trace.ledgerEntries);
+      traceLines.push(
+        `${totals.net === 0 ? 'Bút toán đối ứng trên sổ tạm ứng' : 'Bút toán trên sổ tạm ứng'}: `
+        + `Nợ ${formatVND(totals.totalDebit, true)} − Có ${formatVND(totals.totalCredit, true)} = ${formatVND(totals.net, true)}`
+        + `${totals.net === 0 ? ' — dòng ghi và dòng đảo triệt tiêu nhau, không phát sinh tiền quỹ.' : '.'}`,
+      );
+      for (const line of traceLines) {
+        sheet.mergeCells(`A${row}:F${row}`);
+        sheet.getCell(`A${row}`).value = line;
+        sheet.getCell(`A${row}`).font = { name: F, size: 9, color: { argb: CLR.ink } };
+        sheet.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'middle' };
+        sheet.getRow(row).height = 24;
+        row++;
+      }
+      row++;
+    }
 
     // ── 8. Signatures ──
     row++;

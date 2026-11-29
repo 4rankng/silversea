@@ -420,6 +420,16 @@ export type {
 
 export { round2dp, roundInt, roundHalfAwayFromZero } from './calculations/round';
 export { sumExcludingNegative } from './calculations/expenseTotals';
+export {
+  settlementBalanceSummary,
+  settlementResidualExplanation,
+  settlementLedgerRowDisplay,
+  settlementTraceCounterTotals,
+  settlementVnd,
+  SETTLEMENT_TRACE_ACTION_LABELS,
+  SETTLEMENT_TRACE_LEDGER_LABELS,
+} from './calculations/settlement-balance';
+export type { SettlementBalanceSummary } from './calculations/settlement-balance';
 export { statementClosingBalance } from './calculations/statement-closing-balance';
 export { vatForAmount, debitRoundVatTotals } from './calculations/vat';
 export type { DebitRoundVatInput, DebitPeriodVatTotals } from './calculations/vat';
