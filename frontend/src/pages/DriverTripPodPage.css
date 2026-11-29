@@ -154,8 +154,27 @@
   }
 }
 
-/* QA-2026-09-27-01: no nav reserve here. The driver bottom-nav is a flex
-   sibling of .app-body inside .app-main — it never overlays the scroll area —
-   and this screen's own completion footer is in normal flow too, so the 76px
-   strip only produced blank page below the footer. The screen keeps
-   `.driver-task-screen`'s authored 32px bottom padding. */
+/* QA-2026-09-27-01 era note (SUPERSEDED): it claimed "no nav reserve here"
+   while the bottom nav was the in-flow flex-sibling experiment (f902c3e0).
+   Card 20260927_149 reverted the tab bar to the proven FIXED overlay, so the
+   pod completion footer hides under it again on entry — SIL-1373 (UX-10,
+   report image_26: "On entry the fixed navigation occupies the button area").
+   Fix: reserve the band above the nav for the primary action and its
+   explanation — the footer pins to the viewport bottom ON the shared
+   --bottom-nav-h token (the same offset family as .driver-task-complete-sticky,
+   "one source of truth, can never drift"), its opaque surface-2 fill masks
+   content scrolling under it, and at the end of the scroll it docks back into
+   normal flow (no blank strip below the footer — the 09-27 complaint). */
+@media (max-width: 1023px) {
+  .driver-trip-pod-screen .driver-task-footer {
+    position: sticky;
+    bottom: var(--bottom-nav-h);
+    background: var(--surface-2);
+  }
+
+  /* SIL-1373 (UX-10) — the measured 40px completion button rides the 44px
+     touch hit-area floor (design-guidelines §5: the floor sizes the hit box). */
+  .driver-trip-pod-screen .driver-task-complete {
+    min-height: var(--control-touch-h, 44px);
+  }
+}

@@ -155,20 +155,22 @@ describe('shipment create model', () => {
     expect(buildShipmentContainerPayload(form, [typed])).toMatchObject([{ classification: 'SINGLE' }]);
   });
 
-  it('carries the carrier name on hàng-lẻ root payloads too (SIL-681 r2 — QA fail comment 3885)', () => {
-    // The old `cargoMode === 'FCL'` gate (0abff7aa, 14/08/2026) silently
-    // dropped LCL carriers on every save while the detail ledger and
-    // CusQuickEdit kept editing the field. The lot-level carrier is
-    // mode-independent now.
+  it('LCL root payloads never carry shippingLineName (SIL-1373 CUS-12 — the SIL-681 data law survives as omission)', () => {
+    // History: the old `cargoMode === 'FCL'` gate (0abff7aa, 14/08/2026)
+    // silently dropped LCL carriers on every save (it SENT null), and
+    // SIL-681 r2 (QA fail comment 3885, 06/11) fixed that by riding both
+    // modes. SIL-1373 (CUS-12, Folio ch.3/10) supersedes the field rule —
+    // the carrier is FCL-only — and the drop can NEVER return because an LCL
+    // save sends NO shippingLineName key at all (undefined, JSON.stringify
+    // drops it): stored LCL carriers are neither editable nor deletable.
     const form = { ...EMPTY_SHIPMENT_CREATE_FORM, customerId: '7', cargoMode: 'LCL' as const, shippingLineName: 'MSC' };
-    expect(buildShipmentRootPayload(form, [container], [{ id: 41, name: 'Nhà máy Long Minh' }])).toMatchObject({
-      cargoMode: 'LCL',
-      shippingLineName: 'MSC',
-    });
-    expect(buildShipmentRootPayload({ ...form, shippingLineName: '' }, [container], [{ id: 41, name: 'Nhà máy Long Minh' }])).toMatchObject({
-      cargoMode: 'LCL',
-      shippingLineName: null,
-    });
+    const payload = buildShipmentRootPayload(form, [container], [{ id: 41, name: 'Nhà máy Long Minh' }]);
+    expect(payload.cargoMode).toBe('LCL');
+    expect(payload.shippingLineName).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toContain('shippingLineName');
+    // FCL keeps the carrier on the wire.
+    const fcl = buildShipmentRootPayload({ ...form, cargoMode: 'FCL' as const }, [container], [{ id: 41, name: 'Nhà máy Long Minh' }]);
+    expect(fcl.shippingLineName).toBe('MSC');
   });
 
   it('carries row-tier raw factory/route for adhoc rows and nulls the catalog ids', () => {

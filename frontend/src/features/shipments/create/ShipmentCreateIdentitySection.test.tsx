@@ -80,16 +80,17 @@ describe('SIL-788 — Nhận diện lô band map (Khách hàng·XNK → Bill·H�
     }
   });
 
-  it('reads Khách hàng → Hình thức XNK → Số Bill/Booking → Số tờ khai (cạnh Bill, phải) → Hãng tàu → Tuỳ chọn in DOM order for LCL', () => {
+  it('reads Khách hàng → Hình thức XNK → Số Bill/Booking → Số tờ khai (cạnh Bill, phải) → Tuỳ chọn in DOM order for LCL', () => {
     renderSection({ tradeDirection: 'EXPORT', cargoMode: 'LCL' } as Partial<ShipmentCreateFormState>);
     // SIL-788 band map + luật 06/11: band 2 giữ Số Bill/Booking · Số tờ khai
-    // cùng hàng (tờ khai bên phải); Hãng tàu dòng dưới trong cùng band.
+    // cùng hàng (tờ khai bên phải). SIL-1373 (CUS-12, Folio ch.3/10)
+    // supersedes the "Hãng tàu dòng dưới" clause — the carrier is an FCL-only
+    // field and no longer renders on hàng lẻ at all.
     const chain = [
       '[data-field-id="shipment-customer"]',
       '[data-field-id="shipment-trade-direction"]',
       '[data-field-id="shipment-booking-ref"]',
       '[data-field-id="shipment-lcl-declaration-number"]',
-      '[data-field-id="shipment-shipping-line"]',
       '[data-field-id="shipment-deposit"]',
     ].map((selector) => document.querySelector(selector));
     for (const [i, node] of chain.entries()) expect(node, `missing ${chain[i]}`).toBeTruthy();

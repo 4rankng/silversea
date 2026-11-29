@@ -157,7 +157,8 @@
 .csc-identity-grid__declaration { grid-column: span 6; }
 .csc-identity-grid__trade-direction { grid-column: span 6; }
 .csc-identity-grid__shipping-line { grid-column: span 6; }
-.csc-identity-grid__shipping-line--lcl { grid-column: span 6; }
+/* SIL-1373 (CUS-12): the LCL shipping-line placement variant is gone with
+   the field — 'Hãng tàu' renders on FCL only. */
 /* The flag band carries its own `Tuỳ chọn` label, so its chips row lands on
    the same baseline as the carrier field's input by construction — the old
    align-self/align-items: flex-end pair is retired. All three data flags

@@ -924,7 +924,10 @@ export function CusLotView({
                     : declarationNumbers.join(', ')}
                 </FactCell>
                 <FactCell label="Hình thức XNK">{item.raw.tradeDirection === 'EXPORT' ? 'Xuất' : item.raw.tradeDirection === 'IMPORT' ? 'Nhập' : dash}</FactCell>
-                <FactCell label="Hãng tàu">{item.shippingLineName ?? dash}</FactCell>
+                {/* SIL-1373 (CUS-12) — 'Hãng tàu' is an FCL-only field (Folio
+                    ch.3/10); the LCL view keeps its bill + declaration facts
+                    and shows no carrier row at all. */}
+                {!isLcl && <FactCell label="Hãng tàu">{item.shippingLineName ?? dash}</FactCell>}
               </div>
               <div className="cus-lot-fact-grid cus-lot-fact-grid--secondary">
                 <div className="cus-lot-fact">

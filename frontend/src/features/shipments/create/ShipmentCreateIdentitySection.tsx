@@ -139,8 +139,10 @@ export function ShipmentCreateIdentitySection({
 
       {/* BAND 2 — Nhóm chứng từ (SIL-788 band map): Số Bill/Booking · Hãng
           tàu trên cùng band; hàng lẻ: Số Bill/Booking và Số tờ khai CÙNG
-          HÀNG — tờ khai BÊN PHẢI (luật 06/11), Hãng tàu xuống dòng dưới.
-          SIL-499: `--refs` = wide-band grid hook (column 1). */}
+          HÀNG — tờ khai BÊN PHẢI (luật 06/11). SIL-1373 (CUS-12, Folio
+          ch.3/10): 'Hãng tàu' là field của FCL — hàng lẻ KHÔNG hiện ô này
+          (SIL-681's "xuống dòng dưới" placement clause is gone with the
+          field). SIL-499: `--refs` = wide-band grid hook (column 1). */}
       <div className="csc-identity-grid csc-identity-grid--refs">
         {/* 1. Số Bill/Booking */}
         <div className="csc-identity-grid__booking" data-field-id="shipment-booking-ref">
@@ -183,9 +185,13 @@ export function ShipmentCreateIdentitySection({
           </div>
         )}
 
-        {/* 3. Hãng tàu */}
+        {/* 3. Hãng tàu — SIL-1373 (CUS-12, Folio ch.3/10): FCL-only field.
+            Hàng lẻ không hiện ô này; dữ liệu hãng tàu đã lưu của LCL được
+            bảo toàn tuyệt đối ở save path (payload omit key — xem
+            shipment-create-model SIL-1373), không phải gửi null. */}
+        {form.cargoMode === 'FCL' && (
         <div
-          className={`csc-identity-grid__shipping-line csc-field-with-trailing${form.cargoMode === 'LCL' ? ' csc-identity-grid__shipping-line--lcl' : ''}`}
+          className="csc-identity-grid__shipping-line csc-field-with-trailing"
           data-field-id="shipment-shipping-line"
         >
           <SearchableField
@@ -231,6 +237,7 @@ export function ShipmentCreateIdentitySection({
             <Pencil size={16} aria-hidden="true" />
           </button>
         </div>
+        )}
       </div>
 
       {/* BAND 4 — the Tuỳ chọn flags on their own full-width band. All three

@@ -565,7 +565,11 @@ function InlineEditor({
           blNumber: tradeDirection === 'EXPORT' ? null : blNumber.trim() || null,
           bookingRef: tradeDirection === 'IMPORT' ? null : bookingRef.trim() || null,
           tradeDirection: tradeDirection === 'IMPORT' || tradeDirection === 'EXPORT' ? tradeDirection : null,
-          shippingLineName: shippingLineName.trim() || null,
+          // SIL-1373 (CUS-12) — FCL-only carrier: an LCL documents save sends
+          // the stored value back untouched (the field is hidden), so the
+          // saved carrier can never be dropped by a round-trip (SIL-681's
+          // data law), and never edited either (Folio ch.3/10 field rule).
+          shippingLineName: detail.summary.cargoMode === 'FCL' ? (shippingLineName.trim() || null) : row.shippingLineName,
           declarationNumber: declarationNumber.trim() || null,
           // SIL-659: the dialog's Số cont rides the SAME container-line
           // command as the container cell — normalized the same way here
@@ -759,7 +763,7 @@ function InlineEditor({
               { value: 'EXPORT', label: 'Xuất' },
             ]}
           /></label>
-          <label><span>Hãng tàu</span><input value={shippingLineName} onChange={(event) => setShippingLineName(event.target.value)} maxLength={255} disabled={saving || detail.summary.fieldAccess.shippingLineName.mode === 'READ_ONLY'} /></label>
+          {detail.summary.cargoMode === 'FCL' && <label><span>Hãng tàu</span><input value={shippingLineName} onChange={(event) => setShippingLineName(event.target.value)} maxLength={255} disabled={saving || detail.summary.fieldAccess.shippingLineName.mode === 'READ_ONLY'} /></label>}
           {/* SIL-659 (id 766, DESIGN LOCK 02/11 — webchat consult, option C):
               the dialog gains the container's own SỐ CONT — LAST, after Hãng
               tàu, so the operator's FB-113 four-field order stays intact. It
@@ -1606,6 +1610,12 @@ export function ShipmentContainerLedger({
                 break wraps it to an even 2-line header (card 20260925_47)
                 without changing the accessible name. */}
             <th scope="col">Nhập/<wbr />Xuất</th>
+            {/* SIL-1373 (CUS-12) — the workboard keeps its carrier COLUMN: this
+                table lists MANY lots at once (FCL and LCL rows together), so
+                the column is shared documents display of preserved data; the
+                EDIT path for an LCL row is closed in the documents dialog
+                (the field renders FCL-only there). The lot-level surfaces
+                (form/editor/lot drawer) gate the field itself. */}
             <th scope="col">Hãng tàu</th>
             <SortHeader label="Thông số container" sortKey="containerNumber" sort={sort} onSortChange={onSortChange} />
             {!isHidden('route') && <SortHeader label="Nâng / hạ" sortKey="liftSite" sort={sort} onSortChange={onSortChange} />}
@@ -1797,7 +1807,10 @@ export function ShipmentContainerLedger({
                         {/* SIL-824: at the 96px floor a rare over-line name
                             ("HK/HPG202610017:"-class) takes the house emergency
                             break — the title keeps the full value reachable
-                            (wrap-not-truncate doctrine). */}
+                            (wrap-not-truncate doctrine). SIL-1373 (CUS-12):
+                            display-only for LCL rows — the editor dialog gates
+                            the field to FCL, so this cell can show preserved
+                            data but never edit it on hàng lẻ. */}
                         <span title={row.shippingLineName || undefined}>{fallback(row.shippingLineName, 'Chưa có hãng tàu')}</span>
                       </div>,
                       { rendersEditor: false, triggerKey: 'shipping-line', cellLabel: 'Hãng tàu' })}

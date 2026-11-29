@@ -554,11 +554,14 @@ export function buildShipmentRootPayload(
       pickupLocation: (exportLot ? factoryName : warehouseName) || null,
       deliveryLocation: (exportLot ? warehouseName : factoryName) || null,
     } : {}),
-    // SIL-681 r2 (QA fail comment 3885, 06/11): the carrier rides BOTH modes
-    // — hàng-lẻ lots carry a hãng tàu like FCL ones (the detail ledger and
-    // CusQuickEdit always edited it; the old `cargoMode === 'FCL'` gate,
-    // 0abff7aa 14/08/2026, silently dropped LCL carriers on save).
-    shippingLineName: form.shippingLineName || null,
+    // SIL-681 r2 (QA fail comment 3885, 06/11) once made the carrier ride
+    // BOTH modes (the old FCL gate silently dropped LCL carriers on save).
+    // SIL-1373 (CUS-12, Folio ch.3/10) supersedes the VISIBILITY half: the
+    // field is FCL-only again, and the DATA half is preserved by omission —
+    // a LCL save sends NO shippingLineName key (undefined, JSON.stringify
+    // drops it), so the stored LCL carrier can never be touched. Omit-key
+    // idiom per SIL-765 below.
+    shippingLineName: form.cargoMode === 'LCL' ? undefined : (form.shippingLineName || null),
     customsCutoffAt: localDateTimeToIso(form.customsCutoffAt),
     // SIL-642: FCL rides the derived earliest-container instant (see
     // fclClosingIso above); LCL keeps the SIL-587 direction-correct law.
@@ -639,7 +642,9 @@ export function buildShipmentContainerPayload(
     ...(row.id != null ? { id: row.id } : {}),
     containerNumber: row.containerNumber || null,
     containerTypeId: row.containerTypeId ? Number(row.containerTypeId) : null,
-    shippingLineName: form.shippingLineName || null,
+    // SIL-1373 (CUS-12) — FCL-only carrier; an LCL save omits the key so the
+    // stored container carriers are never touched (see the lot-level note).
+    shippingLineName: form.cargoMode === 'LCL' ? undefined : (form.shippingLineName || null),
     routeId: row.routeId ? Number(row.routeId) : null,
     rawRouteName: !row.routeId && form.isAdHoc ? row.rawRouteName.trim() || null : null,
     pickupPortId: row.pickupPortId ? Number(row.pickupPortId) : null,

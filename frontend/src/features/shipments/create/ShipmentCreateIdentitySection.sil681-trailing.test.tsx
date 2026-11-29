@@ -113,22 +113,19 @@ describe('SIL-681: the two quick-create actions are in-input trailing actions', 
   });
 });
 
-describe('SIL-681 r2 (QA fail comment 3885): the hàng-lẻ tab keeps the carrier entry', () => {
-  it('LCL renders Khách hàng trailing, the declaration cell, AND the hãng tàu trailing cell (full-width)', () => {
+describe('SIL-681 r2 → SIL-1373 (CUS-12): the hàng-lẻ tab carrier entry', () => {
+  it('LCL renders Khách hàng trailing and the declaration cell, and NO hãng tàu cell (FCL-only field, Folio ch.3/10)', () => {
     render(<Harness cargoMode="LCL" />);
     const customer = cell('shipment-customer');
     expect(customer.querySelector('.csc-trailing-action')).toBeTruthy();
     const declaration = cell('shipment-lcl-declaration-number');
     expect(declaration.querySelector('.csc-trailing-action')).toBeNull();
     expect(declaration.querySelector('.csc-identity-grid__action-slot')).toBeNull();
-    // SIL-681 r2: hãng tàu exists on LCL — same trailing '✎' as FCL, on its
-    // own full-width row (the refs band's right half is Số tờ khai's).
-    const shipping = cell('shipment-shipping-line');
-    expect(shipping).not.toBeNull();
-    expect(shipping.classList.contains('csc-identity-grid__shipping-line--lcl')).toBe(true);
-    const pencil = shipping.querySelector('button.csc-trailing-action');
-    expect(pencil).not.toBeNull();
-    expect(pencil!.getAttribute('aria-label')).toBe('Đặt tên hãng tàu cho lô này');
-    expect(shipping.querySelector('input')).not.toBeNull();
+    // SIL-1373 (CUS-12, owner dispatch 29/11) SUPERSEDES SIL-681 r2's "keep
+    // the carrier entry on hàng lẻ": the field is FCL-only again (Folio
+    // ch.3/10), and the stored LCL carrier is preserved by the save path's
+    // omit-key (never sent, never dropped — see shipment-create-model.test).
+    expect(document.querySelector('[data-field-id="shipment-shipping-line"]')).toBeNull();
+    expect(document.querySelector('.csc-identity-grid__shipping-line--lcl')).toBeNull();
   });
 });
