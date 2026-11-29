@@ -112,6 +112,9 @@ const COPY_EXCLUDED_TRIP_FIELDS: Record<string, true> = {
   // column); riding the copy it would leak into the trips insert and fail
   // with an unknown-column error.
   truckPlate: true,
+  // SIL-1331 — same law for the notification lot probes (lot Bill/Booking).
+  lotBlNumber: true,
+  lotBookingRef: true,
 };
 
 // SIL-677: lot-link columns a LIVE-source copy must drop. A live source still

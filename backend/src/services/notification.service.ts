@@ -4,7 +4,7 @@ import { notifications } from '../db/schema';
 import { eq, and, desc, count, inArray, isNull, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import { NotificationType, FINANCIAL_ROLES, PUSH_RULES, Role, isFinancialRole } from '@tingting/shared';
-import { enrichTripNotificationMessage, tripNotificationPlate } from '../lib/business-keys';
+import { enrichTripNotificationMessage } from '../lib/business-keys';
 import * as pushService from './push.service';
 import type { Tx } from './trip-shared';
 
@@ -156,12 +156,16 @@ export async function getNotifications(userId: number, page = 1, limit = 20, rol
 
 // ─── Read-time trip-reference enrichment (SIL-1296) ─────────────────────────
 
-/** The trip facts a notification body may name (bill/booking first, biển số
- *  second — display law §8). */
+/** The trip facts a notification body may name (mã lô + biển số per
+ *  SIL-1331; bill/booking first, biển số second — display law §8). */
 export interface TripNotificationReference {
   customerReference: string | null;
   externalPlateNumber: string | null;
   truckPlate: string | null;
+  /** The lot's số Bill — the "mã lô" business reference (SIL-1331). */
+  lotBlNumber: string | null;
+  /** The lot's số Booking — the same lô's second business key. */
+  lotBookingRef: string | null;
 }
 
 /**
@@ -188,7 +192,7 @@ export function applyTripReferences<T extends {
     if (!ref) return item;
     return {
       ...item,
-      message: enrichTripNotificationMessage(item.message, ref.customerReference, tripNotificationPlate(ref)),
+      message: enrichTripNotificationMessage(item.message, ref),
     };
   });
 }
@@ -208,10 +212,13 @@ async function loadTripNotificationReferences(
     customerReference: s.trips.customerReference,
     externalPlateNumber: s.tripCarrierInfo.externalPlateNumber,
     truckPlate: s.trucks.licensePlate,
+    lotBlNumber: s.shipments.blNumber,
+    lotBookingRef: s.shipments.bookingRef,
   })
     .from(s.trips)
     .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
     .leftJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+    .leftJoin(s.shipments, eq(s.shipments.id, s.trips.shipmentId))
     .where(inArray(s.trips.id, tripIds));
   return new Map(refs.map((ref) => [ref.id, ref]));
 }

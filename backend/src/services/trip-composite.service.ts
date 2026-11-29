@@ -212,6 +212,13 @@ function selectOpsColumns() {
     // no caller needs a join. Never a written column: copy/insert patches must
     // exclude it (see COPY_EXCLUDED_TRIP_FIELDS).
     truckPlate: sql<string | null>`(select ${s.trucks.licensePlate} from ${s.trucks} where ${s.trucks.id} = ${t.truckId})`,
+    // SIL-1331 — read-only display keys for notification bodies: the lot's
+    // Bill/Booking ("mã lô" per display law §8 — the internal SHP-* code is
+    // never user-facing). Correlated probes on the shipment PK, same seam as
+    // truckPlate. Never written columns: copy/insert patches must exclude
+    // them (see COPY_EXCLUDED_TRIP_FIELDS).
+    lotBlNumber: sql<string | null>`(select ${s.shipments.blNumber} from ${s.shipments} where ${s.shipments.id} = ${t.shipmentId})`,
+    lotBookingRef: sql<string | null>`(select ${s.shipments.bookingRef} from ${s.shipments} where ${s.shipments.id} = ${t.shipmentId})`,
     driverId: t.driverId, routeId: t.routeId, trailerId: t.trailerId, trailerType: t.trailerType,
     cargoTypeId: t.cargoTypeId, containerCount: t.containerCount, status: t.status,
     departureDate: t.departureDate, plannedStartAt: t.plannedStartAt, plannedEndAt: t.plannedEndAt,
