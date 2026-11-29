@@ -312,6 +312,69 @@ export async function ensureKepPairAtIssue(tx: Tx, args: {
   return { paired: false, pairId: null };
 }
 
+/**
+ * SIL-1382 (DRI-03) — the driver-detail partner fallback. The detail's stamp
+ * join resolves the partner when trips.active_trip_pair_id is intact; when it
+ * is not, this read-path law answers so BOTH container cards still ride one
+ * screen (AC 234 — QA repro class trips 783/784):
+ *   1. the ACTIVE KEP pair ROW listing this trip (the row is the pair's
+ *      identity, SIL-631 — lost stamps never unpair a real couple), else
+ *   2. exactly ONE unlinked DOUBLE sibling of the SAME shipment on the SAME
+ *      rig (truck + trailer) and departure day — the partner-selection law of
+ *      ensureKepPairAtIssue minus the fresh-issue status filter (legacy legs
+ *      are past CREATED).
+ * Ambiguity (more than one candidate) or a candidate already paired elsewhere
+ * answers null — a wrong partner card is worse than the awaiting single card
+ * ('KẸP chờ ghép'). Read-only: never creates a pair row (auto-pair stays an
+ * issue-time act, SIL-1414; the driver accept path stays free of it).
+ */
+export async function findKepDetailPartnerTrip(tx: Tx, args: {
+  tripId: number;
+  shipmentId: number;
+}): Promise<number | null> {
+  const link = await findActiveKepPairLinkByTrip(tx, args.tripId);
+  if (link != null) return link.partnerTripId;
+
+  const [leg] = await tx.select({
+    classification: s.shipmentFulfillments.dispatchClassification,
+    truckId: s.trips.truckId,
+    trailerId: s.trips.trailerId,
+    departureDate: s.trips.departureDate,
+  }).from(s.trips)
+    .innerJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+    .where(and(
+      eq(s.trips.id, args.tripId),
+      isNull(s.trips.deletedAt),
+    ))
+    .limit(1);
+  if (leg == null || leg.classification !== 'DOUBLE' || leg.truckId == null || leg.trailerId == null) {
+    return null;
+  }
+
+  const candidates = await tx.select({ id: s.trips.id })
+    .from(s.trips)
+    .innerJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+    .where(and(
+      eq(s.shipmentFulfillments.shipmentId, args.shipmentId),
+      ne(s.trips.id, args.tripId),
+      isNull(s.trips.deletedAt),
+      ne(s.trips.status, TripStatus.CANCELED),
+      eq(s.trips.truckId, leg.truckId),
+      eq(s.trips.trailerId, leg.trailerId),
+      eq(s.trips.departureDate, leg.departureDate),
+      eq(s.shipmentFulfillments.dispatchClassification, 'DOUBLE'),
+    ))
+    .orderBy(asc(s.trips.id))
+    .limit(4);
+
+  const unlinked: number[] = [];
+  for (const candidate of candidates) {
+    const candidateLink = await findActiveKepPairLinkByTrip(tx, candidate.id);
+    if (candidateLink == null) unlinked.push(candidate.id);
+  }
+  return unlinked.length === 1 ? unlinked[0]! : null;
+}
+
 /** A Kẹp release may overlap its one compatible partner, never a third load. */
 export async function assertResourceAvailability(tx: Tx, args: {
   tripId: number | null;

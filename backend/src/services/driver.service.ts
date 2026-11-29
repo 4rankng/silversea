@@ -15,6 +15,7 @@ import { runIdempotent, IDEMPOTENCY_ENDPOINTS } from './idempotency.service';
 import { getActiveTruckIdForDriver } from './truck-driver-assignment.service';
 import { getShipmentAccountingLockSummary } from './shipment-accounting-lock.service';
 import { listDispatchTaskTags } from './dispatch-task-tags.service';
+import { findKepDetailPartnerTrip } from './dispatch-resource-availability.service';
 import { buildTripBreakdown } from './trip-completion-economics.service';
 import { readSnapshotDeliverySiteAddress, readSnapshotDeliverySiteName, readSnapshotPickupWarehouseName, resolveDeliveryStage } from './delivery-stage';
 import type { Tx } from './trip-shared';
@@ -870,9 +871,14 @@ export async function getDriverFulfillmentDetail(
     .limit(1);
   const pairActive = pairRow?.status === 'ACTIVE';
   const pairKind = pairActive ? (pairRow.pairKind as 'KEP' | 'KET_HOP') : null;
+  // SIL-1382 (DRI-03) — no ACTIVE pair on the stamps: fall back to the pair
+  // ROW (the identity survives lost stamps) and then to the unambiguous
+  // unlinked DOUBLE sibling of the same lot/rig/day — the QA repro class
+  // (trips 783/784) shows BOTH container cards per AC 234. Read-only: no pair
+  // is created here (auto-pair stays an issue-time act, SIL-1414).
   const partnerTripId = pairActive
     ? (pairRow.firstTripId === ownedTrip.tripId ? pairRow.secondTripId : pairRow.firstTripId)
-    : null;
+    : await db.transaction((tx) => findKepDetailPartnerTrip(tx, { tripId: ownedTrip.tripId, shipmentId: shipmentRow.shipmentId }));
   // SIL-1382 (DRI-03) — the pair's other leg rides the SAME driver (pair
   // law), so its task detail is safe to embed wholesale; a data hiccup on the
   // leg must not take the whole detail down (null partner → single card).
