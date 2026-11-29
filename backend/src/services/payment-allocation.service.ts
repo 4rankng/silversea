@@ -371,7 +371,35 @@ export async function getTripReceivableState(
       sql`coalesce(${s.billingDocuments.debitNoteStatus}, 'DRAFT') not in ('DRAFT', 'CANCELED')`,
     ));
 
-  const documentIds = [...new Set(documentRows.map((row) => row.documentId))];
+  // SIL-1361 (FIN-05) — a cost-lock Debit Note freezes its lines as ADHOC
+  // (sourceType 'ADHOC', sourceId null) and links the lot via debit_note_lots.
+  // Trip authority must resolve through that link or the receipt engine reads
+  // "0 nợ" for a billed customer (the QA repro: phân bổ 0 ₫ vào 0 nợ while
+  // the bill stood at 180.000 ₫). Same document filter as the line-derived
+  // path — one authority law, two link shapes.
+  const lotDocumentRows = await executor.select({
+    documentId: s.billingDocuments.id,
+    sourceTripId: s.trips.id,
+    originalDueDate: s.billingDocuments.originalDueDate,
+    processingDueDate: s.billingDocuments.processingDueDate,
+    issuedAt: s.billingDocuments.issuedAt,
+    createdAt: s.billingDocuments.createdAt,
+  })
+    .from(s.debitNoteLots)
+    .innerJoin(s.billingDocuments, and(
+      eq(s.billingDocuments.id, s.debitNoteLots.documentId),
+      eq(s.billingDocuments.entityType, 'CUSTOMER'),
+      eq(s.billingDocuments.type, 'DEBIT_NOTE'),
+      isNull(s.billingDocuments.deletedAt),
+      sql`coalesce(${s.billingDocuments.debitNoteStatus}, 'DRAFT') not in ('DRAFT', 'CANCELED')`,
+    ))
+    .innerJoin(s.trips, and(
+      eq(s.trips.shipmentId, s.debitNoteLots.shipmentId),
+      isNull(s.trips.deletedAt),
+    ))
+    .where(inArray(s.trips.id, resolvedTripIds));
+  const allDocumentRows = [...documentRows, ...lotDocumentRows];
+  const documentIds = [...new Set(allDocumentRows.map((row) => row.documentId))];
   // 2026-09-11 (governance_actions dropped): debit-note adjustments persist as
   // CUSTOMER ADJUSTMENT ledger rows stamped `GBN-ADJ:` by the apply adapter, so
   // document outstanding is now reconciled from the ledger itself.
@@ -415,14 +443,10 @@ export async function getTripReceivableState(
     : [];
 
   const documentOutstandingById = new Map<number, number>();
-  for (const row of documentRows) {
+  for (const row of allDocumentRows) {
     if (!documentOutstandingById.has(row.documentId)) {
       documentOutstandingById.set(row.documentId, 0);
     }
-  }
-  for (const row of documentRows) {
-    const current = documentOutstandingById.get(row.documentId) ?? 0;
-    documentOutstandingById.set(row.documentId, current);
   }
   const documentTotals = await executor.select({
     id: s.billingDocuments.id,
@@ -450,7 +474,7 @@ export async function getTripReceivableState(
   }
 
   const documentAuthorityByTripId = new Map<number, BillingDocumentAuthoritySnapshot>();
-  for (const row of documentRows) {
+  for (const row of allDocumentRows) {
     if (row.sourceTripId == null) continue;
     const issueTimestamp = new Date(row.issuedAt ?? row.createdAt).toISOString();
     const candidate: BillingDocumentAuthoritySnapshot = {
@@ -780,11 +804,16 @@ async function createOrReplayPaymentReceiptTx(
 
     for (const allocation of allocations) {
       const tripLabel = tripCodeById.get(allocation.sourceTripId) || '';
+      // SIL-1361 (FIN-05) — "giữ tham chiếu hóa đơn": a payment against a
+      // billed obligation keeps its invoice reference on the journal row.
+      const invoiceRef = allocation.targetType === 'BILLING_DOCUMENT' && allocation.billingDocumentId != null
+        ? ` — Giấy báo nợ #${allocation.billingDocumentId}`
+        : '';
       ledgerCredits.push({
         txnId: allocation.sourceTripId,
         receiptId: input.receiptId,
         credit: allocation.amount,
-        note: tripLabel ? `Thanh toán chuyến ${tripLabel}` : 'Thanh toán chuyến',
+        note: `${tripLabel ? `Thanh toán chuyến ${tripLabel}` : 'Thanh toán chuyến'}${invoiceRef}`,
       });
     }
   }

@@ -12,6 +12,7 @@ const TXN_META: Record<string, { label: string; pill: string }> = {
   [TxnType.DRIVER_SALARY]: { label: 'LƯƠNG LÁI XE', pill: 'dd-txn-pill dd-txn-pill--other' },
   [TxnType.UNLOCK_REVERSAL]: { label: 'HOÀN TÁC', pill: 'dd-txn-pill dd-txn-pill--adj' },
   [TxnType.EXTERNAL_CARRIER_COST]: { label: 'CƯỚC THUÊ NGOÀI', pill: 'dd-txn-pill dd-txn-pill--other' },
+  [TxnType.DEBIT_NOTE]: { label: 'GIẤY BÁO NỢ', pill: 'dd-txn-pill dd-txn-pill--rev' },
 };
 const DEFAULT_META = { label: 'KHÁC', pill: 'dd-txn-pill dd-txn-pill--other' };
 

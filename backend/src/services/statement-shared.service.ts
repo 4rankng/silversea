@@ -66,6 +66,10 @@ export interface CustomerStatementData {
   };
   ledgerRows: EnrichedLedgerRow[];
   totalOutstanding: number;
+  /** SIL-1361 (FIN-05) — "tiền chưa ghép": receipt money still unapplied to
+   *  any obligation. Reported separately from the debt, never netted into
+   *  totalOutstanding. */
+  unappliedCash?: number;
   /** Q01: authoritative current exposure, including approved-but-uncollected commitments. */
   approvedUncollected: number;
   totalExposure: number;
@@ -106,8 +110,16 @@ export function withPayableProjectionBalances(rows: EnrichedLedgerRow[]): Enrich
 
 export function withReceivableProjectionBalances(rows: EnrichedLedgerRow[]): EnrichedLedgerRow[] {
   let balance = 0;
+  // SIL-1361 (FIN-05) — chronological (timestamp, id) order: the customer
+  // statement now interleaves read-time bill-charge projections (synthetic
+  // rows keyed by negated document id) with the journal rows, and the running
+  // balance must follow the statement's own time line. Id breaks equal-timestamp
+  // ties so inserted batches keep their written order.
   return [...rows]
-    .sort((a, b) => a.id - b.id)
+    .sort((a, b) => {
+      const delta = new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
+      return delta !== 0 ? delta : a.id - b.id;
+    })
     .map(row => {
       balance += Number(row.debit ?? 0) - Number(row.credit ?? 0);
       return { ...row, balance: String(balance) };

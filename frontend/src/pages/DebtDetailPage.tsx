@@ -473,6 +473,17 @@ export default function DebtDetailPage() {
           <strong>{money(totalOutstanding)}</strong>
           <small>{hasDebt ? 'Cần theo dõi thu hồi' : 'Đã tất toán'}</small>
         </article>
+        {/* SIL-1361 (FIN-05) — "tách riêng tiền chưa ghép": unapplied receipt
+            money is its own fact, never folded into "Dư nợ" (a prepayment must
+            not read as "Đã tất toán" while a chuyến stands unpaid). Hidden
+            when there is no unmatched cash. */}
+        {(statement?.unappliedCash ?? 0) > 0 && (
+          <article className="dd-account-card">
+            <span>Tiền chưa ghép</span>
+            <strong>{money(statement?.unappliedCash ?? 0)}</strong>
+            <small>Chưa phân bổ vào khoản phải thu</small>
+          </article>
+        )}
         <article className="dd-account-card">
           <span>Chuyến chưa thu</span>
           <strong>{unpaidTrips.length}</strong>

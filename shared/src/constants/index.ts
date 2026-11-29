@@ -586,6 +586,10 @@ export enum TxnType {
   COMMISSION = 'COMMISSION',
   DRIVER_PAYOUT = 'DRIVER_PAYOUT',
   SERVICE_FEE = 'SERVICE_FEE',
+  /** SIL-1361 (FIN-05) — charge side of an issued Giấy báo nợ on the customer
+   *  statement (read-time projection of the bill, never a persisted posting,
+   *  never a payment). */
+  DEBIT_NOTE = 'DEBIT_NOTE',
 }
 
 export enum CarrierType {

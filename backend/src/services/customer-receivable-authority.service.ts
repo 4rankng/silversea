@@ -55,6 +55,10 @@ export interface CustomerReceivableSnapshot {
    *  the latest PAYMENT_RECEIVED ledger row inside the cutoff; null = chưa có
    *  phiếu thu. Same payment law as the DebtDetailPage last-payment cell. */
   lastPaymentDate: string | null;
+  /** SIL-1361 (FIN-05) — "tiền chưa ghép": receipt money still unapplied to
+   *  any obligation (PAYMENT_RECEIVED rows at txnId 0). Reported separately,
+   *  never netted into totalOutstanding/aging. */
+  unappliedCash: number;
   /** SIL-1087 (K2.79) — the same FIFO aging recomputed over ONLY the
    *  'EXTERNAL'-scoped obligations ("nếu chỉ tính xe ngoài thì công nợ của
    *  khách này là bao nhiêu"). Unapplied customer-level credits are excluded
@@ -214,9 +218,11 @@ function isServiceFeeAdjustmentRow(note: string | null): boolean {
 /**
  * Trip AR adjustments post `"<reason> (HĐ: <signed agreement ref>)"`. The
  * `(HĐ: ` suffix marker replaces the dropped governance-row link for
- * classifying these ledger rows as TRIP authority.
+ * classifying these ledger rows as TRIP authority. Exported because the
+ * statement's charge de-dup (receivable-doc-charge-rows) shares this marker
+ * law — one definition, no second copy.
  */
-function isTripArAdjustmentRow(note: string | null): boolean {
+export function isTripArAdjustmentRow(note: string | null): boolean {
   if (!note) return false;
   return note.includes('(HĐ: ');
 }
@@ -234,6 +240,7 @@ export async function getCustomerReceivableSnapshot(
     maxOverdueDays: 0,
     overdueAmount: 0,
     lastPaymentDate: null,
+    unappliedCash: 0,
     excludingOwnFleet: {
       aging: { current: 0, d30: 0, d60: 0, over90: 0 },
       totalOutstanding: 0,
@@ -375,6 +382,25 @@ export async function getCustomerReceivableSnapshots(
     const doc = docById.get(row.documentId);
     if (!doc) continue;
     doc.adjustmentDelta += Number(row.debit ?? 0) - Number(row.credit ?? 0);
+  }
+
+  // SIL-1361 (FIN-05) — cost-lock Debit Notes freeze their lines as ADHOC
+  // (no sourceId) and link the lot via debit_note_lots. Fold the lot's live
+  // trips into the document's source trips — the SAME coverage link the
+  // receipt allocation resolves through — so the obligation names its trips
+  // (unpaid-trip list, vehicle scope) and the direct-group de-dup below
+  // reads the document as the trip's single authority, never a second copy.
+  const lotTripRows = docIds.length > 0
+    ? await db.select({
+      documentId: s.debitNoteLots.documentId,
+      tripId: s.trips.id,
+    })
+      .from(s.debitNoteLots)
+      .innerJoin(s.trips, and(eq(s.trips.shipmentId, s.debitNoteLots.shipmentId), isNull(s.trips.deletedAt)))
+      .where(inArray(s.debitNoteLots.documentId, docIds))
+    : [];
+  for (const row of lotTripRows) {
+    docById.get(row.documentId)?.sourceTripIds.add(row.tripId);
   }
 
   for (const row of docAllocationRows) {
@@ -672,14 +698,16 @@ export async function getCustomerReceivableSnapshots(
         // froze neither fall back to their issue date inside computeFifoAging.
         dueDate: obligation.processingDueDate ?? obligation.originalDueDate,
       }));
-    for (const row of unappliedCreditRows.filter((item) => item.customerId === customerId)) {
-      syntheticEntries.push({
-        timestamp: toIsoTimestamp(row.timestamp),
-        debit: 0,
-        credit: Number(row.credit ?? 0),
-        dueDate: null,
-      });
-    }
+    // SIL-1361 (FIN-05) — "tách riêng tiền chưa ghép": unapplied receipt money
+    // is NOT FIFO-netted against unrelated receivables (the same law the
+    // `unappliedOnly` deposit input declares: "never apply FIFO to unrelated
+    // receivables"). It is reported as its own figure so the headline can
+    // never read "Đã tất toán" while an obligation — and its chuyến — stands
+    // unpaid. An already-allocated receipt reaches the obligations through
+    // payment_allocations, which is the settlement path.
+    const unappliedCash = unappliedCreditRows
+      .filter((item) => item.customerId === customerId)
+      .reduce((sum, row) => sum + Number(row.credit ?? 0), 0);
 
     const { aging, openInvoices } = computeFifoAging(syntheticEntries, cutoff.referenceDate);
 
@@ -710,6 +738,7 @@ export async function getCustomerReceivableSnapshots(
       maxOverdueDays: maxOverdueDaysOf(openInvoices),
       overdueAmount: overdueAmountOf(openInvoices),
       lastPaymentDate: lastPaymentByCustomer.get(customerId) ?? null,
+      unappliedCash,
       excludingOwnFleet,
     });
   }

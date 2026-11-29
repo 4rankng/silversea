@@ -1880,6 +1880,10 @@ export interface CustomerStatement {
   ledgerRows: LedgerEntry[];
   agingBuckets: AgingBucket[];
   totalOutstanding: number;
+  /** SIL-1361 (FIN-05) — "tiền chưa ghép": receipt money still unapplied to
+   *  any obligation. A separate fact from the debt — never netted into
+   *  totalOutstanding. */
+  unappliedCash?: number;
   /** Current governed exposure, including approved-but-uncollected commitments. */
   approvedUncollected: number;
   totalExposure: number;

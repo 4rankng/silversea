@@ -13,7 +13,12 @@ export const roleEnum = applicationEnum(['ADMIN', 'MANAGER', 'ACCOUNTANT', 'DRIV
 
 export const customerAccountTypeEnum = applicationEnum(['SINGLE_ENTITY', 'CORPORATE_GROUP', 'AGENCY']);
 
-export const txnTypeEnum = applicationEnum(['TRIP_REVENUE', 'PAYMENT_RECEIVED', 'PENALTY', 'MANAGEMENT_FEE', 'ADJUSTMENT', 'DRIVER_SALARY', 'VENDOR_EXPENSE', 'VENDOR_PAYMENT', 'OPS_ADVANCE', 'OPS_SETTLEMENT', 'EXTERNAL_CARRIER_COST', 'FUEL_EXPENSE', 'UNLOCK_REVERSAL', 'COMMISSION', 'DRIVER_PAYOUT', 'SERVICE_FEE']);
+// SIL-1361 (FIN-05) — DEBIT_NOTE = read-time projection of an issued Giấy
+// báo nợ's charge on the customer statement (applicationEnum is a text
+// column — additive value, no migration). The row never persists: it is the
+// charge side of a bill so the monthly ledger, the receivable snapshot and
+// the receipt allocation all read ONE authority set. Never a payment.
+export const txnTypeEnum = applicationEnum(['TRIP_REVENUE', 'PAYMENT_RECEIVED', 'PENALTY', 'MANAGEMENT_FEE', 'ADJUSTMENT', 'DRIVER_SALARY', 'VENDOR_EXPENSE', 'VENDOR_PAYMENT', 'OPS_ADVANCE', 'OPS_SETTLEMENT', 'EXTERNAL_CARRIER_COST', 'FUEL_EXPENSE', 'UNLOCK_REVERSAL', 'COMMISSION', 'DRIVER_PAYOUT', 'SERVICE_FEE', 'DEBIT_NOTE']);
 
 export const trailerTypeEnum = applicationEnum(['20FT', '40FT']);
 

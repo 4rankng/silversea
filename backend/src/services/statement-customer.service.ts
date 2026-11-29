@@ -11,6 +11,11 @@ import { getCompanyInfo } from './company-info.service';
 import { stampCompanyHeaderXlsx } from './lib/export-company';
 import { CustomerAgingListItem } from './aging.service';
 import { getCustomerReceivableSnapshot } from './customer-receivable-authority.service';
+import {
+  buildDebitNoteChargeRows,
+  isChargeRowCoveredByBilledAuthority,
+  loadDebitNoteChargeSources,
+} from './receivable-doc-charge-rows';
 import { checkCreditLimit } from './credit-limit.service';
 import {
   type LedgerRow,
@@ -56,8 +61,22 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     checkCreditLimit(customerId),
   ]);
 
-  let ledgerRows = withReceivableProjectionBalances(
-    (await LedgerService.getEntriesByEntity('CUSTOMER', customerId))
+  // SIL-1361 (FIN-05) — one authority set for the month's rows: a charge a
+  // bill covers is replaced by the bill's own charge row (txnType
+  // DEBIT_NOTE), so "mở + cộng phát sinh − trừ thu = đóng" closes over the
+  // SAME postings the headline and the receipt allocation read. Receipt rows
+  // are never replaced — they are the "trừ thu" side of the equation.
+  const coveredTripIds = new Set<number>();
+  const coveredExpenseIds = new Set<number>();
+  for (const obligation of receivableSnapshot.obligations) {
+    if (obligation.authorityType !== 'BILLING_DOCUMENT') continue;
+    for (const tripId of obligation.sourceTripIds) coveredTripIds.add(tripId);
+    for (const expenseId of obligation.sourceExpenseIds) coveredExpenseIds.add(expenseId);
+  }
+  const docChargeSources = await loadDebitNoteChargeSources(customerId);
+
+  let ledgerRows = withReceivableProjectionBalances([
+    ...(await LedgerService.getEntriesByEntity('CUSTOMER', customerId))
       .filter(row =>
         row.txnType !== TxnType.EXTERNAL_CARRIER_COST
         && row.txnType !== TxnType.VENDOR_PAYMENT
@@ -65,8 +84,10 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
           row.txnType === TxnType.UNLOCK_REVERSAL
           && row.note?.startsWith('Cước thuê ngoài')
         )
+        && !isChargeRowCoveredByBilledAuthority(row, coveredTripIds, coveredExpenseIds)
       ),
-  );
+    ...buildDebitNoteChargeRows(docChargeSources),
+  ]);
 
   // Period summary (đầu kỳ / phát sinh / cuối kỳ) is computed BEFORE the
   // date filter so we can read the stored `balance` of the last pre-period row.
@@ -314,6 +335,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     },
     ledgerRows: enrichedLedgerRows,
     totalOutstanding,
+    unappliedCash: receivableSnapshot.unappliedCash,
     approvedUncollected: creditExposure.approvedUncollected,
     totalExposure: creditExposure.totalExposure,
     utilization: creditExposure.utilization,
