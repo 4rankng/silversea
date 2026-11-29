@@ -229,3 +229,36 @@ describe('FreightPreviewCard', () => {
     expect(container.textContent).not.toContain('Thiếu tuyến đường');
   });
 });
+
+// SIL-1362 (PRC-01) — thiếu cân là state giá riêng: cân của container neo đi
+// cùng preview input (server chọn dải nhẹ/nặng hoặc trả block thiếu), và
+// block thiếu luôn cạnh ô báo giá — không bao giờ một con số mặc định.
+describe('FreightPreviewCard — trọng lượng đi cùng preview, thiếu cân thì clear báo giá', () => {
+  it('cân của container neo đi cùng input (kg)', () => {
+    mockHook.mockReturnValue({ data: autoResult, isPending: false } as never);
+    renderCard({ customerId: 1, routeId: 2, vehicleSizeClassCode: 'CONT20', transportDate: '2026-09-10', cargoWeightKg: '19999' });
+    expect(mockHook).toHaveBeenCalledWith(expect.objectContaining({ cargoWeightKg: 19999 }));
+  });
+
+  it('trống cân/0 kg → input mang trạng thái "chưa nhập" (null), không bịa dải', () => {
+    mockHook.mockReturnValue({ data: autoResult, isPending: false } as never);
+    renderCard({ customerId: 1, routeId: 2, vehicleSizeClassCode: 'CONT20', transportDate: '2026-09-10' });
+    expect(mockHook).toHaveBeenCalledWith(expect.objectContaining({ cargoWeightKg: null }));
+    mockHook.mockClear();
+    renderCard({ customerId: 1, routeId: 2, vehicleSizeClassCode: 'CONT20', transportDate: '2026-09-10', cargoWeightKg: '0' });
+    expect(mockHook).toHaveBeenCalledWith(expect.objectContaining({ cargoWeightKg: null }));
+  });
+
+  it('server trả thiếu cân → "Chưa xác định" + Thiếu trọng tải hàng, KHÔNG có số báo giá', () => {
+    mockHook.mockReturnValue({
+      data: { readiness: 'MISSING_INPUT', message: 'Thiếu trọng tải hàng để chọn cột giá container.', missingInput: 'trọng tải hàng' },
+      isPending: false,
+    } as never);
+    const { container } = renderCard({ customerId: 1, routeId: 2, vehicleSizeClassCode: 'CONT20', transportDate: '2026-09-10' });
+    expect(container.querySelector('[data-freight-preview="undefined"]')).not.toBeNull();
+    expect(container.textContent).toContain('Chưa xác định');
+    expect(container.textContent).toContain('Thiếu trọng tải hàng');
+    expect(container.textContent).not.toContain('Cước gốc sau chia sẻ');
+    expect(container.textContent).not.toContain('4.638.000');
+  });
+});

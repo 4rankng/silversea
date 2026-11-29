@@ -13,6 +13,8 @@
 // Pure on purpose: backend tests are unit-only (AGENTS.md §2), so the law the
 // route enforces lives here, pinable without an app boot.
 
+import { classifyLotPricingBasis } from './freight-lot-basis';
+
 /** The projection-aligned body the route answers when a pricing term is missing. */
 export interface FreightPreviewMissingBody {
   readiness: 'MISSING_INPUT';
@@ -25,6 +27,14 @@ export interface FreightPreviewQueryInput {
   routeId: number;
   vehicleSizeClassCode: string;
   transportDate: string;
+  /** SIL-1362 (PRC-01) — declared cargo weight in kg. null = not entered:
+   *  blank, zero, negative and unparsable all read "not entered" (the shared
+   *  resolveContainerPriceClass law — a 0t booking weight is not cargo). */
+  cargoWeightKg: number | null;
+  /** The LIGHT/HEAVY price column for container base classes (CONT20/CONT40),
+   *  resolved by the SAME classifyLotPricingBasis the dispatch freeze runs.
+   *  Absent for non-container classes (they have no weight split). */
+  priceVehicleSizeClassCode?: string;
 }
 
 export type ParsedFreightPreviewQuery =
@@ -50,6 +60,17 @@ function queryPositiveInt(value: unknown): number | null {
   if (raw == null) return null;
   const parsed = Number(raw);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/** SIL-1362 (PRC-01) — declared cargo weight (kg): a positive finite number
+ *  counts as entered; blank, zero, negative or unparsable is NOT entered —
+ *  never a default band, the resolveContainerPriceClass law. */
+function queryWeightKg(value: unknown): number | null {
+  const raw = queryString(value);
+  if (raw == null || raw.trim() === '') return null;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return parsed;
 }
 
 export function parseFreightPreviewQuery(query: Record<string, unknown>): ParsedFreightPreviewQuery {
@@ -107,7 +128,37 @@ export function parseFreightPreviewQuery(query: Record<string, unknown>): Parsed
     // the NaN class).
     return { ok: false, kind: 'FORMAT', message: 'Ngày vận chuyển phải có dạng YYYY-MM-DD' };
   }
-  return { ok: true, mode: 'KEYS', input: { customerId, routeId, vehicleSizeClassCode, transportDate } };
+  // SIL-1362 (PRC-01) — "thiếu cân là state giá riêng": the SAME basis
+  // classifier the dispatch freeze runs decides this preview. A container
+  // base class (CONT20/CONT40) picks its LIGHT/HEAVY price column from the
+  // declared cargo weight (≥ 20,0t nặng — exactly 20.0t is HEAVY); missing
+  // weight is an ANSWER — the quote clears and the missing input is named —
+  // never a default band ("chặn phân loại + hiện lý do", Folio 5.044).
+  const cargoWeightKg = queryWeightKg(query.cargoWeightKg);
+  const decision = classifyLotPricingBasis({
+    isAdHoc: false,
+    customerId,
+    routeId,
+    rateKey: vehicleSizeClassCode,
+    containerTransportDate: transportDate,
+    expectedDeliveryDate: null,
+    containerCargoWeightKg: cargoWeightKg,
+  });
+  if (decision.action === 'SKIP') {
+    return { ok: false, kind: 'MISSING_INPUT', body: freightPreviewSkipBody(decision.reason) };
+  }
+  return {
+    ok: true,
+    mode: 'KEYS',
+    input: {
+      customerId,
+      routeId,
+      vehicleSizeClassCode,
+      transportDate,
+      cargoWeightKg,
+      priceVehicleSizeClassCode: decision.priceVehicleSizeClassCode,
+    },
+  };
 }
 
 /** The MISSING_INPUT body for a saved-lot preview whose pricing basis is

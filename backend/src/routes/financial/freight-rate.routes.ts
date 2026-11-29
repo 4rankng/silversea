@@ -63,7 +63,16 @@ freightRatePreviewRoutes.get('/freight-preview', asyncHandler(async (req: Reques
     res.json(await previewShipmentFreightRate(parsed.shipmentId));
     return;
   }
-  res.json(await resolveFreightRateWithManualFallback(parsed.input));
+  // SIL-1362 (PRC-01) — the KEYS preview prices on the CLASSIFIED column
+  // (CONT20.LIGHT/CONT20.HEAVY resolved from the declared weight), never the
+  // base class default.
+  res.json(await resolveFreightRateWithManualFallback({
+    customerId: parsed.input.customerId,
+    routeId: parsed.input.routeId,
+    vehicleSizeClassCode: parsed.input.vehicleSizeClassCode,
+    priceVehicleSizeClassCode: parsed.input.priceVehicleSizeClassCode,
+    transportDate: parsed.input.transportDate,
+  }));
 }));
 
 // ─── Financial surface (ADMIN / MANAGER / ACCOUNTANT) ───────────────────────

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { freightPreviewSkipBody, parseFreightPreviewQuery } from '../../services/freight-preview-query';
 
-const VALID = { customerId: '1', routeId: '6', vehicleSizeClassCode: ' CONT20 ', transportDate: '2026-11-18' };
+const VALID = { customerId: '1', routeId: '6', vehicleSizeClassCode: ' CONT20 ', transportDate: '2026-11-18', cargoWeightKg: '18000' };
 
 describe('SIL-1147 — parseFreightPreviewQuery: thiếu điều khoản → 200 MISSING_INPUT, hết NaN 400', () => {
   test('lô đủ căn cứ → ok với tham số đã chuẩn hóa (trim mã hạng xe)', () => {
@@ -15,7 +15,10 @@ describe('SIL-1147 — parseFreightPreviewQuery: thiếu điều khoản → 200
     assert.deepEqual(parsed, {
       ok: true,
       mode: 'KEYS',
-      input: { customerId: 1, routeId: 6, vehicleSizeClassCode: 'CONT20', transportDate: '2026-11-18' },
+      input: {
+        customerId: 1, routeId: 6, vehicleSizeClassCode: 'CONT20', transportDate: '2026-11-18',
+        cargoWeightKg: 18000, priceVehicleSizeClassCode: 'CONT20.LIGHT',
+      },
     });
   });
 
@@ -77,13 +80,62 @@ describe('SIL-1147 — parseFreightPreviewQuery: thiếu điều khoản → 200
 
   test('query mảng một phần tử vẫn là một giá trị hợp lệ', () => {
     const parsed = parseFreightPreviewQuery({
-      customerId: ['279'], routeId: ['6'], vehicleSizeClassCode: ['CONT40'], transportDate: ['2026-11-18'],
+      customerId: ['279'], routeId: ['6'], vehicleSizeClassCode: ['CONT40'], transportDate: ['2026-11-18'], cargoWeightKg: ['20000'],
     });
     assert.deepEqual(parsed, {
       ok: true,
       mode: 'KEYS',
-      input: { customerId: 279, routeId: 6, vehicleSizeClassCode: 'CONT40', transportDate: '2026-11-18' },
+      input: {
+        customerId: 279, routeId: 6, vehicleSizeClassCode: 'CONT40', transportDate: '2026-11-18',
+        cargoWeightKg: 20000, priceVehicleSizeClassCode: 'CONT40.HEAVY',
+      },
     });
+  });
+});
+
+describe('PRC-01 (SIL-1362) — thiếu cân là state giá riêng: clear báo giá, chọn dải nhẹ/nặng theo kg', () => {
+  test('CONT20/CONT40 trống cân → MISSING_INPUT "trọng tải hàng" (không bịa dải)', () => {
+    for (const cargoWeightKg of [undefined, '', '   ', '0', '-5', 'abc', '12.5.6']) {
+      const parsed = parseFreightPreviewQuery({ ...VALID, cargoWeightKg });
+      assert.equal(parsed.ok, false, `cargoWeightKg=${String(cargoWeightKg)}`);
+      if (!parsed.ok && parsed.kind === 'MISSING_INPUT') {
+        assert.equal(parsed.body.readiness, 'MISSING_INPUT');
+        assert.equal(parsed.body.missingInput, 'trọng tải hàng');
+      } else {
+        assert.fail(`cargoWeightKg=${String(cargoWeightKg)} phải là MISSING_INPUT`);
+      }
+    }
+  });
+
+  test('19.999 kg → dải nhẹ; 20.000 kg → dải nặng (đúng 20,0t là nặng); 20.001 kg → dải nặng', () => {
+    const band = (cargoWeightKg: string) => {
+      const parsed = parseFreightPreviewQuery({ ...VALID, cargoWeightKg });
+      assert.equal(parsed.ok, true, `cargoWeightKg=${cargoWeightKg}`);
+      return parsed.ok ? parsed.input.priceVehicleSizeClassCode : null;
+    };
+    assert.equal(band('19999'), 'CONT20.LIGHT');
+    assert.equal(band('20000'), 'CONT20.HEAVY');
+    assert.equal(band('20001'), 'CONT20.HEAVY');
+  });
+
+  test('CONT40 phân cột bằng cùng một ngưỡng 20 tấn', () => {
+    const parsedLight = parseFreightPreviewQuery({
+      ...VALID, vehicleSizeClassCode: 'CONT40', cargoWeightKg: '15000',
+    });
+    assert.equal(parsedLight.ok && parsedLight.input.priceVehicleSizeClassCode, 'CONT40.LIGHT');
+    const parsedHeavy = parseFreightPreviewQuery({
+      ...VALID, vehicleSizeClassCode: 'CONT40', cargoWeightKg: '20000',
+    });
+    assert.equal(parsedHeavy.ok && parsedHeavy.input.priceVehicleSizeClassCode, 'CONT40.HEAVY');
+  });
+
+  test('hạng xe tải thường không có cột cân — thiếu cân không chặn, input giữ nguyên', () => {
+    const parsed = parseFreightPreviewQuery({ ...VALID, vehicleSizeClassCode: '5T', cargoWeightKg: undefined });
+    assert.equal(parsed.ok, true);
+    if (parsed.ok) {
+      assert.equal(parsed.input.cargoWeightKg, null);
+      assert.equal(parsed.input.priceVehicleSizeClassCode, undefined);
+    }
   });
 });
 

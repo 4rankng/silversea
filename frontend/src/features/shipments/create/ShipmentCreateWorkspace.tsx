@@ -1480,6 +1480,10 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits }: {
           routeId={previewRouteId ? Number(previewRouteId) : undefined}
           vehicleSizeClassCode={previewSizeClass ?? undefined}
           transportDate={previewTransportDate || undefined}
+          // SIL-1362 (PRC-01) — the FCL band needs the anchor container's
+          // declared kg (row 1, the same row the class/date grounds read).
+          // LCL passes none: its truck classes have no weight column.
+          cargoWeightKg={isLclPreview ? undefined : previewRow?.cargoWeightKg || undefined}
           isAdHoc={form.isAdHoc}
           lotHasLiveTrips={editSeed ? editSeed.hasDispatchedLegs : undefined}
           projection={editSeed?.pricingProjection ?? undefined}

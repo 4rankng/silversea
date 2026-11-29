@@ -45,6 +45,10 @@ export interface FreightPreviewInput {
   routeId: number;
   vehicleSizeClassCode: string;
   transportDate: string;
+  /** SIL-1362 (PRC-01) — declared cargo weight (kg) of the anchor container.
+   *  null/absent = not entered: a CONT20/CONT40 preview then answers the
+   *  missing-weight gap (the quote clears) instead of a default band. */
+  cargoWeightKg?: number | null;
 }
 
 export interface FreightPreviewAmounts {
@@ -152,6 +156,7 @@ export const pricingClient = {
         routeId: input.routeId,
         vehicleSizeClassCode: input.vehicleSizeClassCode,
         transportDate: input.transportDate,
+        ...(input.cargoWeightKg != null ? { cargoWeightKg: input.cargoWeightKg } : {}),
       })}`,
     ),
 

@@ -14,12 +14,16 @@ import { formatCurrency } from '../../../lib/format';
  * ad-hoc runs outside the pricing engine).
  */
 export function FreightPreviewCard({
-  customerId, routeId, vehicleSizeClassCode, transportDate, isAdHoc, lotHasLiveTrips, projection,
+  customerId, routeId, vehicleSizeClassCode, transportDate, cargoWeightKg, isAdHoc, lotHasLiveTrips, projection,
 }: {
   customerId?: number;
   routeId?: number;
   vehicleSizeClassCode?: string;
   transportDate?: string;
+  /** SIL-1362 (PRC-01) — declared cargo weight (kg) of the anchor container.
+   *  Blank = not entered: a CONT20/CONT40 quote clears ("Chưa xác định" +
+   *  "Thiếu trọng tải hàng…") until a valid kg picks the LIGHT/HEAVY band. */
+  cargoWeightKg?: string | number | null;
   isAdHoc?: boolean;
   /** SIL-1050 (K2.61) — existing-lot edit mode: false = the lot holds NO
    *  live trip (hủy phân xe / chưa phân xe). The billable "Tổng cước thu
@@ -34,9 +38,19 @@ export function FreightPreviewCard({
    *  issuable to the customer. */
   projection?: ShipmentPricingProjection | null;
 }) {
+  // SIL-1362 (PRC-01) — weight rides the preview input so the server picks
+  // the LIGHT/HEAVY band (or answers the missing-weight gap); blank/zero/junk
+  // reads "not entered" (the shared resolveContainerPriceClass law).
+  const weightKg = Number(cargoWeightKg);
   const input: FreightPreviewInput | null =
     customerId && routeId && vehicleSizeClassCode && transportDate && !isAdHoc
-      ? { customerId, routeId, vehicleSizeClassCode, transportDate }
+      ? {
+        customerId,
+        routeId,
+        vehicleSizeClassCode,
+        transportDate,
+        cargoWeightKg: cargoWeightKg != null && Number.isFinite(weightKg) && weightKg > 0 ? weightKg : null,
+      }
       : null;
   const { data, isPending } = useFreightPreview(input);
 
