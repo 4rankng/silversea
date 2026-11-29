@@ -166,6 +166,9 @@ export interface PhoiPhieuRow {
   departureDate: string | null;
   transportDate: string | null;
   tripStatus: string | null;
+  /** SIL-1246 reopen — the LOT (shipment) status: keys the '+ Chi phí'
+   *  drawer's completed-lot warning (KB §1.1.4). */
+  shipmentStatus: string | null;
   /** The day the POD paper was taken (ngày lấy phơi), as entered on the
    *  desktop detail dialog — the register's "đã nhận phơi" state and its date
    *  read from this pair. Null = the paper has not been taken yet. */
