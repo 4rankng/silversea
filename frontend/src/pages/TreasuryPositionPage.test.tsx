@@ -233,7 +233,7 @@ describe('TreasuryPositionPage bốn nguồn tiền + bảng sổ quỹ (K6.17 +
       ],
       fundBreakdown: {
         sources: [
-          { source: 'TM', openingBalance: 100, totalIn: 700, totalOut: 200, bookBalance: 600 },
+          { source: 'TM', openingBalance: 100, totalIn: -700, totalOut: 200, bookBalance: 600 },
           { source: 'COMPANY', openingBalance: 1000, totalIn: 400, totalOut: 900, bookBalance: -17_509_634 },
           { source: 'ACB_REFUND', openingBalance: 0, totalIn: 0, totalOut: 0, bookBalance: 0 },
           { source: 'OPS_ADVANCE', openingBalance: null, totalIn: null, totalOut: null, bookBalance: 0 },
@@ -275,6 +275,22 @@ describe('TreasuryPositionPage bốn nguồn tiền + bảng sổ quỹ (K6.17 +
     const reconDeltaCell = recon.querySelector('.treasury-table__recon-row td[data-label="Số dư cuối"]') as HTMLElement;
     expect(reconDeltaCell.textContent).toContain('(âm 600 ₫)');
     expect(reconDeltaCell.style.color).toBe('var(--danger-text)');
+
+    // QA fail 29/11 — the gap this pin missed: the delta row's FLOW faces read
+    // grey ('-6.730.640 ₫' in rgb(83,89,99)) while the balances read red. The
+    // law now rides every money face via one formatter; pinned here at the
+    // confirmed delta faces plus one flow face of the fund-row family.
+    const reconThuCell = recon.querySelector('.treasury-table__recon-row td[data-label="Thu"]') as HTMLElement;
+    expect(reconThuCell.textContent).toContain('-500 ₫');
+    expect(reconThuCell.textContent).toContain('(âm 500 ₫)');
+    expect(reconThuCell.style.color).toBe('var(--danger-text)');
+    const reconChiCell = recon.querySelector('.treasury-table__recon-row td[data-label="Chi"]') as HTMLElement;
+    expect(reconChiCell.textContent).toContain('(âm 700 ₫)');
+    expect(reconChiCell.style.color).toBe('var(--danger-text)');
+    const tmRow = [...recon.querySelectorAll('tbody tr')].find((r) => r.textContent?.includes('Quỹ tiền mặt'));
+    const tmThuCell = tmRow!.querySelector('td[data-label="Thu"]') as HTMLElement;
+    expect(tmThuCell.textContent).toContain('(âm 700 ₫)');
+    expect(tmThuCell.style.color).toBe('var(--danger-text)');
 
     const book = await screen.findByRole('region', { name: 'Bảng sổ quỹ' });
     expect(book.textContent).toContain('Tổng số dư: -7.001.634 ₫ (âm 7.001.634 ₫)');

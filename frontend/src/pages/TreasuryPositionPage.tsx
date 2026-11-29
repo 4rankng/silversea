@@ -72,11 +72,11 @@ const SOURCE_LABELS: Record<TreasurySourceKey, string> = {
   OPS_ADVANCE: 'Quỹ tạm ứng của giao nhận',
 };
 
-const sourceMoney = (value: number | null) => (value == null ? '—' : formatCurrency(value));
-
-/* QA sweep 28/11 — a NEGATIVE balance must not read like a positive: the
+/* QA sweep 28/11 — a NEGATIVE number must not read like a positive: the
    figure rides the danger token and carries '(âm X ₫)' so the sign survives
-   a quick scan (color alone is not a status signal). */
+   a quick scan (color alone is not a status signal). One law for EVERY money
+   face on this page — balances AND the flow/delta columns (QA fail 29/11: the
+   delta row's Thu/Chi read grey while the balances read red). */
 const treasuryBalance = (value: number | null) => {
   if (value == null) return '—';
   return value < 0
@@ -274,15 +274,15 @@ export default function TreasuryPositionPage() {
         <SummaryRail
           ariaLabel="Tóm tắt số dư ghi sổ"
           items={[
-            { label: 'Đầu kỳ', value: formatCurrency(totals.opening) },
-            { label: 'Thu', value: formatCurrency(totals.totalIn) },
-            { label: 'Chi', value: formatCurrency(totals.totalOut) },
+            { label: 'Đầu kỳ', value: treasuryBalance(totals.opening), ...(totals.opening < 0 ? { tone: 'danger' as const } : {}) },
+            { label: 'Thu', value: treasuryBalance(totals.totalIn), ...(totals.totalIn < 0 ? { tone: 'danger' as const } : {}) },
+            { label: 'Chi', value: treasuryBalance(totals.totalOut), ...(totals.totalOut < 0 ? { tone: 'danger' as const } : {}) },
             {
               label: 'Số dư ghi sổ',
               value: treasuryBalance(totals.bookBalance),
               ...(totals.bookBalance < 0 ? { tone: 'danger' as const } : {}),
             },
-            { label: 'Tạm ứng OPS', value: formatCurrency(data.opsAdvance.totalOutstanding) },
+            { label: 'Tạm ứng OPS', value: treasuryBalance(data.opsAdvance.totalOutstanding), ...(data.opsAdvance.totalOutstanding < 0 ? { tone: 'danger' as const } : {}) },
           ]}
         />
       )}
@@ -337,9 +337,9 @@ export default function TreasuryPositionPage() {
                   {data.fundBreakdown.sources.map((source) => (
                     <tr key={source.source}>
                       <td data-label="Quỹ"><strong>{SOURCE_LABELS[source.source]}</strong></td>
-                      <td data-label="Đầu kỳ" className="num"><span className="data-token">{sourceMoney(source.openingBalance)}</span></td>
-                      <td data-label="Thu" className="num"><span className="data-token">{sourceMoney(source.totalIn)}</span></td>
-                      <td data-label="Chi" className="num"><span className="data-token">{sourceMoney(source.totalOut)}</span></td>
+                      <td data-label="Đầu kỳ" className="num" style={source.openingBalance != null && source.openingBalance < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(source.openingBalance)}</span></td>
+                      <td data-label="Thu" className="num" style={source.totalIn != null && source.totalIn < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(source.totalIn)}</span></td>
+                      <td data-label="Chi" className="num" style={source.totalOut != null && source.totalOut < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(source.totalOut)}</span></td>
                       <td
                         data-label="Số dư cuối"
                         className="num"
@@ -352,8 +352,8 @@ export default function TreasuryPositionPage() {
                   <tr className="treasury-table__recon-row">
                     <td data-label="Đối soát"><strong>Đối soát (Tiền mặt − Ngân hàng)</strong></td>
                     <td data-label="Đầu kỳ" className="num">—</td>
-                    <td data-label="Thu" className="num"><span className="data-token">{formatCurrency(data.fundBreakdown.inDelta)}</span></td>
-                    <td data-label="Chi" className="num"><span className="data-token">{formatCurrency(data.fundBreakdown.outDelta)}</span></td>
+                    <td data-label="Thu" className="num" style={data.fundBreakdown.inDelta < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(data.fundBreakdown.inDelta)}</span></td>
+                    <td data-label="Chi" className="num" style={data.fundBreakdown.outDelta < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(data.fundBreakdown.outDelta)}</span></td>
                     <td
                       data-label="Số dư cuối"
                       className="num"
@@ -401,8 +401,8 @@ export default function TreasuryPositionPage() {
                       <td data-label="Đối tượng">{row.counterpartyName ?? '—'}</td>
                       <td data-label="Mô tả">{row.description ?? '—'}</td>
                       <td data-label="Tài khoản">{row.accountName}</td>
-                      <td data-label="Thu" className="num">{row.direction === 'IN' ? formatCurrency(row.amount) : '—'}</td>
-                      <td data-label="Chi" className="num">{row.direction === 'OUT' ? formatCurrency(row.amount) : '—'}</td>
+                      <td data-label="Thu" className="num" style={row.direction === 'IN' && row.amount < 0 ? { color: 'var(--danger-text)' } : undefined}>{row.direction === 'IN' ? treasuryBalance(row.amount) : '—'}</td>
+                      <td data-label="Chi" className="num" style={row.direction === 'OUT' && row.amount < 0 ? { color: 'var(--danger-text)' } : undefined}>{row.direction === 'OUT' ? treasuryBalance(row.amount) : '—'}</td>
                       <td
                         data-label="Số dư"
                         className="num"
@@ -487,9 +487,9 @@ export default function TreasuryPositionPage() {
                         {account.cutoverAt && <small>{`Chuyển đổi: ${formatDateTimeVN(account.cutoverAt)}`}</small>}
                       </div>
                     </td>
-                    <td data-label="Đầu kỳ" className="num"><span className="data-token">{formatCurrency(account.openingBalance)}</span></td>
-                    <td data-label="Thu" className="num"><span className="data-token">{formatCurrency(account.totalIn)}</span></td>
-                    <td data-label="Chi" className="num"><span className="data-token">{formatCurrency(account.totalOut)}</span></td>
+                    <td data-label="Đầu kỳ" className="num" style={account.openingBalance != null && account.openingBalance < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(account.openingBalance)}</span></td>
+                    <td data-label="Thu" className="num" style={account.totalIn != null && account.totalIn < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(account.totalIn)}</span></td>
+                    <td data-label="Chi" className="num" style={account.totalOut != null && account.totalOut < 0 ? { color: 'var(--danger-text)' } : undefined}><span className="data-token">{treasuryBalance(account.totalOut)}</span></td>
                     <td
                       data-label="Số dư ghi sổ"
                       className="num treasury-table__balance"

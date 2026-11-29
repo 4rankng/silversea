@@ -99,5 +99,11 @@ describe('workboard table & summary rail (golden standard)', () => {
     expect(railCss).not.toMatch(/\.summary-rail__item--warning\s*\{[^}]*background/);
     const item = railCss.match(/\.summary-rail__item\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(item).not.toMatch(/border-radius|background|box-shadow/);
+    // SIL-1289 — the label is the fixed face: never wraps, never yields width;
+    // an annotated figure that cannot share the baseline wraps the VALUE to its
+    // own line (flex-wrap) instead of stacking the label into a word column.
+    expect(item).toMatch(/flex-wrap:\s*wrap/);
+    expect(railCss).toMatch(/\.summary-rail dt\s*\{[^}]*white-space:\s*nowrap;/);
+    expect(railCss).toMatch(/\.summary-rail dt\s*\{[^}]*flex:\s*0 0 auto;/);
   });
 });

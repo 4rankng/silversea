@@ -22,6 +22,10 @@
   display: flex;
   min-width: 0;
   flex: 1 1 0;
+  /* SIL-1289 — when an annotated figure cannot share the baseline with its
+     label, the VALUE drops to its own line (the tablet band's label-over-value
+     pattern below), never the label into a stacked word column. */
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -40,7 +44,10 @@
 }
 
 .summary-rail dt {
-  min-width: 0;
+  /* The label is the fixed face (SIL-1289 AC: 'nhãn KPI không quấn dòng') —
+     it never wraps and never yields width to the value. */
+  flex: 0 0 auto;
+  white-space: nowrap;
   color: var(--ink-2);
   font-size: var(--text-label-size);
   font-weight: var(--fw-semibold);
