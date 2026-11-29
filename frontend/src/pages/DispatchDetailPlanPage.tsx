@@ -9,7 +9,8 @@ import { AddLotsToCostGroupDialog } from '../features/dispatch/detailed-plan/Add
 import { QuickAssignCarrierModal, type QuickAssignCarrierPayload } from '../features/dispatch/detailed-plan/QuickAssignCarrierModal';
 import { selectPairCandidates } from '../features/dispatch/detailed-plan/pairCandidates';
 import { useDispatchDetailPlan } from '../features/dispatch/detailed-plan/useDispatchDetailPlan';
-import { bulkIssueRows, bulkIssueTargets, type BulkIssueOutcome, type BulkIssueWarning } from '../features/dispatch/detailed-plan/bulkIssueOrders';
+import { bulkIssueRowIdentity, bulkIssueRows, bulkIssueTargets, type BulkIssueOutcome, type BulkIssueWarning } from '../features/dispatch/detailed-plan/bulkIssueOrders';
+import { clearBulkIssueProgress, loadBulkIssueProgress, reconcileBulkIssueProgress, saveBulkIssueProgress, type BulkIssueProgress } from '../features/dispatch/detailed-plan/bulkIssueProgress';
 import { StuckTripsBanner } from '../features/dispatch/StuckTripsBanner';
 import { costGroupOf, reassignTruckDriver, unmergeLclGroup, unmergeLclLot, type DispatchDetailPlanRow } from '../api/dispatchPlanningClient';
 import { deleteCusShipment } from '../api/shipmentClient';
@@ -282,6 +283,17 @@ export default function DispatchDetailPlanPage() {
   const selectedBulkIds = useMemo(() => new Set(selectedBulkRows.keys()), [selectedBulkRows]);
   const [bulkIssueBusy, setBulkIssueBusy] = useState(false);
   const [bulkIssueOutcome, setBulkIssueOutcome] = useState<BulkIssueOutcome | null>(null);
+  // DSP-04 — the submitted batch's progress persists as it happens: leaving
+  // mid-batch leaves a reconcilable record ("đánh dấu rõ lô dở dang"), never
+  // a forgotten half-batch. Loaded once on mount (it survives page closes).
+  const [bulkIssueProgress, setBulkIssueProgress] = useState<BulkIssueProgress | null>(null);
+  useEffect(() => {
+    setBulkIssueProgress(loadBulkIssueProgress());
+  }, []);
+  const bulkIssueRecovery = useMemo(
+    () => (bulkIssueProgress ? reconcileBulkIssueProgress(bulkIssueProgress, detailPlan.items) : null),
+    [bulkIssueProgress, detailPlan.items],
+  );
   // SIL-898 (QA 24/11 12:37) — warn-tier rows pause the batch: the dialog
   // lists them and a confirmed choice re-releases just those rows with the
   // per-row confirm flags. The pending promise resolves through the dialog's
@@ -320,7 +332,7 @@ export default function DispatchDetailPlanPage() {
       return nextRows;
     });
   }
-  async function runBulkIssue() {
+  async function runBulkIssue(explicitTargets?: ReadonlyArray<DispatchDetailPlanRow>) {
     if (bulkIssueBusy) return;
     // The release set is the whole pick, not the current search window (BUG-03
     // retest SIL-898): rows still listed ride the fresher grid row, rows from
@@ -328,15 +340,42 @@ export default function DispatchDetailPlanPage() {
     // expectedVersion + issued-trip guard owns that staleness, and
     // bulkIssueRows re-gates every row, so a pick flipped mid-mode lands in
     // the summary table with its reason instead of vanishing silently.
-    const targets = bulkIssueTargets(selectedBulkRows, detailPlan.items);
+    const targets = explicitTargets ?? bulkIssueTargets(selectedBulkRows, detailPlan.items);
     if (targets.length === 0) return;
     setBulkIssueBusy(true);
+    // DSP-04 — persist the batch as it runs: the per-row hook records every
+    // outcome, so an interrupted batch reconciles against the server's
+    // per-container states on return instead of vanishing half-done.
+    const progress: BulkIssueProgress = {
+      startedAt: new Date().toISOString(),
+      targets: targets.map((row) => ({ fulfillmentId: row.fulfillmentId, identity: bulkIssueRowIdentity(row) })),
+      succeeded: [],
+      failed: [],
+    };
+    saveBulkIssueProgress(progress);
+    setBulkIssueProgress(progress);
     try {
       const outcome = await bulkIssueRows(targets, detailPlan.issueOrder, {
-        confirmWarnings: (warnings) => new Promise<boolean>((resolve) => {
+        confirmWarnings: (warnings) => {
+          const { promise, resolve } = Promise.withResolvers<boolean>();
           setBulkIssueWarnings({ warnings, resolve });
-        }),
+          return promise;
+        },
+        onRowOutcome: (event) => {
+          if (event.ok) {
+            progress.succeeded.push(event.fulfillmentId);
+          } else {
+            progress.failed.push({ fulfillmentId: event.fulfillmentId, message: event.message ?? 'Lưu thất bại.' });
+          }
+          saveBulkIssueProgress(progress);
+          setBulkIssueProgress({ ...progress, succeeded: [...progress.succeeded], failed: [...progress.failed] });
+        },
       });
+      // The loop finished — every target was attempted and its outcome is
+      // reported live in the summary table. Only an INTERRUPTED batch (the
+      // page dying mid-loop) leaves the store behind for the recovery banner.
+      clearBulkIssueProgress();
+      setBulkIssueProgress(null);
       setBulkIssueOutcome(outcome);
       setSelectedBulkRows(new Map());
       toast({
@@ -349,6 +388,21 @@ export default function DispatchDetailPlanPage() {
     } finally {
       setBulkIssueBusy(false);
     }
+  }
+  /** DSP-04 — "nút tiếp tục": issue exactly the outstanding rows. The retry
+   *  set is reconciled against the server's per-container states, so a row
+   *  that already carries a trip is never re-issued (the duplicate guard the
+   *  report asks to preserve also stays inside every row's release). */
+  async function retryOutstandingBulkIssue() {
+    if (bulkIssueRecovery == null || bulkIssueRecovery.outstanding.length === 0) return;
+    const outstandingIds = new Set(bulkIssueRecovery.outstanding.map((target) => target.fulfillmentId));
+    const rows = detailPlan.items.filter((item) => outstandingIds.has(item.fulfillmentId));
+    if (rows.length === 0) {
+      clearBulkIssueProgress();
+      setBulkIssueProgress(null);
+      return;
+    }
+    await runBulkIssue(rows);
   }
   const exitLclMergeMode = () => {
     setLclMergeMode(false);
@@ -755,6 +809,61 @@ export default function DispatchDetailPlanPage() {
             )}
               </>
             )}
+          </div>
+        )}
+        {/* DSP-04 — the interrupted-batch recovery banner ("đánh dấu rõ lô
+            dở dang + nút tiếp tục"): counts reconcile against the server's
+            per-container states, the outstanding container identifiers let
+            the dispatcher see exactly what remains, and [Tiếp tục] issues
+            only those rows — the duplicate guard keeps issued rows out. */}
+        {!bulkIssueBusy && bulkIssueRecovery != null && bulkIssueRecovery.outstanding.length > 0 && (
+          <div className="bulk-issue-outcome" role="status">
+            <div className="bulk-issue-outcome__head">
+              <strong>
+                {`Đợt phát lệnh đang dở — ${bulkIssueRecovery.succeeded.length} thành công, ${bulkIssueRecovery.failed.length} lỗi, ${bulkIssueRecovery.outstanding.length} chưa phát`}
+              </strong>
+            </div>
+            {bulkIssueRecovery.failed.length > 0 && (
+              <table className="tt-table bulk-issue-outcome__table">
+                <thead>
+                  <tr>
+                    <th>Kết quả</th>
+                    <th>Cont / Bill</th>
+                    <th>Lý do</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bulkIssueRecovery.failed.map((failure) => (
+                    <tr key={failure.fulfillmentId}>
+                      <td data-label="Kết quả" className="bulk-issue-outcome__status bulk-issue-outcome__status--fail">✘ Lỗi</td>
+                      <td data-label="Cont / Bill">{failure.identity}</td>
+                      <td data-label="Lý do">{failure.message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              {bulkIssueRecovery.outstanding.map((target) => (
+                <li key={target.fulfillmentId}>{target.identity}</li>
+              ))}
+            </ul>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => void retryOutstandingBulkIssue()}
+              >
+                {`Phát nốt ${bulkIssueRecovery.outstanding.length} dòng còn lại`}
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => { clearBulkIssueProgress(); setBulkIssueProgress(null); }}
+              >
+                Bỏ qua
+              </button>
+            </div>
           </div>
         )}
         {/* SIL-884 (5.1) — PARTIAL SUCCESS outcome: the batch never aborts on

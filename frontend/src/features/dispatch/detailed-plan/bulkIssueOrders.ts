@@ -212,6 +212,14 @@ export interface BulkIssueWarning {
   code: BulkIssueConfirmCode;
 }
 
+/** The row's cont/Bill identity — the summary's token AND the recovery
+ *  store's (DSP-04), one formula for both. */
+export function bulkIssueRowIdentity(row: Pick<DispatchDetailPlanRow, 'container' | 'docs'>): string {
+  const cont = row.container.containerNumber?.trim() || null;
+  const bill = row.docs.billNumber?.trim() || null;
+  return cont && bill ? `${cont} · ${bill}` : cont ?? bill ?? 'Chưa có số Bill/Booking';
+}
+
 /** Release the selected rows one by one; every failure is captured, nothing
  *  cancels the batch. Own-truck lookups share one plate→truck cache so a
  *  30-row batch never fires 30 identical catalog queries.
@@ -232,6 +240,11 @@ export async function bulkIssueRows(
   ) => Promise<DispatchShipmentResponse>,
   options?: {
     confirmWarnings?: (warnings: ReadonlyArray<BulkIssueWarning>) => Promise<boolean>;
+    /** DSP-04 — per-row outcome hook: the caller persists batch progress so
+     *  an interrupted batch can be reconciled and retried on return (the
+     *  store records only fired outcomes — a row the loop never reached
+     *  stays outstanding). */
+    onRowOutcome?: (outcome: { fulfillmentId: number; identity: string; ok: boolean; message?: string }) => void;
   },
 ): Promise<BulkIssueOutcome> {
   const failures: BulkIssueFailure[] = [];
@@ -288,15 +301,14 @@ export async function bulkIssueRows(
     // tokens when the row has them: two lots routinely share one container
     // number across bookings, and a cont-only identity made the two summary
     // rows indistinguishable (QA 24/11 'RTAU4012043' twice).
-    const cont = row.container.containerNumber?.trim() || null;
-    const bill = row.docs.billNumber?.trim() || null;
-    const identity = cont && bill ? `${cont} · ${bill}` : cont ?? bill ?? 'Chưa có số Bill/Booking';
+    const identity = bulkIssueRowIdentity(row);
     let body: Omit<DispatchShipmentRequest, 'fulfillmentId' | 'expectedVersion'> | null = null;
     try {
       body = await prepareRelease(row);
       await release(row, body);
       issued += 1;
       successes.push({ fulfillmentId: row.fulfillmentId, identity });
+      options?.onRowOutcome?.({ fulfillmentId: row.fulfillmentId, identity, ok: true });
     } catch (cause) {
       const code = bulkIssueConfirmCode(cause);
       if (code != null && body != null) {
@@ -315,7 +327,9 @@ export async function bulkIssueRows(
           confirmedFlags: {},
         });
       } else {
-        failures.push({ fulfillmentId: row.fulfillmentId, identity, message: bulkFailureMessage(cause) });
+        const message = bulkFailureMessage(cause);
+        failures.push({ fulfillmentId: row.fulfillmentId, identity, message });
+        options?.onRowOutcome?.({ fulfillmentId: row.fulfillmentId, identity, ok: false, message });
       }
     }
   }
@@ -342,6 +356,7 @@ export async function bulkIssueRows(
         await release(pending.row, pending.body, nextFlags);
         issued += 1;
         successes.push({ fulfillmentId: pending.row.fulfillmentId, identity: pending.warning.identity });
+        options?.onRowOutcome?.({ fulfillmentId: pending.row.fulfillmentId, identity: pending.warning.identity, ok: true });
       } catch (cause) {
         const nextCode = bulkIssueConfirmCode(cause);
         const nextFlag = nextCode != null ? BULK_ISSUE_CONFIRM_FLAGS[nextCode] : null;
@@ -361,22 +376,26 @@ export async function bulkIssueRows(
             confirmedFlags: nextFlags,
           });
         } else {
+          const message = bulkFailureMessage(cause);
           failures.push({
             fulfillmentId: pending.row.fulfillmentId,
             identity: pending.warning.identity,
-            message: bulkFailureMessage(cause),
+            message,
           });
+          options?.onRowOutcome?.({ fulfillmentId: pending.row.fulfillmentId, identity: pending.warning.identity, ok: false, message });
         }
       }
     }
     pendingWarns = nextWarns;
   }
   for (const pending of pendingWarns) {
+    const message = `${pending.warning.message} — dùng nút Phát lệnh trên dòng để xác nhận và phát lô này.`;
     failures.push({
       fulfillmentId: pending.row.fulfillmentId,
       identity: pending.warning.identity,
-      message: `${pending.warning.message} — dùng nút Phát lệnh trên dòng để xác nhận và phát lô này.`,
+      message,
     });
+    options?.onRowOutcome?.({ fulfillmentId: pending.row.fulfillmentId, identity: pending.warning.identity, ok: false, message });
   }
   return { issued, successes, failures };
 }
