@@ -23,7 +23,7 @@ import { ExpenseCreateDrawer } from '../../features/expense-accounting/ExpenseCr
 import { expenseAccountingClient } from '../../api/expenseAccountingClient';
 import { OpsExpenseNoteLines } from '../../features/dispatch/components/OpsExpenseNoteLines';
 import { PhoiPhieuTienDuongDialog } from '../../features/accounting/PhoiPhieuTienDuongDialog';
-import { useTableRowSelection } from '../../hooks/useTableRowSelection';
+import { INTERACTIVE, useTableRowSelection } from '../../hooks/useTableRowSelection';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import type { LedgerColumn } from '../../lib/column-visibility';
 import { PhoiPhieuTruckAssignments } from '../../features/accounting/PhoiPhieuTruckAssignments';
@@ -193,16 +193,23 @@ const PHOI_BOARD_COLUMNS: readonly LedgerColumn[] = [
  * thắng comfort floors: hoadon 120→144 (vùng chữ 118px ≥ token + dư), trả
  * bằng 4 donor anywhere-wrap customer-route 84→78 · địa điểm 74→68 ·
  * xe 86→80 · status 88→82 — tổng 13 cột vẫn 1122px, giữ nguyên luật
+ * SIL-1173 (không scroll ở 1440).
+ * SIL-1223 — cột 'Chọn' quay lại (quyết định owner: click thân dòng mở chi
+ * tiết, chọn dòng lập phiếu bằng ô Chọn — mẫu phone LedgerRecordList). Sàn
+ * ô Chọn 24px (checkbox 16px + focus ring trong vùng chữ padding 0), trả
+ * bằng 4 donor anywhere-wrap customer-route 78→70 · địa điểm 68→64 ·
+ * xe 80→74 · status 82→76 — tổng 14 cột vẫn 1122px, giữ nguyên luật
  * SIL-1173 (không scroll ở 1440). */
 const PCC_COL_WIDTHS: Readonly<Record<string, number>> = {
+  chon: 24,
   'lich-trinh': 116,
-  'customer-route': 78,
+  'customer-route': 70,
   thongso: 104,
-  diadiem: 68,
-  xe: 80,
+  diadiem: 64,
+  xe: 74,
   hoadon: 144,
   money: 104,
-  status: 82,
+  status: 76,
   date: 90,
   ghichu: 64,
   'ghichu-vantai': 64,
@@ -211,12 +218,12 @@ const PCC_COL_WIDTHS: Readonly<Record<string, number>> = {
 };
 
 /** SIL-875: the share base — every board column's floor sum (the
- *  thirteen-column full set). Every CSS share = its floor ÷ this sum, and
+ *  fourteen-column full set). Every CSS share = its floor ÷ this sum, and
  *  scale = this ÷ the rendered floor sum, so the declared widths of ANY
  *  rendered subset re-normalize to ~100% and can never phantom-scroll.
  *  Computed from the map so the two can never drift. */
 const PCC_SPEC_BASE_SUM = ([
-  'lich-trinh', 'customer-route', 'thongso', 'diadiem', 'xe', 'hoadon',
+  'chon', 'lich-trinh', 'customer-route', 'thongso', 'diadiem', 'xe', 'hoadon',
   'money', 'status', 'date', 'ghichu', 'ghichu-vantai', 'ghichu-ops',
   'ghichu-lai-xe',
 ] as const).reduce((sum, key) => sum + PCC_COL_WIDTHS[key], 0);
@@ -325,6 +332,9 @@ export default function PhoiPhieuControlPage() {
   // columns summing to ~100% — above 100% the fixed layout widens the table
   // past its container and phantom-scrolls at every width.
   const renderedColKeys = [
+    // SIL-1223 — the Chọn track is ALWAYS rendered and never hideable:
+    // selection must stay reachable however the workstation trims the board.
+    'chon',
     'lich-trinh', 'customer-route',
     ...(!boardColumns.isHidden('thongso') ? ['thongso'] : []),
     ...(!boardColumns.isHidden('diadiem') ? ['diadiem'] : []),
@@ -343,10 +353,13 @@ export default function PhoiPhieuControlPage() {
   // The three Ghi chú columns share one col class (one width law).
   const ppcColClass = (key: string) => key.startsWith('ghichu') ? 'ppc-col--ghichu' : `ppc-col--${key}`;
   const canSelect = (row: PhoiPhieuRow) => row.confirmable;
-  // Card 20260929_207: the checkbox column is gone app-wide — a row is picked by
-  // clicking it (keyboard: focus the row, press Space). `selectable` still
-  // decides WHICH rows may be picked, so a row that cannot be issued stays
-  // inert instead of silently taking part in the voucher.
+  // SIL-1223 (owner ruling) — the row body is the DETAIL control now: a press
+  // anywhere on the row opens that row's "Chi tiết tiền đường", the gesture
+  // "như các bảng khác" (ShipmentsPage / MasterPlanGrid row-click → detail).
+  // Selection returns to an explicit per-row ô Chọn (cột 'Chọn' quay lại,
+  // mẫu phone LedgerRecordList) so the bulk 'Lập phiếu thu/chi' keeps its
+  // partial pick; `selectable` still decides WHICH rows may be picked, so a
+  // row that cannot be issued is never silently counted in a voucher.
   const selection = useTableRowSelection<number>();
   const { clear: clearSelection } = selection;
   const selectableRows = useMemo(() => visibleRows.filter(canSelect), [visibleRows]);
@@ -522,12 +535,13 @@ export default function PhoiPhieuControlPage() {
       )}
 
       {!rowsQuery.isPending && rows.length > 0 && (<>
-      {/* Card 20260929_207: the selection model is no longer a checkbox column, so
-          the board says so once, and keeps a live count. A row that cannot be
-          issued is dimmed and inert rather than looking pickable. */}
+      {/* SIL-1223 (owner ruling) — the board states the interaction once:
+          the row body opens the detail, the ô Chọn carries the pick. A row
+          that cannot be issued is dimmed and its ô Chọn is disabled rather
+          than looking pickable. */}
       <p className="ppc-selection-hint" role="status">
         {selectedCount === 0
-          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
+          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
           : `Đã chọn ${selectedCount} dòng`}
       </p>
       {rows.length > 0 && visibleRows.length === 0 && (
@@ -604,6 +618,7 @@ export default function PhoiPhieuControlPage() {
             {renderedColKeys.map((key) => <col key={key} className={ppcColClass(key)} />)}
           </colgroup>
           <thead><tr>
+            <th scope="col" className="ppc-col--chon"><span className="sr-only">Chọn</span></th>
             <th scope="col" className="ppc-col--lich-trinh">Số Bill / Booking</th>
             <th scope="col" className="ppc-col--customer-route">
               <ColumnMiniFilter
@@ -653,9 +668,37 @@ export default function PhoiPhieuControlPage() {
                 data-selected={isSelected || undefined}
                 aria-selected={pickable ? isSelected : undefined}
                 className={pickable ? 'ppc-row--pickable' : 'ppc-row--locked'}
-                tabIndex={pickable ? 0 : undefined}
-                {...selection.rowProps(row.tripId, { selectable: pickable })}
+                tabIndex={0}
+                onClick={(event) => {
+                  // SIL-1223 — the row body opens that row's detail. A press
+                  // that lands on a control belongs to that control (ô Chọn,
+                  // identity trigger, the row's action buttons) and modifier
+                  // clicks stay with the browser (text selection, new tab).
+                  if ((event.target as Element).closest(INTERACTIVE)) return;
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  setChiHoTripId(null);
+                  setTienDuongTripId(row.tripId);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== ' ' && event.key !== 'Enter') return;
+                  if ((event.target as Element).closest(INTERACTIVE)) return;
+                  event.preventDefault();
+                  setChiHoTripId(null);
+                  setTienDuongTripId(row.tripId);
+                }}
               >
+                <td className="ppc-col--chon">
+                  {/* SIL-1223 — the ô Chọn is the pick (mẫu phone
+                      LedgerRecordList); a row that cannot be issued keeps a
+                      disabled ô Chọn so it can never join a voucher. */}
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    disabled={!pickable}
+                    aria-label={`Chọn ${billBookingReference(row.billOrBooking)}`}
+                    onChange={() => selection.toggle(row.tripId)}
+                  />
+                </td>
                 <td className="ppc-col--lich-trinh">
                   {/* SIL-875 — the identifier token keeps the nowrap identity
                       law inside the 116px floor (the widest live bill fits);
@@ -664,14 +707,12 @@ export default function PhoiPhieuControlPage() {
                       neighbor column. */}
                   {row.billOrBooking
                     ? (
-                      /* SIL-1223 — the bill/booking IS the row's detail trigger:
-                          the row body is the SELECTION control (card 20260929_207)
-                          and a press that lands on a control runs THAT control
-                          and never toggles the row — so the "Chi tiết tiền đường"
-                          affordance lives in the identity cell, the house shape
-                          of CustomersPage (open moved to the name) and
-                          ExpenseRegisterRows (.expense-register-open). Same
-                          dialog as the Tiền đường column's [Xem chi tiết]. */
+                      /* SIL-1223 — the row body carries the detail gesture
+                          now (owner ruling: click thân dòng mở chi tiết); the
+                          bill/booking stays a NAMED detail affordance
+                          (accessible name + keyboard, the CustomersPage name
+                          cell shape). Same dialog as the Tiền đường column's
+                          [Xem chi tiết]. */
                       <button
                         type="button"
                         className="ppc-identity-open"

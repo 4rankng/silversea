@@ -33,16 +33,18 @@ import type { PhoiPhieuRow } from '../../api/phoiPhieuClient';
  *  affordance: only a small [Xem chi tiết] button in the Tiền đường column
  *  reached the "Chi tiết tiền đường" modal.
  *
- *  The row body is the SELECTION control (card 20260929_207 — the checkbox
- *  column is gone app-wide, a row is picked by clicking it), and a click on an
- *  interactive child runs THAT control and never toggles the row. So the
- *  detail trigger belongs in a CELL: the identity cell (Số Bill / Booking),
- *  the same house precedent as CustomersPage (open moved to the name) and
- *  ExpenseRegisterRows (.expense-register-open in the identity cell).
+ *  Owner ruling (QA fail build 61999831, click thân dòng R3B-BILL02 → không
+ *  phản hồi): the ROW BODY is the DETAIL control — a press anywhere on the row
+ *  opens that row's "Chi tiết tiền đường", "như các bảng khác" (ShipmentsPage /
+ *  MasterPlanGrid row-click → detail). Selection moves back to an explicit
+ *  per-row ô Chọn (cột 'Chọn' quay lại, mẫu phone LedgerRecordList), so the
+ *  bulk 'Lập phiếu thu/chi' keeps its partial pick and a row that cannot be
+ *  issued can never join a voucher. A press on an interactive child runs THAT
+ *  control and never the row's detail gesture.
  *
- *  These cases pin the three ways that can go wrong: the trigger opens the
- *  WRONG row's dialog, the trigger hijacks the row's selection, or the row
- *  body stops toggling the selection. */
+ *  These cases pin the ways that can go wrong: the gesture opens the WRONG
+ *  row's dialog, a control's press is hijacked by the row, the ô Chọn starts
+ *  opening details, or a row that cannot be issued loses its detail. */
 
 const row = (over: Partial<PhoiPhieuRow>): PhoiPhieuRow => ({
   tripId: 1,
@@ -86,6 +88,15 @@ function renderBoard(items: PhoiPhieuRow[]) {
     rows: [],
     totals: { total: 0, confirmed: 0 },
     normAllowance: null,
+  }));
+  vi.mocked(client.getPhoiPhieuChiHo).mockImplementation(async (tripId: number) => ({
+    tripId,
+    tripCode: null,
+    shipmentId: 0,
+    ngayLayPhoi: null,
+    trangThaiLay: null,
+    rows: [],
+    totals: { thu: 0, tra: 0 },
   }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -141,36 +152,91 @@ describe('SIL-1223 — the identity cell opens the row detail (phơi phiếu boa
     expect(picked).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('still toggles the row selection when the ROW BODY is clicked', async () => {
+  it('the ROW BODY opens the row detail and never picks the row (owner ruling)', async () => {
+    const { container } = renderBoard([row({ tripId: 1, billOrBooking: 'BILL-1223-A' })]);
+    const rows = await boardRows(container, 1);
+    const pressed = rows[0];
+
+    // The customer cell is plain text — a press there is the row's own detail
+    // gesture now (QA repro: click thân dòng phải mở chi tiết).
+    fireEvent.click(within(pressed).getByText('KH A'));
+    const dialog = await screen.findByRole('dialog', { name: 'Chi tiết tiền đường' });
+    await waitFor(() => expect(client.getPhoiPhieuTienDuong).toHaveBeenCalledWith(1));
+    expect(within(dialog).getByText('Chi tiết tiền đường BILL-1223-A')).toBeInTheDocument();
+
+    // The detail gesture is not a pick: the row stays unpicked.
+    expect(pressed).not.toHaveAttribute('data-selected');
+  });
+
+  it('the ô Chọn is the pick — and a press there never opens the detail', async () => {
     const { container } = renderBoard([row({ tripId: 1, billOrBooking: 'BILL-1223-A' })]);
     const rows = await boardRows(container, 1);
     const picked = rows[0];
 
-    // The customer cell is plain text — a press there is the row's own pick.
-    fireEvent.click(within(picked).getByText('KH A'));
+    const checkbox = within(picked).getByRole('checkbox', { name: 'Chọn BILL-1223-A' });
+    fireEvent.click(checkbox);
     expect(picked).toHaveAttribute('data-selected', 'true');
     expect(picked).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(client.getPhoiPhieuTienDuong).not.toHaveBeenCalled();
 
     // …and the same press unpicks it again.
-    fireEvent.click(within(picked).getByText('KH A'));
+    fireEvent.click(checkbox);
     expect(picked).not.toHaveAttribute('data-selected');
     expect(picked).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('keeps a PLAIN cell available as the row pick — the gesture the migrated tests use', async () => {
+  it('opens the detail of the CLICKED row from the body — never the neighbour\'s', async () => {
+    const { container } = renderBoard([
+      row({ tripId: 1, billOrBooking: 'BILL-1223-A' }),
+      row({ tripId: 2, billOrBooking: 'BILL-1223-B' }),
+    ]);
+    const rows = await boardRows(container, 2);
+
+    fireEvent.click(within(rows[1]).getByText('KH A'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chi tiết tiền đường' });
+    await waitFor(() => expect(client.getPhoiPhieuTienDuong).toHaveBeenCalledWith(2));
+    expect(client.getPhoiPhieuTienDuong).not.toHaveBeenCalledWith(1);
+    expect(within(dialog).getByText('Chi tiết tiền đường BILL-1223-B')).toBeInTheDocument();
+  });
+
+  it('a row that cannot be issued still opens the detail from its body — the QA repro gesture', async () => {
+    const { container } = renderBoard([row({ tripId: 3, billOrBooking: 'BILL-1223-C', confirmable: false })]);
+    const rows = await boardRows(container, 1);
+    const locked = rows[0];
+
+    expect(locked).toHaveClass('ppc-row--locked');
+    // Never pickable — the ô Chọn is disabled.
+    expect(within(locked).getByRole('checkbox', { name: 'Chọn BILL-1223-C' })).toBeDisabled();
+
+    fireEvent.click(within(locked).getByText('KH A'));
+    await screen.findByRole('dialog', { name: 'Chi tiết tiền đường' });
+    await waitFor(() => expect(client.getPhoiPhieuTienDuong).toHaveBeenCalledWith(3));
+    expect(locked).not.toHaveAttribute('data-selected');
+  });
+
+  it('keyboard: Enter on the focused row opens the detail', async () => {
     const { container } = renderBoard([row({ tripId: 1, billOrBooking: 'BILL-1223-A' })]);
     const rows = await boardRows(container, 1);
 
-    // SIL-1223 — the identity cell is the detail trigger now, so a row is
-    // picked by clicking a cell that carries NO control: a press that lands
-    // on an interactive child runs THAT control and never picks the row
-    // (useTableRowSelection's INTERACTIVE list). The customer cell must stay
-    // plain text for that path to work.
-    const customer = within(rows[0]).getByText('KH A');
-    expect(customer.closest('button, a, input, select, textarea, [role="button"], [role="checkbox"]')).toBeNull();
+    fireEvent.keyDown(rows[0], { key: 'Enter' });
+    await screen.findByRole('dialog', { name: 'Chi tiết tiền đường' });
+    await waitFor(() => expect(client.getPhoiPhieuTienDuong).toHaveBeenCalledWith(1));
+  });
 
-    fireEvent.click(customer);
-    expect(rows[0]).toHaveAttribute('data-selected', 'true');
+  it('a press on the row\'s own button runs THAT control and never the row\'s detail gesture', async () => {
+    const { container } = renderBoard([row({ tripId: 1, billOrBooking: 'BILL-1223-A' })]);
+    const rows = await boardRows(container, 1);
+
+    fireEvent.click(within(rows[0]).getByRole('button', { name: /Chi tiết chi hộ/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chi tiết chi hộ' });
+    expect(within(dialog).getByText(/Chi tiết chi hộ/)).toBeInTheDocument();
+    // The row's detail gesture must not fire alongside the button's own
+    // action — exactly one dialog, and it is the button's.
+    expect(screen.queryByRole('dialog', { name: 'Chi tiết tiền đường' })).toBeNull();
+    expect(client.getPhoiPhieuTienDuong).not.toHaveBeenCalled();
   });
 
   it('keeps the Tiền đường column\'s [Xem chi tiết] opening the same dialog for that row', async () => {

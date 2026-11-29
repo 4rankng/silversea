@@ -99,14 +99,15 @@ describe('phôi phiếu board cell discipline (card 20260923_8 group B → SIL-8
 
   it('every column carries its % share + px floor; SIL-1173 retest R5 re-bases the ladder onto the no-scroll 1122px sum', () => {
     const cols: Array<[string, string, string, number]> = [
+      ['chon', '2.13%', '--ppc-w-chon', 24],
       ['lich-trinh', '10.33%', '--ppc-w-lich-trinh', 116],
-      ['customer-route', '6.95%', '--ppc-w-customer-route', 78],
+      ['customer-route', '6.23%', '--ppc-w-customer-route', 70],
       ['thongso', '9.26%', '--ppc-w-thongso', 104],
-      ['diadiem', '6.06%', '--ppc-w-diadiem', 68],
-      ['xe', '7.13%', '--ppc-w-xe', 80],
+      ['diadiem', '5.70%', '--ppc-w-diadiem', 64],
+      ['xe', '6.59%', '--ppc-w-xe', 74],
       ['hoadon', '12.83%', '--ppc-w-hoadon', 144],
       ['money', '9.26%', '--ppc-w-money', 104],
-      ['status', '7.30%', '--ppc-w-status', 82],
+      ['status', '6.77%', '--ppc-w-status', 76],
       ['date', '8.02%', '--ppc-w-date', 90],
       ['ghichu', '5.70%', '--ppc-w-ghichu', 64],
     ];
@@ -124,16 +125,18 @@ describe('phôi phiếu board cell discipline (card 20260923_8 group B → SIL-8
       declaredSum += Number(share.slice(0, -1)) * rendered;
       floorSum += floorPx * rendered;
     }
-    // Declared widths (99.93% of the base — SIL-1173 re-based the shares onto
+    // Declared widths (~99.9% of the base — SIL-1173 re-based the shares onto
     // the 1122px sum) must stay UNDER 100% — over 100% the fixed layout
     // widens the table past its container and phantom-scrolls at every
     // canvas; the remainder distributes.
     expect(declaredSum).toBeLessThan(100);
-    // The full set (thirteen columns incl composed Ghi chú) sums 1122px ≤
-    // the 1129px sidebar-open canvas: SIL-1173 retest R5 (owner acceptance) —
-    // the four Ghi chú floors return to the wrap-compliant 64px minimum
-    // (anywhere-wrap keeps the 83px tokens inside their cells) so the board
-    // never scrolls at 1440 default and every header reads whole.
+    // The full set (fourteen columns — the ô Chọn track and composed Ghi chú
+    // included) sums 1122px ≤ the 1129px sidebar-open canvas: SIL-1173 retest
+    // R5 (owner acceptance) — the four Ghi chú floors return to the
+    // wrap-compliant 64px minimum (anywhere-wrap keeps the 83px tokens inside
+    // their cells) so the board never scrolls at 1440 default and every
+    // header reads whole. SIL-1223's ô Chọn track keeps that sum by the same
+    // law: its 24px floor is paid by the anywhere-wrap donors.
     expect(floorSum).toBe(1122);
     expect(source).toMatch(/const PCC_SPEC_BASE_SUM = /);
   });

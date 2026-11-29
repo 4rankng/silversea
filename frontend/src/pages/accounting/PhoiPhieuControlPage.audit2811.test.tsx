@@ -98,7 +98,7 @@ describe('PhoiPhieuControlPage — 28/11 audit faces', () => {
       row({ tripId: 2, billOrBooking: 'BILL-2812', confirmable: false }),
     ]);
     await screen.findByText('BILL-2811');
-    expect(screen.getByText('Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết · 2 dòng trong kết quả · 1 dòng lập được phiếu')).toBeInTheDocument();
+    expect(screen.getByText('Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu · 2 dòng trong kết quả · 1 dòng lập được phiếu')).toBeInTheDocument();
   });
 
   it('the GHI CHÚ CHI PHÍ OPS cell clamps through the 2-line wrapper and carries the full note in its title', async () => {

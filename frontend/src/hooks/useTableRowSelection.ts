@@ -26,7 +26,7 @@ import type { KeyboardEvent, MouseEvent } from 'react';
  *     cannot is inert rather than silently "selected".
  */
 
-const INTERACTIVE = 'a, button, input, select, textarea, [role="button"], [role="checkbox"], [contenteditable="true"]';
+export const INTERACTIVE = 'a, button, input, select, textarea, [role="button"], [role="checkbox"], [contenteditable="true"]';
 
 export interface RowSelection<T> {
   /** Ids currently selected. */

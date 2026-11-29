@@ -46,8 +46,12 @@
    other ten floors pinned and clean; wrap-wins (directive 25/11) outranks
    the no-scroll economy. Shares re-based onto the 1518px sum. */
 .ppc-board {
+  /* SIL-1223 — the ô Chọn track (24px: 16px checkbox + focus ring in a
+     padding-0 cell) returns with the owner's row-click ruling; paid by the
+     four anywhere-wrap donors, the 1122px no-scroll sum holds. */
+  --ppc-w-chon: 24px;
   --ppc-w-lich-trinh: 116px;
-  --ppc-w-customer-route: 78px;
+  --ppc-w-customer-route: 70px;
   /* SIL-879 — the container token is the board's widest nowrap token: QA
      measured the 11-character numbers (BEAU4567896, KFPQ3112180…) at
      scrollWidth 92–96px (≈84px content + the 12px gutter) against the old
@@ -59,8 +63,8 @@
      fracture. Floor 96→104 (92px content ≥ the 84px token + 8px slack),
      nowrap stays (td.ppc-col--thongso .ppc-identity). */
   --ppc-w-thongso: 104px;
-  --ppc-w-diadiem: 68px;
-  --ppc-w-xe: 80px;
+  --ppc-w-diadiem: 64px;
+  --ppc-w-xe: 74px;
   /* SIL-1251 (K6.4) — 'HD-QA4B-TEST-01' (15 ký tự, ≈104px rendered) bị cắt
      còn 'HD-QA4B-TEST-' ở sàn 120px (ô nhập chỉ có 96px vùng chữ). Sàn 144px
      cho vùng chữ 118px ≥ token + dư; KB §6.1 'ô nhập số hóa đơn hiện trọn
@@ -69,7 +73,7 @@
      trạng thái 88→82) — tổng 13 cột giữ nguyên 1122px, không scroll ở 1440. */
   --ppc-w-hoadon: 144px;
   --ppc-w-money: 104px;
-  --ppc-w-status: 82px;
+  --ppc-w-status: 76px;
   --ppc-w-date: 90px;
   /* SIL-1173 retest R5 (owner acceptance, 1440 default) — the board's
      headers must READ WHOLE at the 1440 sidebar-open canvas (≈1129px)
@@ -96,18 +100,19 @@
 .ppc-board td { white-space: normal; overflow-wrap: normal; word-break: keep-all; }
 .ppc-board thead th,
 .ppc-board tbody td { padding-inline: 6px; }
-/* Shares = floor ÷ the 13-column base (1122px — SIL-1173 retest R5
+/* Shares = floor ÷ the 14-column base (1122px — SIL-1173 retest R5
    re-based after the no-scroll ladder; pinned to 2dp rounded down a hair so
    the declared widths stay under 100%); the TSX --ppc-share-scale
    re-normalizes ANY rendered subset to ~100%. */
+.ppc-board col.ppc-col--chon { width: 2.13%; min-width: var(--ppc-w-chon); }
 .ppc-board col.ppc-col--lich-trinh { width: 10.33%; min-width: var(--ppc-w-lich-trinh); }
-.ppc-board col.ppc-col--customer-route { width: 6.95%; min-width: var(--ppc-w-customer-route); }
+.ppc-board col.ppc-col--customer-route { width: 6.23%; min-width: var(--ppc-w-customer-route); }
 .ppc-board col.ppc-col--thongso { width: 9.26%; min-width: var(--ppc-w-thongso); }
-.ppc-board col.ppc-col--diadiem { width: 6.06%; min-width: var(--ppc-w-diadiem); }
-.ppc-board col.ppc-col--xe { width: 7.13%; min-width: var(--ppc-w-xe); }
+.ppc-board col.ppc-col--diadiem { width: 5.70%; min-width: var(--ppc-w-diadiem); }
+.ppc-board col.ppc-col--xe { width: 6.59%; min-width: var(--ppc-w-xe); }
 .ppc-board col.ppc-col--hoadon { width: 12.83%; min-width: var(--ppc-w-hoadon); }
 .ppc-board col.ppc-col--money { width: 9.26%; min-width: var(--ppc-w-money); }
-.ppc-board col.ppc-col--status { width: 7.30%; min-width: var(--ppc-w-status); }
+.ppc-board col.ppc-col--status { width: 6.77%; min-width: var(--ppc-w-status); }
 .ppc-board col.ppc-col--date { width: 8.02%; min-width: var(--ppc-w-date); }
 /* The composed Ghi chú, Ghi chú vận tải, Ghi chú chi phí OPS and Ghi chú lái
    xe columns share one col class — one width law for the four reading
@@ -193,33 +198,42 @@
 }
 .ppc-board .ppc-identity-open:hover { text-decoration: underline; }
 
-/* The trip/bill pair is the board's identity. It stays visible within the
-   scroll box while the remaining workflow columns move, below header chrome. */
-.ppc-board .ppc-col--lich-trinh { position: sticky; left: 0; }
+/* The ô Chọn track and the trip/bill pair stay visible within the scroll box
+   while the remaining workflow columns move, below header chrome. The ô Chọn
+   cell drops the dense gutter so the 24px track holds the checkbox and its
+   focus ring whole. */
+.ppc-board .ppc-col--chon { position: sticky; left: 0; }
+.ppc-board .ppc-col--lich-trinh { position: sticky; left: var(--ppc-w-chon); }
+.ppc-board th.ppc-col--chon,
 .ppc-board th.ppc-col--lich-trinh { z-index: calc(var(--z-base) + 3); background: var(--surface-2); }
+.ppc-board td.ppc-col--chon,
 .ppc-board td.ppc-col--lich-trinh { z-index: var(--z-base); background: var(--surface); }
+.ppc-board th.ppc-col--chon,
+.ppc-board td.ppc-col--chon { padding-inline: 0; text-align: center; }
 
-/* Selection: a row IS the control now. The picked row wears the sanctioned
-   NEUTRAL INK selection treatment from `record-table.css` — a neutral surface
-   plus a 3px inset ink edge, so the state reads at a glance in a wide board
-   without impersonating a brand state — and a visible focus ring covers the
-   keyboard path. A row that cannot be issued is dimmed and never looks
-   pickable. The inset edge is a painted 1D rule, not depth, so this sheet's
-   flat-sheet ratchet still holds: no drop shadow, no gradient, no 3D. */
-.ppc-board tbody tr.ppc-row--pickable { cursor: pointer; }
-.ppc-board tbody tr.ppc-row--pickable:hover { background: var(--surface-2, var(--surface)); }
+/* SIL-1223 — the row body is the detail gesture now: every row is a press
+   target (pointer + hover + focus ring), the ô Chọn column carries the pick.
+   The picked row wears the sanctioned NEUTRAL INK selection treatment from
+   `record-table.css` — a neutral surface plus a 3px inset ink edge, so the
+   state reads at a glance in a wide board without impersonating a brand
+   state. A row that cannot be issued keeps its muted ink so it never reads
+   as a voucher candidate, while its body still opens the detail. The inset
+   edge is a painted 1D rule, not depth, so this sheet's flat-sheet ratchet
+   still holds: no drop shadow, no gradient, no 3D. */
+.ppc-board tbody tr { cursor: pointer; }
+.ppc-board tbody tr:hover { background: var(--surface-2, var(--surface)); }
 .ppc-board tbody tr[data-selected="true"] {
   background: var(--surface);
   box-shadow: inset 3px 0 0 var(--ink);
 }
-.ppc-board tbody tr[data-selected="true"] td.ppc-col--lich-trinh {
+.ppc-board tbody tr[data-selected="true"] td.ppc-col--chon {
   box-shadow: inset 3px 0 0 var(--ink);
 }
-.ppc-board tbody tr.ppc-row--pickable:focus-visible {
+.ppc-board tbody tr:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.ppc-board tbody tr.ppc-row--locked { color: var(--fg-3); cursor: default; }
+.ppc-board tbody tr.ppc-row--locked { color: var(--fg-3); }
 
 /* The toolbar now carries two actions, and the board states its selection
    model once instead of per-row. Both are page-owned, not filter layout. */
@@ -291,6 +305,7 @@
 /* A long business reference can occupy most of a phone canvas. Let that
    identity scroll too so it cannot mask the money/actions and final notes. */
 @media (max-width: 640px) {
+  .ppc-board .ppc-col--chon,
   .ppc-board .ppc-col--lich-trinh { position: static; }
 }
 

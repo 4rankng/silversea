@@ -282,7 +282,7 @@ describe('phôi phiếu board row composition (card 20260923_8 group B)', () => 
     expect(button.textContent).not.toContain('(0 dòng)');
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('title', 'Chọn ít nhất một dòng đã đối chiếu để lập phiếu');
-    expect(screen.getByText('Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết · 3 dòng trong kết quả · 2 dòng lập được phiếu')).toBeInTheDocument();
+    expect(screen.getByText('Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu · 3 dòng trong kết quả · 2 dòng lập được phiếu')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chọn cả trang này (2)' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: /Loại phiếu/ }));
@@ -290,7 +290,7 @@ describe('phôi phiếu board row composition (card 20260923_8 group B)', () => 
     const receiveButton = screen.getByRole('button', { name: 'Lập phiếu thu' });
     expect(receiveButton).toBeDisabled();
     expect(receiveButton).toHaveAttribute('title', 'Chọn ít nhất một dòng đã đối chiếu để lập phiếu');
-    expect(screen.getByText('Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết · 3 dòng trong kết quả · 2 dòng lập được phiếu')).toBeInTheDocument();
+    expect(screen.getByText('Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu · 3 dòng trong kết quả · 2 dòng lập được phiếu')).toBeInTheDocument();
     // The next case still pins the selected-state eligible khoản count.
   });
 
@@ -301,14 +301,9 @@ describe('phôi phiếu board row composition (card 20260923_8 group B)', () => 
     renderBoard();
     const row = await findRow('BILL-001');
     await screen.findByText('BILL-002');
-    // Card 20260929_207: the row is the control now — the checkbox column is
-    // gone app-wide, so the same intent (pick this row, then read what the
-    // voucher would issue) is driven by clicking the row itself.
-    // SIL-1223: the identity cell (Số Bill / Booking) carries the row's DETAIL
-    // trigger now, so a press there opens "Chi tiết tiền đường" instead of
-    // picking the row — the gesture moved to the customer cell, the intent is
-    // unchanged.
-    fireEvent.click(within(row).getByText('Khách A'));
+    // SIL-1223 (owner ruling): the row body opens the detail, the pick lives
+    // in the ô Chọn — pick BILL-001, then read what the voucher would issue.
+    fireEvent.click(within(row).getByRole('checkbox', { name: 'Chọn BILL-001' }));
     // The BOARD's voucher action (the strip). The report section below carries
     // its own "Lập phiếu thu" / "Lập phiếu chi" buttons (SIL-916), so the
     // name is no longer unique on the page — scope the query to the board's

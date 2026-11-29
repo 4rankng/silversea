@@ -12,6 +12,13 @@ vi.mock('../../api/phoiPhieuClient', () => ({
   createPhoiPhieuVoucher: vi.fn(),
   correctPhoiPhieuRow: vi.fn(),
   updatePhoiPhieuRowAmounts: vi.fn(),
+  // SIL-1223 — the row body opens the row's "Chi tiết tiền đường" now, so the
+  // dialog's read endpoint is part of this board's interaction contract.
+  getPhoiPhieuTienDuong: vi.fn(),
+  getPhoiPhieuChiHo: vi.fn(),
+  confirmPhoiPhieuTienDuong: vi.fn(),
+  voidPhoiPhieuRow: vi.fn(),
+  updatePhoiPhieuMeta: vi.fn(),
 }));
 
 import PhoiPhieuControlPage from './PhoiPhieuControlPage';
@@ -19,9 +26,11 @@ import * as client from '../../api/phoiPhieuClient';
 import type { PhoiPhieuRow } from '../../api/phoiPhieuClient';
 import { qk } from '../../api/keys';
 
-/** Card 20260929_207 — the checkbox column is gone; a row IS the control.
- *  These cases pin the behaviour that replaces it, so a later refactor cannot
- *  quietly take the selection away (or make a row's own button select it). */
+/** SIL-1223 (owner ruling) — the row body opens the row's detail; the pick
+ *  for the bulk phiếu lives in the per-row ô Chọn (cột 'Chọn' quay lại,
+ *  mẫu phone LedgerRecordList). These cases pin the selection half of that
+ *  contract, so a later refactor cannot quietly take the pick away (or let a
+ *  body press / a row button queue a voucher). */
 
 const row = (over: Partial<PhoiPhieuRow>): PhoiPhieuRow => ({
   tripId: 1,
@@ -60,6 +69,22 @@ function renderBoard(items: PhoiPhieuRow[]) {
   vi.mocked(client.listPhoiPhieuStk).mockResolvedValue({ items: [] });
   vi.mocked(client.listPhoiPhieuTruckAssignments).mockResolvedValue({ assignments: [], unassignedTrucks: [], accountants: [] });
   vi.mocked(client.getPhoiPhieuReport).mockResolvedValue({ rows: [], grand: { party: '', tienNang: 0, tienHa: 0, psKhac: 0, tongPhaiThuTra: 0, daThuTra: 0, conLai: 0, ghiChu: '', soLuong: 0, phaiThu: 0, phaiTra: 0, partyShortName: null, partyId: null, partyKind: null, isOwnFleet: false } });
+  vi.mocked(client.getPhoiPhieuTienDuong).mockImplementation(async (tripId: number) => ({
+    tripId,
+    tripCode: null,
+    rows: [],
+    totals: { total: 0, confirmed: 0 },
+    normAllowance: null,
+  }));
+  vi.mocked(client.getPhoiPhieuChiHo).mockImplementation(async (tripId: number) => ({
+    tripId,
+    tripCode: null,
+    shipmentId: 0,
+    ngayLayPhoi: null,
+    trangThaiLay: null,
+    rows: [],
+    totals: { thu: 0, tra: 0 },
+  }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { ...render(
     <QueryClientProvider client={queryClient}>
@@ -70,6 +95,12 @@ function renderBoard(items: PhoiPhieuRow[]) {
 
 const bodyRows = (container: HTMLElement) =>
   [...container.querySelectorAll('.ppc-board tbody tr')] as HTMLTableRowElement[];
+
+/** The pick gesture: the row's ô Chọn (SIL-1223 — the row body is the detail
+ *  gesture now, it never picks). */
+function pickRow(row: HTMLTableRowElement) {
+  fireEvent.click(within(row).getByRole('checkbox'));
+}
 
 /** The BOARD's voucher action (the strip). The report section below carries its
  *  own "Lập phiếu thu" / "Lập phiếu chi" buttons (SIL-916), so the name is no
@@ -82,22 +113,22 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('card 20260929_207 — row selection replaces the checkbox column', () => {
+describe('SIL-1223 — the ô Chọn carries the pick, the row body carries the detail', () => {
   it('PHOI10 keeps concise disabled direction actions while retaining scope guidance and selected eligible counts', { timeout: 15000 }, async () => {
     const { container } = renderBoard([row({ eligibleIn: 1, eligibleOut: 1 })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
     const noSelection = boardAction(container, 'Lập phiếu chi');
     expect(noSelection).toBeDisabled();
     expect(noSelection).toHaveAttribute('title', 'Chọn ít nhất một dòng đã đối chiếu để lập phiếu');
-    expect(screen.getByText('Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết · 1 dòng trong kết quả · 1 dòng lập được phiếu')).toBeInTheDocument();
-    fireEvent.click(within(bodyRows(container)[0]).getByText('Chưa có số Bill/Booking'));
+    expect(screen.getByText('Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu · 1 dòng trong kết quả · 1 dòng lập được phiếu')).toBeInTheDocument();
+    pickRow(bodyRows(container)[0]);
     expect(boardAction(container, 'Lập phiếu chi (1 khoản)')).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn dòng trang này' }));
     expect(noSelection).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /Loại phiếu/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Phiếu thu' }, { timeout: 10_000 }));
     expect(boardAction(container, 'Lập phiếu thu')).toBeDisabled();
-    fireEvent.click(within(bodyRows(container)[0]).getByText('Chưa có số Bill/Booking'));
+    pickRow(bodyRows(container)[0]);
     expect(boardAction(container, 'Lập phiếu thu (1 khoản)')).toBeEnabled();
     expect(client.createPhoiPhieuVoucher).not.toHaveBeenCalled();
   });
@@ -107,7 +138,7 @@ describe('card 20260929_207 — row selection replaces the checkbox column', () 
     const first = bodyRows(container)[0];
     expect(within(first).getByText('Nhà vận tải: Gaya Container Lines')).toBeInTheDocument();
     expect(within(first).getByText('Lái xe: Chưa có lái xe')).toBeInTheDocument();
-    fireEvent.click(within(first).getByText('Chưa có số Bill/Booking'));
+    pickRow(first);
     expect(first).toHaveAttribute('aria-selected', 'true');
     expect(client.createPhoiPhieuVoucher).not.toHaveBeenCalled();
   });
@@ -129,7 +160,7 @@ describe('card 20260929_207 — row selection replaces the checkbox column', () 
   it('PHOI05 confirmation-scope change clears payment selection and sends the exact read filter', async () => {
     const { container } = renderBoard([row({ tripId: 1 })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
-    fireEvent.click(within(bodyRows(container)[0]).getByText('Chưa có số Bill/Booking'));
+    pickRow(bodyRows(container)[0]);
     expect(boardAction(container, /Lập phiếu chi \(1 khoản\)/)).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: /Đối chiếu chi hộ/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Chưa đối chiếu' }, { timeout: 10_000 }));
@@ -146,24 +177,32 @@ describe('card 20260929_207 — row selection replaces the checkbox column', () 
     expect(screen.getByRole('columnheader', { name: 'Ngày hẹn' })).toBeInTheDocument();
   });
 
-  it('ships no checkbox anywhere in the board', async () => {
-    const { container } = renderBoard([row({ tripId: 1 })]);
+  it('the ô Chọn column carries the pick — enabled on voucher candidates only', async () => {
+    const { container } = renderBoard([row({ tripId: 1 }), row({ tripId: 2, confirmable: false })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
-    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    const [pickable, locked] = bodyRows(container);
+    expect(within(pickable).getByRole('checkbox', { name: 'Chọn Chưa có số Bill/Booking' })).toBeEnabled();
+    expect(within(locked).getByRole('checkbox', { name: 'Chọn Chưa có số Bill/Booking' })).toBeDisabled();
   });
 
-  it('picks a row on click and unpicks it on a second click', async () => {
+  it('the ô Chọn picks and unpicks; the row body opens the detail instead of picking', async () => {
     const { container } = renderBoard([row({ tripId: 1, tripCode: 'TRP-1' })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
     const [first] = bodyRows(container);
 
     expect(first).not.toHaveAttribute('data-selected');
-    fireEvent.click(within(first).getByText('Chưa có số Bill/Booking'));
+    pickRow(first);
     expect(first).toHaveAttribute('data-selected', 'true');
     expect(first).toHaveAttribute('aria-selected', 'true');
 
+    pickRow(first);
+    expect(first).not.toHaveAttribute('data-selected');
+
+    // The row body is the detail gesture now (owner ruling) — it must never
+    // pick the row.
     fireEvent.click(within(first).getByText('Chưa có số Bill/Booking'));
     expect(first).not.toHaveAttribute('data-selected');
+    await screen.findByRole('dialog', { name: 'Chi tiết tiền đường' });
   });
 
   // A row cell carries buttons. Clicking one must run THAT control and leave
@@ -178,14 +217,18 @@ describe('card 20260929_207 — row selection replaces the checkbox column', () 
     expect(first).not.toHaveAttribute('data-selected');
   });
 
-  it('leaves a row that cannot be issued inert', async () => {
+  it('a row that cannot be issued is never picked — but its body still opens the detail', async () => {
     const { container } = renderBoard([row({ tripId: 1, tripCode: 'TRP-1', confirmable: false })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
     const [first] = bodyRows(container);
 
     expect(first).toHaveClass('ppc-row--locked');
-    expect(first).not.toHaveAttribute('tabindex');
+    expect(within(first).getByRole('checkbox')).toBeDisabled();
+
+    // The QA repro gesture (click thân dòng R3B-BILL02): the body press must
+    // open the detail even though the row can never join a voucher.
     fireEvent.click(within(first).getByText('Chưa có số Bill/Booking'));
+    await screen.findByRole('dialog', { name: 'Chi tiết tiền đường' });
     expect(first).not.toHaveAttribute('data-selected');
   });
 
@@ -212,7 +255,7 @@ describe('card 20260929_207 — row selection replaces the checkbox column', () 
   it('PHOI03 clears hidden selection during a filter query and does not resurrect it on return', async () => {
     const { container } = renderBoard([row({ tripId: 1 })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
-    fireEvent.click(within(bodyRows(container)[0]).getByText('Chưa có số Bill/Booking'));
+    pickRow(bodyRows(container)[0]);
     expect(boardAction(container, /Lập phiếu chi \(1 khoản\)/)).toBeEnabled();
     let resolveFiltered!: (value: { items: PhoiPhieuRow[] }) => void;
     vi.mocked(client.listPhoiPhieuRows).mockReturnValueOnce(new Promise(resolve => { resolveFiltered = resolve; }));
@@ -233,7 +276,7 @@ describe('card 20260929_207 — row selection replaces the checkbox column', () 
   it('PHOI03 excludes a refreshed nonconfirmable row from count, action and payment request', async () => {
     const { container, queryClient } = renderBoard([row({ tripId: 1 })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
-    fireEvent.click(within(bodyRows(container)[0]).getByText('Chưa có số Bill/Booking'));
+    pickRow(bodyRows(container)[0]);
     expect(boardAction(container, /Lập phiếu chi \(1 khoản\)/)).toBeEnabled();
     vi.mocked(client.listPhoiPhieuRows).mockResolvedValueOnce({ items: [row({ tripId: 1, confirmable: false })] });
     await act(async () => { await queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.rowsAll }); });
@@ -248,7 +291,7 @@ describe('card 20260929_207 — row selection replaces the checkbox column', () 
   it('PHOI03 prevents payment while a selected result refresh has failed', async () => {
     const { container, queryClient } = renderBoard([row({ tripId: 1 })]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
-    fireEvent.click(within(bodyRows(container)[0]).getByText('Chưa có số Bill/Booking'));
+    pickRow(bodyRows(container)[0]);
     vi.mocked(client.listPhoiPhieuRows).mockRejectedValueOnce(new Error('Unavailable'));
     await act(async () => { await queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.rowsAll }); });
     expect(await screen.findByRole('alert', undefined, { timeout: 10_000 })).toHaveTextContent('Không tải được bảng kiểm soát');
@@ -325,7 +368,7 @@ describe('register board — column mini-filters, phoi state, grouping', () => {
       row({ tripId: 2, customerName: 'KH B' }),
     ]);
     await screen.findAllByText('Chưa có số Bill/Booking', undefined, { timeout: 10_000 });
-    fireEvent.click(within(bodyRows(container)[0]).getByText('Chưa có số Bill/Booking'));
+    pickRow(bodyRows(container)[0]);
     expect(boardAction(container, /Lập phiếu chi \(1 khoản\)/)).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Khách hàng / Nhà máy / Tuyến' }));
