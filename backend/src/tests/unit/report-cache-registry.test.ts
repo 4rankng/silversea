@@ -9,7 +9,9 @@ import {
   dashboardCacheKey,
   dashboardWidgetsMonthKey,
   fuelVarianceMonthKey,
+  moneyAlertsPayablesDue5dKey,
   pnlMonthKey,
+  receivableSnapshotsKey,
 } from '../../lib/report-cache';
 
 describe('report-cache registry', () => {
@@ -21,6 +23,8 @@ describe('report-cache registry', () => {
       REPORT_CACHE_KEYS.totalArPattern,
       REPORT_CACHE_KEYS.fuelVariancePattern,
       REPORT_CACHE_KEYS.dashboardWidgetsPattern,
+      REPORT_CACHE_KEYS.moneyAlertsPattern,
+      REPORT_CACHE_KEYS.receivableSnapshotsPattern,
     ]);
   });
 
@@ -50,6 +54,8 @@ describe('report-cache registry', () => {
     // The unset-params widgets cache shape carries a trailing colon — setter
     // (dashboard-widgets.service) and policy enumerator must keep agreeing.
     assert.equal(dashboardWidgetsMonthKey('current', ''), 'reports:dashboard-widgets:current:');
+    assert.equal(receivableSnapshotsKey('2026-11-29'), 'reports:receivable-snapshots:2026-11-29');
+    assert.equal(moneyAlertsPayablesDue5dKey('2026-11-29'), 'reports:money-alerts:payables-due5d:2026-11-29');
   });
 
   test('drift gate: no hand-spelled reports: keys outside the registry (comments stripped)', async () => {

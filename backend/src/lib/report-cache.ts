@@ -20,6 +20,11 @@ export const REPORT_CACHE_KEYS = {
   totalArPattern: 'reports:total-ar:*',
   entityResultsPattern: 'reports:entity-results:*',
   dashboardWidgetsPattern: 'reports:dashboard-widgets:*',
+  /** SIL-1386 — money-alerts heavy-part cache (payables due-5d ledger scans). */
+  moneyAlertsPattern: 'reports:money-alerts:*',
+  /** SIL-1386 — shared all-customer receivable snapshots (money-alerts +
+   *  receivables summary compute the same ledger-wide FIFO once per day). */
+  receivableSnapshotsPattern: 'reports:receivable-snapshots:*',
 } as const;
 
 /** cacheGet setters use these so setter and invalidator can never diverge. */
@@ -37,6 +42,18 @@ export const totalArRangeKey = (rangeFrom: string, rangeTo: string): string =>
 
 /** aging.service composes its multi-segment entity-results keys on this prefix. */
 export const ENTITY_RESULTS_KEY_PREFIX = 'reports:entity-results:';
+
+/** SIL-1386 — customer-receivable-authority.service caches the shared
+ *  all-customer receivable snapshot on this key (one segment: the business
+ *  date, day-granular like every aging bucket). */
+export const receivableSnapshotsKey = (asOfKey: string): string =>
+  `reports:receivable-snapshots:${asOfKey}`;
+
+/** SIL-1386 — money-alerts.service caches its heavy per-date parts here;
+ *  funds and unrefunded deposits stay live (cheap, and deposit-tracker writes
+ *  ride no report-cache invalidation). */
+export const moneyAlertsPayablesDue5dKey = (asOfKey: string): string =>
+  `reports:money-alerts:payables-due5d:${asOfKey}`;
 
 /**
  * `month: 'current'` + empty year is the unset-params cache shape (trailing colon).
@@ -57,6 +74,8 @@ export const REPORT_CACHE_GROUPS = {
     REPORT_CACHE_KEYS.totalArPattern,
     REPORT_CACHE_KEYS.fuelVariancePattern,
     REPORT_CACHE_KEYS.dashboardWidgetsPattern,
+    REPORT_CACHE_KEYS.moneyAlertsPattern,
+    REPORT_CACHE_KEYS.receivableSnapshotsPattern,
   ],
   /**
    * Trip start / progress only — no financial postings, so no pnl/total-AR.

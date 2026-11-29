@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { ApiError } from '../../lib/api/errors';
+import { raceWithTimeout, TimeoutError } from '../../lib/api/withTimeout';
 import { customerServiceFinanceClient } from '../../api/customerServiceFinanceClient';
 import { configClient } from '../../api/configClient';
 import { qk } from '../../api/keys';
@@ -11,6 +13,46 @@ import type {
   ProfitabilitySummary,
   ReceivablesSummary,
 } from './accountingWorkspaceTypes';
+
+/** SIL-1386 — the "Thông báo Quỹ" card latched its em dash until a manual
+ *  'Tải lại' whenever the cold money-alerts read failed once (the production
+ *  QueryClient sets `retry: false` globally in main.tsx) or hung (the
+ *  transport has no timeout). Per the login-504 precedent
+ *  (lib/api/login-resilience.ts): bound the request below the nginx 60s
+ *  proxy_read_timeout / DB statement_timeout kill windows and retry exactly
+ *  ONE time on transient failures only — business rejections (4xx) are never
+ *  retried. The global defaults stay untouched. */
+export const MONEY_ALERTS_TIMEOUT_MS = 30_000;
+export const MONEY_ALERTS_RETRY_DELAY_MS = 600;
+
+/** Exactly ONE retry on transient cold failures only — react-query calls this
+ *  with failureCount 0 first. Transient classes: a stalled request, a dropped
+ *  connection (fetch TypeError), a gateway 502/503/504, or a 500
+ *  (statement_timeout kill on the coldest read). */
+export function moneyAlertsRetry(failureCount: number, error: Error): boolean {
+  if (failureCount >= 1) return false;
+  if (error instanceof TimeoutError) return true;
+  if (error instanceof TypeError) return true; // fetch network failure
+  return error instanceof ApiError && error.status >= 500;
+}
+
+/** SIL-1386 — the money-alerts query definition with its per-query
+ *  resilience (timeout + one transient retry). Split out so tests can pin
+ *  the resilience on the definition itself. */
+export function moneyAlertsQueryOptions(asOf: string) {
+  return {
+    queryKey: qk.accounting.moneyAlerts(asOf),
+    queryFn: () =>
+      raceWithTimeout(
+        api.get<MoneyAlertsSummary>(
+          `/accounting/money-alerts?asOfDate=${encodeURIComponent(asOf)}`,
+        ),
+        MONEY_ALERTS_TIMEOUT_MS,
+      ),
+    retry: moneyAlertsRetry,
+    retryDelay: MONEY_ALERTS_RETRY_DELAY_MS,
+  };
+}
 
 export function useAccountingWorkspaceQueries(state: AccountingWorkspaceUrlState) {
   const receivables = useQuery({
@@ -43,13 +85,11 @@ export function useAccountingWorkspaceQueries(state: AccountingWorkspaceUrlState
 
   // Card 370 — one aggregated money-alerts snapshot (fund balances, due-debt
   // groups, the three alert strips) for the overview money block; only the
-  // overview view renders it.
+  // overview view renders it. SIL-1386: rides the per-query resilience in
+  // moneyAlertsQueryOptions (timeout + one transient retry) so a cold
+  // failure self-heals instead of latching the em dash.
   const moneyAlerts = useQuery({
-    queryKey: qk.accounting.moneyAlerts(state.to),
-    queryFn: () =>
-      api.get<MoneyAlertsSummary>(
-        `/accounting/money-alerts?asOfDate=${encodeURIComponent(state.to)}`,
-      ),
+    ...moneyAlertsQueryOptions(state.to),
     enabled: state.activeView === 'overview',
   });
 

@@ -4,6 +4,8 @@ import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db';
 import * as s from '../db/schema';
 import { ApiError } from '../errors';
+import { cacheGet } from '../lib/redis';
+import { receivableSnapshotsKey } from '../lib/report-cache';
 
 export type ReceivableAuthorityType = 'TRIP' | 'BILLING_DOCUMENT' | 'SERVICE_FEE' | 'DEBT_OFFSET' | 'OTHER';
 
@@ -744,4 +746,43 @@ export async function getCustomerReceivableSnapshots(
   }
 
   return snapshots;
+}
+
+/**
+ * SIL-1386 — the FULL-population receivable snapshot as of a business date,
+ * shared by `getReceivablesSummary` (aging) and the money-alerts snapshot.
+ * The overview page fires both on one cold load; without this cache the same
+ * ledger-wide FIFO ran twice concurrently and the money-alerts copy regularly
+ * blew the 60s statement_timeout / proxy window (latched em-dash card).
+ *
+ * Cached 300s on `reports:receivable-snapshots:<businessDate>` — the TTL is
+ * only a safety net; every ledger write busts it via `invalidateReportCaches()`
+ * (tripWrite group, route-layer post-commit), the same freshness contract as
+ * aging's `reports:entity-results` cache. Date-only keying is exact within a
+ * day because every obligation/aging bucket is day-granular. `cacheGet`
+ * single-flights concurrent misses, so the two cold reads compute once.
+ * Sub-scope callers (single customer, search subsets) stay on
+ * `getCustomerReceivableSnapshots` — live, uncached.
+ */
+export async function getAllCustomerReceivableSnapshotsCached(
+  opts: { asOfDate?: string } = {},
+): Promise<Map<number, CustomerReceivableSnapshot>> {
+  const cutoff = resolveVietnamAsOfCutoff(opts.asOfDate);
+  // Map → entries array for the JSON round-trip (CustomerReceivableSnapshot
+  // carries no Date objects — timestamps are ISO strings).
+  const entries = await cacheGet<[number, CustomerReceivableSnapshot][]>(
+    receivableSnapshotsKey(cutoff.businessDate),
+    300,
+    async () => {
+      const customerRows = await db.select({ id: s.customers.id })
+        .from(s.customers)
+        .where(isNull(s.customers.deletedAt));
+      const snapshots = await getCustomerReceivableSnapshots(
+        customerRows.map((row) => row.id),
+        { asOfDate: opts.asOfDate },
+      );
+      return [...snapshots.entries()];
+    },
+  );
+  return new Map(entries);
 }

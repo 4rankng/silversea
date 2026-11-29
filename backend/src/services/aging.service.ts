@@ -8,6 +8,7 @@ import { computeFifoAging, maxOverdueDaysOf, round2dp, TxnType } from '@tingting
 import { ENTITY_RESULTS_KEY_PREFIX } from '../lib/report-cache';
 import type { PayableSummary, PayablesCategory, Supplier } from '@tingting/shared';
 import {
+  getAllCustomerReceivableSnapshotsCached,
   getCustomerReceivableSnapshots,
   resolveVietnamAsOfCutoff,
 } from './customer-receivable-authority.service';
@@ -572,13 +573,10 @@ async function findCustomerIdsForAgingSearch(search: string): Promise<Set<number
 export const CURRENT_AGING_RANGE = 'chua-den-han';
 
 export async function getReceivablesSummary(opts: { asOfDate?: string } = {}) {
-  const customerRows = await db.select({ id: s.customers.id })
-    .from(s.customers)
-    .where(isNull(s.customers.deletedAt));
-  const snapshotMap = await getCustomerReceivableSnapshots(
-    customerRows.map((row) => row.id),
-    { asOfDate: opts.asOfDate },
-  );
+  // SIL-1386 — shared all-customer snapshot cache: the overview page runs
+  // this and the money-alerts snapshot on the same load; both now compute the
+  // ledger-wide FIFO once per business date instead of racing two copies.
+  const snapshotMap = await getAllCustomerReceivableSnapshotsCached({ asOfDate: opts.asOfDate });
   const results = [...snapshotMap.values()]
     .filter((snapshot) => snapshot.totalOutstanding > 0)
     .map((snapshot) => ({

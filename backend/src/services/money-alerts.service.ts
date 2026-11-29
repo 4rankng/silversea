@@ -11,13 +11,15 @@
  * Every money value passes through `round2dp`. Read-only, Drizzle only.
  */
 import { round2dp, TxnType } from '@tingting/shared';
-import { and, eq, inArray, isNull, like, lt, or } from 'drizzle-orm';
+import { and, eq, inArray, like, lt, or } from 'drizzle-orm';
 
 import { db } from '../db';
 import * as s from '../db/schema';
+import { cacheGet } from '../lib/redis';
+import { moneyAlertsPayablesDue5dKey } from '../lib/report-cache';
 import { computeDueGroups } from './aging.service';
 import {
-  getCustomerReceivableSnapshots,
+  getAllCustomerReceivableSnapshotsCached,
   resolveVietnamAsOfCutoff,
 } from './customer-receivable-authority.service';
 import { unrefundedDepositsTotal } from './deposit-refund-tracker.service';
@@ -105,15 +107,12 @@ function effectiveDueDate(
 // ─── Receivables: due-debt chart + overdue-debt alert ────────────────────────
 
 async function computeReceivableBlocks(rawAsOfDate: string | undefined, asOfDate: string) {
-  const customerRows = await db.select({ id: s.customers.id })
-    .from(s.customers)
-    .where(isNull(s.customers.deletedAt));
-  // Pass the caller's raw option through so the snapshot cutoff is byte-
-  // identical to getReceivablesSummary's — the two must always agree.
-  const snapshotMap = await getCustomerReceivableSnapshots(
-    customerRows.map((row) => row.id),
-    { asOfDate: rawAsOfDate },
-  );
+  // SIL-1386 — ride the shared all-customer snapshot cache instead of
+  // recomputing the same ledger-wide FIFO getReceivablesSummary runs on the
+  // same page load. The raw option still passes through so the snapshot
+  // cutoff is byte-identical to getReceivablesSummary's — the two must
+  // always agree.
+  const snapshotMap = await getAllCustomerReceivableSnapshotsCached({ asOfDate: rawAsOfDate });
   // The SAME row set getReceivablesSummary aggregates (snapshot rows carrying
   // outstanding debt). overdueDebt rides computeDueGroups over these exact
   // rows, so it equals the card-369 dueGroups.overdue by construction —
@@ -270,45 +269,55 @@ function outstandingPayables(rows: PayableLedgerRow[]): OutstandingPayable[] {
  * same Vietnam end-exclusive cutoff as every other block.
  */
 async function computePayablesDue5d(asOfDate: string, cutoffEndExclusive: Date): Promise<number> {
-  const windowStart = dayNumber(asOfDate);
-  const windowEnd = windowStart + 5;
-  const columns = {
-    id: s.ledger.id,
-    entityId: s.ledger.entityId,
-    debit: s.ledger.debit,
-    credit: s.ledger.credit,
-    timestamp: s.ledger.timestamp,
-    originalDueDate: s.ledger.originalDueDate,
-    processingDueDate: s.ledger.processingDueDate,
-  };
-  const beforeCutoff = lt(s.ledger.timestamp, cutoffEndExclusive);
-  const [vendorRows, carrierRows] = await Promise.all([
-    db.select(columns).from(s.ledger).where(and(
-      eq(s.ledger.entityType, 'VENDOR'),
-      beforeCutoff,
-    )),
-    db.select(columns).from(s.ledger).where(and(
-      inArray(s.ledger.entityType, ['CUSTOMER', 'CARRIER']),
-      or(
-        inArray(s.ledger.txnType, [TxnType.EXTERNAL_CARRIER_COST, TxnType.VENDOR_PAYMENT]),
-        and(eq(s.ledger.txnType, TxnType.UNLOCK_REVERSAL), like(s.ledger.note, 'Cước thuê ngoài%')),
-      )!,
-      beforeCutoff,
-    )),
-  ]);
+  // SIL-1386 — the two full VENDOR/CARRIER ledger scans are the cold burst's
+  // heaviest read (the one that blows the 60s statement_timeout / proxy
+  // window and latches the fund card's em dash). Cache the computed figure
+  // per business date — 300s TTL is only a safety net; every ledger write
+  // busts `reports:money-alerts:*` via invalidateReportCaches() (tripWrite
+  // group), the same freshness contract as aging's entity-results cache.
+  // Funds and unrefunded deposits stay live: they are cheap and
+  // deposit-tracker writes ride no report-cache invalidation.
+  return cacheGet<number>(moneyAlertsPayablesDue5dKey(asOfDate), 300, async () => {
+    const windowStart = dayNumber(asOfDate);
+    const windowEnd = windowStart + 5;
+    const columns = {
+      id: s.ledger.id,
+      entityId: s.ledger.entityId,
+      debit: s.ledger.debit,
+      credit: s.ledger.credit,
+      timestamp: s.ledger.timestamp,
+      originalDueDate: s.ledger.originalDueDate,
+      processingDueDate: s.ledger.processingDueDate,
+    };
+    const beforeCutoff = lt(s.ledger.timestamp, cutoffEndExclusive);
+    const [vendorRows, carrierRows] = await Promise.all([
+      db.select(columns).from(s.ledger).where(and(
+        eq(s.ledger.entityType, 'VENDOR'),
+        beforeCutoff,
+      )),
+      db.select(columns).from(s.ledger).where(and(
+        inArray(s.ledger.entityType, ['CUSTOMER', 'CARRIER']),
+        or(
+          inArray(s.ledger.txnType, [TxnType.EXTERNAL_CARRIER_COST, TxnType.VENDOR_PAYMENT]),
+          and(eq(s.ledger.txnType, TxnType.UNLOCK_REVERSAL), like(s.ledger.note, 'Cước thuê ngoài%')),
+        )!,
+        beforeCutoff,
+      )),
+    ]);
 
-  let total = 0;
-  for (const rows of [vendorRows, carrierRows]) {
-    for (const obligation of outstandingPayables(rows)) {
-      const dueDay = dayNumber(effectiveDueDate(
-        obligation.processingDueDate,
-        obligation.originalDueDate,
-        obligation.issueDate,
-      ));
-      if (dueDay >= windowStart && dueDay <= windowEnd) total += obligation.amount;
+    let total = 0;
+    for (const rows of [vendorRows, carrierRows]) {
+      for (const obligation of outstandingPayables(rows)) {
+        const dueDay = dayNumber(effectiveDueDate(
+          obligation.processingDueDate,
+          obligation.originalDueDate,
+          obligation.issueDate,
+        ));
+        if (dueDay >= windowStart && dueDay <= windowEnd) total += obligation.amount;
+      }
     }
-  }
-  return round2dp(total);
+    return round2dp(total);
+  });
 }
 
 // ─── Aggregated snapshot ─────────────────────────────────────────────────────
