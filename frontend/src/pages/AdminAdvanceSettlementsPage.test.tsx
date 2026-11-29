@@ -446,3 +446,73 @@ describe('AdminAdvanceSettlementsPage — status strip never clipped (SIL-1411 1
     });
   });
 });
+
+// SIL-1394 (UX-20, Folio 6.027) — one pending treatment across requests /
+// phiếu hoàn ứng / settlements: 'Chưa hoàn tất' (DRAFT) wears the SAME yellow
+// warn triad as 'Chờ phê duyệt' on EVERY status cell (desktop grid row + phone
+// card) — text --warning-text, never the grey-green --ink-2 QA measured on
+// build 134baa67. Recorded sheets keep the settled success treatment.
+describe('SIL-1394 (UX-20) — ô "Chưa hoàn tất" dùng token vàng pending', () => {
+  const pillRoots = (container: HTMLElement): HTMLElement[] =>
+    [...container.querySelectorAll<HTMLElement>('.as-grid-row span[style], .as-mcard__status span[style]')]
+      .filter((el) => el.style.color !== '');
+
+  it('mọi ô DRAFT (desktop row + phone card) mang --warning-text, không còn --ink-2', () => {
+    settlementsQuery.mockReturnValue({
+      data: { ...response, items: [settlementRow({ status: 'DRAFT' })], totalPages: 1, statusCounts: { DRAFT: 1 }, statusAmounts: {} },
+      isLoading: false,
+    });
+    const { container } = renderPage();
+
+    const roots = pillRoots(container);
+    // One phiếu renders on BOTH surfaces.
+    expect(roots.length).toBeGreaterThan(1);
+    for (const root of roots) {
+      expect(root.style.color).toContain('--warning-text');
+      expect(root.style.color).not.toContain('--ink-2');
+      expect(root.style.background).toBe('transparent');
+    }
+  });
+
+  it('phiếu đã ghi nhận giữ treatment success cho số đã tất toán', () => {
+    settlementsQuery.mockReturnValue({
+      data: { ...response, items: [settlementRow()], totalPages: 1, statusCounts: { RECORDED: 1 }, statusAmounts: {} },
+      isLoading: false,
+    });
+    const { container } = renderPage();
+
+    const roots = pillRoots(container);
+    expect(roots.length).toBeGreaterThan(0);
+    for (const root of roots) {
+      expect(root.style.color).toContain('--success-text');
+    }
+  });
+});
+
+// SIL-1396 (SS29-004) — the 'Tồn tạm ứng' KPI reads the same
+// /advance-balances?includeAll=true population as the chooser; the QA wave
+// saw count 3 beside a Báo cáo hoàn ứng of 5 rows because the authority
+// dropped zero-balance staff. The KPI must count every staff with activity,
+// zero-balance rows included, while the signed total still reconciles.
+describe('AdminAdvanceSettlementsPage — Tồn tạm ứng KPI population (SIL-1396)', () => {
+  it('counts every staff with activity, zero-balance rows included, and keeps the signed total', () => {
+    balancesQuery.mockReturnValue({
+      data: {
+        totalOutstanding: '-8570720',
+        items: [
+          { forwarderId: 1, name: 'Nhân Viên Âm', outstanding: '-1000000' },
+          { forwarderId: 2, name: 'Trần Thiên Dương', outstanding: '0' },
+          { forwarderId: 3, name: 'QA UI qaops 1128', outstanding: '0' },
+          { forwarderId: 4, name: 'Nhân Viên Âm Hai', outstanding: '-2000000' },
+          { forwarderId: 5, name: 'Nhân Viên Âm Ba', outstanding: '-5570720' },
+        ],
+      },
+    });
+    const { container } = renderPage();
+    const card = Array.from(container.querySelectorAll('.as-kpi'))
+      .find((el) => el.querySelector('.as-kpi__label')?.textContent === 'Tồn tạm ứng');
+    expect(card).toBeDefined();
+    expect(card!.querySelector('.as-kpi__value')?.textContent).toBe('5');
+    expect(card!.querySelector('.as-kpi__meta')?.textContent).toContain('8.570.720');
+  });
+});

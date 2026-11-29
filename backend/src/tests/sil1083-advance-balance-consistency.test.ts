@@ -247,12 +247,20 @@ describe('SIL-1083 — một số dư tạm ứng, mọi mặt đọc cùng mộ
     assert.equal(Number(held.totalOutstanding), HELD, 'tổng tồn tạm ứng = Σ dòng đang nắm tiền');
   });
 
-  test('/api/advance-balances?includeAll=true đọc CÙNG luật: cùng người, cùng con số', async () => {
+  test('/api/advance-balances?includeAll=true đọc CÙNG luật: cùng người, cùng con số (SIL-1396: người đã tất toán vẫn còn dòng 0đ)', async () => {
     const all = await readBalances(true);
+    // SIL-1396 — population law: staff with activity stay listed at a 0
+    // canonical balance, so the chooser matches the Báo cáo hoàn ứng rows and
+    // a freshly-settled staff cannot vanish mid-session.
     assert.equal(
-      all.items.find((item) => item.forwarderId === curongId),
-      undefined,
-      'số dư canonical 0 → không có dòng (đủ số dư → 0đ + tự ẩn nút)',
+      Number(all.items.find((item) => item.forwarderId === curongId)?.outstanding),
+      0,
+      'đã tất toán trọn → còn dòng 0đ (danh sách chọn giải thích, không tự mất người)',
+    );
+    assert.equal(
+      Number(all.items.find((item) => item.forwarderId === chiBuId)?.outstanding),
+      0,
+      'chi bù đã tất toán → cũng giữ dòng 0đ',
     );
     assert.equal(
       Number(all.items.find((item) => item.forwarderId === holderId)?.outstanding),

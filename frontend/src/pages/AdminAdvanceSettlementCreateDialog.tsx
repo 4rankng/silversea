@@ -231,9 +231,16 @@ export default function AdminAdvanceSettlementCreateDialog({ open, onClose, init
                     onChange={() => pickForwarder(item.forwarderId)}
                   />
                   <span className="as-create__pick-name">{item.name}</span>
+                  {/* SIL-1396 — a zero balance keeps its row (staff with
+                      activity never vanish mid-session) and reads the
+                      explanation, never 'Còn tạm ứng 0₫'. */}
                   <span className="as-create__pick-meta" style={Number(item.outstanding) < 0 ? { color: 'var(--danger)' } : undefined}>
-                    {Number(item.outstanding) < 0 ? 'Chi vượt ứng ' : 'Còn tạm ứng '}
-                    <Money value={Math.abs(Number(item.outstanding))} sign={Number(item.outstanding) > 0 ? '+' : Number(item.outstanding) < 0 ? '−' : undefined} />
+                    {Number(item.outstanding) === 0
+                      ? 'Không còn số dư phải quyết toán'
+                      : <>
+                          {Number(item.outstanding) < 0 ? 'Chi vượt ứng ' : 'Còn tạm ứng '}
+                          <Money value={Math.abs(Number(item.outstanding))} sign={Number(item.outstanding) > 0 ? '+' : Number(item.outstanding) < 0 ? '−' : undefined} />
+                        </>}
                   </span>
                 </label>
               ))}
