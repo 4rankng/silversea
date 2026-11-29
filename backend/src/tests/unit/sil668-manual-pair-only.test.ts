@@ -33,14 +33,30 @@ import {
 const servicesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../services');
 const readService = (name: string) => readFileSync(path.join(servicesDir, name), 'utf8');
 
-describe('SIL-668 — automatic pairing trigger removed', () => {
-  it('trip-pairs.service không còn autoPairIssuedTripInTx (điểm trigger tự ghép)', () => {
+describe('SIL-668 → SIL-1414 supersession (29/11 owner "fix them all" + QA-R13 #1414) — auto-pair AT ISSUE qua ensureKepPairAtIssue', () => {
+  it('issue path (dispatch-planning-commands.service) gọi ensureKepPairAtIssue và bỏ referral-refusal', () => {
+    const commandsSource = readService('dispatch-planning-commands.service.ts');
+    // The refusal gate left the issue path; the ensure call pairs the sibling
+    // inside the issue transaction.
+    assert.match(commandsSource, /ensureKepPairAtIssue\(tx, \{/);
+    assert.doesNotMatch(commandsSource, /assertKepPairLinkForIssue/);
+  });
+
+  it('ensureKepPairAtIssue ghép qua MANUAL core (mọi gate dispatch-dialog vẫn chạy)', () => {
+    const rasSource = readService('dispatch-resource-availability.service.ts');
+    assert.match(rasSource, /export async function ensureKepPairAtIssue\(/);
+    assert.match(rasSource, /createTripPairCoreInTx\(/);
+    assert.match(rasSource, /kind: 'KEP'/);
+    // Partner selection: same shipment + same rig + same day + DOUBLE + still
+    // CREATED (fresh-issue partner; later stages are the dispatcher's act).
+    assert.match(rasSource, /eq\(s\.shipmentFulfillments\.dispatchClassification, 'DOUBLE'\)/);
+    assert.match(rasSource, /eq\(s\.trips\.status, TripStatus\.CREATED\)/);
+  });
+
+  it('tên wiring cũ bị xoá vẫn bị cấm tái xuất hiện (dead-name hygiene)', () => {
     const pairsSource = readService('trip-pairs.service.ts');
     assert.doesNotMatch(pairsSource, /autoPairIssuedTripInTx/);
     assert.doesNotMatch(pairsSource, /autoPair/i);
-  });
-
-  it('trip-pair-rules.service không còn luật chọn partner tự động', () => {
     const rulesSource = readService('trip-pair-rules.service.ts');
     assert.doesNotMatch(rulesSource, /selectAutoPairPartnerCandidate/);
     assert.doesNotMatch(rulesSource, /autoPairKindForClassification/);
@@ -48,16 +64,10 @@ describe('SIL-668 — automatic pairing trigger removed', () => {
     assert.doesNotMatch(rulesSource, /AUTO_PAIR/);
   });
 
-  it('issue path (dispatch-planning-commands.service) không gọi bất kỳ auto-pair nào', () => {
-    const commandsSource = readService('dispatch-planning-commands.service.ts');
-    assert.doesNotMatch(commandsSource, /autoPair/i);
-    // The issue result no longer carries the auto-pair echo.
-    assert.doesNotMatch(commandsSource, /autoPairedTrip/);
-  });
-
   it('driver accept path vẫn sạch (trip-status-machine không gọi auto-pair)', () => {
     const statusMachine = readService('trip-status-machine.service.ts');
     assert.doesNotMatch(statusMachine, /autoPair/i);
+    assert.doesNotMatch(statusMachine, /ensureKepPairAtIssue/);
   });
 });
 

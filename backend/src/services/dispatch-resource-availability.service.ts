@@ -1,7 +1,8 @@
-import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { localDateInBusinessZone, TripStatus } from '@tingting/shared';
 import * as s from '../db/schema';
 import { ApiError } from '../errors';
+import { createTripPairCoreInTx } from './trip-pairs.service';
 import {
   busyDayClaimOverlaps,
   busyRigWarnMessage,
@@ -218,6 +219,89 @@ export async function assertKepPairLinkForIssue(tx: Tx, args: {
   if (link == null) {
     throw new ApiError(409, KEP_PAIR_LINK_MISSING_MESSAGE, undefined, { code: KEP_PAIR_LINK_MISSING_CODE });
   }
+}
+
+/**
+ * SIL-1414 (QA-R13 006, trips 851/852) — auto-pair AT ISSUE, superseding the
+ * SIL-668 no-auto-pair ruling by owner instruction (29/11, "fix them all"):
+ * the driver board must show the SAME nonempty pair id on both members right
+ * after a bulk issue, each with its own member position.
+ *
+ * Law: when a DOUBLE (Kẹp) leg finalizes its issue trip, look for its sibling
+ * DOUBLE leg of the SAME shipment already live on the SAME rig (truck +
+ * trailer) and the SAME departure day and not yet paired — if found, create
+ * the trip_pairs KEP row through the MANUAL pairing core
+ * (createTripPair → createTripPairCoreInTx), so every gate the dispatcher's
+ * dialog runs still applies: same-day, DOC 2×20' hard block, salary stash,
+ * attendance resync, rig-sync stamps. A lone leg (sibling not issued yet)
+ * stays unpaired here and pairs when ITS issue runs; it then reads 'Kẹp chờ
+ * ghép' until that moment. Pairing-law refusals (e.g. a provable non-2×20'
+ * side) propagate as the dispatcher-visible 400/422 — never swallowed.
+ *
+ * The driver accept path stays free of any auto-pair (SIL-668's surviving
+ * half), and the manual POST /trips/pairs dialog keeps its own act.
+ */
+export async function ensureKepPairAtIssue(tx: Tx, args: {
+  classification: string | null | undefined;
+  tripId: number | null;
+  shipmentId: number | null;
+  actorId: number | null;
+}): Promise<{ paired: boolean; pairId: number | null }> {
+  if (args.classification !== 'DOUBLE' || args.tripId == null || args.shipmentId == null) {
+    return { paired: false, pairId: null };
+  }
+  const existing = await findActiveKepPairLinkByTrip(tx, args.tripId);
+  if (existing != null) return { paired: true, pairId: existing.pairId };
+
+  const [leg] = await tx.select({
+    truckId: s.trips.truckId,
+    trailerId: s.trips.trailerId,
+    departureDate: s.trips.departureDate,
+  }).from(s.trips).where(and(
+    eq(s.trips.id, args.tripId),
+    isNull(s.trips.deletedAt),
+  )).limit(1);
+  if (leg == null || leg.truckId == null || leg.trailerId == null) {
+    return { paired: false, pairId: null };
+  }
+
+  const candidates = await tx.select({ id: s.trips.id })
+    .from(s.trips)
+    .innerJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+    .where(and(
+      eq(s.trips.shipmentId, args.shipmentId),
+      ne(s.trips.id, args.tripId),
+      isNull(s.trips.deletedAt),
+      eq(s.trips.truckId, leg.truckId),
+      eq(s.trips.trailerId, leg.trailerId),
+      eq(s.trips.departureDate, leg.departureDate),
+      eq(s.shipmentFulfillments.dispatchClassification, 'DOUBLE'),
+      // Fresh-issue partners only: the manual core's pairable law covers
+      // CREATED legs; anything further along the machine is the dispatcher's
+      // manual act, not an issue-time side effect.
+      eq(s.trips.status, TripStatus.CREATED),
+    ))
+    .orderBy(asc(s.trips.id))
+    .limit(4);
+
+  for (const candidate of candidates) {
+    const candidateLink = await findActiveKepPairLinkByTrip(tx, candidate.id);
+    if (candidateLink != null) continue;
+    const [firstTripId, secondTripId] = candidate.id < args.tripId
+      ? [candidate.id, args.tripId]
+      : [args.tripId, candidate.id];
+    const pair = await createTripPairCoreInTx(tx, {
+      firstTripId,
+      secondTripId,
+      kind: 'KEP',
+      // Issue-time auto-pair carries no dispatcher drafts: the core no-ops
+      // the version/authority draft steps for undefined drafts and runs every
+      // remaining gate (same-day, DOC 2×20', salary stash, rig-sync stamps).
+      actorId: args.actorId ?? 0,
+    });
+    return { paired: true, pairId: pair.id };
+  }
+  return { paired: false, pairId: null };
 }
 
 /** A Kẹp release may overlap its one compatible partner, never a third load. */

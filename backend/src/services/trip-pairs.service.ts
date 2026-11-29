@@ -666,7 +666,7 @@ interface CreateTripPairCoreArgs {
  * eligibility, the VETC toll dedup, the pair salary and the TC7(2)
  * container-number inheritance.
  */
-async function createTripPairCoreInTx(
+export async function createTripPairCoreInTx(
   tx: Tx,
   args: CreateTripPairCoreArgs,
 ): Promise<TripPairRecord & { warnings?: string[] }> {

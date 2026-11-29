@@ -3,7 +3,7 @@
  * Extracted from dispatch-planning.service.ts (structure-only split, no behavior change).
  * Layering: utils <- queries <- detail; utils <- commands <- detail (keep acyclic).
  */
-import { assertKepIssuingContainerClass, assertKepPairLinkForIssue, assertResourceAvailability } from './dispatch-resource-availability.service';
+import { assertKepIssuingContainerClass, assertResourceAvailability, ensureKepPairAtIssue } from './dispatch-resource-availability.service';
 export { assertResourceAvailability } from './dispatch-resource-availability.service';
 import { LiveTripRow, assertExpectedVersion } from './dispatch-planning-utils.service';
 import { getTripCompositeInTx, splitTripPatch, upsertTripCarrierInfo } from './trip-composite.service';
@@ -681,16 +681,14 @@ export async function issueOrderCreateOrUpdate(
   }
 
   const liveTrip = await loadLiveTripForFulfillment(tx, fulfillment.id);
-  // SIL-1382 (DRI-03) — a Kẹp (DOUBLE) leg must carry its pair link BEFORE
-  // the order goes out: 'Bật Kẹp theo từng dòng' only stamps the
-  // classification, the trip_pairs row is its own act (POST /trips/pairs), and
-  // QA opened the unlinked half-pair as one single-container card per leg on
-  // the driver app. The refusal names the missing link; proof is the pair ROW
-  // (SIL-631), never the drifting active_trip_pair_id stamps.
-  await assertKepPairLinkForIssue(tx, {
-    classification: fulfillment.dispatchClassification,
-    tripId: liveTrip?.id ?? null,
-  });
+  // SIL-1414 (DRI-03) — supersession of the SIL-668 no-auto-pair ruling
+  // (owner 29/11 "fix them all" + QA-R13 #1414): the issue path no longer
+  // REFUSES a Kẹp (DOUBLE) leg missing its pair link — after the trip
+  // finalizes below, ensureKepPairAtIssue pairs the sibling leg on the same
+  // rig/day through the manual pairing core, so both members leave the gate
+  // with the SAME nonempty pair id (QA acceptance: reload shows pairId on
+  // both). A lone leg issues unpaired and reads 'Kẹp chờ ghép' until its
+  // partner's issue completes the pair.
   if (liveTrip && liveTrip.status !== TripStatus.CREATED) {
     if (!input.allowUnacknowledgedDeparture) {
       throw new ApiError(409, 'Không thể điều chỉnh tác vụ đã xuất phát.');
@@ -973,6 +971,18 @@ export async function issueOrderCreateOrUpdate(
     version: sql`${s.shipmentFulfillments.version} + 1`,
     updatedAt: new Date(),
   }).where(eq(s.shipmentFulfillments.id, fulfillment.id)).returning();
+
+  // SIL-1414 — the trip is final here in BOTH branches (created or updated):
+  // pair the sibling DOUBLE leg on the same rig/day now, inside the issue
+  // transaction, so a bulk-released order never leaves a pairless Kẹp leg
+  // behind (QA-R13 #1414: 'both members return the same nonempty pair ID
+  // after reload').
+  await ensureKepPairAtIssue(tx, {
+    classification: fulfillment.dispatchClassification,
+    tripId: trip.id,
+    shipmentId: shipment.id,
+    actorId: input.actor.userId,
+  });
 
   if (canonicalShipmentStatus(shipment.status) === 'READY_FOR_DISPATCH') {
     await transitionShipmentStatus(

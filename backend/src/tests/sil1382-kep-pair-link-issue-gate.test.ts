@@ -9,6 +9,9 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { ApiError } from '../errors';
 import type { Database } from '../db';
@@ -133,5 +136,21 @@ describe('SIL-1382 (DRI-03) — assertKepPairLinkForIssue', () => {
     await db.transaction((tx) => assertGate(tx, { classification: 'SINGLE', tripId: null }));
     await db.transaction((tx) => assertGate(tx, { classification: 'LCL', tripId: null }));
     await db.transaction((tx) => assertGate(tx, { classification: null, tripId: null }));
+  });
+});
+
+// SIL-1414 supersession (29/11 owner "fix them all" + QA-R13 #1414): the
+// ISSUE PATH no longer runs this refusal — it calls ensureKepPairAtIssue,
+// which pairs the sibling through the manual core. The gate function above
+// stays as the standalone law; this pin freezes which one the issue path
+// wires, so a refactor cannot silently reintroduce the refusal.
+describe('SIL-1414 — issue path wires ensureKepPairAtIssue, not the refusal', () => {
+  const source = readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../services/dispatch-planning-commands.service.ts'),
+    'utf8',
+  );
+  test('issue path calls ensureKepPairAtIssue and never assertKepPairLinkForIssue', () => {
+    assert.match(source, /ensureKepPairAtIssue\(tx, \{/);
+    assert.doesNotMatch(source, /assertKepPairLinkForIssue/);
   });
 });
