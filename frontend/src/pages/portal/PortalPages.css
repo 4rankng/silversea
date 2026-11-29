@@ -645,6 +645,16 @@ a.portal-list__row:focus-visible {
   font-weight: var(--fw-bold);
 }
 
+/* SIL-1443 — the phiếu thu code on a payment line (Folio §6.2): its own
+   line under the note, verbatim, never truncated. */
+.portal-table__receipt {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-data);
+  font-size: var(--text-label-size);
+  color: var(--fg-2);
+}
+
 @media (max-width: 1100px) {
   .portal-debit-row {
     grid-template-columns: minmax(220px, 1fr) minmax(220px, auto);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import type { CustomerStatement } from '@tingting/shared';
+import { TxnType, type CustomerStatement } from '@tingting/shared';
 import { api } from '../../lib/api';
 import { DateRangeFields, EmptyState, FilterBar } from '../../design-system';
 import { SortHeader } from '../../components/shared/SortHeader';
@@ -225,7 +225,13 @@ export default function PortalStatementPage() {
                       {rows.map((row) => (
                         <tr key={row.id}>
                           <td data-label="Ngày">{formatDate(row.timestamp)}</td>
-                          <td data-label="Nội dung">{row.note || row.tripCode || row.txnType}</td>
+                          <td data-label="Nội dung">
+                            {row.note || row.tripCode || row.txnType}
+                            {/* SIL-1443 — phiếu thu code is the customer's reconciliation key (Folio §6.2): verbatim on every payment line (leading zeros and '/' untouched). */}
+                            {row.txnType === TxnType.PAYMENT_RECEIVED && row.receiptId
+                              ? <small className="portal-table__receipt">{row.receiptId}</small>
+                              : null}
+                          </td>
                           <td data-label="Ghi nợ" className="portal-table__number">{`${formatMoney(Number(row.debit ?? 0))} ₫`}</td>
                           <td data-label="Thanh toán" className="portal-table__number">{`${formatMoney(Number(row.credit ?? 0))} ₫`}</td>
                           <td data-label="Số dư" className="portal-table__number portal-table__balance">{`${formatMoney(Number(row.balance ?? 0))} ₫`}</td>

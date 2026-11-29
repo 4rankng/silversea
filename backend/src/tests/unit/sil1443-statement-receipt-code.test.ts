@@ -1,0 +1,65 @@
+// SIL-1443 (id 1916) — payment lines of every statement export carry the
+// accountant-typed receipt code VERBATIM (leading zeros, '/'), unallocated
+// and fully-allocated receipts alike (Folio SilverSea §6.2 chứng từ).
+// Pure unit tests only (no app boot, no DB — the 2026-10-19 owner ruling).
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { TxnType } from '@tingting/shared';
+import {
+  STATEMENT_XLSX_HEADERS,
+  statementNoteHtml,
+  statementNoteText,
+  statementReceiptCode,
+} from '../../services/statement-export-render.service';
+
+function paymentLine(receiptId: string | null, note: string) {
+  return { txnType: TxnType.PAYMENT_RECEIVED, receiptId, note };
+}
+
+describe('SIL-1443 statement payment lines carry the receipt code', () => {
+  it('unallocated receipt: code verbatim on its own note line (leading zeros, slash)', () => {
+    const row = paymentLine('QA-PORTAL/000753', 'Thanh toán thừa — giữ ở trạng thái chưa phân bổ');
+    assert.equal(statementReceiptCode(row), 'QA-PORTAL/000753');
+    assert.equal(
+      statementNoteText(row),
+      'Thanh toán thừa — giữ ở trạng thái chưa phân bổ\nQA-PORTAL/000753',
+    );
+    const html = statementNoteHtml(row);
+    assert.ok(html.includes('QA-PORTAL/000753'));
+    assert.ok(html.includes('Thanh toán thừa — giữ ở trạng thái chưa phân bổ'));
+  });
+
+  it('fully-allocated receipt: the allocation line keeps the same code law', () => {
+    const row = paymentLine('LM-PORTAL/000754', 'Thanh toán chuyến TRP-202611-0088 — Giấy báo nợ #12');
+    assert.equal(
+      statementNoteText(row),
+      'Thanh toán chuyến TRP-202611-0088 — Giấy báo nợ #12\nLM-PORTAL/000754',
+    );
+    assert.ok(statementNoteHtml(row).includes('LM-PORTAL/000754'));
+  });
+
+  it('non-payment rows and code-less payment rows keep the note alone', () => {
+    assert.equal(statementReceiptCode({ txnType: TxnType.ADJUSTMENT, receiptId: 'GBN-ADJ:9' }), null);
+    assert.equal(
+      statementNoteText({ txnType: TxnType.ADJUSTMENT, receiptId: 'GBN-ADJ:9', note: 'Điều chỉnh' }),
+      'Điều chỉnh',
+    );
+    assert.equal(statementNoteText(paymentLine(null, 'Thanh toán')), 'Thanh toán');
+    assert.equal(statementNoteHtml(paymentLine(null, 'Thanh toán')), 'Thanh toán');
+  });
+
+  it('HTML escapes the note but keeps the code glyphs intact', () => {
+    const html = statementNoteHtml(paymentLine('QA-PORTAL/000753', '<b>nguy hiểm</b>'));
+    assert.ok(!html.includes('<b>'));
+    assert.ok(html.includes('QA-PORTAL/000753'));
+  });
+
+  it('owner ruling 29/11: ₫ is the only VND symbol on the export headers', () => {
+    for (const header of STATEMENT_XLSX_HEADERS) {
+      assert.ok(!/VND|VNĐ/.test(header), `header "${header}" must not carry VND`);
+    }
+    assert.ok(STATEMENT_XLSX_HEADERS.includes('Nợ (₫)'));
+    assert.ok(STATEMENT_XLSX_HEADERS.includes('Có (₫)'));
+    assert.ok(STATEMENT_XLSX_HEADERS.includes('Số dư (₫)'));
+  });
+});

@@ -2,10 +2,36 @@
 // leaves: one export-config shape drives both the Segoe-UI-styled workbook and
 // the printable HTML letterhead. Extracted from statement.service.ts verbatim
 // (pure code movement).
+import { TxnType } from '@tingting/shared';
 import { escapeHtml } from '../lib/format';
 import { getCompanyInfo } from './company-info.service';
 import { stampCompanyHeaderXlsx, companyHeaderHtml, loadLogoDataUrl } from './lib/export-company';
 import type { EnrichedLedgerRow, CustomerStatementData } from './statement-shared.service';
+
+// SIL-1443 — the receipt code the accountant typed (Folio §6.2 chứng từ) is
+// the customer's reconciliation key against bank/cash books. It renders
+// VERBATIM (leading zeros, '/') on every payment line of every statement
+// output; rows that carry their own references keep them untouched.
+export function statementReceiptCode(row: Pick<EnrichedLedgerRow, 'txnType' | 'receiptId'>): string | null {
+  return row.txnType === TxnType.PAYMENT_RECEIVED && row.receiptId ? row.receiptId : null;
+}
+
+/** Ghi-chú cell text (XLSX): note plus the verbatim receipt code on its own line. */
+export function statementNoteText(row: Pick<EnrichedLedgerRow, 'txnType' | 'receiptId' | 'note'>): string {
+  const code = statementReceiptCode(row);
+  return code ? `${row.note ?? ''}\n${code}` : (row.note ?? '');
+}
+
+/** Ghi-chú cell HTML (printable/PDF letter): note plus the receipt code line. */
+export function statementNoteHtml(row: Pick<EnrichedLedgerRow, 'txnType' | 'receiptId' | 'note'>): string {
+  const code = statementReceiptCode(row);
+  return code
+    ? `${escapeHtml(row.note ?? '')}<br><span class="ref">${escapeHtml(code)}</span>`
+    : escapeHtml(row.note ?? '');
+}
+
+/** Owner ruling 29/11 (SIL-1413 supersession): ₫ is the only VND symbol. */
+export const STATEMENT_XLSX_HEADERS = ['Ngày', 'Tuyến đường', 'Số Container', 'Loại giao dịch', 'Nợ (₫)', 'Có (₫)', 'Số dư (₫)', 'Ghi chú'] as const;
 
 interface StatementExportConfig {
   heading: string;
@@ -27,6 +53,7 @@ const SHARED_CSS = `body { font-family: -apple-system, BlinkMacSystemFont, 'Sego
   th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; }
   th { background: #f3f4f6; font-weight: 700; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ref { color: #6b7280; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 11.5px; }
   .aging { width: auto; margin-top: 8px; }
   .aging td { padding: 4px 12px 4px 0; }
   @media print { body { margin: 0; } }`;
@@ -215,7 +242,7 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
 
   // Table header row
   const tableHeaderRow = currentOffset;
-  const headers = ['Ngày', 'Tuyến đường', 'Số Container', 'Loại giao dịch', 'Nợ (VND)', 'Có (VND)', 'Số dư (VND)', 'Ghi chú'];
+  const headers = STATEMENT_XLSX_HEADERS;
   headers.forEach((h, i) => {
     const cell = sheet.getCell(tableHeaderRow, i + 1);
     cell.value = h;
@@ -272,8 +299,8 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
     balCell.font = { name: 'Segoe UI', size: 10, bold: true, color: balance > 0 ? { argb: 'FFDC2626' } : { argb: 'FF10B981' } };
 
     const noteCell = sheet.getCell(r, 8);
-    noteCell.value = row.note || '';
-    noteCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    noteCell.value = statementNoteText(row);
+    noteCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
 
     // Zebra striping and standard styling
     const zebraColor = i % 2 === 0 ? 'FFFFFFFF' : 'FFF9FBF9';
@@ -286,7 +313,9 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
       cell.border = borderStyle;
     }
 
-    sheet.getRow(r).height = 20;
+    // Payment rows carry a second note line (receipt code) and wrap — leave
+    // them auto-height so the code is never clipped; single-line rows keep 20.
+    if (!statementReceiptCode(row)) sheet.getRow(r).height = 20;
   });
 
   // Set column widths
@@ -323,7 +352,7 @@ export async function buildStatementHtml(config: StatementExportConfig, dateStr:
       <td class="num">${debit ? debit.toLocaleString('vi-VN') : ''}</td>
       <td class="num">${credit ? credit.toLocaleString('vi-VN') : ''}</td>
       <td class="num">${balance.toLocaleString('vi-VN')}</td>
-      <td>${escapeHtml(row.note || '')}</td>
+      <td>${statementNoteHtml(row)}</td>
     </tr>`;
   }).join('');
 
