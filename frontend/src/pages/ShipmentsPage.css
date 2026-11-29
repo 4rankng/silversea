@@ -1566,6 +1566,23 @@
   }
 }
 
+/* SIL-1385 (QA 29/11, 1440 desktop): the desktop band's bar leaves the
+   scroll path. A sticky bar inside the body's flow floats one stuck band
+   (bottom inset + its −20px bleed margin) across whatever the form scrolls
+   beneath it — QA measured it biting the 'Mô tả hàng hóa' input's top 2px
+   at the cuối-form state, and the sweep law demands 0px at every scroll
+   position. It rests at the form's end (its grid row), still bleeding
+   across the body's 20/24 inset, so the footer picture SIL-1150 describes
+   ("the drawer-body footer", full width, never over an input) is now
+   literal. This supersedes SIL-1150's sticky-for-reachability lever at
+   ≥1280 only: the no-overlap law wins there, and ≤1279 keeps the sticky
+   footer untouched. */
+@media (min-width: 1280px) {
+  .cus-shipment-drawer .csc-form-actions {
+    position: static;
+  }
+}
+
 .cus-inline-error {
   display: flex;
   align-items: center;

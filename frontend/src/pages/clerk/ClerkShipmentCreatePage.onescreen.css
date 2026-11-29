@@ -56,6 +56,21 @@
      its children join the worksheet grid. */
   .csc-form { display: contents; }
 
+  /* SIL-1385 (QA 29/11, drawer 'Sửa lô hàng' 1440): auto-placed children
+     (LCL Lịch & Ghi chú, Tờ khai hải quan, the action bar, the review-page
+     blocks) must span the explicit column plus its implicit twin like every
+     pinned band below. The phantom twin only stayed 0-width while nothing
+     parked in it — Chrome's row-major auto-placement put the first free
+     item in the twin and sized it to that item's content (QA measured the
+     bar at 845px of a 1192px drawer with a 330px gap, and the
+     Lịch & Ghi chú / Tờ khai bands squeezed side-by-side). Every child
+     claims 1 / 3 now — the workspace is literally one track wide — and the
+     ID bands below still win the row numbers (they outrank this blanket).
+     Kept selector-agnostic on purpose: the action-bar pin above forbids
+     naming the bar in a rule here. */
+  .csc-workspace > *,
+  .csc-form > * { grid-column: 1 / 3; }
+
   /* SIL-604 (id 707, owner 30/10): row 1 is the mode band ALONE — full
      width, content-sized. The equal-height stretch (SIL-596) centered
      ~105px of controls inside a 238px card (the ticket's khung đỏ); the
