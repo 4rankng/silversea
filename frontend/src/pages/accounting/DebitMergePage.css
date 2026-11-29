@@ -185,6 +185,22 @@
   .debit-merge-page--bulkbar-clearance {
     padding-bottom: var(--debit-merge-bulkbar-reserve);
   }
+
+  /* SIL-1371 (UX-01) — the dead band above the card list: the batch actions
+     are ineligible without a selection (the floating bulk bar carries them
+     once lots are picked; Tách nhóm's single-mount entry rides the band back
+     in at selection=on), and the column presets/picker only govern the
+     hidden desktop table — dead UI on the card face. Collapsing both lifts
+     the first bill toward the top of the screen (report §UX-01 target:
+     identifier ≤ y=300 @390 with filters closed). */
+  .debit-merge-page[data-selection='off'] .debit-merge__toolbar-actions {
+    display: none;
+  }
+
+  .debit-merge-page .debit-merge__presets,
+  .debit-merge-page [data-component='column-picker'] {
+    display: none;
+  }
 }
 
 /* SIL-1004's ≤400px stack (one DD/MM/YYYY field per row), page-scoped: the
