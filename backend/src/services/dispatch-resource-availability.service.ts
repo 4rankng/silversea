@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } f
 import { localDateInBusinessZone, TripStatus } from '@tingting/shared';
 import * as s from '../db/schema';
 import { ApiError } from '../errors';
-import { createTripPairCoreInTx } from './trip-pairs.service';
+import { createTripPairCoreInTx, repairTripPairMemberStamps } from './trip-pairs.service';
 import {
   busyDayClaimOverlaps,
   busyRigWarnMessage,
@@ -251,7 +251,13 @@ export async function ensureKepPairAtIssue(tx: Tx, args: {
     return { paired: false, pairId: null };
   }
   const existing = await findActiveKepPairLinkByTrip(tx, args.tripId);
-  if (existing != null) return { paired: true, pairId: existing.pairId };
+  if (existing != null) {
+    // The pair ROW is the identity and the member stamps are pointers
+    // out-of-band writes lose: re-stamp both members so both always carry a
+    // nonempty pair id with their own member position.
+    await repairTripPairMemberStamps(tx, existing.pairId);
+    return { paired: true, pairId: existing.pairId };
+  }
 
   const [leg] = await tx.select({
     truckId: s.trips.truckId,

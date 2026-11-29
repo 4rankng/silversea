@@ -984,6 +984,38 @@ export async function createTripPairCoreInTx(
   return execute();
 }
 
+/**
+ * Re-stamp both members of an ACTIVE pair from the pair ROW (pair id + own
+ * member position). The row is the pair's identity; the
+ * trips.active_trip_pair_id stamps are pointers out-of-band writes lose — so
+ * a drifted member is repaired in place, and a healthy pair is a read-only
+ * no-op.
+ */
+export async function repairTripPairMemberStamps(tx: Tx, pairId: number): Promise<void> {
+  const [pair] = await tx.select({
+    id: s.tripPairs.id,
+    firstTripId: s.tripPairs.firstTripId,
+    secondTripId: s.tripPairs.secondTripId,
+  }).from(s.tripPairs)
+    .where(and(eq(s.tripPairs.id, pairId), eq(s.tripPairs.status, 'ACTIVE')))
+    .limit(1);
+  if (!pair) return;
+  for (const [tripId, memberPosition] of [[pair.firstTripId, 1], [pair.secondTripId, 2]] as const) {
+    const [trip] = await tx.select({
+      activeTripPairId: s.trips.activeTripPairId,
+      activeTripPairOrder: s.trips.activeTripPairOrder,
+    }).from(s.trips).where(eq(s.trips.id, tripId)).limit(1);
+    if (!trip) continue;
+    if (trip.activeTripPairId === pair.id && trip.activeTripPairOrder === memberPosition) continue;
+    await tx.update(s.trips).set({
+      activeTripPairId: pair.id,
+      activeTripPairOrder: memberPosition,
+      version: sql`${s.trips.version} + 1`,
+      updatedAt: new Date(),
+    }).where(eq(s.trips.id, tripId));
+  }
+}
+
 async function clearActivePairOnTrips(tx: Tx, tripIds: number[]) {
   if (tripIds.length === 0) return;
   // Only clears pair-linkage fields. Toll restore for the surviving trip is
