@@ -645,3 +645,27 @@ describe('SIL-1428 — 2 rail: KPI 3 ô có note nguyên văn, rail 6 ký hiệu
     expect(rail.querySelectorAll('.summary-rail__item').length).toBe(6);
   });
 });
+
+// SIL-1429 — AC 'Month picker + driver cluster cùng một cụm desktop; mobile
+// xếp gọn': một .ts-toolbar--cluster duy nhất ôm month picker + stepper +
+// select (+ pill biển số) — QA fail cũ thấy month nav mép trái, select mép
+// phải, không modifier --cluster.
+describe('SIL-1429 — toolbar cluster gom month picker + lái xe một cụm', () => {
+  it('month picker, stepper, select, pill nằm chung trong .ts-toolbar--cluster', async () => {
+    const { container } = page();
+    await screen.findByRole('button', { name: 'Tài xế trước' });
+    const cluster = container.querySelector('.ts-toolbar--cluster');
+    expect(cluster).not.toBeNull();
+    expect(cluster!.querySelector('.ts-month-picker')).not.toBeNull();
+    expect(cluster!.querySelector('.ts-driver-step')).not.toBeNull();
+    expect(cluster!.querySelector('.ts-driver-select')).not.toBeNull();
+    expect(cluster!.querySelector('.ts-driver-plate')?.textContent).toBe('29H-12345');
+  });
+
+  it('CSS: cụm có rule riêng và mobile xếp gọn (media block)', () => {
+    const sheet = readFileSync(resolve(process.cwd(), 'src/pages/TimesheetGridPage.css'), 'utf8');
+    expect(sheet).toMatch(/\.ts-toolbar--cluster \{/);
+    // Mobile ≤767px: cụm vẫn bọc gọn (tháng / stepper / select đổi hàng).
+    expect(sheet).toMatch(/@media \(max-width: 767px\)[\s\S]*\.ts-driver-step/);
+  });
+});
