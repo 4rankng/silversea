@@ -478,12 +478,14 @@ function DriverTripDetailContent() {
   const podRequired = isLcl ? 1 : 2;
   const podMissingCount = missingRequiredPodFileTypes(currentSubmission, trip?.fulfillment?.modeLabel).length;
   const podHave = Math.max(0, podRequired - podMissingCount);
+  // QA 29 Nov 006 — the strip's numerator is the count of REQUIRED
+  // CATEGORIES holding ≥1 photo, superseding card 061026043643's
+  // uploaded-photo count: repeats inside one category inflated the strip
+  // past the denominator (QA saw 5/3 and 6/3 on trips 851/852). Required-
+  // category progress is unchanged by a repeat upload and reads 3/3
+  // exactly when all three zones hold a photo.
   const photoTypes = new Set(containerSealPhotos.map((p) => p.type));
   const photoHave = ['CONTAINER', 'SEAL', 'DELIVERY_NOTE'].filter((type) => photoTypes.has(type as never)).length;
-  // Card 061026043643: the counter reports UPLOADED PHOTOS, not filled zones —
-  // two biên bản uploads read "Ảnh 2/3", not "1/3". Denominator stays 3 (the
-  // three capture zones); done state keeps the zones-full meaning.
-  const photoCount = containerSealPhotos.length;
 
   // SIL-1053 (K2.42) — per-stage evidence chips, built from data the page
   // already holds: container photos ride Lấy vỏ / Lấy hàng, the biên bản
@@ -589,7 +591,7 @@ function DriverTripDetailContent() {
       <div className="driver-task-progress" data-testid="driver-task-progress">
         <span className={`driver-task-progress__item${podHave >= podRequired ? ' driver-task-progress__item--done' : ' driver-task-progress__item--open'}`} data-testid="progress-pod">Chứng từ {podHave}/{podRequired}</span>
         {!isLcl && (
-          <span className={`driver-task-progress__item${photoHave >= 3 ? ' driver-task-progress__item--done' : ' driver-task-progress__item--open'}`} data-testid="progress-photos">Ảnh {photoCount}/3</span>
+          <span className={`driver-task-progress__item${photoHave >= 3 ? ' driver-task-progress__item--done' : ' driver-task-progress__item--open'}`} data-testid="progress-photos">Ảnh {photoHave}/3</span>
         )}
         <span className="driver-task-progress__item" data-testid="progress-costs">Chi phí {costEntryCount}</span>
       </div>

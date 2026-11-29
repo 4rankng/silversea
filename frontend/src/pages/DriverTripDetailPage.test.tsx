@@ -1789,7 +1789,7 @@ describe('DriverTripDetailPage', () => {
     expect(screen.queryByRole('dialog', { name: 'Thêm ảnh cont' })).toBeNull();
   });
 
-  it('card 061026043643: the photo counter counts uploaded photos, not filled zones', async () => {
+  it('QA 29 Nov 006: the photo counter counts distinct categories — repeats never inflate it', async () => {
     useDriverTaskDetailMock.mockReturnValue({
       data: makeTaskDetail({
         fulfillment: {
@@ -1806,7 +1806,10 @@ describe('DriverTripDetailPage', () => {
 
     await screen.findByText(/Số cont & seal/);
     const strip = screen.getByTestId('driver-task-progress');
-    expect(strip.textContent).toContain('Ảnh 2/3');
+    // Two uploads in ONE category = one category with evidence (QA saw 5/3
+    // and 6/3 when repeats counted); the counter can never exceed /3.
+    expect(strip.textContent).toContain('Ảnh 1/3');
+    expect(strip.textContent).not.toMatch(/Ảnh [3-9]\//);
   });
 
   it('card _30: progress summary counts saved POD files, photos and reported cost entries', async () => {
