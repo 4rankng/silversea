@@ -545,7 +545,7 @@ export default function PhoiPhieuControlPage() {
           is dimmed and its ô Chọn is disabled rather than looking pickable. */}
       <p className="ppc-selection-hint" role="status">
         {selectedCount === 0
-          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
+          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
           : `Đã chọn ${selectedCount} dòng`}
       </p>
       {rows.length > 0 && visibleRows.length === 0 && (
@@ -674,15 +674,15 @@ export default function PhoiPhieuControlPage() {
                 className={pickable ? 'ppc-row--pickable' : 'ppc-row--locked'}
                 tabIndex={0}
                 onClick={(event) => {
-                  // SIL-1085 (K2.71) — the row body is the PICK gesture (card
-                  // 20260929_207). A press that lands on a control belongs to
-                  // that control (ô Chọn, identity trigger, the row's action
-                  // buttons) and modifier clicks stay with the browser (text
-                  // selection, new tab). A row that cannot join a phiếu picks
-                  // nothing, so its body press opens that row's detail instead.
+                  // SIL-1223 owner ruling 29/11 — the row body ALWAYS opens
+                  // 'Chi tiết tiền đường', on every row (a press that lands on
+                  // a control still belongs to that control — ô Chọn, identity
+                  // trigger, the row's action buttons — and modifier clicks
+                  // stay with the browser). The ô Chọn is the ONLY pick
+                  // gesture (mẫu phone LedgerRecordList, SIL-1085 keeps its
+                  // bulk-lập-phiếu selection through the checkbox).
                   if ((event.target as Element).closest(INTERACTIVE)) return;
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  if (pickable) { selection.toggle(row.tripId); return; }
                   setChiHoTripId(null);
                   setTienDuongTripId(row.tripId);
                 }}

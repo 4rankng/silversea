@@ -171,8 +171,8 @@ describe('SIL-1085 (K2.71) — khoản chưa xác nhận được gọi tên, kh
     // clicking its body — so the gesture moved to the customer cell. The
     // intent (pick these two rows, then read what the phiếu would issue) is
     // unchanged.
-    fireEvent.click(within(bodyRows(container)[0]).getByText('KH A'));
-    fireEvent.click(within(bodyRows(container)[1]).getByText('KH A'));
+    fireEvent.click(within(bodyRows(container)[0]).getByRole('checkbox'));
+    fireEvent.click(within(bodyRows(container)[1]).getByRole('checkbox'));
     // The counter itself is unchanged (five khoản sẽ được lập phiếu) …
     expect(boardAction(container, 'Lập phiếu chi (5 khoản)')).toBeEnabled();
     // … and the line beside it says what the 5 means: five of the eight
@@ -183,8 +183,8 @@ describe('SIL-1085 (K2.71) — khoản chưa xác nhận được gọi tên, kh
   it('lists every khoản — carried and dropped, each by name and reason — before the phiếu is issued', { timeout: 15000 }, async () => {
     const { container } = renderBoard([row328, row6]);
     await screen.findAllByText('HD-QA1110', undefined, { timeout: 10_000 });
-    fireEvent.click(within(bodyRows(container)[0]).getByText('KH A'));
-    fireEvent.click(within(bodyRows(container)[1]).getByText('KH A'));
+    fireEvent.click(within(bodyRows(container)[0]).getByRole('checkbox'));
+    fireEvent.click(within(bodyRows(container)[1]).getByRole('checkbox'));
     fireEvent.click(boardAction(container, /Lập phiếu chi/));
 
     const drawer = await screen.findByRole('dialog', { name: /Xem trước lập phiếu chi/ });
@@ -208,8 +208,8 @@ describe('SIL-1085 (K2.71) — khoản chưa xác nhận được gọi tên, kh
     });
     const { container } = renderBoard([row328, row6]);
     await screen.findAllByText('HD-QA1110', undefined, { timeout: 10_000 });
-    fireEvent.click(within(bodyRows(container)[0]).getByText('KH A'));
-    fireEvent.click(within(bodyRows(container)[1]).getByText('KH A'));
+    fireEvent.click(within(bodyRows(container)[0]).getByRole('checkbox'));
+    fireEvent.click(within(bodyRows(container)[1]).getByRole('checkbox'));
     fireEvent.click(boardAction(container, /Lập phiếu chi/));
     const drawer = await screen.findByRole('dialog', { name: /Xem trước lập phiếu chi/ });
 
