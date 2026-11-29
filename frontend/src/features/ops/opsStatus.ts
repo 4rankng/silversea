@@ -7,11 +7,14 @@ export const OPS_SHIPMENT_STATUS: Record<string, { label: string; color: string 
   PENDING_DATE: { label: 'Chờ ngày giao', color: 'var(--fg-3, #6b7280)' },
   READY_FOR_DISPATCH: { label: 'Sẵn sàng phát lệnh', color: 'var(--info, #2563eb)' },
   DISPATCHED: { label: 'Đã phát lệnh', color: 'var(--warn, #d97706)' },
-  // SIL-1377 (UX-13) — Folio 10.207 reserves the success green (the dark
-  // #00361B accent the label used) for TERMINAL states only; in-progress
-  // ("đang mở") rides the teal/blue in-progress token, the same one READY
-  // uses. Labels distinguish the states (Folio 4.134), never color alone.
-  IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--info, #2563eb)' },
+  // SIL-1377 (UX-13) — ruling (comment 12109 + QA R2 29/11): #00361B
+  // (var(--accent-ink)) is the token RESERVED for IN_TRANSIT — the interim
+  // --info switch was a misread of the ruling and must not come back. READY
+  // ("đủ điều kiện") rides the teal in-progress token (--info #2E675E);
+  // COMPLETED keeps the success green (--ok #155B39, terminal state only).
+  // Status is TEXT color, never a row fill (10.207); labels distinguish the
+  // states (Folio 4.134), never color alone.
+  IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--accent-ink, #00361B)' },
   COMPLETED: { label: 'Hoàn thành', color: 'var(--ok, #16a34a)' },
   CANCELED: { label: 'Đã hủy', color: 'var(--err, #dc2626)' },
 };

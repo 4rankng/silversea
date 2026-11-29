@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 // SIL-1377 (UX-13, SS29) — the Ops row surface at desktop (QA measured
 // 1280px: grey #D5DAD7 rows vs the white-on-sage law; 5-cont wrap → 111px
-// rows; in-transit printed the reserved #00361B success green). Folio
-// 4.131/8.045: sage is the canvas, content surfaces WHITE — preserved
-// through normal/hover/focus/selection. Folio 10.207: status is TEXT with a
-// calibrated palette — success green ONLY for terminal states; in-progress
-// uses the teal/blue token. Folio 4.128: rows 40–52px, headers 36–40px.
+// rows). Folio 4.131/8.045: sage is the canvas, content surfaces WHITE —
+// preserved through normal/hover/focus/selection. Folio 10.207: status is
+// TEXT with a calibrated palette; ruling (comment 12109 + QA R2 29/11):
+// IN_TRANSIT rides the reserved #00361B token, READY the teal --info,
+// COMPLETED the terminal success green. Folio 4.128: rows 40–52px, headers
+// 36–40px (the 44px/16px touch rules are abolished — not criteria here).
 const css = readFileSync(resolve(process.cwd(), 'src/pages/OpsOrdersPage.css'), 'utf8');
 const statusTs = readFileSync(resolve(process.cwd(), 'src/features/ops/opsStatus.ts'), 'utf8');
 
@@ -57,10 +58,10 @@ describe('SIL-1377 (UX-13) — Folio 4.128 row density', () => {
   });
 });
 
-describe('SIL-1377 (UX-13) — calibrated status text palette (Folio 10.207)', () => {
-  it('in-progress states ride the teal/blue token — never the reserved success green', () => {
-    expect(statusTs).toContain("IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--info, #2563eb)' }");
-    expect(statusTs).not.toContain('var(--accent-ink');
+describe('SIL-1377 (UX-13) — calibrated status text palette (ruling comment 12109 / QA R2)', () => {
+  it('IN_TRANSIT rides the reserved #00361B token — the --info switch was a misread of the ruling', () => {
+    expect(statusTs).toContain("IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--accent-ink, #00361B)' }");
+    expect(statusTs).not.toContain("IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--info");
   });
 
   it('the terminal state keeps the success green; labels always name the state', () => {
