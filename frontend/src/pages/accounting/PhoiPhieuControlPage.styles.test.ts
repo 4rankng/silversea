@@ -13,6 +13,18 @@ describe('phôi phiếu board header contract (card 20260922_54)', () => {
     expect(thead).not.toContain('overflow-wrap: anywhere');
     expect(thead).toContain('white-space: normal');
   });
+
+  it('the mini-filter header label follows the thead casing (form controls carry UA text-transform: none)', () => {
+    // QA 29/11: 'Khách hàng / Nhà máy / Tuyến' and 'Thông tin xe' rendered
+    // sentence case amid the ALL CAPS headers — their label rides a <button>
+    // (ColumnMiniFilter trigger), and the UA `text-transform: none` on form
+    // controls beats inheritance from the uppercase th. The trigger must
+    // declare `text-transform: inherit` so the label follows its host header
+    // on every board that reuses the component.
+    const filterCss = readFileSync(resolve(process.cwd(), 'src/design-system/ColumnMiniFilter.css'), 'utf8');
+    const trigger = filterCss.match(/\.column-mini-filter__trigger\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(trigger).toContain('text-transform: inherit');
+  });
 });
 
 // Card 20260930_214 — the assigned-truck table grows with the number of

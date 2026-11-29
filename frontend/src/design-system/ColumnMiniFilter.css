@@ -22,6 +22,11 @@
   color: inherit;
   font: inherit;
   line-height: inherit;
+  /* Form controls carry the UA `text-transform: none`, which beats
+     inheritance — a thead label wrapped in this button rendered sentence
+     case amid the ALL CAPS column headers (QA 29/11). The label must follow
+     whatever casing its host header declares. */
+  text-transform: inherit;
   text-align: left;
   cursor: pointer;
   transition: color var(--t-fast);
