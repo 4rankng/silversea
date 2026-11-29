@@ -202,11 +202,14 @@ describe('DetailedPlanGrid', () => {
       'Nâng hàng',
       'Trả hàng ↕',
       'Tuyến đường',
-      // SIL-1191 — Điều phối rides before the metadata columns so the five
-      // dispatch facts read whole at scrollLeft 0 (left of the THAO TÁC
-      // rail's fold; KB §10.3.3 "không chi tiết nào bị ẩn/cắt").
-      'Điều phối',
+      // SIL-1291 retest — Số tờ khai leads the operational columns so its
+      // content finishes left of the THAO TÁC rail's fold at every measured
+      // canvas (KB §10.3.3 "không chi tiết nào bị ẩn/cắt").
       'Số tờ khai',
+      // SIL-1191 — Điều phối rides before the tail metadata so the five
+      // dispatch facts read whole at scrollLeft 0 on the 1440 canvases and
+      // at 1280-icon (left of the THAO TÁC rail's fold; KB §10.3.3).
+      'Điều phối',
       'Container',
       'Moóc',
       'Phân loại',
@@ -243,9 +246,10 @@ describe('DetailedPlanGrid', () => {
       'Nâng hàng',
       'Trả hàng',
       'Tuyến đường',
-      // SIL-1191 — Điều phối before the metadata columns (see the header pin).
-      'Điều phối',
+      // SIL-1291 retest — Số tờ khai leads the operational columns (see the
+      // header pin); SIL-1191 — Điều phối before the tail metadata.
       'Số tờ khai',
+      'Điều phối',
       'Container',
       'Moóc',
       'Phân loại',

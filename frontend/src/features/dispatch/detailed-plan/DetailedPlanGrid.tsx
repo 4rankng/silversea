@@ -765,22 +765,27 @@ export function DetailedPlanGrid({
               <col className="detailed-plan-grid__col detailed-plan-grid__col--ports" />
               <col className="detailed-plan-grid__col detailed-plan-grid__col--ports" />
               <col className="detailed-plan-grid__col detailed-plan-grid__col--documents" />
-              {/* SIL-1191 (QA wave a8f059c0) — the Điều phối column rides
-                  BEFORE the container/declaration metadata: KB §10.3.3 makes
-                  it a primary reading column ("không chi tiết nào bị
-                  ẩn/cắt"), and at the 1440 sidebar-open canvas its 223px
-                  track started past the THAO TÁC rail's fold (x1313 vs the
-                  48px rail at x1362), leaving 65% of it covered at rest.
-                  Left of the fold it reads whole at scrollLeft 0; the board
-                  keeps its sanctioned horizontal scroll (KB §10.3.4) for the
-                  tail metadata columns. */}
-              <col className="detailed-plan-grid__col detailed-plan-grid__col--assignment" />
-              {/* SIL-1291 (QA R37) — SỐ TỜ KHAI rides BEFORE Container so its
-                  track finishes left of the THAO TÁC rail's fold at the
-                  measured canvases (1280-icon x1184 / 1440-sidebar x1144):
-                  same cure SIL-1191 applied to Điều phối (KB §10.3.3 "không
-                  chi tiết nào bị ẩn/cắt"). */}
+              {/* SIL-1291 (QA R37 retest) — SỐ TỜ KHAI rides BEFORE Điều
+                  phối so its content finishes left of the smallest THAO TÁC
+                  fold (x984 at 1280px + the 248px sidebar) — the only
+                  measured canvas where the [Điều phối → Số tờ khai] order
+                  left the track straddling the fold, unreadable under the
+                  sticky rail. KB §8: số tờ khai is a business-identifier
+                  display key, so it may lead the operational column (layout
+                  law: identifying content leads). Fold arithmetic residual:
+                  the reading set's pinned floors alone exceed x984 on that
+                  canvas, so SOME track straddles it by construction — after
+                  this swap it is Điều phối's tail; Điều phối still reads
+                  whole at scrollLeft 0 on the 1440 canvases (SIL-1191's
+                  measured pass scope) and at 1280-icon. */}
               <col className="detailed-plan-grid__col detailed-plan-grid__col--declaration" />
+              {/* SIL-1191 (QA wave a8f059c0) — the Điều phối column rides
+                  before the container/moóc/phân loại/ghi chú tail: KB
+                  §10.3.3 makes it a primary reading column ("không chi tiết
+                  nào bị ẩn/cắt") and the board keeps its sanctioned
+                  horizontal scroll (KB §10.3.4) for the tail metadata
+                  columns. */}
+              <col className="detailed-plan-grid__col detailed-plan-grid__col--assignment" />
               <col className="detailed-plan-grid__col detailed-plan-grid__col--container" />
               {/* K2.31 (SIL-934) — the moóc column: the run's assigned trailer. */}
               <col className="detailed-plan-grid__col detailed-plan-grid__col--trailer" />
@@ -851,11 +856,14 @@ export function DetailedPlanGrid({
                   </button>
                 </th>
                 <th scope="col">Tuyến đường</th>
-                {/* SIL-1191 — Điều phối reads whole at scrollLeft 0: the
-                    column sits left of the THAO TÁC rail's fold (KB §10.3.3
-                    "không chi tiết nào bị ẩn/cắt"). */}
-                <th scope="col">Điều phối</th>
+                {/* SIL-1291 retest — Số tờ khai leads the operational
+                    columns so its content finishes left of the THAO TÁC
+                    rail's fold at every measured canvas (KB §10.3.3 "không
+                    chi tiết nào bị ẩn/cắt"). */}
                 <th scope="col" className="detailed-plan-grid__th--declaration">Số tờ khai</th>
+                {/* SIL-1191 — Điều phối reads whole at scrollLeft 0 on the
+                    1440 canvases and at 1280-icon (KB §10.3.3). */}
+                <th scope="col">Điều phối</th>
                 <th scope="col" className="detailed-plan-grid__th--container">Container</th>
                 {/* K2.31 (SIL-934): the run's assigned moóc rides its own column. */}
                 <th scope="col">Moóc</th>
@@ -1115,11 +1123,17 @@ export function DetailedPlanGrid({
                       )}
                     </div>
                   </td>
+                  {/* SIL-1291 retest — the Số tờ khai cell leads the
+                      operational columns, matching the colgroup/thead order:
+                      its content finishes left of the THAO TÁC rail's fold at
+                      every measured canvas (KB §10.3.3). */}
+                  <td className="detailed-plan-grid__cell detailed-plan-grid__cell--declaration" data-label="Số tờ khai" data-label-short="Tờ khai">
+                    <DispatchDeclarationCell row={row} onSaved={onRowsChanged} />
+                  </td>
                   {/* SIL-1191 — the Điều phối cell rides before the container
-                      metadata, matching the colgroup/thead order: left of the
-                      THAO TÁC rail's fold at the 1440 canvas so the five
-                      dispatch facts read whole without scrolling (KB
-                      §10.3.3). */}
+                      tail, matching the colgroup/thead order: the five
+                      dispatch facts read whole at scrollLeft 0 on the 1440
+                      canvases and at 1280-icon (KB §10.3.3). */}
                   <td className="detailed-plan-grid__cell detailed-plan-grid__cell--editable" data-label="Điều phối" data-label-short="Điều phối">
                     <DispatchPlanEditorCell
                       row={row}
@@ -1133,9 +1147,6 @@ export function DetailedPlanGrid({
                       openRequest={editRequest?.key === detailRowKey(row) ? editRequest : null}
                       onOpenRequestConsumed={consumeEditRequest}
                     />
-                  </td>
-                  <td className="detailed-plan-grid__cell detailed-plan-grid__cell--declaration" data-label="Số tờ khai" data-label-short="Tờ khai">
-                    <DispatchDeclarationCell row={row} onSaved={onRowsChanged} />
                   </td>
                   <td className="detailed-plan-grid__cell detailed-plan-grid__cell--container" data-label="Container" data-label-short="Cont">
                     <div className="detailed-plan-grid__cell-body">
