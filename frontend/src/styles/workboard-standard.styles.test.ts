@@ -111,5 +111,13 @@ describe('workboard table & summary rail (golden standard)', () => {
     expect(railCss).toMatch(/\.summary-rail dd\s*\{[^}]*max-width:\s*100%;/);
     expect(railCss).toMatch(/\.summary-rail dd\s*\{[^}]*white-space:\s*normal;/);
     expect(railCss).toMatch(/\.summary-rail__figure,\s*\.summary-rail__note\s*\{[^}]*white-space:\s*nowrap;/);
+    // SIL-1384 (SIL-1386 label branch) — the desktop band sizes cells to their
+    // content and shares the slack, so label and value stay on ONE baseline
+    // ('nhãn không quấn dòng, giá trị nằm gọn bên cạnh nhãn'): the equal
+    // `1 1 0` cells squeezed the annotated figure under its own label at
+    // 1440. The wrap + fold fallbacks above still carry the tight bands.
+    expect(railCss).toMatch(
+      /@media \(min-width: 1101px\)\s*\{\s*\.summary-rail__item\s*\{[^}]*flex:\s*1 1 auto;/,
+    );
   });
 });

@@ -54,6 +54,18 @@
   line-height: 1.35;
 }
 
+/* SIL-1384 (SIL-1386 label branch) — the desktop band sizes cells to their
+   content and shares the slack, so the widest annotated figure ('Số dư ghi sổ'
+   / '-4.572.507 ₫ (âm 4.572.507 ₫)') keeps its value BESIDE its label on the
+   shared baseline the design law names, instead of the equal `1 1 0` cells
+   squeezing the pair apart and dropping the value under the label. Below
+   1101px the wrap fallback below is what carries tight cells. */
+@media (min-width: 1101px) {
+  .summary-rail__item {
+    flex: 1 1 auto;
+  }
+}
+
 .summary-rail dd {
   flex: 0 0 auto;
   min-width: 0;
