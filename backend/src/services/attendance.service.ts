@@ -351,6 +351,9 @@ export async function computeAllDriverSalaries(year: number, month: number) {
   const drivers = await db.select({
     id: s.drivers.id,
     name: s.drivers.name,
+    // Mã nhân viên (business identifier) — phân biệt lái xe trùng tên trong
+    // danh sách lương và hộp ghi thanh toán; thiếu thì hiển thị "—".
+    code: s.drivers.code,
     baseSalary: s.drivers.baseSalary,
     status: s.drivers.status,
     // FB-103 (ticket 171026215600) — hiển thị "Hình thức lương" trên card

@@ -145,7 +145,6 @@ describe('selection-state contract', () => {
     // visible focus ring (owner law: retain all labels, values and keyboard
     // access — the control never degrades to a mouse-only row).
     const masterList = read('src/pages/SalaryAttendancePage.tsx');
-    expect(masterList).toContain('aria-label={`Xem bảng công của ${driver.name}`}');
     expect(masterList).toMatch(/<button[\s\S]{0,300}Xem bảng công/);
     expect(masterList).toContain("aria-current={isSelected ? 'true' : undefined}");
     expect(read('src/pages/salary-attendance/calendar.css')).toContain('.salary-master-list__item:focus-visible');

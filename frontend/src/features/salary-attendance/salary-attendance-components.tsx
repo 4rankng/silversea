@@ -467,7 +467,7 @@ export function DriverPayoutModal({
   isOpen: boolean;
   onClose: () => void;
   initialDriverId: number | null;
-  drivers: Array<{ id: number; name: string }>;
+  drivers: Array<{ id: number; name: string; code?: string | null }>;
 }) {
   const payout = usePostDriverPayout();
   const { toast } = useToast();
@@ -571,7 +571,7 @@ export function DriverPayoutModal({
           required
           value={form.driverId === null || form.driverId === undefined ? '' : String(form.driverId)}
           onChange={e => setForm(f => ({ ...f, driverId: e.target.value === '' ? '' : Number(e.target.value) }))}
-          options={[{ value: '', label: '— Chọn lái xe —' }, ...sortedDrivers.map(d => ({ value: String(d.id), label: d.name }))]}
+          options={[{ value: '', label: '— Chọn lái xe —' }, ...sortedDrivers.map(d => ({ value: String(d.id), label: `${d.name} · ${d.code ?? '—'}` }))]}
           wrapperClassName="field commission-form__field--full"
         />
         <div className="field">

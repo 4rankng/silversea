@@ -64,6 +64,9 @@ export interface SalaryConfirmation {
 export interface DriverSalarySummary {
   id: number;
   name: string;
+  /** Mã nhân viên — định danh nghiệp vụ phân biệt lái xe trùng tên
+   *  (danh sách lương + hộp ghi thanh toán); null khi chưa có dữ liệu. */
+  code: string | null;
   baseSalary: string | null;
   status: string;
   salary: AttendanceSalary | null;

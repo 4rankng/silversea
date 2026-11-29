@@ -139,6 +139,21 @@
   color: #15803d;
 }
 
+/* Mã nhân viên + trạng thái share one meta line so duplicate-name rows stay
+   distinguishable without growing the row past the dense 40–52px band. */
+.salary-master-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.salary-master-list__code {
+  font-size: var(--fs-2xs);
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
 .salary-master-list__state {
   display: flex;
   align-items: center;

@@ -129,7 +129,7 @@ export default function SalaryAttendancePage() {
                     <button
                       type="button"
                       className={`salary-master-list__item${isSelected ? ' is-active' : ''}`}
-                      aria-label={`Xem bảng công của ${driver.name}`}
+                      aria-label={`Xem bảng công của ${driver.name}, mã nhân viên ${driver.code ?? '—'}`}
                       aria-current={isSelected ? 'true' : undefined}
                       onClick={() => {
                         setSelectedDriverId(driver.id);
@@ -143,8 +143,11 @@ export default function SalaryAttendancePage() {
                       }}
                     >
                       <span className="salary-master-list__name">{driver.name}</span>
-                      <span className={`salary-master-list__badge${confirmed ? ' is-confirmed' : ''}`}>
-                        {confirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
+                      <span className="salary-master-list__meta">
+                        <span className="salary-master-list__code">Mã NV: {driver.code ?? '—'}</span>
+                        <span className={`salary-master-list__badge${confirmed ? ' is-confirmed' : ''}`}>
+                          {confirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -629,7 +632,7 @@ export default function SalaryAttendancePage() {
           isOpen={payoutOpen}
           onClose={() => setPayoutOpen(false)}
           initialDriverId={selectedDriverId}
-          drivers={drivers.map(d => ({ id: d.id, name: d.name }))}
+          drivers={drivers.map(d => ({ id: d.id, name: d.name, code: d.code }))}
         />
       )}
 	      <PostCloseAdjustmentModal
