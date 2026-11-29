@@ -276,7 +276,7 @@ export default function CostReconciliationPage() {
                 <th>Chi phí</th>
                 <th className="num">Số tiền</th>
                 <th>Chứng từ</th>
-                <th>Số tờ khai</th>
+                <th className="cost-reconciliation-page__decl-head">Số tờ khai</th>
                 <th>Số HĐ</th>
                 <th>Trạng thái</th>
                 <th>Ghi chú</th>

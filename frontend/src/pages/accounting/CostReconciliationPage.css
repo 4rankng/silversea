@@ -27,11 +27,23 @@
 
 /* SIL-1388 (id 1773) — the Số tờ khai number is one atomic token too: a
    10-digit run broke mid-number ('5151515' / '151') under the same shared
-   td anywhere law. Same cure as the lot cell — the column EXPANDS to the
-   number, the digits never break. */
-.cost-reconciliation-page__decl {
+   td anywhere law. The atomic pair must WIN that law's cascade: the base
+   `.record-table tbody td` (0,1,2) outranks a single class (0,1,0) — the
+   selector carries the page root (0,2,0, house double-class pattern) so
+   overflow-wrap: anywhere can neither shred the token nor shrink the
+   column's min-content to one character. Winning, the column EXPANDS to
+   the run and the digits never break (QA 29/11 measured computed style on
+   this cell as ground truth). */
+.cost-reconciliation-page .cost-reconciliation-page__decl {
   white-space: nowrap;
   overflow-wrap: normal;
+}
+
+/* SIL-1388 — the header names the column on ONE line too (QA note 29/11:
+   the squeezed column wrapped 'SỐ TỜ KHAI' into 'SỐ TỜ' / 'KHAI' when every
+   cell read '–'); the column floor is now its own header. */
+.cost-reconciliation-page .cost-reconciliation-page__decl-head {
+  white-space: nowrap;
 }
 
 .cost-reconciliation-page__invoice {
