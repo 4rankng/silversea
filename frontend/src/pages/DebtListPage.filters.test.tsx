@@ -222,16 +222,23 @@ describe('DebtListPage monthly production summary (card 380)', () => {
     expect(conNo).toBe(tongNo);
   });
 
-  it('keeps every Lập Phiếu button disabled with the gap reason', async () => {
+  it('Lập Phiếu vô hiệu kèm lý do tại chỗ trên dòng chưa nhận diện được (SIL-1281, id 1577)', async () => {
     renderPage();
     await screen.findAllByText('Công ty A');
 
+    // The summary fixtures are ID-LESS report rows — no detail page to open —
+    // so every Lập Phiếu is a disabled button naming its reason, and none is
+    // a link. (Rows WITH identity + debt become /debt/:id?pay=1 links; that
+    // contract is pinned in PartyMonthlyProductionSummary.test.tsx.)
     const buttons = screen.getAllByRole('button', { name: /Lập phiếu cho/ });
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
       expect((button as HTMLButtonElement).disabled).toBe(true);
-      expect(button.getAttribute('title')).toContain('chưa có');
+      expect(button.getAttribute('title')).toContain('Chưa lập được từ bảng tổng hợp');
     }
+    expect(screen.queryByRole('link', { name: /Lập phiếu cho/ })).toBeNull();
+    // The reason is on the page, not hover-only.
+    expect(screen.getByText(/Chưa lập được từ bảng tổng hợp/)).toBeTruthy();
   });
 
   it('renders the month totals band with the VAT gap named', async () => {

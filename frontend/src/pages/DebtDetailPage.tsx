@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatCurrency, formatDate } from '../lib/format';
 import { TxnType, calendarDaysPastDue } from '@tingting/shared';
@@ -107,7 +107,11 @@ export default function DebtDetailPage() {
   // Payment modal state — was missing entirely (BUG: no way to record
   // a payment from the debt detail page even though /api/payments/receive
   // exists on the backend).
-  const [showPay, setShowPay] = useState(false);
+  // SIL-1281 (id 1577) — ?pay=1 (the summary table's Lập Phiếu link) seeds
+  // this dialog open on arrival. It renders only after the customer statement
+  // lands (the loading returns below), so the seeded open is race-free.
+  const [searchParams] = useSearchParams();
+  const [showPay, setShowPay] = useState(() => searchParams.get('pay') === '1');
   const [payAmount, setPayAmount] = useState('');
   const [payReceipt, setPayReceipt] = useState('');
   const [paySubmitting, setPaySubmitting] = useState(false);

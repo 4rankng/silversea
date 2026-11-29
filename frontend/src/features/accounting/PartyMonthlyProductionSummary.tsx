@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { debitRoundVatTotals, round2dp } from '@tingting/shared';
 import { listSettlementRounds, DEBIT_SETTLEMENT_ROUNDS_KEY } from '../../api/accountingDebitClient';
@@ -36,10 +37,13 @@ import './PartyMonthlyProductionSummary.css';
  *   ngày) facts — the phoi-phieu report has no VAT dimension.
  * - "Số ĐNTT" (đề nghị thanh toán) has no per-party in-period source reachable
  *   from these surfaces.
- * - "Lập Phiếu" needs a party→trips resolution the existing endpoints do not
- *   guarantee (the phoi-phieu rows board caps at a 300-row window), so the
- *   button renders disabled with that reason instead of risking a voucher
- *   built from a partial trip set.
+ * - "Lập Phiếu" (SIL-1281 activation rework, id 1577) never builds a voucher
+ *   from a partial trip set here (the phoi-phieu rows board caps at a 300-row
+ *   window): a row with a ledger identity AND outstanding debt links straight
+ *   into the party's own debt page with the ghi nhận thanh toán (phiếu thu /
+ *   phiếu chi) dialog open on arrival (?pay=1) — the established flow
+ *   allocates server-side. Rows without debt or without a ledger identity
+ *   stay disabled with their reason visible.
  */
 
 export type PartyMonthlySummaryVariant = 'receivable' | 'payable';
@@ -54,11 +58,28 @@ const ledgerOutstandingKey = (variant: PartyMonthlySummaryVariant) =>
 
 const DASH = '—';
 
-/** SIL-1281 — the ONE Lập Phiếu disabled reason, rendered BOTH as the
- *  button tooltip and as the visible caption under the table: a disabled
- *  button that swallows clicks with no visible explanation reads as broken. */
-const LAP_PHIEU_DISABLED_REASON =
-  'Chưa lập được từ bảng tổng hợp: cần tra cứu danh sách chuyến theo chủ xe trong kỳ (dịch vụ chưa có). Hãy lập phiếu từ bảng kiểm soát phôi phiếu.';
+/** SIL-1281 (id 1577) — a disabled Lập Phiếu names its reason BOTH as the
+ *  button tooltip and in the visible caption under the table: a disabled
+ *  button that swallows clicks with no visible explanation reads as broken.
+ *  Two honest reasons, one per disabled shape. */
+const LAP_PHIEU_NO_DEBT_REASON = 'Không còn nợ — không cần lập phiếu.';
+const LAP_PHIEU_NO_IDENTITY_REASON =
+  'Chưa lập được từ bảng tổng hợp: đối tượng chưa nhận diện được trên sổ công nợ (cần tra cứu danh sách chuyến theo chủ xe trong kỳ — dịch vụ chưa có). Hãy lập phiếu từ bảng kiểm soát phôi phiếu.';
+
+/** SIL-1281 (id 1577) — where a row's Lập Phiếu leads: the party's own debt
+ *  page carrying ?pay=1, so the ghi nhận thanh toán (phiếu thu/chi) dialog is
+ *  open on arrival. Entity spaces: customer/carrier rows are customers.id
+ *  (/debt/:id on receivable, /payables/:id?kind=carrier on payable), vendor
+ *  rows are suppliers.id (/payables/:id). Null when the row has no ledger
+ *  identity — there is no detail page to open. */
+function lapPhieuHref(row: SummaryRow, variant: PartyMonthlySummaryVariant): string | null {
+  if (row.entityKey == null) return null;
+  const [space, id] = row.entityKey.split(':');
+  if (variant === 'receivable') {
+    return space === 'customer' ? `/debt/${id}?pay=1` : null;
+  }
+  return space === 'vendor' ? `/payables/${id}?pay=1` : `/payables/${id}?kind=carrier&pay=1`;
+}
 
 /** The phoi-phieu report's own requireRoles set (ADMIN/MANAGER/ACCOUNTANT). */
 function canReadPeriodReport(role: string | undefined): boolean {
@@ -417,7 +438,13 @@ export function PartyMonthlyProductionSummary({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, index) => (
+                {rows.map((row, index) => {
+                  // SIL-1281 (id 1577) — Lập Phiếu is live on rows with BOTH a
+                  // ledger identity and outstanding debt: a real link into the
+                  // party's debt page (phiếu flow). Elsewhere it stays visibly
+                  // disabled with its reason, tooltip AND caption.
+                  const lapPhieu = lapPhieuHref(row, variant);
+                  return (
                   <tr key={row.entityKey ?? row.party}>
                     <td className="num pm-summary__stt">{index + 1}</td>
                     {/* Card 201026095604b — the operational short name rides
@@ -444,18 +471,30 @@ export function PartyMonthlyProductionSummary({
                     <td data-label="Số ĐNTT" className="pm-summary__gap">{DASH}</td>
                     <td data-label="% thuế · HĐ · số CT/ngày" className="pm-summary__gap">{DASH}</td>
                     <td data-label="Lập Phiếu" className="pm-summary__act">
-                      <button
-                        type="button"
-                        className="btn btn--secondary btn--sm"
-                        disabled
-                        title={LAP_PHIEU_DISABLED_REASON}
-                        aria-label={`Lập phiếu cho ${row.displayName} (chưa khả dụng)`}
-                      >
-                        Lập Phiếu
-                      </button>
+                      {lapPhieu != null && row.conNo > 0 ? (
+                        <Link
+                          className="btn btn--secondary btn--sm"
+                          to={lapPhieu}
+                          title={`Lập phiếu cho ${row.displayName} — mở trang công nợ với hộp ghi nhận thanh toán (phiếu thu/chi) sẵn sàng`}
+                          aria-label={`Lập phiếu cho ${row.displayName}`}
+                        >
+                          Lập Phiếu
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          disabled
+                          title={row.conNo > 0 ? LAP_PHIEU_NO_IDENTITY_REASON : LAP_PHIEU_NO_DEBT_REASON}
+                          aria-label={`Lập phiếu cho ${row.displayName} (chưa khả dụng)`}
+                        >
+                          Lập Phiếu
+                        </button>
+                      )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="pm-summary__totals">
@@ -475,9 +514,11 @@ export function PartyMonthlyProductionSummary({
               </tfoot>
             </table>
           </div>
-          {/* SIL-1281 — the reason is on the page, not hover-only: QA saw 11
-              normal-looking buttons that swallowed clicks with no clue. */}
-          <p className="pm-summary__act-note">Lập Phiếu — {LAP_PHIEU_DISABLED_REASON}</p>
+          {/* SIL-1281 (id 1577) — every disabled reason stays on the page, not
+              hover-only; the live rows' target is named alongside them. */}
+          <p className="pm-summary__act-note">
+            Lập Phiếu — dòng còn nợ bấm để mở trang công nợ của đối tượng với hộp ghi nhận thanh toán (phiếu thu/chi) sẵn sàng. Vô hiệu kèm lý do tại chỗ: {LAP_PHIEU_NO_DEBT_REASON} · {LAP_PHIEU_NO_IDENTITY_REASON}
+          </p>
           <p className="pm-summary__vat-note">{vatNote}</p>
         </>
       )}

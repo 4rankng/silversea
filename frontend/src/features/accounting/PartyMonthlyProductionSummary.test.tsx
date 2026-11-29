@@ -7,6 +7,7 @@
  * (money + VAT gap) and the calendar-month period default.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -106,7 +107,9 @@ function renderSummary(variant: 'receivable' | 'payable' = 'receivable') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <PartyMonthlyProductionSummary variant={variant} />
+      <MemoryRouter>
+        <PartyMonthlyProductionSummary variant={variant} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -219,15 +222,26 @@ describe('PartyMonthlyProductionSummary', () => {
     expect(conNoCellOf(rowX as HTMLElement)).toBe('22.500.000 ₫');
   });
 
-  it('renders Lập Phiếu disabled with the reason visible on the page (SIL-1281)', async () => {
+  it('Lập Phiếu: dòng vô hiệu giữ nguyên lý do tại chỗ; dòng khả dụng là link thật (SIL-1281, id 1577)', async () => {
     renderSummary();
-    await screen.findAllByRole('button', { name: /Lập phiếu cho/ });
-    for (const button of screen.getAllByRole('button', { name: /Lập phiếu cho/ })) {
+    await screen.findByText('Công ty A');
+    // Base fixtures are ID-LESS report rows: no ledger identity → no detail
+    // page to open. 'Công ty A'/'Chủ xe B' còn nợ (12M/8M qua name join) nên
+    // mang lý do identity; 'NCC Xe' hết nợ (0 ₫) mang lý do "Không còn nợ".
+    // Không row nào là link trên fixture này.
+    const rowOf = (party: string) => screen.getByText(party).closest('tr') as HTMLElement;
+    for (const party of ['Công ty A', 'Chủ xe B']) {
+      const button = within(rowOf(party)).getByRole('button', { name: /Lập phiếu cho/ });
       expect((button as HTMLButtonElement).disabled).toBe(true);
-      expect(button.getAttribute('title')).toContain('chưa có');
+      expect(button.getAttribute('title')).toContain('Chưa lập được từ bảng tổng hợp');
     }
-    // The reason is not hover-only: the same text sits in a visible caption.
+    const clearButton = within(rowOf('NCC Xe')).getByRole('button', { name: /Lập phiếu cho/ });
+    expect((clearButton as HTMLButtonElement).disabled).toBe(true);
+    expect(clearButton.getAttribute('title')).toContain('Không còn nợ');
+    expect(screen.queryByRole('link', { name: /Lập phiếu cho/ })).toBeNull();
+    // The reasons are not hover-only: the same text sits in a visible caption.
     expect(screen.getByText(/Chưa lập được từ bảng tổng hợp/)).toBeTruthy();
+    expect(screen.getByText(/Không còn nợ — không cần lập phiếu/)).toBeTruthy();
     // …and the disabled buttons carry a disabled affordance (they wore
     // normal-button chrome and swallowed clicks).
     const css = readFileSync(resolve(process.cwd(), 'src/features/accounting/PartyMonthlyProductionSummary.css'), 'utf8');
@@ -403,6 +417,56 @@ describe('PartyMonthlyProductionSummary — short names + ID-first join (card 20
     renderSummary('payable');
     const table = await screen.findByRole('table');
     expect(conNoCellOf(partyCell(table, 'XE NHÀ — SILVER SEA') as HTMLElement)).toBe('18.000.000 ₫');
+  });
+});
+
+/* ─── SIL-1281 (id 1577) — Lập Phiếu activation under the right conditions ──
+ * The coordinator's ruling supersedes the always-disabled branch: a row with a
+ * ledger identity AND outstanding debt must be clickable to lập phiếu. The
+ * button links into the party's own debt page with the ghi nhận thanh toán
+ * (phiếu thu/chi) dialog seeded (?pay=1) — the established flow, which
+ * allocates server-side and never builds a voucher from a partial trip set. */
+describe('PartyMonthlyProductionSummary — Lập Phiếu activation (SIL-1281, id 1577)', () => {
+  it('dòng còn nợ + có identity trên /debt: link mở /debt/:id?pay=1', async () => {
+    getPhoiPhieuReport.mockImplementation((kind: string) => kind === 'THU'
+      ? { rows: [reportRow('CÔNG TY TNHH MTV LONG MINH', { partyShortName: 'LONG MINH', partyId: 12, partyKind: 'customer', soLuong: 2, tongPhaiThuTra: 41_000_000 })], grand: reportRow('TỔNG CỘNG', { soLuong: 2, tongPhaiThuTra: 41_000_000 }) }
+      : { rows: [], grand: reportRow('TỔNG CỘNG') });
+    getCustomerAging.mockResolvedValue({ customers: [{ customerId: 12, customerName: 'CÔNG TY TNHH MTV LONG MINH', totalOutstanding: 15_500_000 }] });
+    renderSummary('receivable');
+    await screen.findByText('LONG MINH');
+    const link = screen.getByRole('link', { name: 'Lập phiếu cho LONG MINH' });
+    expect(link.getAttribute('href')).toBe('/debt/12?pay=1');
+  });
+
+  it('payable: carrier rows link /payables/:id?kind=carrier&pay=1, vendor rows /payables/:id?pay=1', async () => {
+    getPhoiPhieuReport.mockImplementation((kind: string) => kind === 'TRA'
+      ? { rows: [
+          reportRow('LONG MINH', { partyShortName: 'LONG MINH', partyId: 7, partyKind: 'carrier', soLuong: 3, tongPhaiThuTra: 24_500_000 }),
+          reportRow('NCC Xe', { partyId: 30, partyKind: 'vendor', soLuong: 5, tongPhaiThuTra: 10_000_000 }),
+        ], grand: reportRow('TỔNG CỘNG', { soLuong: 8, tongPhaiThuTra: 34_500_000 }) }
+      : { rows: [], grand: reportRow('TỔNG CỘNG') });
+    getPayablesSummary.mockResolvedValue({ items: [
+      { supplier: { id: 7, name: 'LONG MINH' }, kind: 'carrier', totalOutstanding: 9_000_000 },
+      { supplier: { id: 30, name: 'NCC Xe' }, kind: 'vendor', totalOutstanding: 4_000_000 },
+    ] });
+    renderSummary('payable');
+    await screen.findByText('LONG MINH');
+    expect(screen.getByRole('link', { name: 'Lập phiếu cho LONG MINH' }).getAttribute('href')).toBe('/payables/7?kind=carrier&pay=1');
+    expect(screen.getByRole('link', { name: 'Lập phiếu cho NCC Xe' }).getAttribute('href')).toBe('/payables/30?pay=1');
+  });
+
+  it('dòng hết nợ (kể cả khi có identity) vẫn disabled với lý do "Không còn nợ"', async () => {
+    getPhoiPhieuReport.mockImplementation((kind: string) => kind === 'THU'
+      ? { rows: [reportRow('CÔNG TY TNHH MTV LONG MINH', { partyShortName: 'LONG MINH', partyId: 12, partyKind: 'customer', soLuong: 2, tongPhaiThuTra: 41_000_000 })], grand: reportRow('TỔNG CỘNG', { soLuong: 2, tongPhaiThuTra: 41_000_000 }) }
+      : { rows: [], grand: reportRow('TỔNG CỘNG') });
+    getCustomerAging.mockResolvedValue({ customers: [{ customerId: 12, customerName: 'CÔNG TY TNHH MTV LONG MINH', totalOutstanding: 0 }] });
+    renderSummary('receivable');
+    await screen.findByText('LONG MINH');
+    const button = within(screen.getByText('LONG MINH').closest('tr') as HTMLElement)
+      .getByRole('button', { name: 'Lập phiếu cho LONG MINH (chưa khả dụng)' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute('title')).toContain('Không còn nợ');
+    expect(screen.queryByRole('link', { name: /Lập phiếu cho/ })).toBeNull();
   });
 });
 

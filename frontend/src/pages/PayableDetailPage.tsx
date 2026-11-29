@@ -132,7 +132,9 @@ export default function PayableDetailPage() {
     || period.year !== appliedPeriod.year
     || period.dateFrom !== appliedPeriod.dateFrom
     || period.dateTo !== appliedPeriod.dateTo;
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  // SIL-1281 (id 1577) — ?pay=1 (the summary table's Lập Phiếu link) seeds
+  // the payment dialog open on arrival.
+  const [showPaymentModal, setShowPaymentModal] = useState(searchParams.get('pay') === '1');
   const [showExportMenu, setShowExportMenu] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   useClickOutside(exportMenuRef, () => setShowExportMenu(false), { escapeKey: true, enabled: showExportMenu });
