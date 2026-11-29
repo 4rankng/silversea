@@ -9,8 +9,10 @@ import { describe, expect, it } from 'vitest';
 // 36px-wide pin. Spec: search + date share ONE baseline inside a ≤88px panel
 // using the available width; the collapsed card is ≤200px @545 / ≤230px @390;
 // status sits beside the bill, the container disclosure and the action share
-// a row; interactive targets ≥44px. (Input type scale stays the 12px filter
-// law — the 16px suggestion was explicitly rejected.)
+// a row. (Input type scale stays the 12px filter law and the pin keeps its
+// report 36px width — ruling owner 29/11 cancelled BOTH spec items: the 16px
+// input and the ≥44px interactive target. The pin's 44px HEIGHT stays as the
+// 51px row-density driver accepted by UX-13 / SIL-1377.)
 const css = readFileSync(resolve(process.cwd(), 'src/pages/OpsOrdersPage.css'), 'utf8');
 
 function ruleBody(selector: string, source = css): string {
@@ -56,11 +58,15 @@ describe('SIL-1376 (UX-12) — the compact lot card anatomy', () => {
     expect(status).toMatch(/padding-right:\s*48px/);
   });
 
-  it('puts the container disclosure on the action row and the pin at a 44px target', () => {
+  it('puts the container disclosure on the action row and the pin at the report 36×44 size', () => {
     const band = css.slice(css.indexOf('@container (max-width: 900px)'));
     expect(ruleBody('.ops-orders__table .ops-orders__row > .col-cont', band)).toMatch(/grid-area:\s*cont/);
     const pin = ruleBody('.ops-pin');
-    expect(pin).toMatch(/width:\s*44px/);
+    // Ruling 29/11: the ≥44px target item is gone — width back to 36px.
+    expect(pin).toMatch(/width:\s*36px/);
+    expect(pin).not.toMatch(/width:\s*44px/);
+    // Height 44px is NOT the cancelled target item — it is the row-height
+    // driver (UX-13 / SIL-1377 accepts 51px rows on this build).
     expect(pin).toMatch(/height:\s*44px/);
   });
 });

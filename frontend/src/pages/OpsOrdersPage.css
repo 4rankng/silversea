@@ -281,11 +281,15 @@
 
 .ops-cont-set__list li { list-style: disc; }
 
-/* SIL-1376 (UX-12) — the pin was 36 × 44 and missed Folio's 44px minimum
-   target width; it is a full 44 × 44 hit area now (the icon keeps its 15px
-   visual size inside the target). */
+/* SIL-1376 (UX-12) — ruling owner 29/11 (Folio 10.209) BỎ yêu cầu target
+   ≥44px: ô ghim trở về bề rộng 36px của report gốc ("pin 36×44 lỡ chiều rộng
+   tối thiểu 44px" — chiều rộng là phần requirement, nay bị bãi bỏ; icon giữ
+   15px). Height 44px GIỮ NGUYÊN — nó set line box mật độ hàng 51px
+   (44 + 2×3px padding + 1px rule) mà UX-13 (SIL-1377 id 1744) dùng làm
+   acceptance trên cùng build QA. Touch devices vẫn nới theo
+   --control-touch-h (block @media (pointer: coarse) — luật nhà). */
 .ops-pin {
-  width: 44px;
+  width: 36px;
   height: 44px;
   display: inline-flex;
   align-items: center;
