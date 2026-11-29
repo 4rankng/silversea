@@ -642,6 +642,16 @@ export function DebitMergeGrid({
       else label.removeAttribute('data-occluded');
     }
   };
+  // SIL-1280 — the fold's flush law (the .debit-merge__fold overlay): the
+  // right-edge cue says "more columns beyond", so it must vanish the moment
+  // the board is scrolled flush and never show when the table fits. Direct
+  // DOM write like the sweep — no re-render per scroll frame.
+  const syncPaneFlush = () => {
+    const pane = paneRef.current;
+    if (pane == null) return;
+    const atEnd = pane.scrollLeft + pane.clientWidth >= pane.scrollWidth - 1;
+    pane.setAttribute('data-flush', atEnd ? 'true' : 'false');
+  };
   useLayoutEffect(() => {
     const table = tableRef.current;
     if (!table) return;
@@ -714,6 +724,7 @@ export function DebitMergeGrid({
       });
       setWidthBand((prev) => (prev === band ? prev : band));
       sweepHeadLabels();
+      syncPaneFlush();
     };
     measure();
     // jsdom (and engines without ResizeObserver) re-measure on commits only;
@@ -737,6 +748,7 @@ export function DebitMergeGrid({
     scrollRafRef.current = requestAnimationFrame(() => {
       scrollRafRef.current = 0;
       sweepHeadLabels();
+      syncPaneFlush();
     });
   };
   /** Sticky dock props for a leaf cell (th/td) keyed by its column. */
@@ -957,8 +969,9 @@ export function DebitMergeGrid({
           {renderSelectionActions('bulk')}
         </div>
       )}
-      <div className="debit-merge__pane" ref={paneRef} onScroll={onPaneScroll}>
-        <table className="debit-merge__table" ref={tableRef}>
+      <div className="debit-merge__pane-wrap">
+        <div className="debit-merge__pane" ref={paneRef} onScroll={onPaneScroll}>
+          <table className="debit-merge__table" ref={tableRef}>
           <thead>
             <tr className="debit-merge__groups-row">
               {([1, 2, 3, 4, 5, 6] as const).map((group) => {
@@ -1192,6 +1205,10 @@ export function DebitMergeGrid({
             </tr>
           </tfoot>
         </table>
+        </div>
+        {/* SIL-1280 — the right fold cue (see .debit-merge__fold): hidden by
+            data-flush the scroll handler flips at the scroll end. */}
+        <div className="debit-merge__fold" aria-hidden="true" />
       </div>
       <Pagination
         page={safePage}

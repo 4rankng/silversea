@@ -1390,6 +1390,57 @@ describe('SIL-1254 — the board owns its horizontal rail; the document stays vi
     expect(css).not.toMatch(/\.app-body:has\(\.debit-merge__pane\)/);
   });
 
+  it('the rail is reachable on sight — always-visible scrollbar + fold cue (SIL-1211 path b)', () => {
+    // SIL-1280 'cuộn ngang rõ ràng': with the macOS overlay scrollbar the
+    // 2000px+ overflow carried no affordance at all (QA: right edge offscreen
+    // with nothing pointing at it). The bundle is the SIL-1211 owner-chosen
+    // path (b) from .shipment-container-ledger, adapted to this board's
+    // SIL-1179 anatomy (the table's full-width fill covers pane backgrounds):
+    // the standard pair + webkit rules for the classic bar, and the
+    // .debit-merge__fold overlay above the table as the engine-proof cue —
+    // hidden at the scroll end by the pane's data-flush (the ledger's
+    // attachment: local semantics), never shown when the table fits.
+    const paneBody = css.match(/\.debit-merge__pane \{([^}]*)\}/)?.[1] ?? '';
+    expect(paneBody).toMatch(/overflow-x: auto;/);
+    expect(paneBody).toMatch(/scrollbar-width: thin;/);
+    expect(paneBody).toMatch(/scrollbar-color:/);
+    expect(css).toMatch(/\.debit-merge__pane::-webkit-scrollbar \{[^}]*height: 10px;/);
+    expect(css).toMatch(/\.debit-merge__pane::-webkit-scrollbar-thumb \{[^}]*background:/);
+    const foldBody = css.match(/\.debit-merge__fold \{([^}]*)\}/)?.[1] ?? '';
+    expect(foldBody).toMatch(/pointer-events: none;/);
+    // Gradient in LONGHAND — the multi-layer shorthand with inline attachment
+    // keywords one engine silently dropped (SIL-1211 lesson).
+    expect(foldBody).toMatch(/background-image:\s*linear-gradient/);
+    expect(css).toMatch(/\.debit-merge__pane\[data-flush='true'\] ~ \.debit-merge__fold\s*\{\s*display:\s*none;/);
+  });
+
+  it('the fold cue follows the scroll end — data-flush flips with the pane scroll position', () => {
+    const baseProps = {
+      storageKey: 'debit-merge-test-fold',
+      selection: new Set<number>(),
+      onSelectionChange: vi.fn(),
+      canLock: true,
+      canChooseDebit: true,
+      onLockSelected: vi.fn(),
+      onChooseDebit: vi.fn(),
+    };
+    const rows = [mergeRow({ shipmentId: 301 })];
+    const { rerender } = render(<DebitMergeGrid {...baseProps} rows={rows} />);
+    const pane = document.querySelector<HTMLElement>('.debit-merge__pane');
+    expect(pane).toBeTruthy();
+    expect(document.querySelector('.debit-merge__fold')).toBeTruthy();
+    // jsdom has no layout — mock the QA geometry (3312px table in a 1192px
+    // rail); every commit re-runs the measure that syncs the attribute.
+    Object.defineProperty(pane!, 'scrollWidth', { value: 3312, configurable: true });
+    Object.defineProperty(pane!, 'clientWidth', { value: 1192, configurable: true });
+    pane!.scrollLeft = 0;
+    rerender(<DebitMergeGrid {...baseProps} rows={rows.map((row) => ({ ...row }))} />);
+    expect(pane!.getAttribute('data-flush')).toBe('false');
+    pane!.scrollLeft = 2120; // scrollLeft + clientWidth === scrollWidth — flush
+    rerender(<DebitMergeGrid {...baseProps} rows={rows.map((row) => ({ ...row }))} />);
+    expect(pane!.getAttribute('data-flush')).toBe('true');
+  });
+
   it('the min-content chain is cut at the grid track at EVERY width, not only the phone band', () => {
     expect(css).toMatch(/\.debit-merge \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\);\s*gap: 10px;\s*\}/);
     expect(css.indexOf('grid-template-columns: minmax(0, 1fr)')).toBeLessThan(css.indexOf('@media (max-width: 768px)'));

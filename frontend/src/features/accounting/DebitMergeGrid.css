@@ -223,8 +223,57 @@
 .debit-merge__pane {
   width: calc(100% + 2 * var(--app-body-pad-x, 24px));
   margin-inline: calc(-1 * var(--app-body-pad-x, 24px));
-  background: var(--surface);
+  background-color: var(--surface);
   overflow-x: auto;
+  /* SIL-1280 — 'cuộn ngang rõ ràng' (AC branch A), the SIL-1211 owner-chosen
+     path (b) ported from .shipment-container-ledger, adapted to this board's
+     SIL-1179 anatomy: the table paints its own full-width surface fill (it
+     covers any pane background), so the fold gradient lives on the
+     .debit-merge__fold overlay ABOVE the table (see below) and the pane
+     keeps the custom always-visible scrollbar — the standard pair + the
+     webkit rules disable overlay mode on Chromium. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-4, #b6bcc8) transparent;
+}
+.debit-merge__pane::-webkit-scrollbar {
+  height: 10px;
+}
+.debit-merge__pane::-webkit-scrollbar-track {
+  background: transparent;
+}
+.debit-merge__pane::-webkit-scrollbar-thumb {
+  background: var(--ink-4, #b6bcc8);
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+}
+
+/* SIL-1280 — the right FOLD (SIL-1180's word for the pane's visible right
+   edge): the engine-proof half of the SIL-1211 path (b). A 24px shadow
+   overlay pinned at the scrollport's right edge says "more columns beyond"
+   even where a platform keeps auto-hiding overlay scrollbars; it vanishes
+   when the board is scrolled flush (data-flush on the pane — the same
+   semantics the ledger's attachment: local cover layer carries) and never
+   shows when the table fits. It sits above the SIL-1179 table fill (z-index
+   over the sticky bands, matching SIL-1180's fold-edge label occlusion) and
+   never takes pointer events. */
+.debit-merge__pane-wrap {
+  position: relative;
+}
+.debit-merge__fold {
+  position: absolute;
+  inset-block: 0;
+  /* The cue hugs the rail's VISIBLE right edge — the pane bleeds one
+     --app-body-pad-x past this wrap (its full-bleed width law), so the fold
+     rides that same bleed to sit at the scrollport edge, not 24px inboard. */
+  right: calc(-1 * var(--app-body-pad-x, 24px));
+  width: 24px;
+  z-index: 7;
+  pointer-events: none;
+  background-image: linear-gradient(to left, rgba(15, 23, 42, 0.12), transparent 24px);
+  background-repeat: no-repeat;
+}
+.debit-merge__pane[data-flush='true'] ~ .debit-merge__fold {
+  display: none;
 }
 
 .debit-merge__table {

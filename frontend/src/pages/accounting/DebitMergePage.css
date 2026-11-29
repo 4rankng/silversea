@@ -183,6 +183,7 @@
      list (DebitMergeMobileList): the pane and the pager hide; the card list
      renders the same filtered rows with the same selection set. */
   .debit-merge-page .debit-merge__pane,
+  .debit-merge-page .debit-merge__fold,
   .debit-merge-page .ds-pagination {
     display: none;
   }

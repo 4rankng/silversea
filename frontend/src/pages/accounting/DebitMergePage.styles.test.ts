@@ -58,9 +58,9 @@ describe('DebitMergePage — SIL-1004 date stack (styles)', () => {
 });
 
 describe('DebitMergePage — UX-02 mobile card band (styles)', () => {
-  it('≤767px: the desktop pane and the pager hide so the card list owns the viewport', () => {
+  it('≤767px: the desktop pane, its fold cue and the pager hide so the card list owns the viewport', () => {
     expect(css).toMatch(
-      /@media \(max-width: 767px\)[\s\S]*?\.debit-merge-page \.debit-merge__pane,\s*\n\s*\.debit-merge-page \.ds-pagination\s*\{\s*display:\s*none;/,
+      /@media \(max-width: 767px\)[\s\S]*?\.debit-merge-page \.debit-merge__pane,\s*\n\s*\.debit-merge-page \.debit-merge__fold,\s*\n\s*\.debit-merge-page \.ds-pagination\s*\{\s*display:\s*none;/,
     );
   });
 
