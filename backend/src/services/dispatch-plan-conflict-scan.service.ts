@@ -18,9 +18,9 @@ import {
   finishedTripSlotBlockedMessage,
   RIG_OVERLAP_FINISHED_TRIP_CODE,
   rigConflictBusyMessage,
-  rigHolderSlotSuffix,
+  rigConflictRefsClause,
   sameLotRigConflictWarnMessage,
-  type RigConflictTripRef,
+  tripConflictRefs,
 } from './trip-pair-rules.service';
 // SIL-666 round-2 — the trip-claim SQL + the trip-side visibility law + the
 // TC1 status set live with their law owner (this module is an import-cycle
@@ -131,35 +131,6 @@ export function describeRigHolders(holders: RigHolderFacts[]): string {
   // DSP-03 — the SAME line law as the busy copy (business ref first, window +
   // customer per line, duplicates collapsed), plan rows only.
   return describeRigConflicts(holders, []);
-}
-
-/** SIL-666 — a dispatched-trip conflict row of either rig guard → the
- *  reference facts the busy message renders ("Lô <lot>" for a lot-backed
- *  trip, "Lệnh <tripCode>" for a fulfillment-less task). */
-export function tripConflictRefs<
-  T extends {
-    id: number;
-    code: string | null;
-    plannedStartAt: Date | null;
-    plannedEndAt?: Date | null;
-    shipmentId: number | null;
-    shipmentCode: string | null;
-    blNumber: string | null;
-    bookingRef: string | null;
-    customerName?: string | null;
-  },
->(trips: readonly T[]): RigConflictTripRef[] {
-  return trips.map((trip) => ({
-    tripId: trip.id,
-    tripCode: trip.code,
-    plannedStartAt: trip.plannedStartAt,
-    plannedEndAt: trip.plannedEndAt ?? null,
-    shipmentId: trip.shipmentId,
-    shipmentCode: trip.shipmentCode,
-    blNumber: trip.blNumber,
-    bookingRef: trip.bookingRef,
-    customerName: trip.customerName ?? null,
-  }));
 }
 
 /** The saving row's own cost group, for the Ghép-trả-ĐV sibling carve-out. */
@@ -596,6 +567,54 @@ export async function assertTripRigAvailable(
     || crossLotLclConflicts.some((conflict) => conflict.fallbackSlot)
     || activeConflicts.some((conflict) => conflict.weak);
 
+  // Rig-slot law (QA 26/11): the completed scan splits on the holder's staged
+  // start. A finished trip WITH a staged start still occupies its rig slot —
+  // that overlap is a real double-booking, refused by the HARD
+  // RIG_OVERLAP_FINISHED_TRIP tier outside the confirm guard (no retry can
+  // clear it; the old '. Vẫn lưu?' invitation promised an override that never
+  // existed). DSP-03 retest 29/11 — the scan runs BEFORE every 'Vẫn lưu?'
+  // invite below so the mixed set (a warn-tier holder AND a staged finished
+  // trip) can never invite an override that dead-ends on this tier: the law
+  // "không mời «Vẫn lưu?» bao giờ" holds for the mixed set too, and every
+  // override the dialog does invite lands and survives reload. A finished
+  // trip WITHOUT a staged start claims only its displayed day (card
+  // 171026121100, weak evidence) and keeps the confirmable warn-once
+  // contract inside the guard. The refusal names its blockers through the
+  // family's line law (DSP-03 — no record-less copy).
+  const completedTripConflicts = await tx.select({
+    id: s.trips.id,
+    code: s.trips.tripCode,
+    plannedStartAt: s.trips.plannedStartAt,
+    plannedEndAt: s.trips.plannedEndAt,
+    shipmentId: s.shipmentFulfillments.shipmentId,
+    shipmentCode: s.shipments.shipmentCode,
+    blNumber: s.shipments.blNumber,
+    bookingRef: s.shipments.bookingRef,
+    customerName: operationalName(s.customers.shortName, s.customers.name),
+  })
+    .from(s.trips)
+    .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+    .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+    .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
+    .where(and(
+      eq(s.trucks.licensePlate, plate),
+      eq(s.trips.status, TripStatus.COMPLETED),
+      isNull(s.trips.deletedAt),
+      ...(args.tripId != null ? [ne(s.trips.id, args.tripId)] : []),
+      sql`${tripClaimStartSql} < ${windowEnd.toISOString()}::timestamptz`,
+      sql`${tripClaimEndSql} > ${windowStart.toISOString()}::timestamptz`,
+    ));
+  const stagedFinishedConflicts = completedTripConflicts.filter((row) => row.plannedStartAt != null);
+  if (stagedFinishedConflicts.length > 0) {
+    throw new ApiError(409,
+      finishedTripSlotBlockedMessage(
+        stagedFinishedConflicts.length,
+        plate,
+        tripConflictRefs(stagedFinishedConflicts)),
+      undefined,
+      { code: RIG_OVERLAP_FINISHED_TRIP_CODE });
+  }
   if (planRowBlocked || activeConflicts.length > 0) {
     if (!weakEvidence) {
       // Card B 18/10 (B.4): the refusal names the conflicting lot(s) + window.
@@ -634,37 +653,15 @@ export async function assertTripRigAvailable(
       undefined,
       { code: 'RIG_OVERLAP_COMPLETED' });
   }
-  // Rig-slot law (QA 26/11): the completed scan splits on the holder's staged
-  // start. A finished trip WITH a staged start still occupies its rig slot —
-  // that overlap is a real double-booking, refused by the HARD
-  // RIG_OVERLAP_FINISHED_TRIP tier outside the confirm guard (no retry can
-  // clear it; the old '. Vẫn lưu?' invitation promised an override that never
-  // existed). A finished trip WITHOUT a staged start claims only its displayed
-  // day (card 171026121100, weak evidence) and keeps the confirmable
-  // warn-once contract inside the guard.
-  const completedTripConflicts = await tx.select({ id: s.trips.id, plannedStartAt: s.trips.plannedStartAt })
-    .from(s.trips)
-    .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
-    .where(and(
-      eq(s.trucks.licensePlate, plate),
-      eq(s.trips.status, TripStatus.COMPLETED),
-      isNull(s.trips.deletedAt),
-      ...(args.tripId != null ? [ne(s.trips.id, args.tripId)] : []),
-      sql`${tripClaimStartSql} < ${windowEnd.toISOString()}::timestamptz`,
-      sql`${tripClaimEndSql} > ${windowStart.toISOString()}::timestamptz`,
-    ));
-  const stagedFinishedConflicts = completedTripConflicts.filter((row) => row.plannedStartAt != null);
-  if (stagedFinishedConflicts.length > 0) {
-    throw new ApiError(409,
-      finishedTripSlotBlockedMessage(stagedFinishedConflicts.length, plate),
-      undefined,
-      { code: RIG_OVERLAP_FINISHED_TRIP_CODE });
-  }
   if (!args.confirmOverlap) {
     if (completedTripConflicts.length > 0) {
       // Date-only finished holders only — the staged slot holders threw above.
+      // DSP-03: the warn names them through the line law too (no record-less
+      // copy: a date-only holder renders its Bill/khách, its window is the
+      // displayed day the copy already states).
+      const dateOnlyFinished = completedTripConflicts.filter((row) => row.plannedStartAt == null);
       throw new ApiError(409,
-        `Đầu xe ${plate} có ${completedTripConflicts.length} chuyến đã hoàn thành trùng khung giờ phân công này. Vẫn lưu?`,
+        `Đầu xe ${plate} có ${completedTripConflicts.length} chuyến đã hoàn thành trùng khung giờ phân công này${rigConflictRefsClause([], tripConflictRefs(dateOnlyFinished))}. Vẫn lưu?`,
         undefined,
         { code: 'RIG_OVERLAP_COMPLETED' });
     }

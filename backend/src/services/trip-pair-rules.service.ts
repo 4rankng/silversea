@@ -906,9 +906,16 @@ export function busyDayClaimOverlaps(
   return claimStart < windowEnd.getTime() && claimEnd > windowStart.getTime();
 }
 
-/** TC1 — the warn-once text: names the rig and the DOC's busy-truck reason. */
-export function busyRigWarnMessage(plate: string): string {
-  return `Đầu xe ${plate} đang bận thực hiện lệnh chưa hoàn tất. Vẫn lưu?`;
+/** TC1 — the warn-once text: names the rig and the DOC's busy-truck reason,
+ *  then the SAME line law as the busy copy (DSP-03 — "hết câu cảnh báo không
+ *  bản ghi": every conflict variant lists Bill/Booking · khách · ngày-giờ per
+ *  line). Empty refs keep the bare sentence — never a dangling colon. */
+export function busyRigWarnMessage(
+  plate: string,
+  rows: readonly RigConflictRowRef[] = [],
+  trips: readonly RigConflictTripRef[] = [],
+): string {
+  return `Đầu xe ${plate} đang bận thực hiện lệnh chưa hoàn tất${rigConflictRefsClause(rows, trips)}. Vẫn lưu?`;
 }
 
 /**
@@ -923,10 +930,16 @@ export function busyRigWarnMessage(plate: string): string {
 export const RIG_OVERLAP_FINISHED_TRIP_CODE = 'RIG_OVERLAP_FINISHED_TRIP';
 
 /** The hard slot refusal's copy — explains the real double-booking, never
- *  invites a confirm. Names the rig when the caller knows its plate. */
-export function finishedTripSlotBlockedMessage(conflictCount: number, plate: string | null): string {
+ *  invites a confirm. Names the rig when the caller knows its plate, and the
+ *  blocking completed trips through the family's line law (DSP-03 — no
+ *  record-less refusals either). */
+export function finishedTripSlotBlockedMessage(
+  conflictCount: number,
+  plate: string | null,
+  trips: readonly RigConflictTripRef[] = [],
+): string {
   const head = plate ? `Đầu xe ${plate} có ${conflictCount}` : `Có ${conflictCount}`;
-  return `${head} chuyến đã hoàn thành trùng khung giờ phân công này — trùng lịch thực với khung giờ chuyến đã hoàn thành, không thể ghi đè. Vui lòng chọn khung giờ phân công khác.`;
+  return `${head} chuyến đã hoàn thành trùng khung giờ phân công này${rigConflictRefsClause([], trips)} — trùng lịch thực với khung giờ chuyến đã hoàn thành, không thể ghi đè. Vui lòng chọn khung giờ phân công khác.`;
 }
 
 /**
@@ -1048,19 +1061,61 @@ export interface RigConflictTripRef {
   customerName?: string | null;
 }
 
+/** SIL-666 — a dispatched-trip conflict row of either rig guard → the
+ *  reference facts the busy message renders ("Lô <lot>" for a lot-backed
+ *  trip, "Lệnh <tripCode>" for a fulfillment-less task). Lives with the
+ *  label law it feeds (DSP-03 — the availability issue path also rides it,
+ *  and importing the guard module from there would close a cycle). */
+export function tripConflictRefs<
+  T extends {
+    id: number;
+    code: string | null;
+    plannedStartAt: Date | string | null;
+    plannedEndAt?: Date | string | null;
+    shipmentId: number | null;
+    shipmentCode: string | null;
+    blNumber: string | null;
+    bookingRef: string | null;
+    customerName?: string | null;
+  },
+>(trips: readonly T[]): RigConflictTripRef[] {
+  return trips.map((trip) => ({
+    tripId: trip.id,
+    tripCode: trip.code,
+    plannedStartAt: trip.plannedStartAt,
+    plannedEndAt: trip.plannedEndAt ?? null,
+    shipmentId: trip.shipmentId,
+    shipmentCode: trip.shipmentCode,
+    blNumber: trip.blNumber,
+    bookingRef: trip.bookingRef,
+    customerName: trip.customerName ?? null,
+  }));
+}
+
 /** The scan's slot coalesce mixes timestamptz columns with day-claim
  *  expressions; drivers may hand back a Date or a naive wall-time string.
  *  Naive strings are already Asia/Ho_Chi_Minh wall time (the SQL shifted
- *  them) — anchor them there, never in the server's zone. Returns null for
- *  anything unparseable ("no window" renders no suffix). */
+ *  them) — anchor them there, never in the server's zone. Offset-ful strings
+ *  carry the instant themselves: the postgres-js driver spells timestamptz
+ *  as "2026-10-23 01:00:00+00" and `new Date` rejects the 2-digit offset
+ *  ("+00" is not RFC 9554), so normalize "+HH"/"+HHMM" to "+HH:MM" before
+ *  parsing — the missing-ngày-giờ hole of DSP-03 retest 29/11 #12668: every
+ *  scanned holder rendered "Lô … · Khách" with the window silently dropped.
+ *  Returns null for anything unparseable ("no window" renders no suffix). */
 export function rigConflictSlotDate(value: Date | string | null): Date | null {
   if (value == null) return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const text = String(value).trim();
   if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text)) return null;
-  const anchored = text.includes('+') || text.endsWith('Z')
-    ? text.replace(' ', 'T')
-    : `${text.replace(' ', 'T')}+07:00`;
+  const iso = text.replace(' ', 'T');
+  let anchored: string;
+  if (/Z$/.test(iso) || /[+-]\d{2}:\d{2}$/.test(iso) || /[+-]\d{4}$/.test(iso)) {
+    anchored = iso;
+  } else if (/[+-]\d{2}$/.test(iso)) {
+    anchored = `${iso}:00`;
+  } else {
+    anchored = `${iso}+07:00`;
+  }
   const parsed = new Date(anchored);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
@@ -1073,14 +1128,23 @@ const viInstant = new Intl.DateTimeFormat('vi-VN', {
   minute: '2-digit',
 });
 
-/** " (từ 26/08 07:00)" — the claimed-window suffix the refusal shows; with a
- *  known END it reads the full window " (26/08 07:00–09:00)" (DSP-03 — the
- *  dispatcher decides on a conflict against a TIME range, never a point). */
-export function rigHolderSlotSuffix(value: Date | string | null, endValue?: Date | string | null): string {
+/** "07:00 30-11–09:00 30-11" — the claimed-window segment the conflict line
+ *  renders as its own "· <ngày-giờ>" part (DSP-03 line law: «Lô <Bill>
+ *  (<mã>) · <khách> · <ngày-giờ>»); with a known END it reads the full
+ *  window, without one "từ 07:00 30-11". Empty when no window parses. */
+export function rigHolderSlotSegment(value: Date | string | null, endValue?: Date | string | null): string {
   const slot = rigConflictSlotDate(value);
   if (!slot) return '';
   const end = rigConflictSlotDate(endValue ?? null);
-  return end ? ` (${viInstant.format(slot)}–${viInstant.format(end)})` : ` (từ ${viInstant.format(slot)})`;
+  return end ? `${viInstant.format(slot)}–${viInstant.format(end)}` : `từ ${viInstant.format(slot)}`;
+}
+
+/** " (từ 26/08 07:00)" — the paren window suffix for clause contexts that
+ *  read as a sentence (the identity clause "chuyến X của Lô Y (từ …)");
+ *  with a known END it reads the full window " (26/08 07:00–09:00)". */
+export function rigHolderSlotSuffix(value: Date | string | null, endValue?: Date | string | null): string {
+  const segment = rigHolderSlotSegment(value, endValue);
+  return segment ? ` (${segment})` : '';
 }
 
 /** "Lô BLCUSa29BD (SHP-2610-01349)" — DSP-03: the BUSINESS reference first
@@ -1100,20 +1164,6 @@ export function rigConflictRefLabel(ref: {
   return primary ? `Lô ${primary}` : `Lô #${ref.shipmentId ?? '?'}`;
 }
 
-/** The dispatched-trip variant of the label law: a trip conflicts through its
- *  origin lot when one is resolvable (the same reference the grid shows) or,
- *  for a fulfillment-less task (BULK runs), through its own trip code — the
- *  "tác vụ khác" half of the message copy. */
-export function rigTripHolderLabel(trip: RigConflictTripRef): string {
-  const hasLotRef = trip.shipmentId != null
-    || trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim();
-  if (hasLotRef) {
-    return `${rigConflictRefLabel(trip)}${rigHolderSlotSuffix(trip.plannedStartAt, trip.plannedEndAt)}`;
-  }
-  const code = trip.tripCode?.trim();
-  return code ? `Lệnh ${code}${rigHolderSlotSuffix(trip.plannedStartAt, trip.plannedEndAt)}` : `Lệnh #${trip.tripId}`;
-}
-
 /** DSP-03 (SS29) — one line per DISTINCT conflict carrying the business
  *  record the dispatcher decides on (ngày-giờ, số Bill/Booking, khách); the
  *  internal code stays as secondary detail. Repeated claims of the same
@@ -1127,12 +1177,13 @@ export function rigTripHolderLabel(trip: RigConflictTripRef): string {
 export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: readonly RigConflictTripRef[]): string {
   const lines: string[] = [];
   const seen = new Set<string>();
-  const push = (id: string, refLabel: string, windowSuffix: string, customer: string | null | undefined) => {
+  const push = (id: string, refLabel: string, windowSegment: string, customer: string | null | undefined) => {
     if (seen.has(id)) return;
     seen.add(id);
-    const parts = [refLabel + windowSuffix];
     const name = customer?.trim();
-    if (name) parts.push(name);
+    // DSP-03 line law — «Lô <Bill> (<mã nội bộ>) · <khách> · <ngày-giờ>»:
+    // every segment a dispatcher decides on, empty ones omitted.
+    const parts = [refLabel, name ?? '', windowSegment].filter((part) => part !== '');
     lines.push(parts.join(' · '));
   };
   for (const holder of rows) {
@@ -1141,7 +1192,7 @@ export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: 
     push(
       `s${holder.shipmentId}|${start?.toISOString() ?? ''}|${end?.toISOString() ?? ''}`,
       rigConflictRefLabel(holder),
-      rigHolderSlotSuffix(holder.slotAt, holder.slotEndAt),
+      rigHolderSlotSegment(holder.slotAt, holder.slotEndAt),
       holder.customerName,
     );
   }
@@ -1155,7 +1206,7 @@ export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: 
       trip.shipmentId != null || trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim()
         ? rigConflictRefLabel(trip)
         : (trip.tripCode?.trim() ? `Lệnh ${trip.tripCode.trim()}` : `Lệnh #${trip.tripId}`),
-      rigHolderSlotSuffix(trip.plannedStartAt, trip.plannedEndAt),
+      rigHolderSlotSegment(trip.plannedStartAt, trip.plannedEndAt),
       trip.customerName,
     );
   }

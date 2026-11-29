@@ -8,10 +8,12 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  busyRigWarnMessage,
   describeRigConflicts,
   rigConflictBusyMessage,
   rigConflictRefLabel,
   rigConflictRefsClause,
+  rigConflictSlotDate,
   sameLotRigConflictWarnMessage,
   type RigConflictRowRef,
   type RigConflictTripRef,
@@ -128,6 +130,64 @@ describe('sameLotRigConflictWarnMessage — the "container khác của lô này"
     assert.equal(
       sameLotRigConflictWarnMessage('Đầu xe 15H-061.14', []),
       'Đầu xe 15H-061.14 đã được gán cho container khác của lô này trong khung giờ trùng lặp. Vẫn lưu?',
+    );
+  });
+});
+
+describe('DSP-03 retest 29/11 — segment law and the driver offset strings', () => {
+  test('one line reads «Lô <Bill> (<mã>) · <khách> · <ngày-giờ>» segments in order', () => {
+    assert.equal(
+      describeRigConflicts([holder()], []),
+      'Lô BL-QA-BIZ29-A (SHP-2611-01039) · BIZ29 Trading · 07:00 30-11–09:00 30-11',
+    );
+  });
+
+  test('postgres-js timestamptz strings ("… 00:00:00+00") parse — the missing-ngày-giờ hole of #12668', () => {
+    // The driver spells timestamptz with a 2-digit offset; `new Date`
+    // rejects "+00" outright, so every scanned holder silently lost its
+    // window ("Lô … · Khách" with no ngày-giờ) and same-lot rows with
+    // DIFFERENT windows collapsed into one line (empty parse = empty key).
+    assert.equal(
+      rigConflictSlotDate('2026-11-30 00:00:00+00')?.toISOString(),
+      '2026-11-30T00:00:00.000Z',
+    );
+    const line = describeRigConflicts(
+      [holder({ slotAt: '2026-11-30 00:00:00+00', slotEndAt: '2026-11-30 02:00:00+00' })],
+      [],
+    );
+    assert.equal(line, 'Lô BL-QA-BIZ29-A (SHP-2611-01039) · BIZ29 Trading · 07:00 30-11–09:00 30-11');
+    const split = describeRigConflicts(
+      [
+        holder({ slotAt: '2026-11-30 00:00:00+00', slotEndAt: '2026-11-30 02:00:00+00' }),
+        holder({ slotAt: '2026-11-30 07:00:00+00', slotEndAt: '2026-11-30 09:00:00+00' }),
+      ],
+      [],
+    );
+    assert.equal(split.split('\n').length, 2, 'different windows never collapse into one line');
+  });
+
+  test('the "+HHMM"/"Z"/naive shapes keep their anchors', () => {
+    assert.equal(rigConflictSlotDate('2026-11-30 00:00:00+0000')?.toISOString(), '2026-11-30T00:00:00.000Z');
+    assert.equal(rigConflictSlotDate('2026-11-30T07:00:00Z')?.toISOString(), '2026-11-30T07:00:00.000Z');
+    assert.equal(rigConflictSlotDate('2026-11-30T07:00:00+07:00')?.toISOString(), '2026-11-30T00:00:00.000Z');
+    // Naive wall time is already Asia/Ho_Chi_Minh — anchored there.
+    assert.equal(rigConflictSlotDate('2026-11-30 07:00')?.toISOString(), '2026-11-30T00:00:00.000Z');
+    assert.equal(rigConflictSlotDate('garbage'), null);
+    assert.equal(rigConflictSlotDate('2026-13-99 25:99'), null);
+  });
+});
+
+describe('busyRigWarnMessage — the "đang bận" variant carries the lines too', () => {
+  test('the holding trip renders under the busy reason; empty refs keep the bare sentence', () => {
+    const msg = busyRigWarnMessage('15H-061.14', [holder()], []);
+    assert.ok(msg.startsWith('Đầu xe 15H-061.14 đang bận thực hiện lệnh chưa hoàn tất: '));
+    assert.ok(msg.endsWith('. Vẫn lưu?'));
+    assert.match(msg, /BL-QA-BIZ29-A/);
+    assert.match(msg, /BIZ29 Trading/);
+    assert.match(msg, /07:00 30-11–09:00 30-11/);
+    assert.equal(
+      busyRigWarnMessage('15H-061.14'),
+      'Đầu xe 15H-061.14 đang bận thực hiện lệnh chưa hoàn tất. Vẫn lưu?',
     );
   });
 });

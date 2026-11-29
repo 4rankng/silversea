@@ -25,7 +25,9 @@ import {
   kepFormingOverlapWarnMessage,
   MIXED_DECLARATION_KEP_WARN_MESSAGE,
   RIG_OVERLAP_FINISHED_TRIP_CODE,
+  rigConflictRefsClause,
   sameLotRigConflictWarnMessage,
+  tripConflictRefs,
   type RigHolderClaim,
 } from './trip-pair-rules.service';
 import { operationalName } from '../db/master-data-name';
@@ -712,6 +714,68 @@ export async function assertResourceAvailability(tx: Tx, args: {
   if (blocking.some((row) => args.driverId != null && row.driverId === args.driverId)) {
     throw new ApiError(409, 'Tài xế đã bị trùng lịch kế hoạch.');
   }
+  // Rig-slot law (QA 26/11), superseding the FB-038 warn-once tier for the
+  // staged-window case: a COMPLETED trip still occupies its staged rig slot,
+  // and assigning another lot onto that slot is a real double-booking — the
+  // refusal is the HARD RIG_OVERLAP_FINISHED_TRIP tier, offered to no confirm
+  // and cleared by no retry. The gate used to answer this shape with the
+  // family's warn-once payload (RIG_OVERLAP_COMPLETED + '. Vẫn lưu?') whose
+  // confirmed retry was supposed to proceed; QA's second-lot dispatch onto a
+  // finished trip's slot instead met the same 409 on every confirm, so the
+  // invitation lied — the slot is now simply refused, with copy that explains
+  // the collision instead of promising an override. DSP-03 retest 29/11 —
+  // the scan runs BEFORE every 'Vẫn lưu?' invite below (the mixed set of a
+  // warn-tier holder AND a staged finished trip used to invite first and
+  // dead-end here): the law "không mời «Vẫn lưu?» bao giờ" holds for the
+  // mixed set too, and every override the dialog does invite lands and
+  // survives reload. The refusal names its blockers through the family's
+  // line law (DSP-03 — no record-less copy). A finished overlap that
+  // matches by DRIVER only (different truck, same driver, provable window)
+  // keeps the confirmable warn-once contract — the rig-slot law owns the
+  // truck/trailer identity, not the driver's multi-trip day.
+  {
+    const completedConflicts = await tx.select({
+      id: s.trips.id,
+      code: s.trips.tripCode,
+      truckId: s.trips.truckId,
+      trailerId: s.trips.trailerId,
+      plannedStartAt: s.trips.plannedStartAt,
+      plannedEndAt: s.trips.plannedEndAt,
+      shipmentId: s.shipmentFulfillments.shipmentId,
+      shipmentCode: s.shipments.shipmentCode,
+      blNumber: s.shipments.blNumber,
+      bookingRef: s.shipments.bookingRef,
+      customerName: operationalName(s.customers.shortName, s.customers.name),
+    })
+      .from(s.trips)
+      .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+      .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+      .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
+      .where(and(
+        or(...predicates)!,
+        isNull(s.trips.deletedAt),
+        eq(s.trips.status, TripStatus.COMPLETED),
+        isNotNull(s.trips.plannedStartAt),
+        lt(s.trips.plannedStartAt, args.plannedEndAt),
+        sql`coalesce(${s.trips.plannedEndAt}, ${s.trips.plannedStartAt} + interval '8 hours') > ${args.plannedStartAt.toISOString()}::timestamptz`,
+      ));
+    const rigSlotRows = completedConflicts.filter((row) =>
+      (args.truckId != null && row.truckId === args.truckId)
+      || (args.trailerId != null && row.trailerId === args.trailerId));
+    if (rigSlotRows.length > 0) {
+      throw new ApiError(409,
+        finishedTripSlotBlockedMessage(rigSlotRows.length, null, tripConflictRefs(rigSlotRows)),
+        undefined,
+        { code: RIG_OVERLAP_FINISHED_TRIP_CODE });
+    }
+    const driverOnlyFinished = completedConflicts.filter((row) => !rigSlotRows.includes(row));
+    if (driverOnlyFinished.length > 0 && args.rigOverlapCompletedConfirmed !== true) {
+      throw new ApiError(409,
+        `Có ${driverOnlyFinished.length} chuyến đã hoàn thành trùng khung giờ phân công này${rigConflictRefsClause([], tripConflictRefs(driverOnlyFinished))}. Vẫn lưu?`,
+        undefined,
+        { code: 'RIG_OVERLAP_COMPLETED' });
+    }
+  }
   if (sameLotBlocking.length > 0 && args.rigOverlapCompletedConfirmed !== true) {
     // DSP-03 — the same-lot warn names each conflicting line (Bill/khách/
     // ngày-giờ, gộp trùng) under the verbatim opener, never the record-less toast.
@@ -766,51 +830,6 @@ export async function assertResourceAvailability(tx: Tx, args: {
     );
   }
 
-  // Rig-slot law (QA 26/11), superseding the FB-038 warn-once tier for the
-  // staged-window case: a COMPLETED trip still occupies its staged rig slot,
-  // and assigning another lot onto that slot is a real double-booking — the
-  // refusal is the HARD RIG_OVERLAP_FINISHED_TRIP tier, offered to no confirm
-  // and cleared by no retry. The gate used to answer this shape with the
-  // family's warn-once payload (RIG_OVERLAP_COMPLETED + '. Vẫn lưu?') whose
-  // confirmed retry was supposed to proceed; QA's second-lot dispatch onto a
-  // finished trip's slot instead met the same 409 on every confirm, so the
-  // invitation lied — the slot is now simply refused, with copy that explains
-  // the collision instead of promising an override. A finished overlap that
-  // matches by DRIVER only (different truck, same driver, provable window)
-  // keeps the confirmable warn-once contract — the rig-slot law owns the
-  // truck/trailer identity, not the driver's multi-trip day.
-  {
-    const completedConflicts = await tx.select({
-      id: s.trips.id,
-      code: s.trips.tripCode,
-      truckId: s.trips.truckId,
-      trailerId: s.trips.trailerId,
-    })
-      .from(s.trips)
-      .where(and(
-        or(...predicates)!,
-        isNull(s.trips.deletedAt),
-        eq(s.trips.status, TripStatus.COMPLETED),
-        isNotNull(s.trips.plannedStartAt),
-        lt(s.trips.plannedStartAt, args.plannedEndAt),
-        sql`coalesce(${s.trips.plannedEndAt}, ${s.trips.plannedStartAt} + interval '8 hours') > ${args.plannedStartAt.toISOString()}::timestamptz`,
-      ));
-    const rigSlotConflict = completedConflicts.some((row) =>
-      (args.truckId != null && row.truckId === args.truckId)
-      || (args.trailerId != null && row.trailerId === args.trailerId));
-    if (rigSlotConflict) {
-      throw new ApiError(409,
-        finishedTripSlotBlockedMessage(completedConflicts.length, null),
-        undefined,
-        { code: RIG_OVERLAP_FINISHED_TRIP_CODE });
-    }
-    if (completedConflicts.length > 0 && args.rigOverlapCompletedConfirmed !== true) {
-      throw new ApiError(409,
-        `Có ${completedConflicts.length} chuyến đã hoàn thành trùng khung giờ phân công này. Vẫn lưu?`,
-        undefined,
-        { code: 'RIG_OVERLAP_COMPLETED' });
-    }
-  }
   if (args.rigOverlapCompletedConfirmed !== true) {
     // Third verify-fail (FB-038/072): every scan above needs a staged start on
     // the holder, so a same-day COMPLETED trip carrying only its departure day
@@ -847,7 +866,9 @@ export async function assertResourceAvailability(tx: Tx, args: {
     if (args.truckId != null) {
       const busyTrips = await tx.select({
         id: s.trips.id,
+        code: s.trips.tripCode,
         plannedStartAt: s.trips.plannedStartAt,
+        plannedEndAt: s.trips.plannedEndAt,
         departureDate: s.trips.departureDate,
         plate: s.trucks.licensePlate,
         pairStatus: s.tripPairs.status,
@@ -855,11 +876,17 @@ export async function assertResourceAvailability(tx: Tx, args: {
         pairFirstTripId: s.tripPairs.firstTripId,
         pairSecondTripId: s.tripPairs.secondTripId,
         holderCostGroupId: s.shipments.costGroupId,
+        shipmentId: s.shipmentFulfillments.shipmentId,
+        shipmentCode: s.shipments.shipmentCode,
+        blNumber: s.shipments.blNumber,
+        bookingRef: s.shipments.bookingRef,
+        customerName: operationalName(s.customers.shortName, s.customers.name),
       }).from(s.trips)
         .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
         .leftJoin(s.tripPairs, eq(s.tripPairs.id, s.trips.activeTripPairId))
         .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
         .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+        .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
         .where(and(
           eq(s.trips.truckId, args.truckId),
           eq(s.trips.status, TripStatus.IN_TRANSIT),
@@ -878,13 +905,18 @@ export async function assertResourceAvailability(tx: Tx, args: {
         args.costGroupId != null && trip.holderCostGroupId != null
         && trip.holderCostGroupId === args.costGroupId;
       const foreignBusy = busyTrips.filter((trip) => !isOwnPairPartner(trip) && !isCostGroupSibling(trip));
-      const busyOverlap = foreignBusy.some((trip) => {
+      // DSP-03 retest 29/11 — the issue-path busy warn lists the holding
+      // trips through the same line law (Bill/Booking · khách · ngày-giờ).
+      const overlappingBusy = foreignBusy.filter((trip) => {
         const holderStart = trip.plannedStartAt
           ?? (trip.departureDate ? new Date(`${trip.departureDate}T00:00:00+07:00`) : null);
         return holderStart != null && busyDayClaimOverlaps(holderStart, args.plannedStartAt, args.plannedEndAt);
       });
-      if (busyOverlap) {
-        throw new ApiError(409, busyRigWarnMessage(foreignBusy[0]?.plate ?? ''), undefined, { code: 'RIG_OVERLAP_COMPLETED' });
+      if (overlappingBusy.length > 0) {
+        throw new ApiError(409,
+          busyRigWarnMessage(foreignBusy[0]?.plate ?? '', [], tripConflictRefs(overlappingBusy)),
+          undefined,
+          { code: 'RIG_OVERLAP_COMPLETED' });
       }
     }
   }

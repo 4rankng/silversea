@@ -42,6 +42,21 @@ describe('Rig-slot law — a finished trip staged slot is a hard, non-overridabl
     assert.match(finishedTripSlotBlockedMessage(1, null), /^Có 1 chuyến đã hoàn thành trùng khung giờ phân công này/);
   });
 
+  it('the hard copy names its blockers through the line law (DSP-03 — no record-less refusal)', () => {
+    const msg = finishedTripSlotBlockedMessage(1, '15H-052.82', [{
+      tripId: 767,
+      tripCode: 'TRP-202611-0041',
+      plannedStartAt: new Date('2026-11-30T00:00:00Z'),
+      plannedEndAt: new Date('2026-11-30T02:00:00Z'),
+      shipmentId: 39,
+      shipmentCode: 'SHP-2611-01039',
+      blNumber: 'QA-R29-FIVE',
+      bookingRef: null,
+      customerName: 'Long Minh',
+    }]);
+    assert.match(msg, /phân công này: Lô QA-R29-FIVE \(SHP-2611-01039\) · Long Minh · 07:00 30-11–09:00 30-11 — trùng lịch thực/);
+  });
+
   it('every rig gate (availability, plan-row guard, trip guard) throws the hard slot tier', () => {
     for (const name of [
       'dispatch-resource-availability.service.ts',
@@ -56,7 +71,7 @@ describe('Rig-slot law — a finished trip staged slot is a hard, non-overridabl
     // inline; the plate-scoped guards partition the finished holders on their
     // staged start before the confirm guard.
     assert.ok(
-      serviceSource('dispatch-resource-availability.service.ts').includes('const rigSlotConflict'),
+      serviceSource('dispatch-resource-availability.service.ts').includes('const rigSlotRows'),
       'the availability gate must split the finished overlap on the rig identity',
     );
     for (const name of [
@@ -78,15 +93,45 @@ describe('Rig-slot law — a finished trip staged slot is a hard, non-overridabl
     ]) {
       const source = serviceSource(name);
       assert.ok(
-        source.includes('chuyến đã hoàn thành trùng khung giờ phân công này. Vẫn lưu?'),
+        source.includes('chuyến đã hoàn thành trùng khung giờ phân công này'),
+        `${name} must keep the weak finished-claim tier's verbatim head`,
+      );
+      assert.ok(
+        source.includes('. Vẫn lưu?'),
         `${name} must keep the confirmable tier for the weak finished claims`,
+      );
+      assert.ok(
+        source.includes('rigConflictRefsClause'),
+        `${name} must name the weak finished claims through the line law`,
       );
     }
     const availability = serviceSource('dispatch-resource-availability.service.ts');
     assert.match(
       availability,
-      /const rigSlotConflict = completedConflicts\.some\(\(row\) =>\s*\n\s*\(args\.truckId != null && row\.truckId === args\.truckId\)/,
+      /const rigSlotRows = completedConflicts\.filter\(\(row\) =>\s*\n\s*\(args\.truckId != null && row\.truckId === args\.truckId\)/,
       'the hard tier keys on the truck/trailer identity, never on a driver-only match',
     );
+  });
+
+  it('the hard slot tier answers BEFORE any RIG_OVERLAP_COMPLETED invite (DSP-03 — no override that dead-ends)', () => {
+    // The mixed conflict set (a warn-tier holder AND a staged finished trip)
+    // used to answer with a «Vẫn lưu?» invite first; the confirmed retry then
+    // died on the hard tier — the dispatcher confirmed an override that never
+    // landed and reload showed nothing kept ("giữ override sau reload"). The
+    // law "không mời «Vẫn lưu?» bao giờ" holds only when the hard tier
+    // precedes EVERY confirmable rig invite in each guard.
+    for (const name of [
+      'dispatch-resource-availability.service.ts',
+      'dispatch-planning-detail-plan.service.ts',
+      'dispatch-plan-conflict-scan.service.ts',
+    ]) {
+      const source = serviceSource(name);
+      const hardAt = source.indexOf('code: RIG_OVERLAP_FINISHED_TRIP_CODE');
+      const inviteAt = source.indexOf("code: 'RIG_OVERLAP_COMPLETED'");
+      assert.ok(hardAt > -1, `${name} must throw the hard slot tier`);
+      assert.ok(inviteAt > -1, `${name} must keep its confirmable rig tiers`);
+      assert.ok(hardAt < inviteAt,
+        `${name}: the hard tier (offset ${hardAt}) must precede the first confirmable rig invite (offset ${inviteAt})`);
+    }
   });
 });

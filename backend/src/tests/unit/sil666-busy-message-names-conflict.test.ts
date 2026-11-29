@@ -33,9 +33,9 @@ import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
 
 import {
+  describeRigConflicts,
   rigConflictBusyMessage,
   rigHolderSlotSuffix,
-  rigTripHolderLabel,
   type RigConflictRowRef,
   type RigConflictTripRef,
 } from '../../services/trip-pair-rules.service';
@@ -75,17 +75,17 @@ const planRowHolder: RigConflictRowRef = {
 };
 
 describe('SIL-666 — the busy message names the conflicting trip', () => {
-  it('a fulfillment-less BULK task renders as "Lệnh <tripCode> (từ …)"', () => {
-    const label = rigTripHolderLabel(bulkTask);
-    assert.match(label, /^Lệnh BULK-TR-0180 \(từ \d{2}:\d{2} \d{2}-\d{2}\)$/);
-    assert.match(label, /\(từ 07:00 26-08\)/);
+  it('a fulfillment-less BULK task renders as "Lệnh <tripCode> · từ …"', () => {
+    const line = describeRigConflicts([], [bulkTask]);
+    assert.match(line, /^Lệnh BULK-TR-0180 · từ \d{2}:\d{2} \d{2}-\d{2}$/);
+    assert.match(line, /từ 07:00 26-08/);
   });
 
   it('a lot-backed trip prefers the lot reference the grid shows', () => {
-    const label = rigTripHolderLabel(lotBackedTrip);
-    assert.match(label, /^Lô SHP-2610-00091 \(từ \d{2}:\d{2} \d{2}-\d{2}\)$/);
+    const line = describeRigConflicts([], [lotBackedTrip]);
+    assert.match(line, /^Lô SHP-2610-00091 · từ \d{2}:\d{2} \d{2}-\d{2}$/);
     // Naive wall-time strings are +07 anchored, never server-zone anchored.
-    assert.match(label, /\(từ 08:00 22-12\)/);
+    assert.match(line, /từ 08:00 22-12/);
   });
 
   it('hard tier: trip-only conflict — the colon part is NEVER empty', () => {
@@ -100,14 +100,14 @@ describe('SIL-666 — the busy message names the conflicting trip', () => {
     const colonPart = (msg.split('khung giờ trùng lặp:')[1] ?? '').trim().replace(/\.$/, '');
     const refs = colonPart.split('\n');
     assert.equal(refs.length, 3);
-    assert.match(refs[0], /^Lô SHP-2610-00092 \(từ \d{2}:\d{2} \d{2}-\d{2}\)$/);
+    assert.match(refs[0], /^Lô SHP-2610-00092 · từ \d{2}:\d{2} \d{2}-\d{2}$/);
     assert.match(refs[1], /^Lệnh BULK-TR-0180/);
     assert.match(refs[2], /^Lô SHP-2610-00091/);
   });
 
   it('warn-once tier keeps the ". Vẫn lưu?" tail and names the conflict', () => {
     const msg = rigConflictBusyMessage('15H-061.14', [], [bulkTask], '. Vẫn lưu?');
-    assert.ok(msg.endsWith('Lệnh BULK-TR-0180 (từ 07:00 26-08). Vẫn lưu?'));
+    assert.ok(msg.endsWith('Lệnh BULK-TR-0180 · từ 07:00 26-08. Vẫn lưu?'));
   });
 
   it('no renderable reference → the colon is dropped, never left hanging', () => {
