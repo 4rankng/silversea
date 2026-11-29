@@ -2,23 +2,25 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// P2-13 retest (QA 28/11, /my-trips Lịch sử, Lái xe role) — the journey
-// board's 2-column card grid keeps every card at its NATURAL height.
+// SIL-1203 re-retest (QA FAIL 29/11, build b0f34922, /my-trips 1440px) — the
+// journey board's 2-column card grid STRETCHES row siblings to equal height.
 //
-// History: SIL-1203/SIL-1204 (wave a8f059c0) pinned align-items: stretch so
-// a short card filled its row. The retest rejects that model: beside a tall
-// KẸP pair the stretched single-ĐƠN card read as a ~350px empty void INSIDE
-// the card, and QA prescribes align-items: start, accepting the ragged row
-// bottom the stretch once tried to remove.
+// History: SIL-1203/SIL-1204 (wave a8f059c0) pinned align-items: stretch and
+// both PASS rounds measured 0 footer offset. P2-13 retest (28/11) flipped to
+// align-items: start after a ~350px void complaint, and the FAIL 29/11 came
+// back the other way: natural heights left card heights 282 vs 313px and
+// footers offset 30–41px on 5/9 Lịch sử rows. The LATEST ruling wins: the
+// stretch model returns.
 //
 // The law, pinned here:
-//   1. the list is two columns on desktop and aligns items at their START —
-//      no stretch on the list, the group, or the card (the stretch trio must
-//      not return);
-//   2. the card is a COLUMN of blocks with NO percentage height — its footer
-//      keeps the margin-top: auto pin (inert at natural height) so a future
-//      stretch model cannot drift the footer into the content;
-//   3. the mobile band (<1024px) stays a single column.
+//   1. the list is two columns on desktop and stretches items to their row —
+//      no align-items: start on the list (the natural-height model must not
+//      return);
+//   2. the card is a COLUMN of blocks with NO percentage height (the old
+//      fixed-height model overflowed the row and overlapped the next one);
+//   3. the footer keeps the margin-top: auto pin — it is what puts every
+//      'Xem chi tiết' of a row on ONE line under stretch;
+//   4. the mobile band (<1024px) stays a single column.
 const css = readFileSync(resolve(process.cwd(), 'src/pages/DriverTripsPage.css'), 'utf8');
 
 /** Every `@media` block body in the sheet, in source order. */
@@ -53,20 +55,20 @@ function ruleBody(selector: string, scope: string = baseSheet): string {
 const desktopBand = mediaBlocks().find((block) => block.includes('.driver-journey__list'));
 expect(desktopBand, 'expected a ≥1024px band that lays the journey list out').toBeTruthy();
 
-describe('DriverTripsPage — the journey card grid keeps natural heights (P2-13 retest 28/11)', () => {
-  it('lays the board out in two columns and aligns cards at their start', () => {
+describe('DriverTripsPage — the journey card grid stretches row siblings (SIL-1203 re-retest 29/11)', () => {
+  it('lays the board out in two columns and stretches cards to their row', () => {
     const list = ruleBody('.driver-journey__list', desktopBand!);
     expect(list).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-    // Each card keeps its natural height: no stretched void inside a short
-    // card beside a tall KẸP pair (the retest's ~350px gap).
-    expect(list).toMatch(/align-items:\s*start/);
-    expect(list).not.toMatch(/align-items:\s*stretch/);
+    // Row siblings share one height, so the 'Xem chi tiết' footers align —
+    // the natural-height law left footers offset 30–41px.
+    expect(list).toMatch(/align-items:\s*stretch/);
+    expect(list).not.toMatch(/align-items:\s*start/);
   });
 
-  it('carries no stretch remnants on the group or the card', () => {
+  it('carries no align-self override on the group or the card', () => {
     expect(ruleBody('.driver-journey-group', desktopBand!)).not.toMatch(/align-content/);
     expect(css).not.toMatch(/\.driver-journey-card\s*\{[^}]*align-self:\s*stretch/);
-    expect(desktopBand!).not.toMatch(/align-self:\s*stretch/);
+    expect(desktopBand!).not.toMatch(/align-self:\s*start/);
   });
 
   it('gives the card no percentage height — it overflowed the row and overlapped the next one', () => {

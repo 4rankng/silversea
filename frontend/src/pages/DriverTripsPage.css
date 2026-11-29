@@ -99,15 +99,16 @@
   }
   .driver-journey__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    /* P2-21 retest (QA 28/11): each card keeps its NATURAL height
-       (align-items: start). The stretch model (SIL-1203/1204, wave
-       a8f059c0) made a short single-ĐƠN card fill the row beside a tall
-       KẸP pair, reading as a ~350px empty void INSIDE the card; QA now
-       prescribes natural heights and accepts the row's ragged bottom edge.
-       The card stays a column of blocks, so its footer still sits at the
-       card's own bottom edge (margin-top: auto is inert at natural
-       height but keeps the pin if the model ever stretches again). */
-    align-items: start;
+    /* SIL-1203 re-retest (QA FAIL 29/11, build b0f34922, 1440px): the
+       natural-height law (P2-21 retest) left row siblings uneven — card
+       heights 282 vs 313px, footers offset 31px on Đã nhận and 30–41px on
+       5/9 Lịch sử rows. The LATEST ruling re-prescribes the stretch model:
+       cards fill their row (grid default) and the footer's margin-top: auto
+       pin puts every 'Xem chi tiết' of a row on ONE line — the two PASS
+       rounds the FAIL itself cites measured 0 offset under this model.
+       The card is a flex column, so the slack lands between the last
+       content block and the pinned footer, not inside a single block. */
+    align-items: stretch;
   }
   .driver-journey-group {
     min-width: 0;
