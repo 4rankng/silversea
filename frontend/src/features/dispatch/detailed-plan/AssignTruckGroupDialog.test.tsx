@@ -601,9 +601,9 @@ describe('SIL-1224 — Gán xe nhóm: xe ngoài chưa có biển thì cảnh bá
     submit();
     // The allowance never passes silently: the operator confirms it.
     const confirmBox = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
-    // QA 28/11 UX-05 — the dialog quotes the unified three-state term the
-    // counters/filters/chip print (supersedes 'Chờ bổ sung biển').
-    expect(confirmBox.textContent).toContain('Đã gán nhà xe · Chờ biển');
+    // SIL-1398 (DSP-07) — the dialog quotes the trạng thái riêng the row will
+    // carry while the plate is empty: 'Chờ bổ sung biển số'.
+    expect(confirmBox.textContent).toContain('Chờ bổ sung biển số');
     expect(assignMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Vẫn gán nhóm xe' }));

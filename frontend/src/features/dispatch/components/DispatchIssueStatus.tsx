@@ -11,11 +11,13 @@ export type DispatchIssueStatus = 'UNASSIGNED' | 'AWAITING_PLATE' | 'PLATED_NOT_
 
 export const DISPATCH_ISSUE_STATUS_LABELS: Record<DispatchIssueStatus, string> = {
   UNASSIGNED: 'Chưa điều xe',
-  // QA 28/11 UX-05 — the carrier-only state reads the SAME term the counters
-  // and the assignment filters print ("Đã gán nhà xe · Chờ biển"), so a
-  // dispatcher can match every chip to its chip-count. The old "Chờ bổ sung
-  // biển" was the CUS-side wording only and never reconciled with the bar.
-  AWAITING_PLATE: 'Đã gán nhà xe · Chờ biển',
+  // SIL-1398 (SS29-004 DSP-07, Folio) — xe ngoài gán rồi nhưng BIỂN SỐ TRỐNG
+  // đọc trạng thái RIÊNG 'Chờ bổ sung biển số' (Folio: nhà xe ngoài chưa biển
+  // hiện gọn một nhãn chờ bổ sung biển). Nhập biển xong → PLATED_NOT_ISSUED
+  // (biển là câu trả lời, hết nhãn chờ). Chip 'Chờ biển' K7.20 (chuyến đã
+  // phát lệnh) và bộ lọc/counters ('Đã gán nhà xe · Chờ biển') giữ nguyên
+  // từ vựng riêng của từng bề mặt — chỉ trạng thái dòng đổi theo Folio.
+  AWAITING_PLATE: 'Chờ bổ sung biển số',
   PLATED_NOT_ISSUED: 'Đã điều xe',
   ISSUED: 'Đã phát lệnh',
   ACCEPTED: 'Đã nhận lệnh',
