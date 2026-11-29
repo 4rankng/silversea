@@ -752,13 +752,28 @@
 /* The thead-uppercase law lives in the shared .tt-table (workboard golden
  * standard); a page-local re-declaration is a guarded fork — removed. */
 
-/* GHI CHÚ CHI PHÍ OPS: clamp to 2 lines with an ellipsis — the full note
-   rides the wrapper's native title. */
+/* GHI CHÚ CHI PHÍ OPS: clamp to 2 lines with an ellipsis — the sanctioned
+   measured 'Xem thêm' reveal below restores the full note; the wrapper's
+   native title stays a bonus. */
 .ppc-board .ppc-ops-note-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+
+/* The reveal cue — the small text toggle the sanctioned reveals run, with
+   the 28px touch floor (mobile-touch-floor law). */
+.ppc-board .ppc-ops-note-toggle {
+  margin-top: 2px;
+  padding: 0 4px;
+  min-height: max(28px, var(--uui-control-h, 28px));
+  border: 0;
+  background: none;
+  color: var(--brand, #2563eb);
+  font-size: var(--text-caption-size);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* 'Đến DD/MM/YYYY': the trailing calendar icon must never paint under the

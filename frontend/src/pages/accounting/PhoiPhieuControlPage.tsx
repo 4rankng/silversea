@@ -22,6 +22,7 @@ import {
 import { ExpenseCreateDrawer } from '../../features/expense-accounting/ExpenseCreateDrawer';
 import { expenseAccountingClient } from '../../api/expenseAccountingClient';
 import { OpsExpenseNoteLines } from '../../features/dispatch/components/OpsExpenseNoteLines';
+import { OpsNoteClamp } from './OpsNoteClamp';
 import { PhoiPhieuTienDuongDialog } from '../../features/accounting/PhoiPhieuTienDuongDialog';
 import { INTERACTIVE, useTableRowSelection } from '../../hooks/useTableRowSelection';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
@@ -814,14 +815,10 @@ export default function PhoiPhieuControlPage() {
                 {!boardColumns.isHidden('ghichu-ops') && (
                 <td className="ppc-col--ghichu-ops">
                   {/* 28/11 staging audit — the note column clamps to 2 lines
-                      with an ellipsis; the full reason rides the native
-                      title so nothing is lost, just deferred to hover. */}
-                  <span
-                    className="ppc-ops-note-clamp"
-                    title={row.opsRecoveryNotes?.filter((note) => note.trim().length > 0).join(' · ') || undefined}
-                  >
-                    {row.opsRecoveryNotes?.length ? <OpsExpenseNoteLines notes={row.opsRecoveryNotes} /> : '—'}
-                  </span>
+                      behind the sanctioned measured 'Xem thêm' reveal (spec:
+                      'giới hạn 2 dòng + Xem thêm'); the native title is a
+                      bonus, never the carrier of the value. */}
+                  {row.opsRecoveryNotes?.length ? <OpsNoteClamp notes={row.opsRecoveryNotes} /> : '—'}
                 </td>
                 )}
                 {!boardColumns.isHidden('ghichu-lai-xe') && <td className="ppc-col--ghichu">{row.driverNote ?? '—'}</td>}

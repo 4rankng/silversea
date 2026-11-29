@@ -98,7 +98,11 @@ describe('PhoiPhieuControlPage — 28/11 audit faces', () => {
       row({ tripId: 2, billOrBooking: 'BILL-2812', confirmable: false }),
     ]);
     await screen.findByText('BILL-2811');
-    expect(screen.getByText('Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu · 2 dòng trong kết quả · 1 dòng lập được phiếu')).toBeInTheDocument();
+    // The counter's contract is the COUNTS (rendered rows + phiếu-eligible
+    // subset) synced with what renders; the hint sentence in front of them is
+    // page copy (flipped by the SIL-1085 contract restore) and is never
+    // pinned here.
+    expect(screen.getByText(/2 dòng trong kết quả · 1 dòng lập được phiếu/)).toBeInTheDocument();
   });
 
   it('the GHI CHÚ CHI PHÍ OPS cell clamps through the 2-line wrapper and carries the full note in its title', async () => {
@@ -110,5 +114,38 @@ describe('PhoiPhieuControlPage — 28/11 audit faces', () => {
     expect(clamp).toBeTruthy();
     expect(clamp.textContent).toContain('Lý do không thu khách A');
     expect(clamp.getAttribute('title')).toBe('Lý do không thu khách A · Thu khách: Phí lưu bãi');
+    // jsdom measures 0×0 — a note that fits the clamp renders no cue (the
+    // reveal is measured, never decorative).
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+  });
+
+  it('clamps an overflowing note behind a measured "Xem thêm" reveal that restores the full text', async () => {
+    const clientHeightSpy = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('ppc-ops-note-clamp') ? 44 : 0;
+      });
+    const scrollHeightSpy = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('ppc-ops-note-clamp') ? 425 : 0;
+      });
+    try {
+      const { container } = renderBoard([
+        row({ tripId: 4, billOrBooking: 'BILL-2814', opsRecoveryNotes: ['Q'.repeat(400)] }),
+      ]);
+      await screen.findByText('BILL-2814');
+      const reveal = screen.getByRole('button', { name: 'Xem thêm' });
+      expect(reveal.getAttribute('aria-expanded')).toBe('false');
+      expect(reveal.getAttribute('aria-controls')).toBeTruthy();
+      expect(container.querySelector('.ppc-ops-note-clamp')).toBeTruthy();
+      fireEvent.click(reveal);
+      expect(screen.getByRole('button', { name: 'Thu gọn' }).getAttribute('aria-expanded')).toBe('true');
+      expect(container.querySelector('.ppc-ops-note-clamp')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
+      expect(container.querySelector('.ppc-ops-note-clamp')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeTruthy();
+    } finally {
+      clientHeightSpy.mockRestore();
+      scrollHeightSpy.mockRestore();
+    }
   });
 });
