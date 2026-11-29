@@ -954,8 +954,12 @@ describe('DriverTripDetailPage', () => {
       expect(await screen.findAllByText(/Số cont & seal/)).toHaveLength(2);
       expect(screen.getByText('MSCU1234561')).toBeTruthy();
       expect(screen.getByText('MSCU1234562')).toBeTruthy();
-      // Each card edits its own container.
-      expect(screen.getAllByRole('button', { name: 'Sửa số cont' })).toHaveLength(2);
+      // Each card edits its own container — SIL-936 (K7.31, QA retest 29/11):
+      // separately identifiable edit actions across the pair's two cards.
+      // The FAIL: both cards shared the accessible name 'Sửa số cont'.
+      expect(screen.getByRole('button', { name: 'Sửa số cont 1' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Sửa số cont 2' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Sửa số cont' })).toBeNull();
     });
 
     it('an unpaired trip keeps the single card', async () => {

@@ -265,6 +265,14 @@ function DriverTripDetailContent() {
     }
   }
 
+  // SIL-936 (KB §7.2.5 K7.31) — the pair's two 'Số cont & seal' cards number
+  // their rows and edit actions across the SCREEN (own = 1, partner = 2), so
+  // the actions are separately identifiable instead of sharing one name.
+  const partnerCardShown =
+    !closed && partnerSource != null && partnerContainers != null && partnerContainers.length > 0;
+  const screenContTotal =
+    (trip?.containers.length ?? 0) + (partnerCardShown ? partnerContainers.length : 0);
+
   // SIL-638 TC9 (id 742): completing transport order directly from the detail
   // screen. SIL-697 RE-OPEN (owner 07:42 27/11 — Frank 06/11 law stands, KB
   // Ch.4 §4.2.4/§4.2.6 + §10.4.3 BẮT BUỘC): the lot's own evidence set
@@ -709,6 +717,7 @@ function DriverTripDetailContent() {
             deliveryNotePhotoKeys={deliveryNotePhotoKeys}
             tradeDirection={trip.tradeDirection ?? null}
             pairTagLabel={pairTagLabel}
+            contNumberTotal={screenContTotal}
             onSaved={handleContainerSaved}
           />
           {/* SIL-1382 (DRI-03) — a Kẹp/Kết-hợp pair shows BOTH container
@@ -717,12 +726,14 @@ function DriverTripDetailContent() {
               leaves the detail to open the other order. Photo capture zones
               stay on each leg's own screen — this card is the container
               facts + edit surface. */}
-          {!closed && partnerContainers != null && partnerContainers.length > 0 && partnerSource && (
+          {partnerCardShown && partnerSource && (
             <DriverContainerCard
               tripId={partnerSource.tripId}
               containers={partnerContainers}
               tradeDirection={trip.tradeDirection ?? null}
               pairTagLabel={pairTagLabel}
+              contNumberBase={trip.containers.length}
+              contNumberTotal={screenContTotal}
               onSaved={() => void handlePartnerContainerSaved()}
             />
           )}

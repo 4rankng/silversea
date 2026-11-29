@@ -62,12 +62,23 @@ interface Props {
   /** SIL-636 — ghép-chuyến pair tag ([KẸP]/[KẾT HỢP]) rendered beside the
    *  container number in the saved hero. Static text, never a button. */
   pairTagLabel?: string | null;
+  /** SIL-936 (KB §7.2.5 K7.31 / Ch.4 §4.2.5) — screen-absolute container
+   *  ordinals. The Kẹp pair renders TWO cards on one screen (own + partner);
+   *  the partner card passes the own card's count so the rows and their edit
+   *  actions read 1 / 2 across the SCREEN instead of every card restarting at
+   *  1 and both actions sharing the accessible name 'Sửa số cont'. */
+  contNumberBase?: number;
+  /** Containers rendered on the whole screen (own card + partner card). The
+   *  per-container labels are numbered whenever the screen shows more than
+   *  one; a lone container keeps the plain 'Số cont' / 'Sửa số cont' names.
+   *  Defaults to this card's own count (the unpaired single-card case). */
+  contNumberTotal?: number;
   onSaved: () => void;
 }
 
 // AuthedPhotoImg + renderThumb/BentoThumb primitives live in ./DriverTripPhotos
 // (structure-guard split shared across the driver photo surfaces).
-export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys = [], tradeDirection, pairTagLabel, onSaved }: Props) {
+export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys = [], tradeDirection, pairTagLabel, contNumberBase = 0, contNumberTotal, onSaved }: Props) {
   const { toast } = useToast();
   const [draft, setDraft] = useState({ containerNumber: '', sealNumber: '', containerTypeId: '' });
   const [lastPhotos, setLastPhotos] = useState<{ cont: string | null; seal: string | null }>({ cont: null, seal: null });
@@ -422,11 +433,18 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
         {((hasSaved && !editing) || readOnly) && (
           <div className="dcc-bento">
             {containers.map((c, idx) => {
-              const contLabel = containers.length > 1 ? `Số cont ${idx + 1}` : 'Số cont';
-              const sealLabel = containers.length > 1 ? `Seal ${idx + 1}` : 'Seal';
-              const editAria = containers.length > 1 ? `Sửa số cont ${idx + 1}` : 'Sửa số cont';
-              const contCopyLabel = containers.length > 1 ? `Số container ${idx + 1}` : 'Số container';
-              const sealCopyLabel = containers.length > 1 ? `Số seal ${idx + 1}` : 'Số seal';
+              // SIL-936 — the ordinal is SCREEN-absolute (base + idx): the
+              // pair's partner card continues the own card's count, so the two
+              // 'Số cont & seal' cards and their edit actions are separately
+              // identifiable ('Số cont 1'/'Sửa số cont 1' vs 'Số cont 2'/
+              // 'Sửa số cont 2') instead of both reading unnumbered.
+              const contNo = contNumberBase + idx + 1;
+              const numbered = (contNumberTotal ?? containers.length) > 1;
+              const contLabel = numbered ? `Số cont ${contNo}` : 'Số cont';
+              const sealLabel = numbered ? `Seal ${contNo}` : 'Seal';
+              const editAria = numbered ? `Sửa số cont ${contNo}` : 'Sửa số cont';
+              const contCopyLabel = numbered ? `Số container ${contNo}` : 'Số container';
+              const sealCopyLabel = numbered ? `Số seal ${contNo}` : 'Số seal';
               return (
                 <div key={c.id ?? idx} className="dcc-bento__item" data-testid={`driver-container-item-${idx}`} data-cont-index={idx}>
                   <div className="dcc-bento__hero">
