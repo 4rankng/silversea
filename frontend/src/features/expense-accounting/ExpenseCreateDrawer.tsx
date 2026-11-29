@@ -452,8 +452,8 @@ export function ExpenseCreateDrawer({ work, catalog, initialGroup = 'DRIVER_SHIP
     }
     finally { lock.current = false; }
   }
-  return <Drawer isOpen onClose={close} title="Thêm khoản chi" subtitle={`${work.shipmentCode ?? '—'} · ${work.containerNumber ?? 'Chung lô'}`} className="expense-accounting-drawer"
-    footer={<><p className="expense-accounting-footnote">Lưu khoản chi không ghi tiền vào hoặc ra quỹ. Kế toán lập phiếu khi đã giao nhận tiền.</p><button type="button" className="btn btn--secondary" disabled={busy} onClick={close}>Đóng</button><button type="button" className="btn btn--primary" disabled={busy || drafts.length === 0} onClick={() => void save()}>{busy ? 'Đang lưu…' : `Lưu ${drafts.length} khoản chi`}</button>{confirmDialog}</>}>
+  return <><Drawer isOpen onClose={close} title="Thêm khoản chi" subtitle={`${work.shipmentCode ?? '—'} · ${work.containerNumber ?? 'Chung lô'}`} className="expense-accounting-drawer"
+    footer={<><p className="expense-accounting-footnote">Lưu khoản chi không ghi tiền vào hoặc ra quỹ. Kế toán lập phiếu khi đã giao nhận tiền.</p><button type="button" className="btn btn--secondary" disabled={busy} onClick={close}>Đóng</button><button type="button" className="btn btn--primary" disabled={busy || drafts.length === 0} onClick={() => void save()}>{busy ? 'Đang lưu…' : `Lưu ${drafts.length} khoản chi`}</button></>}>
     <form id={formId} onSubmit={(event) => void save(event)} className="expense-accounting-form">
       {/* SIL-1246 (KB §1.1.4) — lô đã hoàn thành: thay đổi chi phí không bị
           chặn nhưng phải có cảnh báo để kế toán đối soát; số liệu đã quyết
@@ -481,5 +481,12 @@ export function ExpenseCreateDrawer({ work, catalog, initialGroup = 'DRIVER_SHIP
           onSaved={onSaved} />
       ))}
     </form>
-  </Drawer>;
+  </Drawer>
+  {/* SIL-1406 — dialog "Có thay đổi chưa lưu" là surface elevation riêng:
+      nó ngồi ở cấp COMPONENT, không phải trong footer của Drawer. Cùng với
+      createPortal(document.body) của ConfirmDialog và z --z-confirm (350)
+      trên --z-modal (300) của Drawer, hộp xác nhận luôn CAO hơn drawer —
+      hết bị sẵng sau drawer, "Đóng, không lưu" bấm được. */}
+  {confirmDialog}
+  </>;
 }
