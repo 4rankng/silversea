@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
+import { loginWithResilience } from '../lib/api/login-resilience';
 import { Role } from '@tingting/shared';
 import { qk } from '../api/keys';
 import { clearTokenIfCurrent, getToken, isCurrentToken, onStoredTokenChange } from '../lib/token';
@@ -190,10 +191,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (identifier: string, password: string) => {
       const initiatingToken = getToken();
-      const res = await api.post<{ token: string; user: AuthUserWire }>('/auth/login', {
+      // ENV-02 — the login POST carries its own resilience policy (one
+      // retry on gateway/dropped/timeout failures, bounded wait, clear
+      // failure message) — see lib/api/login-resilience.ts.
+      const res = await loginWithResilience(() => api.post<{ token: string; user: AuthUserWire }>('/auth/login', {
         identifier,
         password,
-      });
+      }));
       await queryClient.cancelQueries({ queryKey: qk.auth.me });
       if (!isCurrentToken(initiatingToken)) {
         syncStoredSession(getToken());
