@@ -40,10 +40,10 @@ describe('OpsOrdersPage — the panel frame is never nested inside the row cards
     expect(table).toMatch(/background:\s*transparent/);
   });
 
-  it('spans the action cell so the expense button sits on the card edge', () => {
+  it('shares the last card row with the container disclosure, button on the edge (SIL-1376)', () => {
     const band = css.slice(css.indexOf('@container (max-width: 900px)'));
     const actions = ruleBody('.ops-orders__table .ops-orders__row > .col-actions', band);
-    expect(actions).toMatch(/grid-column:\s*1 \/ -1/);
+    expect(actions).toMatch(/grid-area:\s*actions/);
     expect(actions).toMatch(/justify-content:\s*flex-end/);
   });
 });

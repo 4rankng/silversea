@@ -151,7 +151,9 @@ describe('OpsOrdersPage (OpsVanHanh §3)', () => {
       ['Bill / Booking', 'BL-001'],
       ['Khách hàng', 'Khách A'],
       ['Tuyến', 'HP-BN'],
-      ['Container', '1 · TSTU1111111'],
+      // SIL-1376 (UX-12) — a single-cont lot prints its ID outright (the
+      // disclosure exists for multi-cont sets only).
+      ['Container', 'TSTU1111111'],
       ['Trạng thái', 'Sẵn sàng phát lệnh'],
     ]);
     expect(row.querySelector('.ops-pin')).toHaveAttribute('aria-label', 'Ghim BL-001');
@@ -180,10 +182,29 @@ describe('OpsOrdersPage (OpsVanHanh §3)', () => {
     expect(orphanRow.querySelector('.ops-pin')).toHaveAttribute('aria-label', 'Ghim Chưa có số Bill/Booking');
   });
 
+  it('SIL-1376: the container cell is a compact summary with every full ID behind the disclosure', async () => {
+    renderPage();
+    // A single-cont lot prints its ID outright — one ID needs no expansion.
+    expect(await screen.findByText('TSTU1111111')).toBeInTheDocument();
+    // The multi-cont row summarizes as "N cont"; every full ID is one click
+    // away (read/copy), hidden but reachable by keyboard via the toggle.
+    const toggle = screen.getByRole('button', { name: '2 cont' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const list = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    expect(list).toHaveTextContent('TSTU2222222');
+    expect(list).toHaveTextContent('TSTU3333333');
+    expect(list).not.toBeVisible();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(list).toBeVisible();
+  });
+
   it('keeps the narrow records flat and removes the forced horizontal table floor', () => {
     expect(pageStyles).not.toMatch(/min-width:\s*960px/);
     expect(pageStyles).toContain('@container (max-width: 900px)');
-    expect(pageStyles).toMatch(/\.ops-orders__table \.ops-orders__row\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
+    // SIL-1376 (UX-12) — the card keeps its 2-column grid but tracks are
+    // proportional (bill/fact row) and the cells ride named areas.
+    expect(pageStyles).toMatch(/\.ops-orders__table \.ops-orders__row\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1\.15fr\) minmax\(0, 1fr\);/);
     expect(pageStyles).toMatch(/\.ops-orders__table \.ops-orders__row\s*\{[^}]*border:\s*1px solid var\(--line\);[^}]*border-radius:\s*12px;/s);
     expect(pageStyles).toContain('@media (pointer: coarse)');
   });

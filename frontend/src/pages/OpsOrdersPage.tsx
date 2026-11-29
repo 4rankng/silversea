@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Pin, PinOff, Plus } from 'lucide-react';
@@ -39,6 +39,30 @@ const ROW_CLICK_CONTROL_SELECTOR = [
   'textarea',
   '[role="button"]',
 ].join(', ');
+
+/** SIL-1376 (UX-12) — the container cell stays ONE compact line ("5 cont")
+ *  and keeps every full ID reachable behind a disclosure (read/copy each ID
+ *  with pointer or keyboard). The old inline "5 · id, id, …" wrap was the
+ *  330px-card / 111px-row source. A single-cont lot prints its ID outright —
+ *  one ID needs no expansion. */
+function OpsContainerDisclosure({ count, numbers }: { count: number; numbers: string[] }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return (
+    <span className="ops-cont-set">
+      <button
+        type="button"
+        className="ops-cont-set__toggle"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((value) => !value)}
+      >{count} cont</button>
+      <ul id={listId} className="ops-cont-set__list" hidden={!open}>
+        {numbers.map((number) => <li key={number}>{number}</li>)}
+      </ul>
+    </span>
+  );
+}
 
 export default function OpsOrdersPage() {
   const [date, setDate] = useState('');
@@ -234,19 +258,23 @@ export default function OpsOrdersPage() {
                   </td>
                   <td className="col-customer" data-label="Khách hàng">{order.customerName ?? <span className="ops-orders__route-missing">Chưa có khách hàng</span>}</td>
                   <td className="col-route" data-label="Tuyến">{order.routeName ?? <span className="ops-orders__route-missing">Chưa có tuyến đường</span>}</td>
-                  <td data-label="Container">
+                  <td className="col-cont" data-label="Container">
                     {order.containerCount === 0
                       /* KB §3.6.1 (24/11): the board never says "Chưa có
                          cont" — the missing fact is named. */
                       ? <span className="ops-orders__route-missing">{MISSING_CONTAINER_NUMBER_LABEL}</span>
                       : order.containerNumbers.length > 0
-                        ? `${order.containerCount} · ${order.containerNumbers.join(', ')}`
+                        // SIL-1376 (UX-12) — compact summary + disclosure:
+                        // one line by default, every full ID one click away.
+                        ? order.containerNumbers.length === 1
+                          ? order.containerNumbers[0]
+                          : <OpsContainerDisclosure count={order.containerCount} numbers={order.containerNumbers} />
                         // SIL-601 (id 702): an LCL lot is 1 lô cont 1 cont —
                         // print the count (old wire without cargoMode falls
                         // back to the same count-without-numbers shape).
                         : `${order.containerCount} cont`}
                   </td>
-                  <td data-label="Trạng thái"><span style={{ color: status.color }}>{status.label}</span></td>
+                  <td className="col-status" data-label="Trạng thái"><span style={{ color: status.color }}>{status.label}</span></td>
                   <td className="col-actions">
                     <button type="button" className="btn btn--primary btn--sm ops-orders__expense" onClick={() => setExpenseFor(order)}>
                       <Plus size={14} /> Khai chi phí
