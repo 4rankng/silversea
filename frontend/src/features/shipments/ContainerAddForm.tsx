@@ -11,7 +11,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { TextField, UuiSelectField } from '../../design-system';
+import { TextField } from '../../design-system';
+import { USearchableField } from './create/uui-fields';
 import { Button as UUIButton } from '../../components/untitled-ui/base/buttons/button';
 import type { ContainerAddCopy } from './containerCopyLaw';
 import './ContainerAddForm.css';
@@ -60,6 +61,14 @@ export function ContainerAddForm({
   const cargoWeightKg = weightOverride ?? copy.cargoWeightKg ?? '';
   const [numberError, setNumberError] = useState<string | null>(null);
   const numberRef = useRef<HTMLInputElement | null>(null);
+  // SIL-1415 (id 1856 — CUS-04, contract restored after the SIL-717 refactor
+  // dropped it): Loại container is the type-to-open combobox, not a
+  // click-only select. This handle is the paired-field Tab hand-off
+  // (card 20261002_272): Tab leaving Số container focuses the combobox and
+  // opens its menu exactly once — typing then filters (openOnType
+  // 20260921_1), Arrow Down + Enter commits a pick without tripping the
+  // "Thêm container" submit. Bare focus never opens.
+  const typeOpenApi = useRef<{ open: () => void } | null>(null);
 
   // The form takes focus when it opens: the trigger unmounts with it, so a
   // keyboard user would otherwise have to Tab from the document start. The
@@ -115,19 +124,31 @@ export function ContainerAddForm({
           ref={numberRef}
           // Escape cancels the ADD SESSION, never the drawer around it (the
           // house pattern of every inline editor in the CUS drawer).
-          onKeyDown={escapeCancels}
+          onKeyDown={(event) => {
+            escapeCancels(event);
+            // SIL-1415 — paired-field Tab hand-off (card 20261002_272): Tab
+            // leaving Số container opens the Loại menu exactly once; bare
+            // focus still never opens (20260921_1).
+            if (event.key === 'Tab' && !event.shiftKey) {
+              window.setTimeout(() => typeOpenApi.current?.open(), 0);
+            }
+          }}
         />
-        <UuiSelectField
+        {/* SIL-1415 (id 1856 — CUS-04): Loại container is the type-to-open
+            combobox (SIL-68 contract — the SIL-717 refactor regressed this
+            field to a click-only select, so typing showed no suggestions at
+            all). Gõ sau Tab mở gợi ý và lọc (20DC…); Arrow Down + Enter chọn;
+            Enter khi menu đóng vẫn submit "Thêm container". */}
+        <USearchableField
           id={typeId}
           label="Loại container mới"
-          size="sm"
-          width="stretch"
-          searchable={false}
+          openOnType
+          openApiRef={typeOpenApi}
           value={containerTypeId}
+          onChange={(value) => setContainerTypeId(value)}
+          options={containerTypes.map((option) => ({ value: String(option.id), label: option.code }))}
           placeholder="Chọn loại"
           disabled={saving}
-          onChange={(event) => setContainerTypeId(event.target.value)}
-          options={containerTypes.map((option) => ({ value: String(option.id), label: option.code }))}
         />
         <TextField
           id={weightId}

@@ -411,6 +411,11 @@ function InlineEditor({
   )).length;
   const [copyingDeclaration, setCopyingDeclaration] = useState(false);
   const [containerNumber, setContainerNumber] = useState(line.raw.containerNumber ?? '');
+  // SIL-1415 (id 1856 — CUS-04): paired-field Tab hand-off handle for the
+  // Loại container combobox (card 20261002_272). QA-R13-FIVE dead-ended on a
+  // click-only SearchableSelect here — typing surfaced nothing; the field is
+  // the type-to-open combobox now (openOnType 20260921_1).
+  const typeOpenApi = useRef<{ open: () => void } | null>(null);
   // Card 261022095235b: live ISO 6346 pre-check for the số cont editor — the
   // same shared hint + one-tap correction the drawer's add row shows.
   const containerNumberHint = checkContainerNumber(containerNumber);
@@ -802,7 +807,13 @@ function InlineEditor({
       )}
       {mode === 'container' && (
         <div className="shipment-container-ledger__editor-grid">
-          <label><span>Số container</span><input value={containerNumber} onChange={(event) => setContainerNumber(event.target.value.toUpperCase())} maxLength={20} disabled={saving || line.fieldAccess.containerNumber.mode === 'READ_ONLY'} /></label>
+          <label><span>Số container</span><input value={containerNumber} onChange={(event) => setContainerNumber(event.target.value.toUpperCase())} onKeyDown={(event) => {
+            // SIL-1415 (CUS-04, card 20261002_272 hand-off): Tab rời Số
+            // container mở menu Loại đúng một lần; gõ sau Tab lọc (20DC…).
+            if (event.key === 'Tab' && !event.shiftKey) {
+              window.setTimeout(() => typeOpenApi.current?.open(), 0);
+            }
+          }} maxLength={20} disabled={saving || line.fieldAccess.containerNumber.mode === 'READ_ONLY'} /></label>
           {/* Card 261022095235b: the SAME live ISO 6346 pre-check + one-tap
               correction the drawer's add row shows (card 191026100000) — a
               mistyped "đổi số cont" used to dead-end at the server's 400 with
@@ -822,7 +833,12 @@ function InlineEditor({
               )}
             </div>
           )}
-          <label><span>Loại container</span><SearchableSelect id={`shipment-detail-container-type-${line.id}`} value={containerTypeId} onChange={setContainerTypeId} options={detail.selectors.containerTypes.map((item) => ({ value: String(item.id), label: item.label, searchText: `${item.code} ${item.name}` }))} placeholder="Chọn loại container" searchPlaceholder="Tìm loại container" disabled={saving || line.fieldAccess.containerTypeId.mode === 'READ_ONLY'} /></label>
+          {/* SIL-1415 (id 1856 — CUS-04): type-to-open combobox (SIL-68
+              contract, same primitive the create-form picker runs) — the old
+              click-only SearchableSelect showed no suggestions when the
+              operator typed after Tab (QA-R13-FIVE). Arrow Down + Enter
+              commits a pick; click-to-open still works (openOnPress). */}
+          <label><span>Loại container</span><USearchableField id={`shipment-detail-container-type-${line.id}`} label="Loại container" hideLabel openOnType openApiRef={typeOpenApi} value={containerTypeId} onChange={setContainerTypeId} options={detail.selectors.containerTypes.map((item) => ({ value: String(item.id), label: item.label, searchText: `${item.code} ${item.name}` }))} placeholder="Chọn loại container" disabled={saving || line.fieldAccess.containerTypeId.mode === 'READ_ONLY'} /></label>
           <label><span>Trọng lượng (kg)</span><input type="number" min="0" step="0.01" value={cargoWeightKg} onChange={(event) => setCargoWeightKg(event.target.value)} disabled={saving || line.fieldAccess.cargoWeightKg.mode === 'READ_ONLY'} /></label>
           <label><span>Thể tích (CBM)</span><input type="number" min="0" step="0.001" value={cargoVolumeCbm} onChange={(event) => setCargoVolumeCbm(event.target.value)} disabled={saving || line.fieldAccess.cargoVolumeCbm.mode === 'READ_ONLY'} /></label>
         </div>

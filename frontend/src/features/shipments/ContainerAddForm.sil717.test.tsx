@@ -15,7 +15,7 @@
 // 12.000 kg → form seed '12000.00' → row 2 stored `12000.00` with number +
 // type as the operator's own entry.
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ContainerAddForm, type ContainerAddFormProps } from './ContainerAddForm';
 import type { ContainerAddCopy } from './containerCopyLaw';
 
@@ -45,10 +45,18 @@ function renderForm(overrides: Partial<ContainerAddFormProps> = {}) {
   );
   const number = view.container.querySelector('input[id$="-container-number"]') as HTMLInputElement;
   const weight = view.container.querySelector('input[id$="-container-weight"]') as HTMLInputElement;
-  const type = view.container.querySelector('select') as HTMLSelectElement;
+  // SIL-1415: Loại cont is the type-to-open combobox (was a plain select).
+  const type = view.container.querySelector('[role="combobox"]') as HTMLInputElement;
   const submit = [...view.container.querySelectorAll('button')]
     .find((button) => button.textContent?.trim() === 'Thêm container') as HTMLButtonElement;
   return { onSubmit, view, number, weight, type, submit };
+}
+
+/** Pick a type the way the operator does now: open the menu, click the option. */
+async function pickType(type: HTMLInputElement, code: string) {
+  fireEvent.click(type);
+  const option = await screen.findByRole('option', { name: code });
+  fireEvent.click(option);
 }
 
 describe('ContainerAddForm — SIL-717 copy law (copy all except số cont + loại cont)', () => {
@@ -64,10 +72,10 @@ describe('ContainerAddForm — SIL-717 copy law (copy all except số cont + lo�
     expect(type.value).toBe('');
   });
 
-  it('SIL-717: an untouched weight rides the entry — filling only the two identifiers keeps the copy', () => {
+  it('SIL-717: an untouched weight rides the entry — filling only the two identifiers keeps the copy', async () => {
     const { number, type, submit, onSubmit } = renderForm();
     fireEvent.change(number, { target: { value: 'TSTU1712100' } });
-    fireEvent.change(type, { target: { value: '1' } });
+    await pickType(type, '20DC');
     fireEvent.click(submit);
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledWith({
