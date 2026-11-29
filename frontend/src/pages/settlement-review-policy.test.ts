@@ -52,3 +52,25 @@ describe('card 2026-10-05_1544 — settlement notice says who owes whom', () => 
     expect(r.notice).toBeNull();
   });
 });
+
+/** SIL-1420 — phiếu cân đối số dư (balance-only): no linked tạm ứng/khoản chi,
+ *  the refund alone settles the report's position. Direction = the refund sign
+ *  (Ch.2 §2.4.6), and the settled balance is 0 — the old formula read
+ *  'advanced − spent − refunded' and flipped who owes whom (QA 12638). */
+describe('SIL-1420 — balance-only slip: direction follows the refund sign', () => {
+  it('chi bù (refund âm): company pays the employee, nothing remains', () => {
+    expect(settlementBalanceSummary(0, 0, -24_329)).toEqual({
+      balance: 0,
+      label: 'Chênh lệch sau quyết toán',
+      notice: 'Công ty thanh toán hoàn ứng',
+    });
+  });
+
+  it('hoàn lại (refund dương): the employee returns the money to the company', () => {
+    expect(settlementBalanceSummary(0, 0, 25_671)).toEqual({
+      balance: 0,
+      label: 'Chênh lệch sau quyết toán',
+      notice: 'Công ty yêu cầu hoàn trả tạm ứng',
+    });
+  });
+});

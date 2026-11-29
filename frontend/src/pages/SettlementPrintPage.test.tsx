@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettlementPrintPage from './SettlementPrintPage';
 import type { LinkedExpense } from '../api/forwarderClient';
 
-const { state, getBlob, recordSettlement } = vi.hoisted(() => ({ state: { role: 'ACCOUNTANT', status: 'RECORDED', checkedBy: null as number | null, checkedAt: null as string | null, checkerName: null as string | null, approvedAt: '2026-10-16T02:00:00.000Z' as string | null, approverName: 'Người Lập Test' as string | null, linkedExpenses: [] as LinkedExpense[], linkedRequests: [] as Array<{ id: number; amount: string; allocatedAmount?: string; reason: string; status: string; createdAt: string }> }, getBlob: vi.fn(), recordSettlement: vi.fn() }));
+const { state, getBlob, recordSettlement } = vi.hoisted(() => ({ state: { role: 'ACCOUNTANT', status: 'RECORDED', checkedBy: null as number | null, checkedAt: null as string | null, checkerName: null as string | null, approvedAt: '2026-10-16T02:00:00.000Z' as string | null, approverName: 'Người Lập Test' as string | null, refundAmount: '0' as string, linkedExpenses: [] as LinkedExpense[], linkedRequests: [] as Array<{ id: number; amount: string; allocatedAmount?: string; reason: string; status: string; createdAt: string }> }, getBlob: vi.fn(), recordSettlement: vi.fn() }));
 vi.mock('../lib/api', () => ({ api: { getBlob } }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { userId: 7, role: state.role } }) }));
 vi.mock('../hooks/animations', () => ({ usePageAnimations: () => ({ rootRef: { current: null } }) }));
@@ -12,7 +12,7 @@ vi.mock('../hooks/useBackShortcut', () => ({ useBackShortcut: vi.fn() }));
 vi.mock('../hooks/useForwarderQueries', () => {
   const detail = () => ({ data: {
     id: 11, version: 1, code: 'HU-11', status: state.status, forwarderId: 7,
-    forwarderName: 'OPS Test', totalExpenseAmount: '0', refundAmount: '0',
+    forwarderName: 'OPS Test', totalExpenseAmount: '0', refundAmount: state.refundAmount,
     checkedBy: state.checkedBy, checkedAt: state.checkedAt, checkerName: state.checkerName,
     approvedBy: 7, approvedAt: state.approvedAt, approverName: state.approverName, note: null, createdAt: '2026-09-17T00:00:00.000Z',
     linkedRequests: state.linkedRequests, linkedExpenses: state.linkedExpenses,
@@ -39,6 +39,7 @@ describe('settlement read-only exports', () => {
     state.checkedBy = null;
     state.checkedAt = null;
     state.checkerName = null;
+    state.refundAmount = '0';
     state.linkedRequests = [];
     state.linkedExpenses = [];
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:export'), revokeObjectURL: vi.fn() }));
@@ -111,6 +112,38 @@ describe('settlement read-only exports', () => {
       expect(notice).toHaveTextContent(expected);
     }
   });
+
+  /** SIL-1420 — phiếu cân đối số dư (balance-only): the voucher must read the
+   *  SAME direction as the report (QA 12638: 'Hướng thu/chi ngược báo cáo')
+   *  and show where the money comes from (QA F31: 'Sửa cách hiển thị chiều
+   *  tiền và nguồn cấu thành số tiền trên phiếu'). */
+  it.each([
+    ['-24329', 'Tiền công ty chi bù', '24.329 ₫', 'Công ty thanh toán hoàn ứng', 'Công ty trả — Nhân viên nhận'],
+    ['25671', 'Tiền đã hoàn lại', '25.671 ₫', 'Công ty yêu cầu hoàn trả tạm ứng', 'Nhân viên trả — Công ty nhận'],
+  ] as const)(
+    'phiếu refund %s: đúng chiều tiền, nguồn cấu thành số tiền rõ, số dư về 0',
+    (refundAmount, cardLabel, cardAmount, notice, direction) => {
+      state.refundAmount = refundAmount;
+      const { container } = page();
+
+      // Nguồn cấu thành số tiền nằm ở thẻ thành phần của chính nó.
+      const refundCard = container.querySelector('.settlement-detail__summary-card--refund');
+      expect(refundCard).toHaveTextContent(cardLabel);
+      expect(refundCard).toHaveTextContent(cardAmount);
+
+      // Sau quyết toán hết chênh lệch — không còn nhãn tồn kiểu 'Còn dư chưa
+      // hoàn'/'Thiếu phải bổ sung' mang số tiền lẽ ra đã tất toán.
+      const balanceCard = container.querySelector('.settlement-detail__summary-card--balance');
+      expect(balanceCard).toHaveTextContent('Chênh lệch sau quyết toán');
+      expect(balanceCard).toHaveTextContent('0 ₫');
+      expect(screen.queryByText('Còn dư chưa hoàn')).toBeNull();
+      expect(screen.queryByText('Thiếu phải bổ sung')).toBeNull();
+
+      // 'ai nợ ai': dòng đóng và dòng chiều tiền cùng một hướng với báo cáo.
+      expect(screen.getByText('Quyết toán tạm ứng:').parentElement).toHaveTextContent(notice);
+      expect(screen.getByText('Chiều tiền:').parentElement).toHaveTextContent(direction);
+    },
+  );
 
   it('keeps expense labels and complete values available when rows reflow on mobile', () => {
     state.linkedExpenses = [{

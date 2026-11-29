@@ -105,6 +105,20 @@ export function settlementBalanceSummary(
   totalExpense: number,
   refund: number,
 ) {
+  // SIL-1420 — a balance-only phiếu (no linked tạm ứng/khoản chi) settles the
+  // report's position through the refund ALONE: nothing is left either way
+  // after settlement and who pays whom is the SIGN of the refund (Ch.2 §2.4.6:
+  // số dư âm → công ty trả thêm; dương → cá nhân hoàn trả). Running
+  // 'advanced − spent − refunded' on this shape inverted the direction (QA
+  // 12638: a 'Tiền công ty chi bù' voucher read 'Công ty yêu cầu hoàn trả
+  // tạm ứng' while the report said company-pays).
+  if (totalAdvance === 0 && totalExpense === 0 && refund !== 0) {
+    return {
+      balance: 0,
+      label: 'Chênh lệch sau quyết toán',
+      notice: refund < 0 ? 'Công ty thanh toán hoàn ứng' : 'Công ty yêu cầu hoàn trả tạm ứng',
+    };
+  }
   const balance = totalAdvance - totalExpense - refund;
   // Card 2026-10-05_1544 (spec 5.10): the spec asks for a plain notice —
   // "số tiền còn lại = ĐNTT − đã ứng; dương thì Cty thanh toán hoàn ứng, âm thì
@@ -485,6 +499,14 @@ export default function SettlementPrintPage() {
               <div className="settlement-detail__summary-label">Tiền đã hoàn lại</div>
               <div className="settlement-detail__summary-value settlement-detail__summary-value--positive">{formatCurrency(refund)}</div>
             </div>
+          ) : refund < 0 ? (
+            // SIL-1420 — 'nguồn cấu thành số tiền': a chi-bù refund is money the
+            // company tops up, and it must show as its own component (mirror of
+            // 'Tiền đã hoàn lại') instead of hiding inside the balance card.
+            <div className="settlement-detail__summary-card settlement-detail__summary-card--refund">
+              <div className="settlement-detail__summary-label">Tiền công ty chi bù</div>
+              <div className="settlement-detail__summary-value settlement-detail__summary-value--negative">{formatCurrency(-refund)}</div>
+            </div>
           ) : null}
           <div className="settlement-detail__summary-card settlement-detail__summary-card--balance">
             <div className="settlement-detail__summary-label">{balanceLabel}</div>
@@ -503,6 +525,16 @@ export default function SettlementPrintPage() {
         {!s.grouping && settlementNotice && (
           <div className="settlement-detail__note" role="status">
             <strong>Quyết toán tạm ứng:</strong> {settlementNotice}.
+          </div>
+        )}
+
+        {/* SIL-1420 — 'ai nợ ai' stated explicitly: every voucher that moves
+            money names the payer and the payee — phiếu vượt ứng: công ty trả,
+            nhân viên nhận; phiếu hoàn lại: ngược lại. */}
+        {!s.grouping && refund !== 0 && (
+          <div className="settlement-detail__note" role="note">
+            <strong>Chiều tiền:</strong>{' '}
+            {refund < 0 ? 'Công ty trả — Nhân viên nhận.' : 'Nhân viên trả — Công ty nhận.'}
           </div>
         )}
 
