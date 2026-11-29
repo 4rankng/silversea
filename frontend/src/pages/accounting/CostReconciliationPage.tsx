@@ -477,7 +477,7 @@ function CostRow({ row, typeNameByCode, selected, onToggle, onConfirm, onReject,
           ? <StatusText variant="neutral">Chưa có ảnh</StatusText>
           : <StatusText variant="neutral">Đã có ảnh</StatusText>}
       </td>
-      <td data-label="Số tờ khai">{row.declarationNumber ?? '—'}</td>
+      <td data-label="Số tờ khai" className="cost-reconciliation-page__decl">{row.declarationNumber ?? '—'}</td>
       <td data-label="Số HĐ">
         {editable ? (
           <span className="cost-reconciliation-page__invoice">

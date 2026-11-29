@@ -25,6 +25,15 @@
   overflow-wrap: normal;
 }
 
+/* SIL-1388 (id 1773) — the Số tờ khai number is one atomic token too: a
+   10-digit run broke mid-number ('5151515' / '151') under the same shared
+   td anywhere law. Same cure as the lot cell — the column EXPANDS to the
+   number, the digits never break. */
+.cost-reconciliation-page__decl {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
 .cost-reconciliation-page__invoice {
   display: inline-flex;
   align-items: center;
