@@ -522,6 +522,14 @@ export async function getCustomerReceivableSnapshots(
         authorityType = 'OTHER';
       }
     }
+    if (row.txnType === 'PAYMENT_RECEIVED'
+      && (issuedDocIdsByCustomer.get(row.customerId)?.has(row.txnId) ?? false)) {
+      // SIL-1361 (FIN-05) — a receipt row anchored on the document itself
+      // (a bill no trip resolves to, txnId = document id) is already counted
+      // through payment_allocations in the bill obligation; classifying it as
+      // a TRIP group would forge a phantom obligation keyed by the bill id.
+      authorityType = 'BILLING_DOCUMENT';
+    }
     if (!authorityType) continue;
     if (authorityType === 'BILLING_DOCUMENT') continue;
     if (authorityType === 'TRIP' && (issuedTripIdsByCustomer.get(row.customerId)?.has(row.txnId) ?? false)) {

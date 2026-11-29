@@ -18,9 +18,25 @@ describe('receipt allocation resolves billed obligations through debit_note_lots
   it('joins debit_note_lots → trips so an ADHOC-line bill is never "0 nợ"', () => {
     assert.match(source, /\.from\(s\.debitNoteLots\)/);
     assert.match(source, /eq\(s\.trips\.shipmentId, s\.debitNoteLots\.shipmentId\)/);
-    // The merged rows feed BOTH the document totals and the trip authority.
-    assert.match(source, /const allDocumentRows = \[\.\.\.documentRows, \.\.\.lotDocumentRows\]/);
+    // The merged rows feed BOTH the document totals and the trip authority,
+    // and SIL-1361 wave-2 folds the customer-wide bill seed into the same
+    // rows so a bill no trip resolves to still allocates.
+    assert.match(source, /const allDocumentRows = \[\.\.\.documentRows, \.\.\.lotDocumentRows, \.\.\.customerDocumentRows\]/);
     assert.match(source, /for \(const row of allDocumentRows\) \{\s*\n\s*if \(row\.sourceTripId == null\) continue;/);
+  });
+
+  it('seeds every issued customer bill as a document authority (auto allocation)', () => {
+    // The customer-wide seed reads billing_documents directly — the same law
+    // as the receivable snapshot — not only through lines/lots.
+    assert.match(source, /const documentAuthorities: DocumentReceivableAuthority\[\] = \[\]/);
+    assert.match(source, /documentAuthorities\.push\(/);
+    // The OLDEST_DUE plan consumes trip AND document-only authorities.
+    assert.match(source, /\[\.\.\.authorityByTripId\.values\(\), \.\.\.receivableState\.documentAuthorities\]/);
+  });
+
+  it('anchors a bill without trips on the document itself — never the unapplied marker', () => {
+    assert.match(source, /docAnchored \? allocation\.targetId : allocation\.sourceTripId \?\? 0/);
+    assert.match(source, /Thanh toán Giấy báo nợ #\$\{allocation\.targetId\}/);
   });
 
   it('keeps the invoice reference on payments against a billed obligation', () => {

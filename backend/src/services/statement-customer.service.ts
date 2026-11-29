@@ -74,6 +74,11 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     for (const expenseId of obligation.sourceExpenseIds) coveredExpenseIds.add(expenseId);
   }
   const docChargeSources = await loadDebitNoteChargeSources(customerId);
+  // SIL-1361 (FIN-05) — receipt rows anchored on the bill itself (txnId =
+  // document id, a bill no trip resolves to) are not trip money: enriching
+  // them as trips would stamp the bill id as a trip and read "Chuyến chưa có
+  // mã" on the ledger table. They keep their receipt reference instead.
+  const billedDocumentIds = new Set(docChargeSources.map((source) => source.documentId));
 
   let ledgerRows = withReceivableProjectionBalances([
     ...(await LedgerService.getEntriesByEntity('CUSTOMER', customerId))
@@ -115,7 +120,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       .filter((r) => r.txnId && (
         r.txnType === TxnType.TRIP_REVENUE
         || r.txnType === TxnType.UNLOCK_REVERSAL
-        || r.txnType === TxnType.PAYMENT_RECEIVED
+        || (r.txnType === TxnType.PAYMENT_RECEIVED && !billedDocumentIds.has(r.txnId))
         || r.txnType === TxnType.EXTERNAL_CARRIER_COST
       ))
       .map((r) => r.txnId as number)
@@ -233,7 +238,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     const directTripId = r.txnId && (
       r.txnType === TxnType.TRIP_REVENUE
       || r.txnType === TxnType.UNLOCK_REVERSAL
-      || r.txnType === TxnType.PAYMENT_RECEIVED
+      || (r.txnType === TxnType.PAYMENT_RECEIVED && !billedDocumentIds.has(r.txnId))
       || r.txnType === TxnType.EXTERNAL_CARRIER_COST
     )
       ? r.txnId
