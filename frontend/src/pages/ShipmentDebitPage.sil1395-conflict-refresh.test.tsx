@@ -49,6 +49,8 @@ vi.mock('../api/shipmentClient', () => ({
 }));
 vi.mock('../api/accountingDebitClient', () => ({
   createSettlementRound: createRound,
+  listSettlementRounds: vi.fn().mockResolvedValue({ items: [] }),
+  DEBIT_SETTLEMENT_ROUNDS_KEY: ['accounting-debit-settlement-rounds'],
 }));
 vi.mock('../api/dispatchPlanningClient', () => ({
   mergeLclRevGroup: vi.fn(),

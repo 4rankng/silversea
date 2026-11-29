@@ -40,7 +40,11 @@ vi.mock('../api/shipmentClient', () => ({
   listShipmentCostLockHistory: vi.fn().mockResolvedValue([]),
   saveShipmentDebitEdits: vi.fn(),
 }));
-vi.mock('../api/accountingDebitClient', () => ({ createSettlementRound: vi.fn() }));
+vi.mock('../api/accountingDebitClient', () => ({
+  createSettlementRound: vi.fn(),
+  listSettlementRounds: vi.fn().mockResolvedValue({ items: [] }),
+  DEBIT_SETTLEMENT_ROUNDS_KEY: ['accounting-debit-settlement-rounds'],
+}));
 vi.mock('../api/dispatchPlanningClient', () => ({
   mergeLclRevGroup: vi.fn(),
   unmergeLclLot: vi.fn(),

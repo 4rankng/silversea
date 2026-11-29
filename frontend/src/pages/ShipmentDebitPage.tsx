@@ -31,6 +31,8 @@ import {
 } from '../api/shipmentDebit';
 import {
   createSettlementRound,
+  listSettlementRounds,
+  DEBIT_SETTLEMENT_ROUNDS_KEY,
   type AccountingDebitBoardRow,
   type CreateSettlementRoundBody,
 } from '../api/accountingDebitClient';
@@ -170,6 +172,15 @@ export function ShipmentDebitPage() {
     staleTime: 10_000,
   });
   const bootstrap = useQuery({ queryKey: qk.shipmentDebit.bootstrap, queryFn: () => tripClient.getBootstrap() });
+  // SIL-1401 (DEB-02) — the đợt chốt list behind the Chọn Debit popup's
+  // Lần default + closed-slot labels: the SAME source the chot-debit board
+  // reads (GET /debit-board/settlement-rounds is granted to CUS —
+  // SETTLEMENT_ROUND_ROLES). Without it the CUS popup ran the blind Lần 1
+  // default and never saw a closed lần.
+  const roundsQuery = useQuery({
+    queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY,
+    queryFn: listSettlementRounds,
+  });
 
   const rows = useMemo(() => {
     const all = sortDebitMergeRowsDesc(board.data?.items ?? []);
@@ -283,6 +294,10 @@ export function ShipmentDebitPage() {
       setSettlementOpen(false);
       setSelectedIds(new Set());
       refreshBoards();
+      // SIL-1401 — the just-closed đợt must reach the NEXT Chọn Debit open:
+      // the rounds list re-reads so the Lần default moves past the slot
+      // this act closed (a stale list would suggest it again → 400).
+      void queryClient.invalidateQueries({ queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY });
       toast({ kind: 'success', message: 'Đã chốt đợt Chọn Debit.' });
     },
     onError: (error: Error) => {
@@ -296,6 +311,17 @@ export function ShipmentDebitPage() {
       if (error instanceof ApiError && error.status === 409) refreshBoards();
     },
   });
+
+  // SIL-1401 — the Chọn Debit popup's closed-slot set reads the đợt already
+  // closed for THIS customer (the dialog's single-customer law; a mixed
+  // selection cannot be scoped, so the unfiltered list stands).
+  const settlementUsedRounds = useMemo(() => {
+    const items = roundsQuery.data?.items ?? [];
+    const picked = rows.filter((row) => selectedIds.has(row.shipmentId));
+    const customerIds = [...new Set(picked.map((row) => row.customerId).filter((id): id is number => id != null))];
+    if (customerIds.length !== 1) return items;
+    return items.filter((round) => round.customerId === customerIds[0]);
+  }, [roundsQuery.data, rows, selectedIds]);
 
   const customerOptions = (bootstrap.data?.customers ?? []).map((customer) => ({
     value: String(customer.id),
@@ -478,6 +504,7 @@ export function ShipmentDebitPage() {
         rows={settlementDialogRows}
         serverError={settlementMutation.error instanceof Error ? settlementMutation.error.message : null}
         isPending={settlementMutation.isPending}
+        usedRounds={settlementUsedRounds}
         onSubmit={settlementMutation.mutateAsync}
         onRefresh={() => { settlementMutation.reset(); refreshBoards(); }}
         onClose={() => setSettlementOpen(false)}
@@ -489,12 +516,15 @@ export function ShipmentDebitPage() {
 
 /** SIL-1395 (DEB-01) — the settlement dialog rides LIVE picked rows: a board
  *  refetch while the form is open must reach it so the state guard blocks a
- *  submit the real lot state no longer allows. */
-function DebitSettlementDialogHost({ isOpen, rows, serverError, isPending, onSubmit, onRefresh, onClose }: {
+ *  submit the real lot state no longer allows. SIL-1401 (DEB-02) — the
+ *  customer-scoped closed-đợt set rides beside them: it drives the Lần
+ *  default (smallest open lần) and the disabled «đã đóng» slots. */
+function DebitSettlementDialogHost({ isOpen, rows, serverError, isPending, usedRounds, onSubmit, onRefresh, onClose }: {
   isOpen: boolean;
   rows: AccountingDebitBoardRow[];
   serverError: string | null;
   isPending: boolean;
+  usedRounds: Array<{ roundNo: number; periodKey: string; direction: 'THU' | 'TRA' }>;
   onSubmit: (body: CreateSettlementRoundBody) => void | Promise<unknown>;
   onRefresh: () => void;
   onClose: () => void;
@@ -506,6 +536,7 @@ function DebitSettlementDialogHost({ isOpen, rows, serverError, isPending, onSub
       defaultDateFrom=""
       defaultDateTo=""
       serverError={serverError}
+      usedRounds={usedRounds}
       onSubmit={onSubmit}
       onRefresh={onRefresh}
       onClose={onClose}

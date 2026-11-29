@@ -1,0 +1,173 @@
+/**
+ * SIL-1401 (DEB-02) — the Chọn Debit popup's round selector on the QA repro:
+ * a fresh lot (Long Minh, month 11/2026) opened with the default Lần 12 —
+ * ALREADY CLOSED for that (khách, tháng, chiều) — and Chốt đợt ate the
+ * server's duplicate-lần 400.
+ *
+ * Pinned contract:
+ *  - a lần already chốt for the current (khách, tháng, chiều) renders in the
+ *    Lần selector disabled + labelled «đã đóng»;
+ *  - the default is the SMALLEST OPEN lần of that key (SIL-1325 law,
+ *    exhausted-safe): the default never names a closed lần;
+ *  - an exhausted range (all 12 closed) blocks BEFORE submit with a clear
+ *    explanation — [Chốt đợt] stays disabled, no doomed request fires;
+ *  - a failed act carries the picked chiều + VAT into the NEXT open (the
+ *    operator fixes only the Lần); the pages keep the lot selection.
+ */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DebitSettlementRoundDialog } from './DebitSettlementRoundDialog';
+import type { AccountingDebitBoardRow } from '../../api/accountingDebitClient';
+
+const row = (over: Partial<AccountingDebitBoardRow> = {}): AccountingDebitBoardRow => ({
+  shipmentId: 901,
+  code: 'SHP-26-0901',
+  customerName: 'Long Minh',
+  customerId: 7,
+  carrierKeys: [],
+  ngay: '2026-11-05',
+  billOrBooking: 'LM-111',
+  containers: [],
+  phanXe: [],
+  thu: { cuocThu: '1520000', lachHuyen: null, phuPs: null, phatSinhCus: null, tongThu: '1520000' },
+  tra: { cuocTraDv: null, lachHuyenDv: null, phatSinhDv: null, tong1: null, phiRu: null },
+  chiPhiNgoai: null,
+  loiNhuan: null,
+  ghiChu: null,
+  adjustment: { status: 'NONE', requestId: null, requestedAt: null, confirmedAt: null },
+  debitHiddenAt: null,
+  costLockedAt: '2026-11-20T00:00:00.000Z',
+  ...over,
+});
+
+/** THU đợt already chốt for Long Minh, 2026-11. */
+const usedThu = (roundNo: number) => ({ roundNo, periodKey: '2026-11', direction: 'THU' as const });
+
+type DialogProps = Parameters<typeof DebitSettlementRoundDialog>[0];
+
+function mountDialog(over: Partial<DialogProps> = {}) {
+  const onSubmit = vi.fn();
+  const onClose = vi.fn();
+  const view = render(
+    <DebitSettlementRoundDialog
+      isOpen
+      rows={[row()]}
+      defaultDateFrom=""
+      defaultDateTo=""
+      serverError={null}
+      isPending={false}
+      usedRounds={[]}
+      onSubmit={onSubmit}
+      onClose={onClose}
+      {...over}
+    />,
+  );
+  return { view, onSubmit, onClose };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('SIL-1401 — the Chọn Debit round selector never suggests a closed lần', () => {
+  it('defaults to the smallest OPEN lần of (tháng, chiều) and renders closed slots disabled + «đã đóng»', async () => {
+    mountDialog({ usedRounds: [usedThu(1), usedThu(2)] });
+
+    // Pick the chiều: the default re-keys to that direction's open slots.
+    fireEvent.click(screen.getByLabelText('Phải thu (từ khách hàng)'));
+    const lanTrigger = screen.getByRole('combobox', { name: /Lần/ });
+    await waitFor(() => expect(lanTrigger).toHaveValue('Lần 3'));
+
+    // The closed slots read disabled + labelled, the open ones are armed
+    // (react-aria omits aria-disabled on enabled options).
+    fireEvent.click(lanTrigger);
+    const closedOption = await screen.findByRole('option', { name: 'Lần 1 — đã đóng' });
+    expect(closedOption.getAttribute('aria-disabled')).toBe('true');
+    const openOption = screen.getByRole('option', { name: 'Lần 3' });
+    expect(openOption.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('an exhausted range blocks BEFORE submit with a clear explanation', async () => {
+    const { onSubmit } = mountDialog({ usedRounds: Array.from({ length: 12 }, (_, i) => usedThu(i + 1)) });
+
+    fireEvent.click(screen.getByLabelText('Phải thu (từ khách hàng)'));
+    fireEvent.click(screen.getByLabelText('0%'));
+    // Every slot closed → both notes explain, the button never arms, and
+    // no doomed request fires.
+    expect(screen.getByTestId('dsr-round-closed-note').textContent).toContain('Lần 1 đã chốt cho khách hàng này trong tháng 11/2026');
+    expect(screen.getByTestId('dsr-round-exhausted-note').textContent).toContain('Cả 12 lần đã chốt cho khách hàng này trong tháng 11/2026 (chiều phải thu)');
+    const chot = screen.getByRole('button', { name: 'Chốt đợt' });
+    expect(chot).toHaveAttribute('disabled');
+    fireEvent.click(chot);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('a different chiều of an exhausted range re-opens slots (the closed set is direction-keyed)', async () => {
+    // TRA carries no closed đợt: the default arms Lần 1 and no block note
+    // renders — the exhaustion is bound to the (tháng, chiều) key. The row
+    // carries one nhà xe so the TRA pair check passes.
+    mountDialog({ rows: [row({ phanXe: ['Nhà xe A'], carrierKeys: ['carrier-a'] })], usedRounds: Array.from({ length: 12 }, (_, i) => usedThu(i + 1)) });
+    fireEvent.click(screen.getByLabelText('Phải trả (cho nhà xe)'));
+    fireEvent.click(screen.getByLabelText('0%'));
+    const lanTrigger = screen.getByRole('combobox', { name: /Lần/ });
+    await waitFor(() => expect(lanTrigger).toHaveValue('Lần 1'));
+    expect(screen.queryByTestId('dsr-round-closed-note')).toBeNull();
+    expect(screen.queryByTestId('dsr-round-exhausted-note')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Chốt đợt' })).not.toBeDisabled();
+  });
+
+  it('reopening after a failed act keeps the picked chiều + VAT (the operator fixes only the Lần)', async () => {
+    const onSubmit = vi.fn().mockRejectedValue(new Error('Lần 2 đã chốt cho khách hàng này trong tháng 11/2026.'));
+    const view = render(
+      <DebitSettlementRoundDialog
+        isOpen
+        rows={[row()]}
+        defaultDateFrom=""
+        defaultDateTo=""
+        serverError={null}
+        isPending={false}
+        usedRounds={[usedThu(1)]}
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByLabelText('Phải thu (từ khách hàng)'));
+    fireEvent.click(screen.getByLabelText('5%'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Chốt đợt' })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Chốt đợt' }));
+    // The refusal reads INSIDE the popup (pattern catch surface), never silent.
+    expect(await screen.findByText('Lần 2 đã chốt cho khách hàng này trong tháng 11/2026.')).toBeTruthy();
+
+    // Close + reopen: the chiều + VAT survive; only the Lần needs fixing.
+    view.rerender(
+      <DebitSettlementRoundDialog
+        isOpen={false}
+        rows={[row()]}
+        defaultDateFrom=""
+        defaultDateTo=""
+        serverError={null}
+        isPending={false}
+        usedRounds={[usedThu(1)]}
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+      />,
+    );
+    view.rerender(
+      <DebitSettlementRoundDialog
+        isOpen
+        rows={[row()]}
+        defaultDateFrom=""
+        defaultDateTo=""
+        serverError={null}
+        isPending={false}
+        usedRounds={[usedThu(1)]}
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText('Phải thu (từ khách hàng)') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('5%') as HTMLInputElement).checked).toBe(true);
+    // The default re-derives past the closed Lần 1 (the failed lần was 2).
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Lần/ })).toHaveValue('Lần 2'));
+  });
+});
