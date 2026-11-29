@@ -1219,7 +1219,7 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
           )}
         </div>
         <div className="ops-fee-row__field ops-fee-row__cell--amount">
-          <NumberField controlSize="sm" label="Số tiền (₫)" grouped
+          <NumberField controlSize="sm" label="Số tiền (₫)" grouped value={draft.amount}
             onChange={(amount) => patchDraft(block, draft.key, { amount, amountTouched: true })}
             min={0} max={AMOUNT_MAX} step={1} required
             /* SIL-1411 surface 2 (SIL-1370 doctrine) — the K5.34 default is a
