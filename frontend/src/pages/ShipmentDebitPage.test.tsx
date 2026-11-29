@@ -106,8 +106,22 @@ const mergeRow = (over: Partial<DebitMergeItem> = {}): DebitMergeItem => ({
   creatorCode: 'NV001',
   containers: [],
   revenue: { cuoc: null, lachHuyen: null, phuPhi: null, phatSinh: null, tong: null },
-  chiHo: { csht: [], lift: [], drop: [], other: [] },
-  noInvoice: { gnFee: null, gnPaid: null, psFee: null, psPaid: null, fees: [] },
+  // SIL-1413 data-governed hiding: all-empty columns (and their group headers,
+  // span 0) auto-hide and reappear with data — the '6 group headers' pin needs
+  // one real entry per fee group instead of empty arrays.
+  chiHo: {
+    csht: [{ invoiceNumber: 'HD-1', amount: '500000' }],
+    lift: [],
+    drop: [],
+    other: [],
+  },
+  noInvoice: {
+    gnFee: '300000',
+    gnPaid: '0',
+    psFee: null,
+    psPaid: null,
+    fees: [{ name: 'Phí GN OP TC', amount: '300000', side: 'gn' }],
+  },
   control: { tongTc: null, lockStatus: 'OPEN', lockedAt: null },
   ...over,
 });
@@ -126,6 +140,10 @@ beforeEach(() => {
 
 describe('Task 2.3 — /shipments-debit renders the Ghép bộ Debit grid', () => {
   it('renders the 6 group headers on the CUS surface', async () => {
+    // SIL-1413 data-governed hiding: with an EMPTY board every registered
+    // fee column is all-empty → group headers span 0 and drop. The pin feeds
+    // one real row per fee group so the headers it asserts actually render.
+    listMerge.mockResolvedValue({ items: [mergeRow()], total: 1 });
     renderPage();
     await screen.findByText('Thông tin Lô hàng');
     for (const header of ['Container', 'Cước phải thu', 'PHÍ CHI HỘ (Có hóa đơn)', 'PHÍ KHÔNG HÓA ĐƠN', 'KIỂM SOÁT']) {

@@ -52,4 +52,19 @@ describe('scroll-hint pattern retired (owner ruling 29/11, SIL-1438)', () => {
     expect(ship).toMatch(/\.debit-settlement-band__lane\s*\{[^}]*overflow:\s*auto/);
     expect(ship).toMatch(/max-height:\s*240px/);
   });
+
+  it('kept affordance: the page-local text hints stay plain text, never a chip (QA G2 quan sát .shipment-debit-scroll-hint ở 900px)', () => {
+    // QA fail #12820 noted .shipment-debit-scroll-hint at 900px — that is the
+    // page-local TEXT hint ('Bảng cuộn ngang…'), the different affordance the
+    // ticket explicitly keeps ('không thuộc phạm vi ticket này'). It must
+    // never grow the retired chip wording back.
+    const ship = read('src/pages/ShipmentDebitPage.tsx');
+    const hintLine = ship.match(/<p className="shipment-debit-scroll-hint">([^<]*)<\/p>/)?.[1] ?? '';
+    expect(hintLine).toContain('Bảng cuộn ngang');
+    expect(hintLine).not.toContain('Kéo ngang');
+    const ledger = read('src/features/shipments/detail/ShipmentContainerLedger.tsx');
+    const ledgerHint = ledger.match(/<p className="shipment-container-ledger__scroll-hint">([^<]*)<\/p>/)?.[1] ?? '';
+    expect(ledgerHint).toContain('Cuộn ngang');
+    expect(ledgerHint).not.toContain('Kéo ngang');
+  });
 });
