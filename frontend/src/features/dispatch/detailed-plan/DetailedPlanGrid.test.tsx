@@ -296,8 +296,9 @@ describe('DetailedPlanGrid', () => {
 
     const widths = columnNames.map((columnName) => {
       // DEF-03 (QA 27/11): a column may carry px floors on the same rule
-      // (assignment's 180px) — the contract is only the explicit % share.
-      const match = css.match(new RegExp(`\\.detailed-plan-grid__col--${columnName}\\s*\\{\\s*width:\\s*(\\d+(?:\\.\\d+)?)%;`));
+      // (assignment's 180px) — the contract is only that the explicit % share
+      // exists. SIL-1413 (D3 floor law) writes it as width: max(share%, floor).
+      const match = css.match(new RegExp(`\\.detailed-plan-grid__col--${columnName}\\s*\\{\\s*width:\\s*(?:max\\()?\\s*(\\d+(?:\\.\\d+)?)%`));
       expect(match, `${columnName} column must own an explicit percentage width`).toBeTruthy();
       return Number(match?.[1] ?? 0);
     });

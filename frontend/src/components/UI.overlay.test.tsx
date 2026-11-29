@@ -85,7 +85,9 @@ describe('Drawer keyboard focus', () => {
   });
 
   it('keeps dialog actions reachable with long content and respects reduced motion', () => {
-    expect(modalStyles).toMatch(/\.modal__content\s*\{[^}]*max-height:\s*calc\(100dvh - 48px\);/);
+    // SIL-1409 wrapped the height in a --modal-max-h var; the dvh fallback
+    // (bare or var-wrapped) is the contract.
+    expect(modalStyles).toMatch(/\.modal__content\s*\{[^}]*max-height:\s*(?:var\(--modal-max-h,\s*)?calc\(100dvh - 48px\)\)?;/);
     expect(modalStyles).toMatch(/\.modal__foot\s*\{[^}]*flex-wrap:\s*wrap;/);
     expect(modalStyles).toMatch(/\.modal__head > div:first-child\s*\{[^}]*min-width:\s*0;/);
     expect(modalStyles).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation:\s*none;/);

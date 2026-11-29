@@ -160,19 +160,21 @@ describe('u14 holdout laws on the rebuilt grid — density & legibility', () => 
     await screen.findAllByText('BL-N');
     const grid = document.querySelector('[data-component="debit-merge-grid"]') as HTMLElement;
     const moneyRow = within(grid).getAllByText('BL-N')[0]!.closest('tr')!;
-    // SIL-1081 — the MoneyCell leaves ghost '—' (no 0); the GN/PS FEE columns
-    // are fee stacks (SIL-896 r11) — no fees of the family keeps the empty
-    // cell face, the not-applicable face rather than a money value.
-    for (const col of ['cuoc', 'lachHuyen', 'phuPhi', 'phatSinh', 'tong', 'gnPaid', 'psPaid', 'tongTc']) {
+    // SIL-1413 D3 (supersedes the ghost face for all-empty columns): a
+    // data-governed money column whose every row is null is AUTO-HIDDEN —
+    // the column (th + td) is absent from the board entirely, no '0' and no
+    // stranded empty face either.
+    for (const col of ['cuoc', 'lachHuyen', 'phuPhi', 'phatSinh', 'gnPaid', 'psPaid', 'gnFee', 'psFee']) {
+      expect(moneyRow.querySelector(`td[data-col="${col}"]`), `${col} all-empty → hidden`).toBeNull();
+      expect(grid.querySelector(`thead th[data-col="${col}"]`), `${col} th all-empty → hidden`).toBeNull();
+    }
+    // SIL-1081 still governs the SURVIVING money cells: the computed totals
+    // stay pinned to the board (owner KPI columns) and ghost '—' (no 0).
+    for (const col of ['tong', 'tongTc']) {
       const cell = moneyRow.querySelector(`td[data-col="${col}"]`) as HTMLElement;
       expect(cell, col).not.toBeNull();
       expect(cell.textContent!.trim(), col).toBe('—');
       expect(cell.textContent).not.toContain('0');
-    }
-    for (const col of ['gnFee', 'psFee']) {
-      const cell = moneyRow.querySelector(`td[data-col="${col}"]`) as HTMLElement;
-      expect(cell, col).not.toBeNull();
-      expect(cell.textContent!.trim(), col).toBe('');
     }
     const footSums = document.querySelectorAll('tfoot td.debit-merge__totals-cell');
     const footValues = [...footSums].map((cell) => cell.textContent).filter((text) => text !== '' && text !== 'Tổng cộng');

@@ -19,8 +19,9 @@ const editorCss = readFileSync(resolve(process.cwd(), 'src/features/dispatch/det
 function columnShare(name: string): number {
   // DEF-03 (QA 27/11): a column may carry px floors on the same rule
   // (assignment's 180px) — the contract here is only that the explicit
-  // percentage share exists.
-  const match = css.match(new RegExp(`\\.detailed-plan-grid__col--${name}\\s*\\{\\s*width:\\s*(\\d+(?:\\.\\d+)?)%;`));
+  // percentage share exists. SIL-1413 (D3 floor law) writes that floor as
+  // width: max(share%, floor-px) — the share inside max() still counts.
+  const match = css.match(new RegExp(`\\.detailed-plan-grid__col--${name}\\s*\\{\\s*width:\\s*(?:max\\()?\\s*(\\d+(?:\\.\\d+)?)%`));
   expect(match, `${name} column must own an explicit percentage width`).toBeTruthy();
   return Number(match?.[1] ?? 0);
 }

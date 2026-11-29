@@ -238,7 +238,9 @@ describe('FleetProductivityPage', () => {
     const expYear = now.getFullYear();
     const expMonth = now.getMonth() + 1;
 
-    await waitFor(() => expect(exportMonthlyBlobMock).toHaveBeenCalledWith(expYear, expMonth));
+    // 4646a37f (QA 29/11 REP-02): the export carries the on-screen truck
+    // filter as an explicit 3rd arg — undefined when the fleet is unfiltered.
+    await waitFor(() => expect(exportMonthlyBlobMock).toHaveBeenCalledWith(expYear, expMonth, undefined));
     expect(windowOpenSpy).not.toHaveBeenCalled();
     expect(anchorClickSpy).toHaveBeenCalled();
     const anchor = anchorClickSpy.mock.instances[0] as HTMLAnchorElement;

@@ -220,7 +220,13 @@ describe('phone-band trailing clearance class law (rework 2026-10-09)', () => {
           const paginationSpans = [...text.matchAll(/\.cus-dashboard-viewport > \.ds-pagination\s*\{[^}]*\}/g)]
             .filter((m) => phoneSpans.some(([a, b]) => (m.index ?? 0) >= a && (m.index ?? 0) < b))
             .map((m) => [(m.index ?? 0), (m.index ?? 0) + m[0].length] as const);
-          if (!neutralized || !paginationSpans.some(([a, b]) => idx >= a && idx < b)) {
+          // SIL-1408 (2026-11-30): the drawer action bar docks into
+          // `.drawer__foot` — an overlay surface outside the shell scrollport
+          // (same own-surface law as customer-form.css in the allowlist);
+          // its env() term clears the Home indicator inside the foot only.
+          const drawerFootSpans = [...text.matchAll(/\.cus-shipment-drawer \.drawer__foot \.cus-drawer-editbar\s*\{[^}]*\}/g)]
+            .map((m) => [(m.index ?? 0), (m.index ?? 0) + m[0].length] as const);
+          if (!neutralized || !(paginationSpans.some(([a, b]) => idx >= a && idx < b) || drawerFootSpans.some(([a, b]) => idx >= a && idx < b))) {
             offenders.push(`${base}: ${hit[0].trim()}`);
           }
         } else if (!ALLOWED_ENV_BOTTOM_FILES.has(base)) {

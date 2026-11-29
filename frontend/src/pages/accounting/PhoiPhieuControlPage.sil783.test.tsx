@@ -257,9 +257,17 @@ describe('PhoiPhieuControlPage — "+ Chi phí" ngay trên bảng (SIL-783)', ()
   });
 
   it('dòng không có khoản chi hộ vẫn hiện "—" và nút + Chi phí', async () => {
-    renderWithRows([phoiRow({ chiHoRows: [] })]);
+    // SIL-1413 D3 retest 29/11 (#12678): the hoadon column hides itself while
+    // NO rendered row carries a chi-hộ line — so the empty-row face ('—' +
+    // '+ Chi phí') is pinned under a MIXED board: the sibling row keeps the
+    // column alive, the target row keeps its per-row affordance.
+    renderWithRows([
+      phoiRow({ tripId: 41, billOrBooking: 'BILL-783', chiHoRows: [] }),
+      phoiRow({ tripId: 42, billOrBooking: 'BILL-783-B' }),
+    ]);
     await screen.findByText('BILL-783');
     expect(screen.getByRole('button', { name: 'Thêm chi phí phát sinh BILL-783' })).toBeTruthy();
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
 });
 

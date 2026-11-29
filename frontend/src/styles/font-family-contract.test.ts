@@ -73,6 +73,11 @@ const sharedMoneyTabularSources = [
   // digit edge as the LedgerGroupedList rows above.
   join(sourceRoot, 'design-system/SummaryRail.css'),
   join(sourceRoot, 'pages/OpsWalletPage.css'),
+  // SIL-1448 (2026-11-30) — the salary master list's 'Mã NV:' code span is a
+  // span-based numeric readout (not a table cell): same shape as the
+  // StuckTripsBanner count above — the digit alignment distinguishes
+  // duplicate-name drivers, so it declares the shared tabular grid.
+  join(sourceRoot, 'pages/salary-attendance/calendar.css'),
 ];
 const fontAssetRoot = resolve(process.cwd(), 'public/fonts');
 

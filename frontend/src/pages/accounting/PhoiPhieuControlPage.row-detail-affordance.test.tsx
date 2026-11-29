@@ -226,7 +226,10 @@ describe('SIL-1223 — the identity cell opens the row detail (phơi phiếu boa
   });
 
   it('a press on the row\'s own button runs THAT control and never the row\'s detail gesture', async () => {
-    const { container } = renderBoard([row({ tripId: 1, billOrBooking: 'BILL-1223-A' })]);
+    // SIL-1413 D3: the hoadon column (carrying the Chi-tiết-chi-hộ button)
+    // hides while every row lacks chi-hộ lines — the row carries one so the
+    // column (and its button) renders.
+    const { container } = renderBoard([row({ tripId: 1, billOrBooking: 'BILL-1223-A', chiHoRows: [{ entryId: 31, sourceId: 41, version: 1, feeName: 'Phí nâng', invoiceNumber: 'HD-1223', confirmed: false }] } as Partial<PhoiPhieuRow>)]);
     const rows = await boardRows(container, 1);
 
     fireEvent.click(within(rows[0]).getByRole('button', { name: /Chi tiết chi hộ/ }));
