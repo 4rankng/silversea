@@ -415,6 +415,23 @@
 
 ---
 
+### TC-LX-NHANLENH-021 — Nhận thêm lệnh khi còn chuyến chưa hoàn tất (SIL-1400, DRI-05)
+
+- **Vai trò:** `laixe`
+- **Mức độ:** **P0** (quy tắc ràng buộc — smoke checklist thống nhất với Folio Ch.4 §4.2.3)
+- **Các bước:**
+  1. Lái xe có ≥1 chuyến đang chạy chưa hoàn tất (đã nhận, chưa hoàn thành).
+  2. Mở một lệnh mới (tab `Lệnh mới`) → chi tiết lệnh.
+  3. Quan sát khối nhắc; bấm `Nhận lệnh vận chuyển` ngay.
+- **Kết quả mong đợi (Pass):**
+  - **Không chặn:** bấm nhận ⇒ HTTP 201, ghi timestamp nhận lệnh, thẻ chuyển `Đã nhận` — số lệnh đã nhận tăng (nhiều chuyến đang chạy cùng lúc được phép, mỗi chuyến hoàn tất độc lập).
+  - Khung nhắc **mềm nền vàng** đặt ngay trên khối `Tiến độ chuyến`, dưới dòng đếm chứng từ/ảnh/chi phí: `Lưu ý: Bạn đang có N chuyến khác chưa hoàn tất (BILL).` kèm nút `Mở chuyến đang chạy`; vùng cuộn giữ đệm đáy ≥80px trên nút dính đáy (khung không bị che).
+  - Nút `Nhận lệnh vận chuyển` vẫn bật — cảnh báo **đồng hành** hành động, không phải cửa chặn; không có banner 409 `Xe đang chạy chuyến` trên đường driver-owned (chặn đó thuộc ràng buộc TRÙNG XE — case `DRIVER-BUSY-01`, testplan 2026-11-22).
+- **Kỳ vọng sai (Fail nếu):** nhận bị chặn/xác nhận cứng khi còn chuyến của chính tài xế; nhận thành công mà không có khung nhắc vàng; khung nhắc bị nút dính đáy che.
+- **Bằng chứng:** ảnh chi tiết lệnh trước/sau + response 201 + timestamp trong DB + ảnh khung nhắc vàng kèm nút
+
+---
+
 ## Bảng nghiệm thu — Luồng Nhận lệnh (Lái xe)
 
 | Ngày thử | Mã TC | Người thử | Kết quả | Ghi chú | Bằng chứng |
@@ -439,3 +456,4 @@
 | __/__/__ | TC-LX-NHANLENH-018 | | | Ảnh Cont/Chì có timestamp | |
 | __/__/__ | TC-LX-NHANLENH-019 | | | Nhập phí lô hàng / tiền đường theo quyền | |
 | __/__/__ | TC-LX-NHANLENH-020 | | | Bypass Ops, nhận lệnh ngay (P0) | |
+| __/__/__ | TC-LX-NHANLENH-021 | | | Nhận thêm khi còn chuyến chưa hoàn tất — không chặn + khung nhắc vàng (P0, SIL-1400) | |

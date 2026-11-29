@@ -2397,6 +2397,31 @@ describe('other-running-trips soft notice (CR-011)', () => {
     expect(screen.queryByTestId('active-trips-soft-notice')).toBeNull();
   });
 
+  it('SIL-1400 (DRI-05): accept with unfinished trips WRITES the 201 path — action and warning unified, never client-blocked', async () => {
+    // QA-R10-AFTERNOON shape (offer 799, Đã nhận 1 → accept → 201, count 2):
+    // Folio Ch.4 §4.2.3 — nhiều chuyến đang chạy cùng lúc được phép; hành
+    // động 'Nhận lệnh vận chuyển' ĐỒNG HÀNH khung nhắc vàng, không chặn.
+    boardItems = [runningBoardItem()];
+    useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED, tradeDirection: 'IMPORT' }), isLoading: false, error: null, refetch: vi.fn() });
+    useDriverTaskProgressMock.mockReturnValue({ data: { items: [] }, isLoading: false, refetch: vi.fn() });
+    const progress = vi.spyOn(driverClient, 'recordProgress').mockResolvedValue({} as never);
+    // vi.spyOn returns the file's shared spy when an earlier case spied the
+    // same method — clear the accumulated history so the count below reads
+    // THIS click only.
+    progress.mockClear();
+    renderPage();
+    const button = await screen.findByRole('button', { name: /Nhận lệnh vận chuyển/ });
+    // The warning rides WITH the action …
+    expect(screen.getByTestId('active-trips-soft-notice').textContent).toContain('chưa hoàn tất');
+    fireEvent.click(button);
+    // … and the accept write proceeds (server 201 path) — no client block,
+    // no confirm gate, no blocking banner on the driver-owned path.
+    await waitFor(() => expect(progress).toHaveBeenCalledTimes(1));
+    expect((progress.mock.calls[0]![1] as { eventType?: string }).eventType).toBe('ORDER_RECEIVED');
+    expect(screen.queryByTestId('blocking-trip-banner')).toBeNull();
+    progress.mockRestore();
+  });
+
   it('an ordinary accept failure stays a plain error toast — no blocking banner ever', async () => {
     boardItems = [];
     useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED, tradeDirection: 'IMPORT' }), isLoading: false, error: null, refetch: vi.fn() });
