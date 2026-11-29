@@ -429,11 +429,13 @@
   --text-control-size: 12px;
   --text-control-compact-size: 12px;
   --text-input-touch-size: 12px;
-  /* SIL-558 — iOS focus-zoom floor. Mobile Safari zoom-jumps the viewport when
-     a focused field computes under 16px, and the viewport zoom lock is gone
-     (SIL-557). Touch bands therefore compute field text to 16px while the
-     control geometry keeps its compact tokens (30/34/40px). */
-  --control-zoom-safe-font-size: 16px;
+  /* Owner ruling 2026-11-29 (design-guidelines §5): "I don't fucking care
+     about zoom, mobile design must be data dense 11px 12px" — the SIL-558
+     16px iOS focus-zoom floor is REJECTED. The token keeps its name (wired
+     through Input/Toolbar/control-typography + pinned tests) but computes the
+     dense control size: field text on mobile/coarse follows the SAME 12px
+     operational scale as every value — zoom-jumping is accepted. */
+  --control-zoom-safe-font-size: 12px;
   --text-section-size: 14px;
   --text-dialog-title-size: 16px;
   --text-title-size: 18px;

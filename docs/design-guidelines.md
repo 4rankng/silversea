@@ -123,6 +123,13 @@ the date. A ruling row should name the test or `design-lock` entry that now enfo
   workspace, not a marketing site. Desktop hit areas ≥24px (WCAG floor), house target 32px; 44px touch targets on
   mobile.
   *Source:* nepocorp report (parity verified 2026-09-22); hit-area numbers from card 20260922_26.
+- **Mobile typography is the SAME data-dense scale — zoom-avoidance is not a design constraint (owner ruling
+  2026-11-29, verbatim: "I don't fucking care about zoom, mobile design must be data dense 11px 12px").** Mobile
+  labels/supporting text 11px, operational values and table actions 12px — identical to the desktop compact scale.
+  The "editable mobile fields at 16px to avoid zoom" guidance is REJECTED: input/field text sizes follow the
+  data-dense scale, never a zoom-avoidance floor. (44×44 remains a touch-HIT-AREA floor for interactive targets —
+  it sizes the hit box, not the text; it does not license larger type.)
+  *Source:* owner interjection during the SS29 wave, 2026-11-29.
 - **Entity-management pages follow the /suppliers table design.** Dense table as the list; forms lay out horizontally
   using available width — a form must never force vertical scrolling on a wide screen.
   *Source:* 2026-09-21 operator ruling.

@@ -3,20 +3,22 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * iOS input focus-zoom contract — SIL-558.
- *
- * Mobile Safari zoom-jumps the viewport when a focused field's computed
- * font-size is under 16px, and the `maximum-scale=1` viewport lock that used
- * to suppress it is gone (SIL-557, WCAG 1.4.4). The touch bands therefore
- * compute field text to the 16px floor (`--control-zoom-safe-font-size`)
- * while control geometry keeps its compact tokens (30/34/40px). These pins
- * keep every shared field face on that token.
+ * iOS input focus-zoom contract — SIL-558, SUPERSEDED by the owner density
+ * ruling 2026-11-29 (design-guidelines §5): "I don't fucking care about zoom,
+ * mobile design must be data dense 11px 12px". The touch bands still route
+ * every shared field face through `--control-zoom-safe-font-size`, but the
+ * token now computes the DENSE 12px control size — field text follows the
+ * operational scale and iOS focus-zoom is accepted. These pins keep every
+ * shared field face on that one token.
  */
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-describe('iOS input focus-zoom floor (SIL-558)', () => {
-  it('defines the 16px zoom-safe field token', () => {
+describe('iOS input focus-zoom floor (SIL-558, superseded by the 2026-11-29 density ruling)', () => {
+  it('defines the dense 12px zoom-safe field token (16px floor rejected)', () => {
     expect(read('src/styles/tokens.css')).toMatch(
+      /--control-zoom-safe-font-size:\s*12px;/,
+    );
+    expect(read('src/styles/tokens.css')).not.toMatch(
       /--control-zoom-safe-font-size:\s*16px;/,
     );
   });
