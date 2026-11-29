@@ -89,32 +89,44 @@ const PHONE_STICKY_MEDIA_QUERY = '(max-width: 640px)';
 const COMPACT_STICKY_KEYS: Record<string, true> = { pick: true, lot: true, cont: true };
 const PHONE_STICKY_KEYS: Record<string, true> = { pick: true };
 
+/** SIL-1379 (FIN-02) — the REQUIRED block the pane-width floor docks: the
+ *  group-1 identity leaves (through NV phụ trách on the CUS twin) plus Số
+ *  cont + Loại cont. Docking runs as a CONTIGUOUS PREFIX of the visible
+ *  column order (sticky offsets chain), so the dock extends to the last of
+ *  these keys present and stops there — 'thongSo' and deeper group-2 leaves
+ *  scroll. */
+const REQUIRED_STICKY_KEYS: Record<string, true> = {
+  pick: true, ngay: true, lot: true, customer: true, creator: true,
+  factory: true, route: true, cont: true, contType: true,
+};
+
 /** The scroll window the docked zone must leave the scrolling fee columns.
  *  The number mirrors the phone band's own live scroll window (≈ several
  *  money columns), so both width policies degrade the board alike. */
 export const DEBIT_STICKY_SCROLL_RESERVE_PX = 320;
 
-export type DebitStickyBand = 'full' | 'compact' | 'phone';
+export type DebitStickyBand = 'full' | 'required' | 'compact' | 'phone';
 
-/** Dock-width policy for the horizontal pane: the docked identity zone may
- *  never squeeze the scrolling money columns off the board. The viewport
- *  media bands (compact/phone) react to the WINDOW, but expanding the
- *  sidebar shrinks the PANE without moving any breakpoint — the dock must
- *  therefore also yield to the measured pane width: keep the WIDEST band
- *  whose zone still leaves the reserve as a live scroll window. A pane
+/** Dock-width policy for the horizontal pane. The viewport media bands
+ *  (compact/phone) react to the WINDOW; expanding the sidebar shrinks the
+ *  PANE without moving any breakpoint, so the pane policy measures the
+ *  rendered zone against the pane width: the FULL identity zone (group 1 + 2,
+ *  NGÀY → LOẠI CONT) docks whenever it fits beside the scroll reserve, and
+ *  otherwise the dock steps down to the REQUIRED block — SIL-1379 (FIN-02):
+ *  NGÀY · KHÁCH · NHÀ MÁY · TUYẾN · LOẠI CONT stay pinned at every pane
+ *  width, and the fee columns scroll in the window that remains. A pane
  *  width that cannot be read (0 — jsdom, collapsed pane) keeps the full
- *  zone and lets the viewport media law decide alone. The narrowest band
- *  still keeps the pick rail docked: row identity and the selection
- *  actions stay reachable at every width. */
+ *  zone and lets the viewport media law decide alone. The pick rail stays
+ *  docked in every band: row identity and the selection actions are always
+ *  reachable. */
 export function debitMergeStickyBand(
   paneWidth: number,
-  zoneWidths: { full: number; compact: number; phone: number },
+  zoneWidths: { full: number },
 ): DebitStickyBand {
   if (!(paneWidth > 0)) return 'full';
   const budget = paneWidth - DEBIT_STICKY_SCROLL_RESERVE_PX;
   if (zoneWidths.full <= budget) return 'full';
-  if (zoneWidths.compact <= budget) return 'compact';
-  return 'phone';
+  return 'required';
 }
 
 interface GridColumnDef extends LedgerColumn {
@@ -515,6 +527,16 @@ export function DebitMergeGrid({
     if (compactSticky) return fullStickyColumns.filter((column) => COMPACT_STICKY_KEYS[column.key]);
     if (widthBand === 'phone') return fullStickyColumns.filter((column) => PHONE_STICKY_KEYS[column.key]);
     if (widthBand === 'compact') return fullStickyColumns.filter((column) => COMPACT_STICKY_KEYS[column.key]);
+    if (widthBand === 'required') {
+      // Contiguous prefix through the last REQUIRED key present (SIL-1379):
+      // sticky offsets chain left→right, so a hole in the docked run would
+      // misalign every later offset.
+      let last = -1;
+      fullStickyColumns.forEach((column, index) => {
+        if (REQUIRED_STICKY_KEYS[column.key]) last = index;
+      });
+      return fullStickyColumns.slice(0, last + 1);
+    }
     return fullStickyColumns;
   }, [fullStickyColumns, compactSticky, phoneSticky, widthBand]);
   const stickyKeySet = useMemo(() => new Set(stickyColumns.map((column) => column.key)), [stickyColumns]);
@@ -658,8 +680,6 @@ export function DebitMergeGrid({
       };
       const band = debitMergeStickyBand(paneWidth, {
         full: zoneWidth(),
-        compact: zoneWidth(COMPACT_STICKY_KEYS),
-        phone: zoneWidth(PHONE_STICKY_KEYS),
       });
       setWidthBand((prev) => (prev === band ? prev : band));
       sweepHeadLabels();

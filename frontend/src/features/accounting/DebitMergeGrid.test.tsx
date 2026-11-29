@@ -1134,7 +1134,7 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
   }
 
   it('the band policy keeps the widest dock that still leaves a usable scroll window', () => {
-    const zones = { full: 1800, compact: 600, phone: 200 };
+    const zones = { full: 1800 };
     // Unreadable pane width (jsdom, collapsed pane) — the viewport media law
     // decides alone; the dock never narrows on a guess.
     expect(debitMergeStickyBand(0, zones)).toBe('full');
@@ -1143,39 +1143,37 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
     // beside the reserve.
     expect(debitMergeStickyBand(2400, zones)).toBe('full');
     // Sidebar expanded on a laptop-width window: the full zone would leave
-    // the fee columns no scroll window — the identity trio fits.
-    expect(debitMergeStickyBand(1000, zones)).toBe('compact');
-    // A pane narrower than the trio: only the pick rail stays docked —
-    // row identity and the money actions survive every width.
-    expect(debitMergeStickyBand(300, zones)).toBe('phone');
-    expect(debitMergeStickyBand(100, zones)).toBe('phone');
+    // the fee columns no scroll window — the dock steps down to the REQUIRED
+    // block (SIL-1379: NGÀY · KHÁCH · NHÀ MÁY · TUYẾN · LOẠI CONT stay pinned
+    // at every pane width; the fee columns scroll in what remains).
+    expect(debitMergeStickyBand(1000, zones)).toBe('required');
+    expect(debitMergeStickyBand(300, zones)).toBe('required');
+    expect(debitMergeStickyBand(100, zones)).toBe('required');
   });
 
-  it('a pane too narrow for the full dock docks the identity trio only — the pick rail stays first', () => {
-    stubGeometry(1000); // budget 680 admits the 600px trio, not the 1800px full zone
+  it('a pane too narrow for the full dock docks the REQUIRED block — contiguous through Loại cont', () => {
+    stubGeometry(1000); // budget 680 cannot admit the 1800px full zone → required band
     renderGrid();
-    // Scrolled off the dock: the tail of group 1+2 (route, contType, thông số…).
-    for (const key of ['customer', 'factory', 'route', 'contType', 'thongSo']) {
-      expect(document.querySelector<HTMLElement>(`thead th[data-col="${key}"]`)?.hasAttribute('data-sticky')).toBe(false);
+    // Still docked (contiguous prefix through the last REQUIRED key):
+    // pick → ngay → lot → customer → factory → route → cont → contType.
+    for (const key of ['pick', 'ngay', 'lot', 'customer', 'factory', 'route', 'cont', 'contType']) {
+      expect(document.querySelector<HTMLElement>(`thead th[data-col="${key}"]`)?.hasAttribute('data-sticky')).toBe(true);
     }
-    // Still docked: the identity trio, with the pick rail first and the
-    // re-docked offsets (measured width sums: pick 0 → lot 200 → cont 400).
-    expect(document.querySelector<HTMLElement>('thead th[data-col="pick"]')?.getAttribute('data-sticky')).toBeDefined();
+    // Scrolled off the dock: group-2 depth beyond Loại cont.
+    expect(document.querySelector<HTMLElement>(`thead th[data-col="thongSo"]`)?.hasAttribute('data-sticky')).toBe(false);
+    // Offsets chain from measured widths (every rect stubs 200px): pick 0 →
+    // ngay 200 → lot 400 → customer 600 → factory 800 → route 1000 → cont 1200
+    // → contType 1400, contType carrying the zone edge.
     expect(document.querySelector<HTMLElement>('thead th[data-col="pick"]')?.style.left).toBe('0px');
-    expect(document.querySelector<HTMLElement>('thead th[data-col="lot"]')?.style.left).toBe('200px');
-    const contTh = document.querySelector<HTMLElement>('thead th[data-col="cont"]');
-    expect(contTh?.hasAttribute('data-sticky')).toBe(true);
-    expect(contTh?.style.left).toBe('400px');
-    expect(document.querySelector('thead th[data-sticky-last]')?.getAttribute('data-col')).toBe('cont');
-    // Body cells follow the same band; the zone edge lands on cont's column.
+    expect(document.querySelector<HTMLElement>('thead th[data-col="contType"]')?.style.left).toBe('1400px');
+    expect(document.querySelector('thead th[data-sticky-last]')?.getAttribute('data-col')).toBe('contType');
+    // Body cells follow the same band; the zone edge lands on contType.
     expect(document.querySelector<HTMLElement>('tbody td[data-col="pick"][data-sticky]')).toBeTruthy();
-    expect(document.querySelector<HTMLElement>('tbody td[data-col="cont"][data-sticky]')).toBeTruthy();
-    expect(document.querySelector<HTMLElement>('tbody td[data-col="contType"][data-sticky]')).toBeNull();
-    // Both identity group headers keep their dock (group 1 leads at pick,
-    // group 2 leads at cont's measured boundary).
+    expect(document.querySelector<HTMLElement>('tbody td[data-col="contType"][data-sticky]')).toBeTruthy();
+    expect(document.querySelector<HTMLElement>('tbody td[data-col="thongSo"][data-sticky]')).toBeNull();
+    // Both identity group headers keep their dock.
     const groupHeaders = [...document.querySelectorAll<HTMLElement>('.debit-merge__groups-row th[data-sticky]')];
-    expect(groupHeaders).toHaveLength(2);
-    expect(groupHeaders[1]?.style.left).toBe('400px');
+    expect(groupHeaders.length).toBeGreaterThanOrEqual(2);
   });
 
   it('a roomy pane keeps the full dock — the policy never narrows on a guess', () => {
