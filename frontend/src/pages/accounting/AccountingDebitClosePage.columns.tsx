@@ -279,11 +279,25 @@ export const BOARD_COLUMNS: readonly DebitColumn[] = [
     cell: (row, context) => {
       const { editBillingPlate, editingBillingShipmentId } = context ?? { editBillingPlate: () => {}, editingBillingShipmentId: null };
       // K2.45 — the carrier payment-term warning (hạn thanh toán chưa xác
-      // định): one amber pill under the vehicle lines quoting the server's
-      // reason verbatim; null keeps the cell silent. Rides the Phương tiện
-      // cell — the column that names the carrier the warning is about.
+      // định): the amber pill under the vehicle lines quotes the server's
+      // named reason verbatim (SIL-1424: the reason never carries row ids);
+      // the recovery guidance rides a disclosure so the narrow board column
+      // keeps one readable warning line. null keeps the cell silent. Rides
+      // the Phương tiện cell — the column that names the carrier the warning
+      // is about.
       const termWarningNode = row.paymentTermWarning
-        ? <span className="debit-carrier-warning" role="status">{row.paymentTermWarning}</span>
+        ? (
+          <span className="debit-carrier-warning">
+            <span role="status">{row.paymentTermWarning}</span>
+            <details className="debit-carrier-warning__recovery">
+              <summary>Hướng dẫn khôi phục</summary>
+              <p>
+                Để khôi phục: tạo lại hoặc khôi phục nhà cung cấp liên kết tại danh mục Nhà cung cấp,
+                rồi gắn lại liên kết NCC cho nhà xe — hạn thanh toán sẽ tự xác định lại.
+              </p>
+            </details>
+          </span>
+        )
         : null;
       const phanXeNames = (labels: string[]) => labels.map((label, index) => (
         <Fragment key={`${label}-${index}`}>

@@ -25,16 +25,29 @@ describe('K2.45 — carrier payment term reason', () => {
     }), null);
   });
 
-  test('a link pointing at a deleted supplier names the missing record', () => {
-    const warning = carrierPaymentTermWarning({
+  // SIL-1424 (SS29-007) — the reason names the record, never its database row
+  // id: QA R3K-J3 caught "(#42)" leaking into the operator's board.
+  test('a link pointing at a deleted supplier names the missing record — never its row id', () => {
+    const named = carrierPaymentTermWarning({
+      carrierExists: true,
+      linkedSupplierId: 42,
+      isCarrier: true,
+      linkedSupplierExists: false,
+      linkedSupplierName: 'HATECO',
+    });
+    assert.ok(named, 'a dangling link must raise a reason');
+    assert.match(named, /nhà cung cấp liên kết "HATECO" không còn tồn tại/);
+    assert.doesNotMatch(named, /\(#/);
+    assert.match(named, /hạn thanh toán/);
+    const anonymous = carrierPaymentTermWarning({
       carrierExists: true,
       linkedSupplierId: 42,
       isCarrier: true,
       linkedSupplierExists: false,
     });
-    assert.ok(warning, 'a dangling link must raise a reason');
-    assert.match(warning, /#42/);
-    assert.match(warning, /hạn thanh toán/);
+    assert.ok(anonymous, 'the anonymous shape must raise a reason too');
+    assert.match(anonymous, /nhà cung cấp liên kết không còn tồn tại/);
+    assert.doesNotMatch(anonymous, /\(#| #\d/);
   });
 
   test('a carrier with no linked supplier at all — the shape a supplier delete leaves — raises a reason', () => {
@@ -65,8 +78,9 @@ describe('K2.45 — carrier payment term reason', () => {
       deletedLinkedSuppliers: [{ id: 54, name: 'QA45-NT04' }],
     });
     assert.match(warning!, /hạn thanh toán/);
-    assert.match(warning!, /nhà cung cấp liên kết đã bị xóa \("QA45-NT04" \(#54\)\)/);
-    assert.match(warning!, /hồ sơ nhà xe "QA45-NT04" \(#74\) cũng đã bị xóa/);
+    assert.match(warning!, /nhà cung cấp liên kết đã bị xóa \("QA45-NT04"\)/);
+    assert.match(warning!, /hồ sơ nhà xe "QA45-NT04" cũng đã bị xóa/);
+    assert.doesNotMatch(warning!, /\(#/);
   });
 
   test('a named but still-linked supplier keeps the reason silent only while the link resolves', () => {
@@ -84,7 +98,8 @@ describe('K2.45 — carrier payment term reason', () => {
       linkedSupplierExists: false,
       linkedSupplierName: 'HATECO',
     });
-    assert.match(warning!, /nhà cung cấp liên kết "HATECO" \(#54\) không còn tồn tại/);
+    assert.match(warning!, /nhà cung cấp liên kết "HATECO" không còn tồn tại/);
+    assert.doesNotMatch(warning!, /\(#/);
   });
 
   test('a row that is not a carrier and links nobody raises nothing', () => {
@@ -152,8 +167,9 @@ describe('K2.45 — the close resolves the reason from the trip\'s carrier', () 
     ]);
     const warning = await resolveTripCarrierPaymentTermWarning(executor, 5);
     assert.ok(warning, 'the close must explain the missing payment deadline');
-    assert.match(warning, /"QA45-NT04" \(#54\)/);
-    assert.match(warning, /hồ sơ nhà xe "QA45-NT04" \(#74\)/);
+    assert.match(warning, /nhà cung cấp liên kết đã bị xóa \("QA45-NT04"\)/);
+    assert.match(warning, /hồ sơ nhà xe "QA45-NT04"/);
+    assert.doesNotMatch(warning, /\(#/);
   });
 
   test('an external trip whose carrier still has its supplier raises nothing', async () => {
@@ -209,7 +225,8 @@ describe('K2.45 — the list read resolves the reason for a page of carriers in 
     ]);
     const warnings = await resolveCarrierPaymentTermWarnings(executor, [7, 8, 9]);
     assert.equal(warnings.get(7), null, 'a live link never warns');
-    assert.match(warnings.get(8) ?? '', /#43/, 'a soft-deleted supplier names the missing record');
+    assert.match(warnings.get(8) ?? '', /nhà cung cấp liên kết/, 'a soft-deleted supplier raises the named reason');
+    assert.doesNotMatch(warnings.get(8) ?? '', /\(#/, 'the reason never leaks the row id');
     assert.match(warnings.get(9) ?? '', /nhà cung cấp liên kết/, 'an unlinked nhà xe warns');
   });
 
@@ -237,6 +254,7 @@ describe('K2.45 — the list read resolves the reason for a page of carriers in 
       [{ id: 54, name: 'QA45-NT03', linkedCustomerId: 9 }],
     ]);
     const warnings = await resolveCarrierPaymentTermWarnings(executor, [9]);
-    assert.match(warnings.get(9) ?? '', /"QA45-NT03" \(#54\)/);
+    assert.match(warnings.get(9) ?? '', /nhà cung cấp liên kết đã bị xóa \("QA45-NT03"\)/);
+    assert.doesNotMatch(warnings.get(9) ?? '', /\(#/);
   });
 });

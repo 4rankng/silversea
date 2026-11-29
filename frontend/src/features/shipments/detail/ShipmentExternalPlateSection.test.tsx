@@ -127,7 +127,7 @@ describe('ShipmentExternalPlateSection — SIL-1034 (K4.23)', () => {
   // no reason at all; the line's server-read paymentTermWarning now quotes
   // verbatim on the strip, and a healthy line stays silent.
   it('quotes the payment-term reason on the line and stays silent without one', async () => {
-    const reason = 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết đã bị xóa ("QA45-NT04" (#54)); hồ sơ nhà xe "QA45-NT04" (#74) cũng đã bị xóa.';
+    const reason = 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết đã bị xóa ("QA45-NT04"); hồ sơ nhà xe "QA45-NT04" cũng đã bị xóa.';
     getDetailMock.mockResolvedValue(makeDetail([
       makeLine({ id: 1, ordinal: 1, tripId: 39, carrierType: 'EXTERNAL', tripStatus: 'IN_TRANSIT', paymentTermWarning: reason }),
       makeLine({ id: 2, ordinal: 2, tripId: 41, carrierType: 'EXTERNAL', tripStatus: 'IN_TRANSIT', paymentTermWarning: null }),

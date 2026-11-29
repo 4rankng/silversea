@@ -60,16 +60,19 @@ export function carrierPaymentTermWarning(facts: CarrierPaymentTermFacts): strin
   const parts: string[] = [];
   if (facts.linkedSupplierId != null) {
     if (facts.linkedSupplierExists !== false) return null;
+    // SIL-1424 (SS29-007) — the reason names the record by its display name
+    // only: a database row id never serves as a display key (AGENTS.md §2),
+    // and QA R3K-J3 caught "(#42)" leaking into the operator's board.
     parts.push(facts.linkedSupplierName
-      ? `nhà cung cấp liên kết "${facts.linkedSupplierName}" (#${facts.linkedSupplierId}) không còn tồn tại`
-      : `nhà cung cấp liên kết #${facts.linkedSupplierId} không còn tồn tại`);
+      ? `nhà cung cấp liên kết "${facts.linkedSupplierName}" không còn tồn tại`
+      : 'nhà cung cấp liên kết không còn tồn tại');
   } else if (!facts.isCarrier) {
     return null;
   } else {
     const traced = facts.deletedLinkedSuppliers ?? [];
     if (traced.length > 0) {
       const named = traced
-        .map((supplier) => (supplier.name ? `"${supplier.name}" (#${supplier.id})` : `#${supplier.id}`))
+        .map((supplier) => (supplier.name ? `"${supplier.name}"` : 'bản ghi không rõ tên'))
         .join(', ');
       parts.push(`nhà cung cấp liên kết đã bị xóa (${named})`);
     } else {
@@ -78,7 +81,7 @@ export function carrierPaymentTermWarning(facts: CarrierPaymentTermFacts): strin
   }
   if (facts.carrierDeleted) {
     parts.push(facts.carrierName
-      ? `hồ sơ nhà xe "${facts.carrierName}"${facts.carrierId != null ? ` (#${facts.carrierId})` : ''} cũng đã bị xóa`
+      ? `hồ sơ nhà xe "${facts.carrierName}" cũng đã bị xóa`
       : 'hồ sơ nhà xe cũng đã bị xóa');
   }
   return `Chưa xác định hạn thanh toán: ${parts.join('; ')}.`;

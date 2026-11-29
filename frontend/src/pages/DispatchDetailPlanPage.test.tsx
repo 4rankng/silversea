@@ -335,7 +335,7 @@ describe('DispatchDetailPlanPage — external completion role gate (SIL-694)', (
 });
 
 describe('DispatchDetailPlanPage — the completion dialog quotes the payment-term reason before the close (K2.45 · SIL-1082)', () => {
-  const REASON = 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết đã bị xóa ("QA45-NT04" (#54)); hồ sơ nhà xe "QA45-NT04" (#74) cũng đã bị xóa.';
+  const REASON = 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết đã bị xóa ("QA45-NT04"); hồ sơ nhà xe "QA45-NT04" cũng đã bị xóa.';
 
   function externalRow() {
     const existing = row(900);

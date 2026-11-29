@@ -116,7 +116,7 @@ describe('applyDebitRateOverridesToCells (SIL-805)', () => {
 });
 
 describe('paymentTermWarningForLot (K2.45 — hạn thanh toán chưa xác định trên dòng bảng)', () => {
-  const BROKEN_LINK = 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết #7 không còn tồn tại.';
+  const BROKEN_LINK = 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết không còn tồn tại.';
   const NO_LINK = 'Chưa xác định hạn thanh toán: nhà xe chưa có nhà cung cấp liên kết.';
   const warnings = new Map<number, string | null>([
     [7, BROKEN_LINK],

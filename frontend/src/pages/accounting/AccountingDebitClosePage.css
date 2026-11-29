@@ -486,9 +486,10 @@ p.debit-note { margin: 0 0 6px; }
    breaks at words instead of clipping. */
 .debit-carrier-warning {
   display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
   width: fit-content;
   max-width: 100%;
-  align-items: baseline;
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--warning-soft);
@@ -499,6 +500,24 @@ p.debit-note { margin: 0 0 6px; }
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: left;
+}
+
+/* SIL-1424 — the recovery guidance rides a disclosure under the reason, so
+   the narrow Phương tiện column keeps one readable warning line. The summary
+   reads as an affordance (underline + pointer), never color alone. */
+.debit-carrier-warning__recovery {
+  width: 100%;
+}
+
+.debit-carrier-warning__recovery summary {
+  cursor: pointer;
+  text-decoration: underline;
+  font-weight: var(--fw-regular);
+}
+
+.debit-carrier-warning__recovery p {
+  margin: 2px 0 0;
+  font-weight: var(--fw-regular);
 }
 
 .debit-billing-badge:focus-visible {

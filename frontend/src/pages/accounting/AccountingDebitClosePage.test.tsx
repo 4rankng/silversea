@@ -608,17 +608,21 @@ describe('KB ch10 money law — Phát sinh (CUS) thiếu dữ liệu hiện —,
 });
 
 describe('K2.45 — carrier payment-term warning rides the Phương tiện cell', () => {
-  it('a broken carrier↔supplier link quotes the server reason verbatim on the row', async () => {
+  it('a broken carrier↔supplier link quotes the named reason (never row ids) and keeps the recovery guidance in a disclosure', async () => {
     boardWith([row({
-      paymentTermWarning: 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết #7 không còn tồn tại.',
+      paymentTermWarning: 'Chưa xác định hạn thanh toán: nhà cung cấp liên kết "HATECO" không còn tồn tại.',
     })]);
     renderPage();
     const boardRow = await screen.findByText('BL-1').then((el) => el.closest('tr')!);
     const vehicleCell = boardRow.querySelector('td.debit-col--truck')!;
     const pill = vehicleCell.querySelector('.debit-carrier-warning');
     expect(pill).not.toBeNull();
-    expect(pill).toHaveAttribute('role', 'status');
-    expect(pill?.textContent).toBe('Chưa xác định hạn thanh toán: nhà cung cấp liên kết #7 không còn tồn tại.');
+    expect(pill?.querySelector('[role="status"]')?.textContent)
+      .toBe('Chưa xác định hạn thanh toán: nhà cung cấp liên kết "HATECO" không còn tồn tại.');
+    expect(pill?.textContent).not.toContain('(#');
+    const recovery = pill?.querySelector('.debit-carrier-warning__recovery');
+    expect(recovery?.querySelector('summary')?.textContent).toBe('Hướng dẫn khôi phục');
+    expect(recovery?.querySelector('p')?.textContent).toContain('danh mục Nhà cung cấp');
   });
 
   it('an intact carrier link keeps the row silent (no pill)', async () => {
