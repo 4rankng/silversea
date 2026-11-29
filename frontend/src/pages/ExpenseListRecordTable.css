@@ -12,6 +12,11 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
+  /* SIL-1411 — pl-2 inset (the QA 28/11 T8 pattern on /shipments): the date
+     cell's StatusStrip sits at left:0, flush against this card's edge, and
+     lost its left half to the subpixel clip. The inset walks the table (and
+     its strip) off the edge — same fix as /shipments and /shipments-detail. */
+  padding-inline-start: 8px;
 }
 
 .expense-record-table tbody tr {

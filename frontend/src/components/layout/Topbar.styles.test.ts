@@ -96,13 +96,20 @@ describe('topbar visibility contract', () => {
     // SIL-670: driver header was too tall due to 10px padding and unread badge sticking out.
     // Vertical padding must be compact (2px) so text and controls determine height.
     expect(topbarCss).toMatch(/\.topbar--driver\s*\{[\s\S]*?padding:\s*2px\s+max\(/);
-    // Notification badge anchors the bell's top-right corner; a transform
-    // (never a layout offset) lifts it a BOUNDED 2px above the edge so it
-    // reads clear of the glyph without growing the header (SIL-670 height
-    // ruling). The lift may never exceed the compact driver topbar's ~3.5px
-    // viewport margin — SIL-1348 QA measured the old quarter-height lift
-    // (-25% = -4px) clipping the chip's top at 1440/390/360.
-    expect(topbarCss).toMatch(/\.icon-btn \.badge\s*\{[\s\S]*?top:\s*0; right: 0;\s*transform:\s*translateY\(-2px\);/);
+    // Notification badge keeps the bell's top-right corner position INSIDE
+    // the button's bounds (SIL-1411 10): the SIL-1346/1348 transform lift —
+    // even bounded to −2px — painted the chip past the button's top edge
+    // where the full '99+' clipped. The chip now rides a clean top offset
+    // with no negative lift (SIL-670 height ruling holds: no layout growth;
+    // ruling 29/11: no 44px/16px sizing — the chip stays 16px).
+    expect(topbarCss).toMatch(/\.icon-btn \.badge\s*\{[\s\S]*?top:\s*1px; right: 0;/);
+    // Extended pin: the badge sits within the button bounds — no negative top
+    // overflow (no negative `top`, no negative translateY lift).
+    const badge = topbarCss.match(/\.icon-btn \.badge\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(badge, 'the icon-btn badge rule must exist').toBeTruthy();
+    expect(badge).not.toMatch(/transform:\s*translateY\(-/);
+    expect(badge).not.toMatch(/top:\s*-/);
+    expect(Number(badge.match(/top:\s*(-?\d+)px/)?.[1] ?? -1)).toBeGreaterThanOrEqual(0);
     // Driver controls are compact 32px
     expect(topbarCss).toMatch(/\.topbar--driver \.icon-btn\s*\{[\s\S]*?height:\s*32px;/);
     expect(topbarCss).toMatch(/\.topbar--driver \.topbar-date__trigger\s*\{[\s\S]*?height:\s*32px;/);

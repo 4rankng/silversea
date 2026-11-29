@@ -419,3 +419,30 @@ describe('AdminAdvanceSettlementsPage — KPI strip (SIL-1175)', () => {
     ]);
   });
 });
+
+// SIL-1411 (surfaces 1c/3b) — the shared StatusStrip (absolute left:0
+// 3×20px half-pill) must paint whole at the container's left edge. An
+// inline `overflow: hidden` on the desktop row or the mobile card shaves
+// the pill at subpixel widths; the row keeps `position: relative` because
+// the strip anchors to it. The card's clip lived in its CSS rule (pinned in
+// AdminAdvanceSettlementsPage.styles.test.ts).
+describe('AdminAdvanceSettlementsPage — status strip never clipped (SIL-1411 1c)', () => {
+  it('rows and cards carry no inline overflow clip; the row keeps the strip anchor', () => {
+    settlementsQuery.mockReturnValue({
+      data: { ...response, items: [settlementRow()], totalPages: 1, statusCounts: { RECORDED: 1 }, statusAmounts: {} },
+      isLoading: false,
+    });
+    const { container } = renderPage();
+    const rows = container.querySelectorAll<HTMLElement>('.as-grid-row');
+    expect(rows.length).toBeGreaterThan(0);
+    rows.forEach((row) => {
+      expect(row.style.overflow).toBe('');
+      expect(row.style.position).toBe('relative');
+    });
+    const cards = container.querySelectorAll<HTMLElement>('.as-mcard');
+    expect(cards.length).toBeGreaterThan(0);
+    cards.forEach((card) => {
+      expect(card.style.overflow).toBe('');
+    });
+  });
+});

@@ -303,6 +303,18 @@ describe('AccountingDebitClosePage — selection and bulk actions (card 20260929
     expect(first.getAttribute('data-selected')).toBeNull();
   });
 
+  it('the bar keeps exactly one bulk-confirm action — the bare "Đối soát" duplicate is gone (law 2026-09-29)', async () => {
+    boardWith([row()]);
+    renderPage();
+    await screen.findByText('BL-1');
+    // The confirm entry point is the right-group 'Xác nhận đối soát' family
+    // (every state label starts with it). The left bar used to carry a bare
+    // 'Đối soát' that fired the same confirmMutation over the same
+    // selectedRequestIds — an exact duplicate the bulk-actions law retires.
+    expect(screen.queryByRole('button', { name: /^Đối soát/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Xác nhận đối soát/ })).toHaveLength(1);
+  });
+
   it('picks the focused row with the keyboard', async () => {
     boardWith([row()]);
     const { container } = renderPage();

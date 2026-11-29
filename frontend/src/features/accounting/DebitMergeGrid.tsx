@@ -220,8 +220,12 @@ const BASE_COLUMNS: GridColumnDef[] = [
   // ('Lẻ · Thu: 5T · Trả: 10T' + 'Ghép cước cùng Bill X', SIL-1094 theo
   // KB §6.3 K6.32) ride their OWN leaf
   // beside the container identity, fed by the wire's `lclParams`; FCL rows
-  // keep it empty (absence is not data).
-  { key: 'thongSo', label: 'Thông số', group: 2 },
+  // keep it empty (absence is not data). SIL-1411 6a (design law 2026-09-29,
+  // card 20260928_193): that emptiness is the auto-hide case — the leaf is a
+  // pure-value column whose every FCL cell is blank, so while no lot carries
+  // `lclParams` the column is a run of empty faces and stays OUT of the board
+  // (see `hasData` below for why no other leaf joins it).
+  { key: 'thongSo', label: 'Thông số', group: 2, autoHideWhenEmpty: true },
   { key: 'cuoc', label: 'Cước', group: 3 },
   { key: 'lachHuyen', label: 'Lạch Huyện', group: 3 },
   { key: 'phuPhi', label: 'Phụ phí', group: 3 },
@@ -442,7 +446,20 @@ export function DebitMergeGrid({
   const columnsApi = useHiddenColumns({
     storageKey,
     columns,
-    hasData: () => true,
+    // SIL-1411 6a (design law 2026-09-29 "a column with no value is not a
+    // column — absence is not data", card 20260928_193): 'Thông số' is the
+    // grid's pure-absence leaf — while every loaded lot is FCL/ungrouped the
+    // column is a run of empty faces and stays OUT; the moment one lot carries
+    // `lclParams` it returns by itself, and an explicit Cột-picker choice
+    // always wins over this default (resolveHiddenColumns's contract).
+    // Scope (the law's own bounds): totals (Tổng/Tổng TC), identity (group 1
+    // + Số/Loại cont) and action (Chọn/Trạng thái) leaves never take part,
+    // and no other value leaf joins — the money leaves carry the SIL-1081
+    // '—' missing-data face and the fee stacks the SIL-896 empty-cell face
+    // (u14 AC-4 pins both as rendered states, not missing columns), so their
+    // blank face is a designed value face, not the pure absence 'Thông số'
+    // renders for FCL rows.
+    hasData: (column) => column.key !== 'thongSo' || rows.some((lot) => lot.lclParams != null),
   });
   const visibleColumns = useMemo(
     () => columns.filter((column) => !columnsApi.isHidden(column.key)),

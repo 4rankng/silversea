@@ -211,7 +211,7 @@ export function SettlementGridRow({
           className="as-grid-row"
           id={index === 0 ? focusId : undefined}
           key={plan?.tripId ?? `empty-${s.id}`}
-          style={{ position: 'relative', overflow: 'hidden' }}
+          style={{ position: 'relative' }}
         >
           <StatusStrip color={STATUS_COLORS[s.status]} />
 

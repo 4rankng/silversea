@@ -261,12 +261,26 @@
 
 /* SIL-1291 — scroll-hint adoption: the rail bleeds edge-to-edge (the wrapper
    widens past the page padding), so the host pulls the fade/chip overlay out
-   to the TRUE lane edge via --scroll-hint-inset (chot-debit precedent). */
+   to the TRUE lane edge via --scroll-hint-inset (chot-debit precedent).
+   SIL-1411 9 — the host is also the flex link of the pane's chain: the
+   wrapper's fix class (flex: 1 1 auto + min-width: 0 + horizontal overflow
+   ownership) needs a flex parent to bind, and this presentation-only
+   single-child host is the seam that costs no other layout. */
 .detailed-plan-grid__hint-host {
   --scroll-hint-inset: calc(-1 * var(--app-body-pad-x, 24px));
+  display: flex;
+  flex-direction: column;
 }
 
 .detailed-plan-grid__wrapper {
+  /* SIL-1411 9 (fix class flex-1 + min-width: 0 + overflow-x: auto): the
+     pane OWNS horizontal reach — it fills its slot in the flex chain and the
+     min-content chain is cut HERE, so the ≥1700px board can never stretch
+     the page sideways; every column/row stays reachable on the pane's own
+     rail. `overflow: auto` below is the pinned bounded-pane contract
+     (rowheights + sil584/sil1291 geometry pins) and carries both axes. */
+  flex: 1 1 auto;
+  min-width: 0;
   width: calc(100% + 2 * var(--app-body-pad-x, 24px));
   margin-inline: calc(-1 * var(--app-body-pad-x, 24px));
   overflow: auto;

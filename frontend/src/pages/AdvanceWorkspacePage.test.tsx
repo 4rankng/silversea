@@ -53,6 +53,12 @@ describe('AdvanceWorkspacePage', () => {
   it('renders the request workflow as the canonical default', () => {
     renderWorkspace('/advances');
     expect(screen.getByRole('heading', { level: 1, name: 'Tạm ứng & hoàn ứng' })).toBeTruthy();
+    // Design law 2026-09-29 — one page heading: the screen name is THE
+    // heading, rendered exactly once, and the active tab label never rides a
+    // second heading beside it (the old section h2 repeat is gone).
+    expect(screen.getAllByRole('heading', { name: 'Tạm ứng & hoàn ứng' })).toHaveLength(1);
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: /Yêu cầu tạm ứng/ })).toBeNull();
     expect(screen.getByText('Advance requests panel · embedded')).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Yêu cầu tạm ứng/ }).getAttribute('aria-selected')).toBe('true');
     // Maker-checker removal: the approval-center surface is gone entirely.
@@ -69,6 +75,10 @@ describe('AdvanceWorkspacePage', () => {
     renderWorkspace('/advances?view=report');
     expect(screen.getByText('Reconciliation report panel · embedded')).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Báo cáo hoàn ứng/ }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Báo cáo hoàn ứng' })).toBeTruthy();
+    // The active tab label is the view's ONLY name (design law 2026-09-29) —
+    // the old section h2 that repeated it verbatim as a second heading is
+    // gone; the screen name stays the page's single heading.
+    expect(screen.queryByRole('heading', { name: 'Báo cáo hoàn ứng' })).toBeNull();
+    expect(screen.getAllByRole('heading', { name: 'Tạm ứng & hoàn ứng' })).toHaveLength(1);
   });
 });

@@ -154,11 +154,20 @@
   min-width: 260px;
 }
 
-/* ≤1023px the search field shares the row/folds behind Bộ lọc — the 260px
-   floor is a desktop-only affordance and must not overflow there. */
+/* SIL-1411 6b (SIL-1253/SIL-1391 doctrine — a placeholder is never
+   truncated): the 260px desktop floor pays the placeholder whole, but the
+   ≤1023px band used to drop the floor to 0 and the input fell back to its
+   ~144px intrinsic box, cutting 'Số Bill, container, khách hàng'. Measured
+   at the control's font (11px --text-caption-size, fontTools on the app's
+   own BeVietnamPro-Regular + Inter Digits comma face): 158.4px of text +
+   18px control chrome (8px padding + 1px border, the SIL-1383 arithmetic)
+   = 176.4px → 180px just-enough floor, well inside the shared family cap
+   (300px, FilterBar.css). Family-scoped floor only — the shared FilterBar
+   law is untouched. ≤768px keeps the SIL-1256 width law (width: 100% +
+   min-width: 0 below), where the label's flex fill already pays the text. */
 @media (max-width: 1023px) {
   .debit-merge-filter--search input[type='search'] {
-    min-width: 0;
+    min-width: 180px;
   }
 }
 

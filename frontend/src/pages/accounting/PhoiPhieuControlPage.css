@@ -9,6 +9,19 @@
   line-height: 1.3;
 }
 
+/* One casing voice inside the thead band. The band's voice is the shared
+   uppercase law (components/Table.css, .tt-table thead th); the in-header
+   ColumnMiniFilter labels join it here, page-scoped to this board. The
+   trigger rides a button element — form controls carry the UA
+   `text-transform: none`, which beats inheritance — so the join is an
+   explicit uppercase: text-transform only, the accessible names stay the
+   DOM text. The shared law is untouched, and the sentence-case page
+   headings ('Kiểm soát phơi phiếu', 'Ngoài chốt') sit outside this
+   selector (headings law 2026-09-29). */
+.ppc-board thead .column-mini-filter__trigger {
+  text-transform: uppercase;
+}
+
 /* SIL-875 (CR-009.1 follow-up 21/11) — the board runs the chốt ladder, the
    law 2bbf1664 shipped for /shipments-detail: table-layout fixed makes the
    % shares BIND; every col carries its share (= floor ÷ the 1132px

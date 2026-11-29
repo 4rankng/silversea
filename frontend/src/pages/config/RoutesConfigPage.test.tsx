@@ -217,6 +217,23 @@ describe('routes true grid (card 20260926_59 — chief bounce)', () => {
     expect(css).toMatch(/tbody tr:nth-child\(even\)/);
   });
 
+  it('SIL-1411 8 (R7): the distance track pays the full uppercase header — never chopped mid-word', () => {
+    // 'KHOẢNG CÁCH' at the header font (11px --ops-table-header-size, 600,
+    // uppercase + 0.08em tracking — fontTools on BeVietnamPro-SemiBold) =
+    // 95.6px; the sort button adds a 4px label gap + the 13px ⇅ icon and the
+    // th carries 24px padding → 136.6px of content. Every distance-track
+    // declaration must clear it — hard width, because the 680–1100px window
+    // band freezes the tracks (table-layout: fixed ignores min-width), and
+    // the values stay nowrap on both th and td.
+    const NEED = 96 + 4 + 13 + 24;
+    const widths = [...css.matchAll(/td\.routes-table__distance \{ width: (\d+)px; \}/g)]
+      .map((match) => Number(match[1]));
+    expect(widths.length).toBeGreaterThanOrEqual(2);
+    for (const width of widths) expect(width).toBeGreaterThanOrEqual(NEED);
+    expect(css).toMatch(/th\.routes-table__distance \{ white-space: nowrap; \}/);
+    expect(css).toMatch(/th\.routes-table__distance button \{ white-space: nowrap; \}/);
+  });
+
   it('header is the shared PageHeader and the strip is the shared FilterBar band', () => {
     // Card 20260927_152: the page-local 36px strip (with its own search shell)
     // is deleted — header chrome is PageHeader, the plane is the FilterBar band.

@@ -624,15 +624,11 @@ export default function AccountingDebitClosePage() {
             {allSelected ? 'Bỏ chọn tất cả' : `Chọn tất cả ${selectableIds.length} lô đủ điều kiện`}
           </button>
           {selectedCount > 0 && <span className="debit-note">Đã chọn {selectedCount} lô</span>}
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={selectedRequestIds.length === 0 || confirmMutation.isPending}
-            title={selectedRequestIds.length === 0 ? 'Chọn ít nhất một dòng đang chờ xác nhận để đối soát' : undefined}
-            onClick={() => confirmMutation.mutate(selectedRequestIds)}
-          >
-            {confirmMutation.isPending ? 'Đang đối soát…' : 'Đối soát'}
-          </button>
+          {/* Design law 2026-09-29 ('bulk actions belong to the selection'):
+              the bar keeps exactly ONE confirm action — 'Xác nhận đối soát'
+              in the right group. The old bare 'Đối soát' here fired the same
+              confirmMutation over the same selectedRequestIds and retired as
+              an exact duplicate. */}
           <button
             type="button"
             className="btn btn--ghost btn--sm"

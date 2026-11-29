@@ -7,6 +7,12 @@
 
 .as-page .as-panel {
   width: min(100%, 1280px);
+  /* The grid/card switch below keys on this panel's TRUE width (container
+     query), not the viewport: with the ~248px app sidebar a 1101px+ viewport
+     still hands the panel far less than the ledger grid's 1026px min fit
+     (938px of tracks + 7×8px gaps + 2×16px row padding) and the row used to
+     eat its right tracks. */
+  container-type: inline-size;
   background: linear-gradient(180deg, var(--surface), rgba(248, 250, 249, 0.94));
   border: 1px solid var(--line);
   border-radius: 14px;       /* matches dashboard --wf-radius */
@@ -524,7 +530,8 @@
   padding: 16px;
   margin-bottom: 10px;
   position: relative;
-  overflow: hidden;
+  /* No overflow clip: the shared StatusStrip (absolute left:0 half-pill) must
+     paint whole — subpixel clipping at the card edge shaves its left face. */
   box-shadow: 0 8px 24px rgba(22, 51, 38, 0.05);
   transition:
     border-color var(--t-fast),
@@ -742,7 +749,13 @@
 }
 
 /* ── Responsive: use records before the ledger becomes compressed ─────── */
-@media (max-width: 1100px) {
+/* The grid/card SWITCH keys on the panel's measured width (@container on
+   .as-panel), never the viewport: the row's min fit is 938px of tracks +
+   7×8px gaps + 2×16px row padding = 1026px, so a wide viewport behind the
+   ~248px app sidebar can still hand the panel less than that — the ledger
+   must already have become records there. The cosmetic panel chrome below
+   stays a viewport band. */
+@container (max-width: 1100px) {
   .as-page .as-ledger-scroll { display: none; }
   .as-page .as-cards {
     display: grid;
@@ -753,7 +766,9 @@
   .as-page .as-mcard {
     margin-bottom: 0;
   }
+}
 
+@media (max-width: 1100px) {
   .as-page .as-panel {
     background: transparent;
     border: none;

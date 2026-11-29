@@ -266,6 +266,11 @@ describe('DebitMergeGrid — containers (SIL-912: mỗi container một dòng ri
   // LOT (first container row); FCL
   // rows keep the cell empty. The KB's verbatim face is the Thu/Trả class
   // pair the wire's lclParams carries.
+  // SIL-1411 6a (design law 2026-09-29, card 20260928_193): the leaf is a
+  // pure-value column — while EVERY loaded lot is FCL the column is a run of
+  // empty faces and stays OUT of the board entirely; one lot carrying
+  // `lclParams` brings it back by itself, and an explicit Cột-picker choice
+  // always wins over the auto default.
   it('Thông số: an LCL lot renders its label + Ghép cước cùng Bill once, an FCL lot an empty cell', () => {
     const first = renderGrid({}, [mergeRow({
       cargoMode: 'LCL',
@@ -289,9 +294,64 @@ describe('DebitMergeGrid — containers (SIL-912: mỗi container một dòng ri
     expect(paramsCells[1].textContent!.trim()).toBe('');
     second.unmount();
 
-    // FCL (no lclParams on the wire) → empty cell, never a fabricated dash-row.
+    // Mixed board — the column stands because ONE lot carries the field; the
+    // FCL lot's cell stays EMPTY (absence is not data), never a fabricated
+    // dash-row.
+    const mixed = renderGrid({}, [
+      mergeRow({ shipmentId: 101, cargoMode: 'FCL' }),
+      mergeRow({ shipmentId: 102, code: 'SHP-26-0002', billOrBookNumber: 'BL-2', cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } }),
+    ]);
+    const fclCell = mixed.container.querySelector('tr[data-shipment-id="101"] td[data-col="thongSo"]')!;
+    expect(fclCell.textContent!.trim()).toBe('');
+    mixed.unmount();
+
+    // FCL-only board (no lclParams on the wire) → the column is not a column:
+    // no header, no cells at all — never an empty track.
     const third = renderGrid({}, [mergeRow({ cargoMode: 'FCL' })]);
-    expect(third.container.querySelector('tbody td[data-col="thongSo"]')!.textContent!.trim()).toBe('');
+    expect(third.container.querySelector('thead th[data-col="thongSo"]')).toBeNull();
+    expect(third.container.querySelector('tbody td[data-col="thongSo"]')).toBeNull();
+  });
+
+  it('Thông số returns by itself the moment one row carries lclParams (no picker action)', () => {
+    function Harness() {
+      const [rows, setRows] = useState<DebitMergeItem[]>([mergeRow({ cargoMode: 'FCL' })]);
+      return (
+        <>
+          <button type="button" onClick={() => setRows((current) => [...current, mergeRow({ shipmentId: 102, code: 'SHP-26-0002', billOrBookNumber: 'BL-2', cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })])}>nạp lô lẻ</button>
+          <DebitMergeGrid
+            rows={rows}
+            storageKey="debit-merge-test-cols"
+            selection={new Set<number>()}
+            onSelectionChange={vi.fn()}
+            canLock
+            canChooseDebit
+            onLockSelected={vi.fn()}
+            onChooseDebit={vi.fn()}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    expect(document.querySelector('thead th[data-col="thongSo"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'nạp lô lẻ' }));
+    expect(document.querySelector('thead th[data-col="thongSo"]')).toBeTruthy();
+    expect(document.querySelector('tr[data-shipment-id="102"] td[data-col="thongSo"]')!.textContent).toContain('Lẻ · Thu: 5T');
+  });
+
+  it('Thông số: an explicit Cột-picker choice always wins over the auto default', () => {
+    // Picking the column ON makes it visible even on an FCL-only board (the
+    // empty track the operator asked for), stored as the explicit choice.
+    const view = renderGrid({}, [mergeRow({ cargoMode: 'FCL' })]);
+    expect(document.querySelector('thead th[data-col="thongSo"]')).toBeNull();
+    fireEvent.click(document.querySelector('button.column-picker__trigger')!);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Thông số' }));
+    expect(document.querySelector('thead th[data-col="thongSo"]')).toBeTruthy();
+    view.unmount();
+    // …and a choice that HIDES it stays hidden even when a lot carries the
+    // field (the stored choice outlives the mount and beats the default).
+    localStorage.setItem('debit-merge-test-cols', JSON.stringify(['thongSo']));
+    renderGrid({}, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
+    expect(document.querySelector('thead th[data-col="thongSo"]')).toBeNull();
   });
 
   it('money law: lot-level money renders ONCE per lot — continuation rows keep EMPTY cells, never a fabricated 0', () => {
@@ -623,7 +683,10 @@ describe('SIL-883 — chi phí đỏ/đen tức thời + hard-block', () => {
   });
 
   it('docks the sticky zone: group 1+2 cells carry data-sticky with measured offsets, the last one the separator', () => {
-    renderGrid();
+    // The fixture carries lclParams so 'Thông số' renders (SIL-1411 6a: the
+    // column auto-hides on an FCL-only board) — the geometry pins are about
+    // the dock, not the column's presence.
+    renderGrid({}, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
     const first = document.querySelector<HTMLElement>('thead th[data-col="ngay"]');
     expect(first).toBeTruthy();
     expect(first!.hasAttribute('data-sticky')).toBe(true);
@@ -1153,7 +1216,9 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
 
   it('a pane too narrow for the full dock docks the REQUIRED block — contiguous through Loại cont', () => {
     stubGeometry(1000); // budget 680 cannot admit the 1800px full zone → required band
-    renderGrid();
+    // lclParams on the fixture so 'Thông số' renders (SIL-1411 6a auto-hide)
+    // — the band policy pins below measure the dock, not the column set.
+    renderGrid({}, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
     // Still docked (contiguous prefix through the last REQUIRED key):
     // pick → ngay → lot → customer → factory → route → cont → contType.
     for (const key of ['pick', 'ngay', 'lot', 'customer', 'factory', 'route', 'cont', 'contType']) {
@@ -1178,7 +1243,9 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
 
   it('a roomy pane keeps the full dock — the policy never narrows on a guess', () => {
     stubGeometry(2400); // budget 2080 ≥ the 1800px full zone
-    renderGrid();
+    // lclParams on the fixture so 'Thông số' renders (SIL-1411 6a auto-hide)
+    // — the full-dock pins below measure the dock, not the column set.
+    renderGrid({}, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
     expect(document.querySelector<HTMLElement>('thead th[data-col="thongSo"]')?.hasAttribute('data-sticky')).toBe(true);
     expect(document.querySelector('thead th[data-sticky-last]')?.getAttribute('data-col')).toBe('thongSo');
   });

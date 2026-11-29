@@ -75,7 +75,18 @@
 /* The app shell already supplies the page gutter. */
 .shipments-detail-workspace .summary-rail { margin-inline: 0; }
 
-.shipment-container-ledger { position: relative; min-width: 0; background: var(--surface); }
+/* SIL-1411 — pl-2 inset (the QA 28/11 T8 pattern on /shipments): the identity
+   cell's StatusStrip sits at left:0, flush against this box's clip edge (the
+   1119–1560px scroll band clips; the card edge subpixel-clips the rest of the
+   board), and lost its left half. The inset walks the whole board (and its
+   strip) off the edge; the trailing pagination keeps the same inset so the
+   left gutter reads as one vertical band. */
+.shipment-container-ledger {
+  position: relative;
+  min-width: 0;
+  background: var(--surface);
+  padding-inline-start: 8px;
+}
 /* SIL-1211 (R5 retest) — the board-head scroll hint: rendered with the
    table, displayed ONLY inside the 1119–1560px scroll band (the @container
    rule below flips the display law) where the pane genuinely carries

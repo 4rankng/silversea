@@ -72,17 +72,16 @@ export default function AdvanceWorkspacePage() {
         ariaLabel="Tạm ứng và hoàn ứng"
       />
 
+      {/* Design law 2026-09-29 — one page heading: the PageHeader's H1 is the
+          screen's name and the tab strip already names the active view, so no
+          second name rides a heading here. The region keeps the view name as
+          its accessible label only (invisible — the law governs visible
+          names); the per-view description below stays. */}
       <section
         className="advance-workspace__content"
-        aria-labelledby={`advance-workspace-${activeView}-heading`}
+        aria-label={String(tabs.find((tab) => tab.id === activeView)?.label ?? '')}
       >
         <div className="advance-workspace__section-heading">
-          <h2 id={`advance-workspace-${activeView}-heading`}>
-            {activeView === 'requests'
-              ? 'Yêu cầu tạm ứng'
-              : activeView === 'settlements' ? 'Phiếu hoàn ứng'
-                : activeView === 'ops-expenses' ? 'Chi phí Ops' : 'Báo cáo hoàn ứng'}
-          </h2>
           <p>
             {activeView === 'requests'
               ? 'Theo dõi khoản tạm ứng đã ghi sổ và xử lý bản nháp còn thiếu thông tin.'

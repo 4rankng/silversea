@@ -660,17 +660,21 @@
 
 /* SIL-670 (03/11): the badge overlaps the bell's top-right corner without
    adding layout height. SIL-1346 (28/11 audit): top:1px sat the chip ON the
-   bell glyph, so it anchors to the corner (top-0/right-0) and a transform
-   lifts it above the button edge. SIL-1348 (29/11 QA): the quarter-height
+   bell glyph, so it anchored to the corner (top-0/right-0) and a transform
+   lifted it above the button edge. SIL-1348 (29/11 QA): the quarter-height
    lift (−25% = −4px on the 16px chip) exceeded the compact driver topbar's
    ~3.5px viewport margin and clipped the chip's top at 1440/390/360 — the
-   lift is now a BOUNDED 2px (top = the button's own viewport offset − 2px,
-   never negative), still clear of the glyph and still transform-only, so the
-   SIL-670 header height ruling holds. */
+   lift shrank to a BOUNDED 2px, still transform-only (SIL-670 header height
+   ruling). SIL-1411 10 — the lift era ends: any negative top offset paints
+   the chip past the button's edge where it clips, so the badge keeps its
+   top-right corner position with a CLEAN in-bounds top offset (top: 1px,
+   no transform) and the full '99+' paints un-clipped. The SIL-1346 glyph
+   overlap is accepted — a corner badge inherently touches the glyph's
+   corner, and an un-clipped chip outranks that aesthetic (ruling 29/11:
+   no 44px/16px sizing, the chip stays 16px). */
 .icon-btn .badge {
   position: absolute;
-  top: 0; right: 0;
-  transform: translateY(-2px);
+  top: 1px; right: 0;
   min-width: var(--space-lg); height: var(--space-lg);
   min-height: var(--space-lg);
   padding: 0 var(--space-xs);

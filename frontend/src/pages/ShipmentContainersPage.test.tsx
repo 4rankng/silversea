@@ -867,9 +867,15 @@ describe('ShipmentContainersPage — DOCX container workboard', () => {
   });
 
   it('edits the previously read-only identity and document cells through the shipment authority', async () => {
+    // CUS-12 (SIL-1373, landed 601df84d) — the documents editor renders the
+    // 'Hãng tàu' field only for an FCL lot while the identity editor swaps to
+    // site-picking for FCL; so the identity phase keeps the fixture's plain
+    // lot and only the post-save refreshes carry the FCL mode (the suite was
+    // red at HEAD: the plain lot hid the field the docs phase edits).
+    const fclDetail = { ...detail, summary: { ...detail.summary, cargoMode: 'FCL' } };
     apiGet.mockResolvedValueOnce(response).mockResolvedValueOnce(detail).mockResolvedValueOnce(response)
-      .mockResolvedValueOnce(detail).mockResolvedValueOnce(response)
-      .mockResolvedValueOnce(detail).mockResolvedValueOnce(response);
+      .mockResolvedValueOnce(fclDetail).mockResolvedValueOnce(response)
+      .mockResolvedValueOnce(fclDetail).mockResolvedValueOnce(response);
     apiPut.mockResolvedValue({ version: 8, changeMode: 'DIRECT', changeRequestId: null });
     render(<MemoryRouter><ShipmentContainersPage /></MemoryRouter>);
 

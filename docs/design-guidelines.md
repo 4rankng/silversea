@@ -120,16 +120,18 @@ the date. A ruling row should name the test or `design-lock` entry that now enfo
 ## 5. Density and layout
 
 - **Compact density is the house standard.** 12px data density; 11px labels/supporting text; tight rows — a dense data
-  workspace, not a marketing site. Desktop hit areas ≥24px (WCAG floor), house target 32px; 44px touch targets on
-  mobile.
-  *Source:* nepocorp report (parity verified 2026-09-22); hit-area numbers from card 20260922_26.
+  workspace, not a marketing site. Desktop hit areas ≥24px (WCAG floor), house target 32px; mobile touch targets
+  follow the same dense sizing — no 44px floor (owner ruling 29/11, Folio 10.209).
+  *Source:* nepocorp report (parity verified 2026-09-22); hit-area numbers from card 20260922_26; 44px mobile floor
+  abolished by the 2026-11-29 ruling below.
 - **Mobile typography is the SAME data-dense scale — zoom-avoidance is not a design constraint (owner ruling
   2026-11-29, verbatim: "I don't fucking care about zoom, mobile design must be data dense 11px 12px").** Mobile
   labels/supporting text 11px, operational values and table actions 12px — identical to the desktop compact scale.
   The "editable mobile fields at 16px to avoid zoom" guidance is REJECTED: input/field text sizes follow the
-  data-dense scale, never a zoom-avoidance floor. (44×44 remains a touch-HIT-AREA floor for interactive targets —
-  it sizes the hit box, not the text; it does not license larger type.)
-  *Source:* owner interjection during the SS29 wave, 2026-11-29.
+  data-dense scale, never a zoom-avoidance floor. (Same-day later ruling, Folio 10.209: the 44×44 touch-HIT-AREA
+  floor is abolished as well — no input-16px and no target-44px requirements remain anywhere; touch targets follow
+  the dense sizing. KPI 16px desktop value fonts stay.)
+  *Source:* owner interjection during the SS29 wave, 2026-11-29; 44×44 abolition = owner ruling 29/11 (Folio 10.209).
 - **Entity-management pages follow the /suppliers table design.** Dense table as the list; forms lay out horizontally
   using available width — a form must never force vertical scrolling on a wide screen.
   *Source:* 2026-09-21 operator ruling.
@@ -823,3 +825,5 @@ Three tablet-audit findings (25/11, `/tmp/kb-tablet-768-sil.md` §3 Mục 0.1 /
 + CDP `Emulation.setDeviceMetricsOverride`) at 768×1024 and 390×844.
 
 - **2026-11-25 — Long free-form notes in dispatch tables clamp to 2 lines with a `Chi tiết` modal trigger (supersedes SIL-877 & SIL-515 note-wall clauses).** Multi-paragraph prose notes (`NM:`, `OPS:`, `operationalNotes`, `vehicleNote`, `customerNote`) in `/dispatch` (`MasterPlanGrid`) and `/dispatch-detail` (`DetailedPlanGrid`) clamp to 2 lines (`-webkit-line-clamp: 2`) and expose a compact `Chi tiết` button whenever `isNoteLong(...)` is true, opening the full note modal (copy/edit/read). Structured data cells (ports, routes, container counts, BL/Booking) keep the §4 no-truncation wrap rule. On `/dispatch`: `Thêm ghi chú` renders as a distinct action link below existing notes; FCL container detail reads `Chi tiết cont` left-aligned under cargo summary; desktop `≥1360px` keeps sticky `thead th` under `--topbar-h` with `overflow-x: clip` (single document scrollbar); LCL rows with `packageCount` and empty `packageType` display `<count> kiện` instead of a bare number. *Source:* owner ruling 2026-11-25; regression spec `testplan/2026-11-25-dispatch-notes-clamp-ui-fixes.md`.
+
+- **2026-11-29 — 16px input / 44px touch target bị bãi bỏ tuyệt đối (supersedes every 16px-input and 44px-target clause above; Folio 10.209).** Owner ruling 29/11, verbatim scope: no input-16px zoom-avoidance floor and no 44px touch-target floor survive anywhere in specs or UI work — mobile interaction follows the same 11px/12px data-dense scale as desktop (touch HIT AREA is not a text-size or a target-floor licence). Other value fonts (e.g. KPI 16px desktop values) are unaffected. Applied from SIL-1410/SIL-1411 specs on; the same ruling marks report items 124 (giám đốc thêm user — đúng KB), 127 (Eye toggle — trùng 110) and 128 (chuông — xóa by design) as non-actions. *Source:* owner ruling 29/11 (Folio 10.209).

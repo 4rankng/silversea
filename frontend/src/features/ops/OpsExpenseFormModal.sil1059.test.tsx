@@ -195,14 +195,22 @@ describe('SIL-1059 — duplicate panel locks [Lưu] and names the fee type', { t
   });
 });
 
-describe('SIL-1059 — spec §10.6.3: the amount box shows a 0 hint, the Loại phí box keeps its text', { timeout: 20_000 }, () => {
-  it('the amount box opens with the SIL-1240 default and the 0 hint placeholder', async () => {
+describe('SIL-1059 — spec §10.6.3: the amount box shows a hint, never a value — the Loại phí box keeps its text', { timeout: 20_000 }, () => {
+  it('the amount box opens with the SIL-1240 default as the muted hint — no value, and the 0 hint returns after interaction', async () => {
     await show();
-    const amount = within(screen.getByRole('region', { name: 'Khoản 1' })).getByLabelText(/Số tiền \(₫\)/) as HTMLInputElement;
-    // SIL-1059's "opens empty" law is superseded by SIL-1240 (K5.34, 36aa1466):
-    // the box opens pre-filled 1.000.000, while an untouched row still saves
-    // as placeholder money (isEmptyDraft) — so the placeholder '0' hint stays.
-    expect(amount.value).toBe('1.000.000');
+    const row = screen.getByRole('region', { name: 'Khoản 1' });
+    const amount = within(row).getByLabelText(/Số tiền \(₫\)/) as HTMLInputElement;
+    // SIL-1411 surface 2 (SIL-1370 doctrine) supersedes SIL-1240's pre-filled
+    // look: the default is a DISPLAYED PLACEHOLDER hint ('1.000.000'), never
+    // a value in data ink — the box holds no amount value until the operator
+    // types one.
+    expect(amount.value).toBe('');
+    expect(amount.placeholder).toBe('1.000.000');
+    // §10.6.3's own law survives the new look: after interaction the emptied
+    // box carries the plain '0' hint and never a 0 value.
+    fillAmount(row, '1500000');
+    fillAmount(row, '');
+    expect(amount.value).toBe('');
     expect(amount.placeholder).toBe('0');
   });
 

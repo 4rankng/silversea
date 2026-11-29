@@ -25,6 +25,27 @@ describe('phôi phiếu board header contract (card 20260922_54)', () => {
     const trigger = filterCss.match(/\.column-mini-filter__trigger\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(trigger).toContain('text-transform: inherit');
   });
+
+  it('the header band carries ONE casing voice — the in-header filter labels join the band uppercase', () => {
+    // The band's voice is the SHARED uppercase law (components/Table.css
+    // .tt-table thead th). The page-scoped rule joins the ColumnMiniFilter
+    // triggers to it — text-transform only: the accessible names stay the
+    // DOM text, the shared law is untouched, and the sentence-case page
+    // headings ('Kiểm soát phơi phiếu', 'Ngoài chốt') sit outside the
+    // selector (headings law 2026-09-29).
+    expect(css).toMatch(/\.ppc-board thead \.column-mini-filter__trigger\s*\{[^}]*text-transform:\s*uppercase/);
+    // Single voice, enforced: every text-transform this sheet declares on a
+    // rule scoped to the .ppc-board header band must be the band's
+    // uppercase — a `none` or `inherit` re-opens the mixed-casing band.
+    const bandDeclarations = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(([, selector, body]) => ({ selector: selector.trim(), body }))
+      .filter((rule) => rule.selector.includes('.ppc-board thead'))
+      .flatMap((rule) => [...rule.body.matchAll(/text-transform:\s*([a-z]+)/g)].map((match) => `${rule.selector} → ${match[1]}`));
+    expect(bandDeclarations.length).toBeGreaterThan(0);
+    for (const declaration of bandDeclarations) {
+      expect(declaration, `a second casing voice in the header band: ${declaration}`).toMatch(/→ uppercase$/);
+    }
+  });
 });
 
 // Card 20260930_214 — the assigned-truck table grows with the number of

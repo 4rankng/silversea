@@ -135,9 +135,10 @@ interface FeeDraft {
   typeCode: string;
   amount: number | '';
   /** SIL-1370 (OPS-02) — "Số tiền đã được người dùng nhập/sửa": the K5.34
-   *  default is display-only and never data. False on a fresh row; true the
-   *  moment the operator types or edits the amount (typing the default value
-   *  counts as data). */
+   *  default is display-only and never data (SIL-1411 surface 2: it renders
+   *  only as the untouched cell's muted placeholder hint, never as a value).
+   *  False on a fresh row; true the moment the operator types or edits the
+   *  amount (typing the default value counts as data). */
   amountTouched: boolean;
   /** Thực thu — thu khách (no-invoice block). Display text, parsed server-side. */
   charge: string;
@@ -152,16 +153,26 @@ interface FeeDraft {
 function blankFeeDraft(key: number): FeeDraft {
   // K5.34 (KB Ch.5 §5.4.5, SIL-1240): "Số tiền mặc định là 1,000,000 cho tất
   // cả trường số tiền" — the Số tiền cell opens at the default instead of the
-  // "0" placeholder QA saw (28/11). SIL-1370: the untouched default is NOT
-  // data — it never saves and never opens Lưu (amountTouched below).
+  // "0" placeholder QA saw (28/11). SIL-1411 surface 2 (SIL-1370 doctrine,
+  // owner ruling 29/11): a default is a DISPLAYED PLACEHOLDER, never data —
+  // the cell stores '' and shows the default as its muted hint; nothing is
+  // stored until the operator types (amountTouched below), so the untouched
+  // default can never save, move the total or open Lưu.
   return {
-    key, typeCode: '', amount: DEFAULT_FEE_AMOUNT, amountTouched: false, charge: '', invoiceNumber: '',
+    key, typeCode: '', amount: '', amountTouched: false, charge: '', invoiceNumber: '',
     note: '', recoveryNote: '', photos: [], pendingFiles: [],
   };
 }
 
-/** K5.34 default every Số tiền cell opens with (SIL-1240). */
+/** K5.34 default every Số tiền cell opens with (SIL-1240). SIL-1411 surface 2
+ *  (SIL-1370 doctrine, owner ruling 29/11): a DISPLAYED PLACEHOLDER, never
+ *  data — it ships as the untouched cell's muted placeholder hint (the
+ *  shared placeholder ink is design-guidelines §2's ≥4.5:1 muted law), never
+ *  as a value in data ink, and no amount is stored until the operator types. */
 const DEFAULT_FEE_AMOUNT = 1_000_000;
+/** The hint text ('1.000.000'), derived from the default so the two can
+ *  never drift. */
+const DEFAULT_FEE_AMOUNT_HINT = formatMoney(DEFAULT_FEE_AMOUNT);
 
 /** Card 211026213838 — POSITIVE integer VND only (PRD OpsVanHanh "Số tiền":
  *  số nguyên dương; số âm không phải dữ liệu nhập của ô chi). Supersedes the
@@ -189,13 +200,13 @@ function chargeOf(block: 'noInvoice' | 'invoice', draft: FeeDraft, valid: boolea
 
 /** A fully blank draft (nothing typed anywhere) is the placeholder "+ row" —
  *  it never blocks Lưu, never saves, and never shows a validation error.
- *  SIL-1240: the K5.34 default amount is NOT typed data. SIL-1370 tightens
- *  the earlier "picking a type makes it real" limb: a picked fee type alone
- *  does NOT turn the untouched default into data — only an entered/edited
- *  amount does (amountTouched), and until then the row cannot save. */
+ *  SIL-1411 surface 2 (SIL-1370 doctrine): the K5.34 default is a displayed
+ *  hint, not a value, so "nothing typed" in the amount is the empty string —
+ *  and typing the default value itself counts as data, never a blank row.
+ *  A picked fee type alone still does NOT open save (rowsMissingAmount). */
 function isEmptyDraft(draft: FeeDraft): boolean {
   return !draft.typeCode
-    && (draft.amount === '' || draft.amount === DEFAULT_FEE_AMOUNT)
+    && draft.amount === ''
     && draft.charge.trim() === ''
     && draft.invoiceNumber.trim() === ''
     && draft.note.trim() === ''
@@ -600,9 +611,9 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
     return keys;
   }, [noInvoiceRows, invoiceRows, noInvoiceDuplicateTypes, invoiceDuplicateNumbers]);
   // QA 28/11 P2 — the footer total is PER TAB: it sums the ACTIVE tab's
-  // non-placeholder rows only, so an untouched '+ row' (the 1,000,000
-  // default is not typed data) never inflates it and the PHÍ CÓ HÓA ĐƠN
-  // tab never shows the other tab's money. A tab with no entries reads
+  // non-placeholder rows only, so an untouched '+ row' (the default is a
+  // displayed hint, never typed data) never inflates it and the PHÍ CÓ HÓA
+  // ĐƠN tab never shows the other tab's money. A tab with no entries reads
   // 'Tổng: 0 ₫'.
   const activeTabRows = feeTab === 'noInvoice' ? noInvoiceRows : invoiceRows;
   const tabTotal = activeTabRows.reduce(
@@ -1211,10 +1222,13 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
           <NumberField controlSize="sm" label="Số tiền (₫)" grouped value={draft.amount}
             onChange={(amount) => patchDraft(block, draft.key, { amount, amountTouched: true })}
             min={0} max={AMOUNT_MAX} step={1} required
-            /* SIL-1059 — spec §10.6.3: the amount field never carries a 0
-               VALUE, it only shows the 0 as a hint. The empty draft keeps
-               '' here, so the box opens empty with '0' as its placeholder. */
-            placeholder="0"
+            /* SIL-1411 surface 2 (SIL-1370 doctrine) — the K5.34 default is a
+               DISPLAYED PLACEHOLDER, never data: the untouched cell shows
+               '1.000.000' as the muted placeholder hint (§2 placeholder law),
+               never as a value in data ink. SIL-1059 §10.6.3 survives the new
+               look: after interaction the emptied cell carries the plain '0'
+               hint and never a 0 value. */
+            placeholder={draft.amountTouched ? '0' : DEFAULT_FEE_AMOUNT_HINT}
             error={draft.amount === '' || amountValidOf(draft.amount) ? undefined
               : draft.amount === 0 ? 'Số tiền không được bằng 0'
               : draft.amount < 0 ? 'Số tiền không được âm'

@@ -4,12 +4,19 @@
 .routes-config-page .routes-table tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 
 /* Chief spec 20260926_53 — class-anchored widths survive the presence-gated
-   beyond-spec columns: MÃ TUYẾN 140px mono · KHOẢNG CÁCH 100px right mono ·
-   THAO TÁC 80px right; name column takes the remaining width. */
+   beyond-spec columns: MÃ TUYẾN 140px mono · KHOẢNG CÁCH 140px right mono ·
+   THAO TÁC 80px right; name column takes the remaining width.
+   SIL-1411 8 (R7 — a header label is never chopped mid-word): the 100px
+   track cut the uppercase 'KHOẢNG CÁCH' header. Measured at the header font
+   (11px --ops-table-header-size, weight 600, uppercase + 0.08em tracking —
+   fontTools on BeVietnamPro-SemiBold): 95.6px label + 4px label gap + 13px
+   sort icon + 24px th padding = 136.6px → 140px. Hard width kept (the
+   680–1100px window band runs table-layout: fixed, where min-width is
+   ignored; the surrounding tracks are hard widths too) — values stay nowrap. */
 .routes-config-page .routes-table th.routes-table__code,
 .routes-config-page .routes-table td.routes-table__code { width: 140px; }
 .routes-config-page .routes-table th.routes-table__distance,
-.routes-config-page .routes-table td.routes-table__distance { width: 100px; }
+.routes-config-page .routes-table td.routes-table__distance { width: 140px; }
 .routes-config-page .routes-table th.routes-table__distance { white-space: nowrap; }
 .routes-config-page .routes-table th.routes-table__distance button { white-space: nowrap; }
 .routes-config-page .routes-table th.routes-table__actions,
@@ -131,9 +138,12 @@
 .route-form__compact-pair > * { min-width: 0; }
 
 /* ── Card 20260926_59 (chief bounce) — fixed-column data grid ──
-   Mã 160 mono · Tên flex · Rút gọn 200 · Cự ly 100 right mono · Thao tác 80;
+   Mã 160 mono · Tên flex · Rút gọn 200 · Cự ly 140 right mono · Thao tác 80;
    hairline dividers and an even-row stripe. Long values WRAP (§4) — the
-   short-name column keeps its 200px budget but never clips. */
+   short-name column keeps its 200px budget but never clips.
+   SIL-1411 8 (R7): the distance track pays the full uppercase header
+   ('KHOẢNG CÁCH' 95.6px + 4px gap + 13px icon + 24px th padding = 136.6px
+   at the 11px header font) — see the block above for the measurement. */
 .routes-config-page .routes-table th.routes-table__code,
 .routes-config-page .routes-table td.routes-table__code { width: 160px; }
 .routes-config-page .routes-table th.routes-table__name,
@@ -141,7 +151,7 @@
 .routes-config-page .routes-table th:nth-child(3),
 .routes-config-page .routes-table td:nth-child(3) { width: 200px; }
 .routes-config-page .routes-table th.routes-table__distance,
-.routes-config-page .routes-table td.routes-table__distance { width: 100px; }
+.routes-config-page .routes-table td.routes-table__distance { width: 140px; }
 .routes-config-page .routes-table th.routes-table__distance { white-space: nowrap; }
 .routes-config-page .routes-table th.routes-table__actions,
 .routes-config-page .routes-table td.routes-table__actions-cell { width: 118px; }
