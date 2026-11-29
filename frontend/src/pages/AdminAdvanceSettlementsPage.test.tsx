@@ -419,3 +419,31 @@ describe('AdminAdvanceSettlementsPage — KPI strip (SIL-1175)', () => {
     ]);
   });
 });
+
+// SIL-1396 (SS29-004) — the 'Tồn tạm ứng' KPI reads the same
+// /advance-balances?includeAll=true population as the chooser; the QA wave
+// saw count 3 beside a Báo cáo hoàn ứng of 5 rows because the authority
+// dropped zero-balance staff. The KPI must count every staff with activity,
+// zero-balance rows included, while the signed total still reconciles.
+describe('AdminAdvanceSettlementsPage — Tồn tạm ứng KPI population (SIL-1396)', () => {
+  it('counts every staff with activity, zero-balance rows included, and keeps the signed total', () => {
+    balancesQuery.mockReturnValue({
+      data: {
+        totalOutstanding: '-8570720',
+        items: [
+          { forwarderId: 1, name: 'Nhân Viên Âm', outstanding: '-1000000' },
+          { forwarderId: 2, name: 'Trần Thiên Dương', outstanding: '0' },
+          { forwarderId: 3, name: 'QA UI qaops 1128', outstanding: '0' },
+          { forwarderId: 4, name: 'Nhân Viên Âm Hai', outstanding: '-2000000' },
+          { forwarderId: 5, name: 'Nhân Viên Âm Ba', outstanding: '-5570720' },
+        ],
+      },
+    });
+    const { container } = renderPage();
+    const card = Array.from(container.querySelectorAll('.as-kpi'))
+      .find((el) => el.querySelector('.as-kpi__label')?.textContent === 'Tồn tạm ứng');
+    expect(card).toBeDefined();
+    expect(card!.querySelector('.as-kpi__value')?.textContent).toBe('5');
+    expect(card!.querySelector('.as-kpi__meta')?.textContent).toContain('8.570.720');
+  });
+});

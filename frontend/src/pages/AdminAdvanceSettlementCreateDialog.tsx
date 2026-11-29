@@ -94,8 +94,9 @@ export default function AdminAdvanceSettlementCreateDialog({ open, onClose, init
   // direction belongs to the balance (linked-item phiếu keep the free FB-100
   // signed field — their refund is computed, not balance-settling).
   // The direction source is the FIRST non-zero of the two views of the same
-  // balance: the live canonical list drops a settled staff (outstanding 0),
-  // so the row's own cell value (initialRemaining) still names the direction.
+  // balance: after the phiếu lands the canonical row reads 0 (SIL-1396 — the
+  // staff STAYS listed at 0 with an explanation, never vanishes), so the
+  // row's own cell value (initialRemaining) still names the direction.
   const directionSource = selectedStaff && Number(selectedStaff.outstanding) !== 0
     ? Number(selectedStaff.outstanding)
     : (initialRemaining ?? 0);
@@ -230,9 +231,16 @@ export default function AdminAdvanceSettlementCreateDialog({ open, onClose, init
                     onChange={() => pickForwarder(item.forwarderId)}
                   />
                   <span className="as-create__pick-name">{item.name}</span>
+                  {/* SIL-1396 — a zero balance keeps its row (staff with
+                      activity never vanish mid-session) and reads the
+                      explanation, never 'Còn tạm ứng 0₫'. */}
                   <span className="as-create__pick-meta" style={Number(item.outstanding) < 0 ? { color: 'var(--danger)' } : undefined}>
-                    {Number(item.outstanding) < 0 ? 'Chi vượt ứng ' : 'Còn tạm ứng '}
-                    <Money value={Math.abs(Number(item.outstanding))} sign={Number(item.outstanding) > 0 ? '+' : Number(item.outstanding) < 0 ? '−' : undefined} />
+                    {Number(item.outstanding) === 0
+                      ? 'Không còn số dư phải quyết toán'
+                      : <>
+                          {Number(item.outstanding) < 0 ? 'Chi vượt ứng ' : 'Còn tạm ứng '}
+                          <Money value={Math.abs(Number(item.outstanding))} sign={Number(item.outstanding) > 0 ? '+' : Number(item.outstanding) < 0 ? '−' : undefined} />
+                        </>}
                   </span>
                 </label>
               ))}

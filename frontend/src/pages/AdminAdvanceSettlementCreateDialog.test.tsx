@@ -180,3 +180,42 @@ describe('SIL-1056 — negative balance reads as công ty chi bù and the landed
     expect(toastMock).not.toHaveBeenCalled();
   });
 });
+
+// ── SIL-1396 — zero-balance staff stay listed with an explanation ───────────
+// The chooser reads /advance-balances?includeAll=true; the QA wave saw only 3
+// of the report's 5 staff because settled/zero-balance rows were dropped, and
+// a freshly-settled employee vanished mid-session. The row stays and reads an
+// explanation, and picking it explains the empty eligibility instead of
+// offering a phantom balance to refund.
+describe('SIL-1396 — zero-balance staff keep their chooser row with an explanation', () => {
+  beforeEach(() => {
+    mutateAsync.mockReset().mockResolvedValue({ id: 21, code: 'HU-21' });
+    toastMock.mockReset();
+    mutationStore.set(null);
+    state.balances = [
+      { forwarderId: 1, name: 'Nguyễn Còn Nợ', outstanding: '1000000' },
+      { forwarderId: 2, name: 'Trần Thiên Dương', outstanding: '0' },
+    ];
+    state.advances = [];
+    state.expenses = [];
+  });
+
+  it('a settled/zero-balance staff keeps their row and reads the explanation, not "Còn tạm ứng 0₫"', () => {
+    render(dialog());
+    const row = screen.getByText('Trần Thiên Dương').closest('label');
+    expect(row).not.toBeNull();
+    expect(row!.textContent).toContain('Không còn số dư phải quyết toán');
+    expect(row!.textContent).not.toContain('Còn tạm ứng');
+    // The row stays selectable — a later chi-bù phiếu may still name them.
+    expect(screen.getByRole('radio', { name: /Trần Thiên Dương/ })).not.toBeDisabled();
+  });
+
+  it('picking the zero-balance staff explains the empty eligibility instead of a phantom refund draft', async () => {
+    render(dialog());
+    fireEvent.click(screen.getByRole('radio', { name: /Trần Thiên Dương/ }));
+    expect(await screen.findByText('Nhân viên này không có tạm ứng đủ điều kiện (chưa giải ngân đủ hoặc đã nằm trong phiếu khác).')).toBeInTheDocument();
+    expect(screen.getByText('Không có khoản chi nào chưa thanh toán.')).toBeInTheDocument();
+    // No linked items and a 0 canonical balance → nothing is submit-ready.
+    expect(screen.getByRole('button', { name: 'Ghi nhận phiếu' })).toBeDisabled();
+  });
+});
