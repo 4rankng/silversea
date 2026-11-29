@@ -353,13 +353,16 @@ export default function PhoiPhieuControlPage() {
   // The three Ghi chú columns share one col class (one width law).
   const ppcColClass = (key: string) => key.startsWith('ghichu') ? 'ppc-col--ghichu' : `ppc-col--${key}`;
   const canSelect = (row: PhoiPhieuRow) => row.confirmable;
-  // SIL-1223 (owner ruling) — the row body is the DETAIL control now: a press
-  // anywhere on the row opens that row's "Chi tiết tiền đường", the gesture
-  // "như các bảng khác" (ShipmentsPage / MasterPlanGrid row-click → detail).
-  // Selection returns to an explicit per-row ô Chọn (cột 'Chọn' quay lại,
-  // mẫu phone LedgerRecordList) so the bulk 'Lập phiếu thu/chi' keeps its
-  // partial pick; `selectable` still decides WHICH rows may be picked, so a
-  // row that cannot be issued is never silently counted in a voucher.
+  // SIL-1085 (K2.71) — the row body is the PICK control (PM directive card
+  // 20260929_207): "the row is still the selection control — picked by
+  // clicking its body", so the bulk 'Lập phiếu thu/chi' is driven from the
+  // row itself. `selectable` decides WHICH rows may be picked, so a row that
+  // cannot be issued is never silently counted in a voucher — and because it
+  // can never be picked, its body press opens that row's "Chi tiết tiền đường"
+  // instead (the QA 61999831 repro: a body press is never dead). The per-row
+  // ô Chọn (cột 'Chọn', mẫu phone LedgerRecordList) stays as the explicit
+  // pick affordance, and the identity cell (mã Bill/Booking) stays the row's
+  // detail trigger.
   const selection = useTableRowSelection<number>();
   const { clear: clearSelection } = selection;
   const selectableRows = useMemo(() => visibleRows.filter(canSelect), [visibleRows]);
@@ -535,13 +538,13 @@ export default function PhoiPhieuControlPage() {
       )}
 
       {!rowsQuery.isPending && rows.length > 0 && (<>
-      {/* SIL-1223 (owner ruling) — the board states the interaction once:
-          the row body opens the detail, the ô Chọn carries the pick. A row
-          that cannot be issued is dimmed and its ô Chọn is disabled rather
-          than looking pickable. */}
+      {/* SIL-1085 (K2.71) — the board states the interaction once: the row
+          body picks the row, the identity cell (mã Bill/Booking) opens the
+          detail, the ô Chọn is the explicit pick. A row that cannot be issued
+          is dimmed and its ô Chọn is disabled rather than looking pickable. */}
       <p className="ppc-selection-hint" role="status">
         {selectedCount === 0
-          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để xem chi tiết · dùng ô Chọn để chọn dòng lập phiếu'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
+          ? `${phone ? 'Dùng ô Chọn của bản ghi' : 'Bấm vào một dòng để chọn · bấm mã Bill/Booking để xem chi tiết'} · ${visibleRows.length} dòng trong kết quả · ${selectableRows.length} dòng lập được phiếu`
           : `Đã chọn ${selectedCount} dòng`}
       </p>
       {rows.length > 0 && visibleRows.length === 0 && (
@@ -670,12 +673,15 @@ export default function PhoiPhieuControlPage() {
                 className={pickable ? 'ppc-row--pickable' : 'ppc-row--locked'}
                 tabIndex={0}
                 onClick={(event) => {
-                  // SIL-1223 — the row body opens that row's detail. A press
-                  // that lands on a control belongs to that control (ô Chọn,
-                  // identity trigger, the row's action buttons) and modifier
-                  // clicks stay with the browser (text selection, new tab).
+                  // SIL-1085 (K2.71) — the row body is the PICK gesture (card
+                  // 20260929_207). A press that lands on a control belongs to
+                  // that control (ô Chọn, identity trigger, the row's action
+                  // buttons) and modifier clicks stay with the browser (text
+                  // selection, new tab). A row that cannot join a phiếu picks
+                  // nothing, so its body press opens that row's detail instead.
                   if ((event.target as Element).closest(INTERACTIVE)) return;
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  if (pickable) { selection.toggle(row.tripId); return; }
                   setChiHoTripId(null);
                   setTienDuongTripId(row.tripId);
                 }}
