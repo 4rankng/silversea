@@ -133,6 +133,20 @@
   flex-wrap: wrap;
 }
 
+/* SIL-1369 (UX-07) — deterministic mobile face: the count takes its own line
+   and action labels never split, so the bar is exactly two rows (three below
+   380px where the actions wrap) and DebitMergePage can reserve that exact
+   band (--debit-merge-bulkbar-reserve) instead of guessing a wrap height. */
+@media (max-width: 767px) {
+  .debit-merge__bulkbar .debit-merge__picked-count {
+    flex: 1 0 100%;
+  }
+
+  .debit-merge__bulkbar .debit-merge__action {
+    white-space: nowrap;
+  }
+}
+
 /* 28/11 audit — the main search box gets a usable minimum width: at 160px
    (the shared filter-input floor) the Bill/Cont/KH placeholder clipped. */
 .debit-merge-filter--search input[type='search'] {

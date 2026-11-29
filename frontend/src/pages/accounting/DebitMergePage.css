@@ -4,6 +4,20 @@
 .debit-merge-page {
   display: grid;
   gap: 12px;
+  /* SIL-1369 (UX-07) — band the floating bulk bar occupies on phones so the
+     card controls (Phí chi tiết…) can scroll fully clear of it: bar bottom
+     offset 16px + two-row bar 82px + 8px clearance. Below 380px the three
+     actions wrap to a third row (see the deterministic face in
+     DebitMergeGrid.css) and the band grows to match. */
+  --debit-merge-bulkbar-reserve: calc(16px + 82px + 8px + env(safe-area-inset-bottom, 0px));
+}
+
+/* SIL-1369 — three-row bulk bar below 380px (3 actions + gaps exceed the
+   bar's max-width), so the reserve band must match that face. */
+@media (max-width: 379px) {
+  .debit-merge-page {
+    --debit-merge-bulkbar-reserve: calc(16px + 124px + 8px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .debit-merge-page__workspace {
@@ -161,6 +175,15 @@
   .debit-merge-page .debit-merge__pane,
   .debit-merge-page .ds-pagination {
     display: none;
+  }
+
+  /* SIL-1369 (UX-07) — while lots are picked the floating bulk bar owns the
+     bottom band: reserve that band at the end of the scroll so the last
+     card's controls (Phí chi tiết…) never sit under the panel. The class is
+     selection-driven (DebitMergePage) — no permanent dead space when nothing
+     is selected. */
+  .debit-merge-page--bulkbar-clearance {
+    padding-bottom: var(--debit-merge-bulkbar-reserve);
   }
 }
 

@@ -452,7 +452,7 @@ export function DebitMergePage() {
   }));
 
   return (
-    <div className="debit-merge-page data-workspace">
+    <div className={`debit-merge-page data-workspace${selectedIds.size > 0 ? ' debit-merge-page--bulkbar-clearance' : ''}`}>
       <Breadcrumbs items={[{ label: 'Kế toán', to: '/accounting' }, { label: 'Ghép bộ Debit' }]} />
       {board.isError && <Alert variant="error">Không thể tải bảng Ghép bộ Debit. Vui lòng thử lại.</Alert>}
       <section className="debit-merge-page__workspace" aria-label="Bảng Ghép bộ Debit" aria-busy={board.isFetching}>
