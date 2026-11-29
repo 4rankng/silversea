@@ -54,6 +54,7 @@ function renderDialog(props: {
       onRefresh={onRefresh}
       onClose={vi.fn()}
       isPending={false}
+      usedRounds={[]}
     />,
   );
   return { ...view, onSubmit, onRefresh };

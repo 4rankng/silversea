@@ -358,7 +358,11 @@ export function DebitMergePage() {
   // already closed for THIS customer (single-customer law of the dialog; a
   // mixed selection cannot be scoped, so the unfiltered list stands).
   const settlementUsedRounds = useMemo(() => {
-    const items = roundsQuery.data?.items ?? [];
+    // SIL-1423 (id 1871) — undefined while the đợt feed has NOT landed: the
+    // dialog then requires an explicit Lần instead of blind-defaulting one
+    // that may already be chốt. Known feed (incl. []) → the scoped list.
+    const items = roundsQuery.data?.items;
+    if (items == null) return undefined;
     if (selectedCustomerIds.length !== 1) return items;
     return items.filter((round) => round.customerId === selectedCustomerIds[0]);
   }, [roundsQuery.data, selectedCustomerIds]);

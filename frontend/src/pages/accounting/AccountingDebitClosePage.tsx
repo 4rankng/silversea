@@ -535,10 +535,15 @@ export default function AccountingDebitClosePage() {
   // already closed for the SELECTION's customer (single-customer law of the
   // dialog; a mixed selection cannot be scoped → the unfiltered list).
   const settlementUsedRounds = useMemo(() => {
+    // SIL-1423 (id 1871) — undefined while the đợt feed has NOT landed: the
+    // dialog then requires an explicit Lần instead of blind-defaulting one
+    // that may already be chốt. Known feed (incl. []) → the scoped list.
+    const items = roundsQuery.data?.items;
+    if (items == null) return undefined;
     const customerIds = [...new Set(selectedRows.map((row) => row.customerId).filter((id): id is number => id != null))];
-    if (customerIds.length !== 1) return roundItems;
-    return roundItems.filter((round) => round.customerId === customerIds[0]);
-  }, [roundItems, selectedRows]);
+    if (customerIds.length !== 1) return items;
+    return items.filter((round) => round.customerId === customerIds[0]);
+  }, [roundsQuery.data, selectedRows]);
 
   return (
     <div

@@ -179,4 +179,55 @@ describe('SIL-1401 — the Chọn Debit round selector never suggests a closed l
     // The default re-derives past the closed Lần 1 (the failed lần was 2).
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Lần/ })).toHaveValue('Lần 2'));
   });
+
+  it('SIL-1423 — an unknown đợt feed preselects NOTHING («— chọn Lần —») and demands an explicit pick', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <DebitSettlementRoundDialog
+        isOpen
+        rows={[row()]}
+        defaultDateFrom=""
+        defaultDateTo=""
+        serverError={null}
+        isPending={false}
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+      />,
+    );
+    const lanTrigger = screen.getByRole('combobox', { name: /Lần/ });
+    // usedRounds undefined = the feed has not landed: no default, no blind
+    // Lần 1 that may already be chốt (the QA 400 class this ticket kills).
+    expect(lanTrigger).toHaveValue('');
+
+    fireEvent.click(screen.getByLabelText('Phải thu (từ khách hàng)'));
+    fireEvent.click(screen.getByLabelText('0%'));
+    expect(screen.getByTestId('dsr-round-unknown-note').textContent).toContain('Hãy chọn Lần rõ ràng');
+    expect(screen.getByRole('button', { name: 'Chốt đợt' })).toBeDisabled();
+
+    // An explicit pick is honoured — the only way to close on an unknown feed.
+    fireEvent.click(lanTrigger);
+    fireEvent.click(await screen.findByRole('option', { name: 'Lần 2' }));
+    const chot = screen.getByRole('button', { name: 'Chốt đợt' });
+    expect(chot).not.toBeDisabled();
+    fireEvent.click(chot);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ roundNo: 2, direction: 'THU', vatRate: 0 }));
+  });
+
+  it('SIL-1423 — the default derives only when the đợt feed lands (preselect from known data)', async () => {
+    const props = {
+      isOpen: true,
+      rows: [row()],
+      defaultDateFrom: '',
+      defaultDateTo: '',
+      serverError: null,
+      isPending: false,
+      onSubmit: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const view = render(<DebitSettlementRoundDialog {...props} usedRounds={undefined} />);
+    expect(screen.getByRole('combobox', { name: /Lần/ })).toHaveValue('');
+    // Feed lands: the smallest OPEN Lần of the key becomes the default.
+    view.rerender(<DebitSettlementRoundDialog {...props} usedRounds={[usedThu(1)]} />);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Lần/ })).toHaveValue('Lần 2'));
+  });
 });

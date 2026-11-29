@@ -334,7 +334,11 @@ export function ShipmentDebitPage() {
   // closed for THIS customer (the dialog's single-customer law; a mixed
   // selection cannot be scoped, so the unfiltered list stands).
   const settlementUsedRounds = useMemo(() => {
-    const items = roundsQuery.data?.items ?? [];
+    // SIL-1423 (id 1871) — undefined while the đợt feed has NOT landed: the
+    // dialog then requires an explicit Lần instead of blind-defaulting one
+    // that may already be chốt. Known feed (incl. []) → the scoped list.
+    const items = roundsQuery.data?.items;
+    if (items == null) return undefined;
     const picked = rows.filter((row) => selectedIds.has(row.shipmentId));
     const customerIds = [...new Set(picked.map((row) => row.customerId).filter((id): id is number => id != null))];
     if (customerIds.length !== 1) return items;
@@ -688,7 +692,7 @@ function DebitSettlementDialogHost({ isOpen, rows, serverError, isPending, usedR
   rows: AccountingDebitBoardRow[];
   serverError: string | null;
   isPending: boolean;
-  usedRounds: Array<{ roundNo: number; periodKey: string; direction: 'THU' | 'TRA' }>;
+  usedRounds?: Array<{ roundNo: number; periodKey: string; direction: 'THU' | 'TRA' }>;
   onSubmit: (body: CreateSettlementRoundBody) => void | Promise<unknown>;
   onRefresh: () => void;
   onClose: () => void;

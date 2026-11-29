@@ -69,6 +69,7 @@ function renderDialog(rows: AccountingDebitBoardRow[], onSubmit = vi.fn()) {
       onSubmit={onSubmit}
       onClose={vi.fn()}
       isPending={false}
+      usedRounds={[]}
     />,
   );
   return { onSubmit };

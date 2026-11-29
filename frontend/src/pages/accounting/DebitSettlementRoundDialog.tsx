@@ -74,7 +74,10 @@ interface DebitSettlementRoundDialogProps {
    *  the Lần default becomes the SMALLEST UNUSED lần of the (month, chiều)
    *  instead of a blind Lần 1 (QA: Lần 1 đã dùng cho tháng/chiều đó mà hộp
    *  vẫn mặc định Lần 1 → server 400 duplicate-lần). The server guard stays
-   *  the backstop. Absent → the historical Lần 1 default stands. */
+   *  the backstop. SIL-1423 (id 1871) — undefined = CHƯA biết (the đợt feed
+   *  has not landed): nothing is preselected — «— chọn Lần —» + explicit
+   *  pick — because a blind default on an unknown feed can name a closed
+   *  lần (the QA 400 class). «[]»/list = known. */
   usedRounds?: Array<{ roundNo: number; periodKey: string; direction: 'THU' | 'TRA' }>;
 }
 
@@ -90,7 +93,9 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   const boxRef = useRef<HTMLDivElement>(null);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [roundNo, setRoundNo] = useState<number | null>(1);
+  // SIL-1423 (id 1871) — NO blind initial Lần: the default is derived only
+  // from a known đợt feed (the effect below), else explicit «— chọn Lần —».
+  const [roundNo, setRoundNo] = useState<number | null>(null);
   // SIL-1325 — a manual Lần pick must stand (never re-defaulted under the
   // operator); reset per open with the rest of the seed.
   const roundNoTouched = useRef(false);
@@ -204,7 +209,11 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   // block explains — a closed lần is never preselected.
   useEffect(() => {
     if (!isOpen || roundNoTouched.current) return;
-    const candidate = nextOpenRoundNo(month, year, direction);
+    // SIL-1423 (id 1871) — derive ONLY from a KNOWN feed: while the đợt list
+    // has not landed nothing can be called còn trống, so nothing is
+    // preselected («— chọn Lần —» + explicit pick). A blind default here can
+    // name a closed lần — the exact QA 400 class this ticket kills.
+    const candidate = usedRounds == null ? null : nextOpenRoundNo(month, year, direction);
     setRoundNo(candidate);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nextOpenRoundNo closes over usedRounds only; month/year/direction are the re-keys
   }, [isOpen, direction, month, year, usedRounds]);
@@ -439,10 +448,19 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
               reads «— chọn Lần —»), a closed Lần is never the default, and
               the explanation reads BEFORE [Chốt đợt] instead of a server
               400 after the act. */}
-          {direction != null && roundNo == null && (
+          {usedRounds != null && direction != null && roundNo == null && (
             <p role="note" data-testid="dsr-round-exhausted-note" style={{ color: 'var(--err)', margin: 0 }}>
               Các Lần của khách hàng này trong tháng {month}/{year}
               {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) đều đã chốt — không còn Lần mở để tạo đợt mới. Hãy chọn tháng khác hoặc liên hệ Kế toán.
+            </p>
+          )}
+          {/* SIL-1423 (id 1871) — the đợt feed has not landed: nothing can be
+              called còn trống yet, so the selector holds NOTHING preselected
+              and says why instead of blind-defaulting a Lần that may already
+              be chốt. */}
+          {usedRounds == null && roundNo == null && (
+            <p role="note" data-testid="dsr-round-unknown-note" style={{ color: 'var(--err)', margin: 0 }}>
+              Chưa tải được danh sách đợt đã chốt — chưa xác định được Lần còn trống. Hãy chọn Lần rõ ràng trước khi Chốt đợt.
             </p>
           )}
           {errorLine && (
