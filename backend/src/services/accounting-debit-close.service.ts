@@ -41,7 +41,7 @@ import { operationalName } from '../db/master-data-name';
 import { ROUTE_DISPLAY_NAME } from './cus-workspace-sql.service';
 import { intakeFreezeCountsForLot, loadLotTripPresence, loadRevenueOverrideByLot } from './revenue-override-read.service';
 import { effectiveLclFreight } from './lcl-effective-freight';
-import { carrierKeysForLot } from './debit-settlement-shared';
+import { lotCarrierKeys } from './debit-settlement-shared';
 import { loadDispatchExpenseNotes } from './dispatch-expense-notes.service';
 import { assertShipmentAccountingUnlocked } from './shipment-accounting-lock-reads.service';
 import { assertShipmentCostUnlocked } from './shipment-cost-lock.service';
@@ -408,6 +408,9 @@ export async function getAccountingDebitBoard(query: {
     cargoMode: s.shipments.cargoMode,
     costGroupId: s.shipments.costGroupId,
     costGroupOrder: s.shipments.costGroupOrder,
+    // FIN-04 — the saved group's "Cước trả ĐVVC" (the payable fallback when
+    // the trips carry no vendor money).
+    costGroupFreightManual: s.shipments.costGroupFreightManual,
     revGroupId: s.shipments.revGroupId,
     revGroupOrder: s.shipments.revGroupOrder,
     actualTruckNo: s.shipments.actualTruckNo,
@@ -839,18 +842,20 @@ export async function getAccountingDebitBoard(query: {
     carrierType: s.shipmentFulfillments.plannedCarrierType,
     externalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
     plate: s.shipmentFulfillments.plannedVehiclePlateNumber,
+    plannedCost: s.shipmentFulfillments.plannedCarrierCost,
   }).from(s.shipmentFulfillments)
     .where(and(
       inArray(s.shipmentFulfillments.shipmentId, lotIds),
       isNull(s.shipmentFulfillments.canceledAt),
     )) : [];
-  const plannedCarrierByLot = new Map<number, { carrierType: string | null; externalId: number | null; plate: string | null }>();
+  const plannedCarrierByLot = new Map<number, { carrierType: string | null; externalCarrierId: number | null; plate: string | null; plannedCost: string | null }>();
   for (const row of plannedCarrierRows) {
     if (row.shipmentId == null || plannedCarrierByLot.has(row.shipmentId)) continue;
     plannedCarrierByLot.set(row.shipmentId, {
       carrierType: row.carrierType,
-      externalId: row.externalCarrierId,
+      externalCarrierId: row.externalCarrierId,
       plate: row.plate,
+      plannedCost: row.plannedCost,
     });
     if (row.externalCarrierId != null) carrierNameIds.add(row.externalCarrierId);
   }
@@ -970,17 +975,19 @@ export async function getAccountingDebitBoard(query: {
     }
     phanXeByLot.set(lotId, [...new Set(labels)]);
   }
-  // SPEC 18/10/2026 §6.2 — trip-less LCL lots keep their assigned vehicle
-  // source visible (the trip projection above has no row to read).
+  // SPEC 18/10/2026 §6.2 — an LCL lot keeps its assigned vehicle source
+  // visible whenever the trip projection yields no identity: a trip-less lot,
+  // or an issued group whose trips carry only type + money (FIN-04 — the
+  // named carrier Dispatch shows is the saved group's).
   for (const lot of lots) {
-    if (lot.cargoMode !== 'LCL' || phanXeByLot.has(lot.id)) continue;
+    if (lot.cargoMode !== 'LCL' || (phanXeByLot.get(lot.id)?.length ?? 0) > 0) continue;
     const planned = plannedCarrierByLot.get(lot.id);
     if (planned == null) continue;
     const labels: string[] = [];
     if (planned.carrierType === 'OWN') {
       labels.push(OWN_FLEET_CARRIER_LABEL);
-    } else if (planned.externalId != null) {
-      const name = externalNames.get(planned.externalId);
+    } else if (planned.externalCarrierId != null) {
+      const name = externalNames.get(planned.externalCarrierId);
       if (name) labels.push(name);
       else if (planned.plate) labels.push(planned.plate);
     } else if (planned.plate) {
@@ -1085,6 +1092,26 @@ export async function getAccountingDebitBoard(query: {
     const otherOps = otherOpsByLot.get(lot.id);
     const carrier = carrierByLot.get(lot.id);
     const adj = adjByLot.get(lot.id);
+    // FIN-04 — "giữ nguyên nhà xe từ điều phối": when the trips carry no
+    // vendor money (Gán xe nhóm saves the rate on the cost group, not on the
+    // trip), the payable side reads the saved group — Lô 1 = the group's
+    // Cước trả ĐVVC (manual override, else the mirrored plan cost), members
+    // 2..N = 0 ₫ ("nhảy tiền": the group pays the vendor once). An absent
+    // group rate is never a fabricated 0 ₫ — the cell stays unknown.
+    let cuocTraDv = carrier?.known ? money(carrier.total) : null;
+    let cuocTraDvKnown = carrier?.known ?? false;
+    if (!cuocTraDvKnown && lot.costGroupId != null) {
+      if ((lot.costGroupOrder ?? 1) > 1) {
+        cuocTraDv = money(0);
+        cuocTraDvKnown = true;
+      } else {
+        const groupRate = lot.costGroupFreightManual ?? plannedCarrierByLot.get(lot.id)?.plannedCost ?? null;
+        if (groupRate != null) {
+          cuocTraDv = money(toNumber(groupRate));
+          cuocTraDvKnown = true;
+        }
+      }
+    }
     // SIL-864 — the DERIVED channels are lot facts (freight snapshot, zone
     // surcharge, trip expenses): one input feeds the lot cells AND every
     // per-container row below.
@@ -1095,7 +1122,7 @@ export async function getAccountingDebitBoard(query: {
       phuPs: psAuto != null ? money(psAuto) : null, phuPsKnown: psAuto != null,
       phatSinhCus: otherSellKnownFlag ? money(otherSellTotal) : null,
       phatSinhCusKnown: otherSellKnownFlag,
-      cuocTraDv: carrier?.known ? money(carrier.total) : null, cuocTraDvKnown: carrier?.known ?? false,
+      cuocTraDv, cuocTraDvKnown,
       lachHuyenDv: zoneCostByLot.has(lot.id) ? money(zoneCost ?? 0) : null,
       lachHuyenDvKnown: zoneCostByLot.has(lot.id),
       phatSinhDv: otherOpsByLot.has(lot.id) ? money(otherOps ?? 0) : null,
@@ -1132,7 +1159,7 @@ export async function getAccountingDebitBoard(query: {
       code: lot.code,
       customerName: lot.customerName,
       customerId: lot.customerId,
-      carrierKeys: carrierKeysForLot(phanXeRaw.get(lot.id) ?? []),
+      carrierKeys: lotCarrierKeys(phanXeRaw.get(lot.id) ?? [], plannedCarrierByLot.get(lot.id) ?? null, lot.costGroupId != null),
       paymentTermWarning: paymentTermWarningForLot(
         termWarningCarrierIdsByLot.get(lot.id) ?? [],
         termWarningsByCarrierId,

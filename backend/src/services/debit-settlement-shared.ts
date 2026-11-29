@@ -35,6 +35,46 @@ export function carrierKeysForLot(entries: CarrierDerivationEntry[]): string[] {
   return keys;
 }
 
+// ─── FIN-04 (QA 29/11) — the dispatch-saved group identity ──────────────────
+
+/** The "phân bổ xe" identity a dispatch group assignment ("Gán xe nhóm")
+ *  persists on the lot's active fulfillment — the SAME saved group Dispatch
+ *  renders its named carrier from. Trips stamped by that flow carry only the
+ *  carrier type and the money, so the payable close must resolve the vendor
+ *  here ("ghép payable giữ nguyên nhà xe từ điều phối"). */
+export interface PlannedCarrierIdentity {
+  /** shipment_fulfillments.planned_carrier_type — 'OWN' | 'EXTERNAL'. */
+  carrierType: string | null;
+  /** shipment_fulfillments.planned_external_carrier_id (customers.id). */
+  externalCarrierId: number | null;
+}
+
+/** One canonical carrier key from the saved group identity; null = none. */
+export function plannedCarrierKey(planned: PlannedCarrierIdentity | null | undefined): string | null {
+  if (planned == null) return null;
+  if (planned.carrierType === 'EXTERNAL') {
+    return planned.externalCarrierId != null ? `CUST:${planned.externalCarrierId}` : null;
+  }
+  if (planned.carrierType === 'OWN') return 'OWN';
+  return null;
+}
+
+/** One lot's carrier keys: for a grouped lot the saved group is the vendor
+ *  truth (a reissued partner never re-identifies the group); otherwise the
+ *  trips derive as always, with the saved plan only filling a lot whose trips
+ *  yield nothing. */
+export function lotCarrierKeys(
+  entries: CarrierDerivationEntry[],
+  planned: PlannedCarrierIdentity | null | undefined,
+  grouped: boolean,
+): string[] {
+  const planKey = plannedCarrierKey(planned);
+  if (grouped && planKey != null) return [planKey];
+  const keys = carrierKeysForLot(entries);
+  if (keys.length > 0) return keys;
+  return planKey != null ? [planKey] : [];
+}
+
 // ─── Ticket 18/11 Task 2.4 (SIL-855) — Debit Note ↔ đợt chốt ───────────────
 
 /** A Debit Note (công nợ phải thu khách) may only attach a THU round of the

@@ -20,7 +20,7 @@ import { operationalName } from '../db/master-data-name';
 import { ApiError } from '../errors';
 import { getAccountingDebitBoard } from './accounting-debit-close.service';
 import { lockApplicationOwnedUniquenessSet } from './application-owned-uniqueness.service';
-import { carrierKeysForLot, assertRoundIssuanceTotals, buildDebitRoundVarianceReport, type CarrierDerivationEntry, type DebitRoundVarianceLineInput, type DebitRoundVarianceComponents, type DebitRoundVarianceReport } from './debit-settlement-shared';
+import { lotCarrierKeys, assertRoundIssuanceTotals, buildDebitRoundVarianceReport, type CarrierDerivationEntry, type PlannedCarrierIdentity, type DebitRoundVarianceLineInput, type DebitRoundVarianceComponents, type DebitRoundVarianceReport } from './debit-settlement-shared';
 import { billOrBookNumberFor } from './cus-workspace-mapping.service';
 import { assertNoPendingApprovalFees } from './shipment-pending-fees.service';
 import { buildFrozenShipmentDebitLines } from './shipment-cost-lock-lines';
@@ -84,6 +84,29 @@ async function loadLotCarrierEntries(
   return byLot;
 }
 
+/** FIN-04 — the dispatch-saved "phân bổ xe" identity per lot (first active
+ * fulfillment wins, the same rule the chốt board uses). */
+async function loadLotPlannedCarriers(
+  executor: { select: typeof db.select },
+  lotIds: number[],
+): Promise<Map<number, PlannedCarrierIdentity>> {
+  const rows = await executor.select({
+    shipmentId: s.shipmentFulfillments.shipmentId,
+    carrierType: s.shipmentFulfillments.plannedCarrierType,
+    externalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
+  }).from(s.shipmentFulfillments)
+    .where(and(
+      inArray(s.shipmentFulfillments.shipmentId, lotIds),
+      isNull(s.shipmentFulfillments.canceledAt),
+    ));
+  const byLot = new Map<number, PlannedCarrierIdentity>();
+  for (const row of rows) {
+    if (row.shipmentId == null || byLot.has(row.shipmentId)) continue;
+    byLot.set(row.shipmentId, { carrierType: row.carrierType, externalCarrierId: row.externalCarrierId });
+  }
+  return byLot;
+}
+
 export async function createDebitSettlementRound(input: {
   shipmentIds: number[];
   dateFrom: string;
@@ -106,6 +129,7 @@ export async function createDebitSettlementRound(input: {
       bookingRef: s.shipments.bookingRef,
       customerId: s.shipments.customerId,
       ngay: s.shipments.expectedDeliveryDate,
+      costGroupId: s.shipments.costGroupId,
     }).from(s.shipments)
       .where(and(inArray(s.shipments.id, shipmentIds), isNull(s.shipments.deletedAt)));
     const lotLabel = (lot: { tradeDirection: 'IMPORT' | 'EXPORT' | null; blNumber: string | null; bookingRef: string | null }) =>
@@ -131,13 +155,16 @@ export async function createDebitSettlementRound(input: {
     if (outOfRange.length > 0) {
       throw new ApiError(400, `Lô ${outOfRange.map((l) => lotLabel(l)).join(', ')} có ngày giao ngoài khoảng đã chọn.`);
     }
-    // ── 2. nhà xe derivation: server-side truth from the lots' active trips ──
+    // ── 2. nhà xe derivation: the lots' active trips, with the dispatch-saved
+    // group ("phân bổ xe" fulfillment channel) as the vendor truth for grouped
+    // lots — "giữ nguyên nhà xe từ điều phối" (FIN-04). ──
     const entriesByLot = await loadLotCarrierEntries(tx, shipmentIds);
+    const plannedByLot = await loadLotPlannedCarriers(tx, shipmentIds);
     const keysByLot = new Map<number, string[]>();
     const noCarrier: string[] = [];
     const unionSet = new Set<string>();
     for (const lot of lots) {
-      const keys = carrierKeysForLot(entriesByLot.get(lot.id) ?? []);
+      const keys = lotCarrierKeys(entriesByLot.get(lot.id) ?? [], plannedByLot.get(lot.id) ?? null, lot.costGroupId != null);
       keysByLot.set(lot.id, keys);
       if (keys.length === 0) noCarrier.push(lotLabel(lot));
       for (const key of keys) unionSet.add(key);
