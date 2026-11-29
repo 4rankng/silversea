@@ -386,6 +386,21 @@
   .csc-mode > div { vertical-align: middle; margin-left: 10px; }
   .csc-mode-band__row { gap: 10px; flex-wrap: nowrap; }
 }
+/* SIL-1389 (id 1776, 29/11) — the kho direction fieldset is NOT the mode
+   band's Loại hàng shell: it lives in the create form's auto-fit field grid
+   (shipmentCreateGridStyle — 232px desktop track), where the one-line law
+   above made 'Hình thức kho [Nhập khẩu|Xuất khẩu]' (~271px content) overflow
+   its track and paint the 'Xuất khẩu' chip 37px over the next cell's
+   'Kho lấy hàng *' / 'Kho trả hàng (CFS/Cảng) *' label (measured 36.8×17px,
+   both directions). This fieldset keeps the field grid's own shape —
+   label line above control line (content max(88, 172) = 172px ≤ the 220px
+   track floor, no overflow at any desktop width). Page-scoped: the mode
+   band's one-line law (SIL-662/663) stays for Loại hàng. */
+@media (min-width: 1024px) {
+  [data-field-id='shipment-warehouse-direction'] .csc-mode { white-space: normal; }
+  [data-field-id='shipment-warehouse-direction'] .csc-mode legend { display: block; vertical-align: initial; }
+  [data-field-id='shipment-warehouse-direction'] .csc-mode > div { vertical-align: initial; margin-left: 0; }
+}
 /* SIL-616 (id 720, owner 31/10): every segmented datetime group on the form
    measures the form's STANDARD control height — the bordered group closes at
    exactly its --uui-control-h (30px compact on a fine pointer; the site's
