@@ -338,6 +338,11 @@ describe('customer account scope', () => {
       />,
     );
 
+    // SIL-1407 (B3): no pre-picked role — the payroll scope renders only
+    // after a deliberate Vai trò choice.
+    fireEvent.click(screen.getByRole('combobox', { name: /Vai trò/i }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Lái xe$/ }));
+
     expect(screen.getByText('Đơn vị tính lương')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('checkbox', { name: /Điều hành miền Nam/ })[0]!);
     fireEvent.click(screen.getByRole('button', { name: 'Thêm tài khoản' }));
@@ -450,7 +455,7 @@ describe('business-unit option visibility by status', () => {
     { id: 12, code: 'HAN', name: 'Đơn vị B', status: 'INACTIVE', createdAt: '2026-07-27T00:00:00.000Z', updatedAt: '2026-07-27T00:00:00.000Z' },
   ];
 
-  it('new accounts offer only ACTIVE units — a deactivated unit drops out', () => {
+  it('new accounts offer only ACTIVE units — a deactivated unit drops out', async () => {
     render(
       <AddPanel
         isOpen
@@ -463,6 +468,10 @@ describe('business-unit option visibility by status', () => {
         onSave={vi.fn()}
       />,
     );
+
+    // SIL-1407 (B3): the unit pickers ride the chosen role, not a default.
+    fireEvent.click(screen.getByRole('combobox', { name: /Vai trò/i }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Lái xe$/ }));
 
     expect(screen.getByRole('checkbox', { name: /Đơn vị A/ })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Đơn vị B/ })).toBeNull();
@@ -536,13 +545,19 @@ describe('add-account drawer is role-neutral (SIL-1312)', () => {
     expect(screen.getByRole('button', { name: 'Thêm tài khoản' })).toBeInTheDocument();
     expect(screen.queryByText('Thêm lái xe')).toBeNull();
 
-    // Vai trò mặc định Lái xe nhưng KHÔNG khóa: mở danh sách thấy đủ vai trò
-    // văn phòng (Kế toán, Điều vận, Chứng từ...) như báo cáo yêu cầu.
+    // SIL-1407 (B3) supersedes SIL-1312's default: nothing is pre-selected —
+    // the trigger carries the 'Chọn vai trò' placeholder (chưa chọn) and
+    // submit stays disabled until a role is chosen deliberately; the full
+    // office-role list still opens.
     const roleTrigger = screen.getByRole('combobox', { name: /Vai trò/i }) as HTMLInputElement;
-    expect(roleTrigger.value).toBe('Lái xe');
+    expect(roleTrigger.value).toBe('');
+    expect(roleTrigger.placeholder).toBe('Chọn vai trò');
+    expect((screen.getByRole('button', { name: 'Thêm tài khoản' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(roleTrigger);
     for (const label of ['Quản trị viên', 'Quản lý', 'Kế toán', 'Vận hành', 'Khách hàng', 'Chứng từ', 'Điều vận']) {
       expect(await screen.findByRole('option', { name: new RegExp(`^${label}$`) })).toBeInTheDocument();
     }
+    fireEvent.click(screen.getByRole('option', { name: /^Lái xe$/ }));
+    expect(roleTrigger.value).toBe('Lái xe');
   });
 });

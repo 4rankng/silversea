@@ -20,7 +20,11 @@
   /* Geometry law (28/11 audit): the panel is right-anchored and its width is
      a clamp — `width: 100%` under a `max-width` ceiling — so the × button and
      the footer submit can never sit past the right edge. Host overrides may
-     raise the ceiling only through the same `min(<px>, 100vw)` formula. */
+     raise the ceiling only through the same `min(<px>, 100vw)` formula.
+     SIL-1407 (B3): the law is border-box — the panel's border/padding count
+     INSIDE the clamp, never past the right edge, in every state (loading
+     skeletons included). */
+  box-sizing: border-box;
   max-width: min(580px, 100vw);
   background: var(--surface);
   /* anime.js handles translateX animation */

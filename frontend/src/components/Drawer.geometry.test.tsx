@@ -41,6 +41,15 @@ describe('shared drawer geometry law (28/11 audit)', () => {
     // The clamp ceiling carries the 100vw term — a bare fixed-px ceiling
     // cannot guarantee the × stays on a narrow canvas.
     expect(base).toMatch(/max-width:\s*min\(\d+px,\s*100vw\)/);
+    // SIL-1407 (B3): the law is border-box — border/padding count inside the
+    // clamp, never past the right edge, in every state.
+    expect(base).toMatch(/box-sizing:\s*border-box/);
+  });
+
+  it('clamps the /fleet/external Thêm xe ngoài register drawer to the 640px form ceiling', () => {
+    const css = read('src/features/dispatch/catalogs/catalogs.css');
+    const register = rule(css, '.drawer.dispatch-catalogs__dialog');
+    expect(register).toMatch(/max-width:\s*min\(640px,\s*100vw\)/);
   });
 
   it('scrolls the drawer body vertically and contains the scroll inside', () => {

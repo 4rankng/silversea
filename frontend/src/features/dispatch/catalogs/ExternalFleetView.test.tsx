@@ -83,4 +83,18 @@ describe('ExternalFleetView (Xe ngoài)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ngưng hoạt động' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
+
+  it('the register drawer dismisses on Escape and on backdrop click (SIL-1407 B3)', async () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Thêm xe ngoài/ }));
+    await screen.findByRole('dialog');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: /Thêm xe ngoài/ }));
+    await screen.findByRole('dialog');
+    fireEvent.click(document.querySelector('.drawer-overlay')!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });

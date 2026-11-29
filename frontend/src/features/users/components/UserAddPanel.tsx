@@ -35,7 +35,10 @@ export function AddPanel({
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const [phone, setPhone]       = useState('');
   const [employeeCode, setEmployeeCode] = useState('');
-  const [role, setRole]         = useState<Role>(Role.DRIVER);
+  // SIL-1407 (B3) — the add-account drawer starts at a "Chọn vai trò"
+  // placeholder, never a pre-picked role (supersedes SIL-1312's Lái xe
+  // default): creating an account must be a deliberate role choice.
+  const [role, setRole]         = useState<Role | ''>('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw]     = useState(false);
   const [customerIds, setCustomerIds] = useState<number[]>([]);
@@ -49,7 +52,7 @@ export function AddPanel({
     if (isOpen) {
       setFullName(''); setUsername(''); setEmail('');
       setPhone(''); setEmployeeCode('');
-      setRole(Role.DRIVER);
+      setRole('');
       setPassword(''); setShowPw(false);
       setCustomerIds([]);
       setCustomerAccountType(CustomerAccountType.SINGLE_ENTITY);
@@ -64,6 +67,9 @@ export function AddPanel({
   const emailError = !isValidOptionalEmail(email);
   const pwValid = password.length >= 6;
   const pwError = password.length > 0 && !pwValid;
+  // SIL-1407 (B3): no pre-picked role — an account without a deliberate
+  // Vai trò choice cannot be created.
+  const roleMissing = role === '';
   const forwarderScopeInvalid = role === Role.OPS && shipmentIds.length === 0;
   const customerScopeInvalid = role === Role.CUSTOMER && (
     customerIds.length === 0
@@ -90,7 +96,7 @@ export function AddPanel({
   );
 
   const handleSubmit = async () => {
-    if (customerScopeInvalid) return;
+    if (roleMissing || customerScopeInvalid) return;
     if (forwarderScopeInvalid) return;
     // Field-level Vietnamese validation — focus first invalid field
     const nextEmailMsg = !isValidOptionalEmail(email)
@@ -120,8 +126,9 @@ export function AddPanel({
 
   // SIL-1312 — nút ghi '+ Thêm tài khoản' thì drawer cũng là MỘT form thêm
   // tài khoản chung: tiêu đề/nhãn giữ trung lập theo hành động, vai trò do
-  // người dùng chọn trong form (mặc định Lái xe vì đó là loại tài khoản phổ
-  // biến nhất) — không còn đóng khung hồ sơ lái xe ngay từ tiêu đề.
+  // người dùng chọn trong form (SIL-1407 B3 supersede: mặc định là placeholder
+  // 'Chọn vai trò', không còn sẵn Lái xe) — không còn đóng khung hồ sơ lái
+  // xe ngay từ tiêu đề.
   return (
     <Drawer
       isOpen={isOpen}
@@ -135,7 +142,7 @@ export function AddPanel({
           <Btn
             variant="primary"
             icon={saving ? <Loader2 size={13} className="spin" /> : <Plus size={13} />}
-            disabled={saving || customerScopeInvalid}
+            disabled={saving || roleMissing || customerScopeInvalid}
             onClick={handleSubmit}
           >
             Thêm tài khoản
@@ -209,8 +216,11 @@ export function AddPanel({
             label="Vai trò"
             hideLabel
             value={role}
-            onChange={(e) => setRole(e.target.value as Role)}
-            options={roleOptions.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
+            onChange={(e) => setRole(e.target.value as Role | '')}
+            options={[
+              { value: '', label: 'Chọn vai trò' },
+              ...roleOptions.map((r) => ({ value: r, label: ROLE_LABELS[r] })),
+            ]}
           />
         </FormGroup>
         <FormGroup

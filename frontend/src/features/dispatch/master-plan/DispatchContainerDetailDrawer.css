@@ -1,4 +1,4 @@
-.dispatch-container-detail-drawer {
+.drawer.dispatch-container-detail-drawer {
   /* Geometry law (28/11 audit): same clamp formula as the shared drawer —
      the ceiling fits the viewport so the × never clips. This drawer hosts
      the container table that FB-045/SIL-530 sized for a WIDE variant (the
@@ -10,7 +10,12 @@
      78px khỏi mép phải); the ceiling rises to 1240px = 1200px floor +
      2 × 16px padding + 8px slack, so 'toàn bộ bảng vừa trong ngăn' at
      desktop while every FB-045 column budget stays intact. Stacked rows
-     still own <760px. */
+     still own <760px.
+     SIL-1407 (B3): the law is border-box and state-proof — the clamp holds
+     through the loading skeleton ('overflow phải khi tải'), and the
+     double-class selector outranks the base .drawer ceiling whatever order
+     the route chunk injects in. */
+  box-sizing: border-box;
   width: min(1240px, 100vw);
   max-width: min(1240px, 100vw);
   background: var(--surface);
@@ -227,6 +232,11 @@
   align-items: center;
   gap: 8px;
   min-height: 84px;
+  /* SIL-1407 (B3): the loading/empty/error bands never widen the panel —
+     the drawer's min(1240px, 100vw) clamp is the only width owner, so the
+     geometry law holds while data is still loading. */
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   color: var(--ink-3);
   font-size: var(--text-caption-size);

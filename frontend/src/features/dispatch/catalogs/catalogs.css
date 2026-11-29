@@ -198,6 +198,15 @@
   font-size: var(--text-caption-size);
 }
 
+/* SIL-1407 (B3) — 'Thêm xe ngoài' register drawer rides the audit's slide-over
+   law at the 640px form ceiling: fixed inset-y-0 right-0, w-full under
+   max-width min(640px, 100vw), border-box (base .drawer), so the × , the
+   fields and the Hủy/Thêm footer can never sit past the right edge. The
+   double-class selector outranks the base ceiling whatever the chunk order. */
+.drawer.dispatch-catalogs__dialog {
+  max-width: min(640px, 100vw);
+}
+
 /* Suppliers catalog pages via the design-system Pagination component. The
    pager stays IN FLOW after the table (card 20260921_22 surface sweep): a
    sticky bottom pin floated it mid-list at rest over the rows. */

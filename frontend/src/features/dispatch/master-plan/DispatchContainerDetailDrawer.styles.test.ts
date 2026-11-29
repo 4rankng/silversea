@@ -107,3 +107,22 @@ describe('DispatchContainerDetailDrawer appointment-column contract (FB-045, car
     expect(tsx).toMatch(/<td data-label="Hạ" className="dispatch-container-detail__port-column"/);
   });
 });
+
+describe('SIL-1407 (B3) — the panel clamp is state-proof', () => {
+  it('keeps border-box + the min(<px>, 100vw) clamp on the panel in every state', () => {
+    // The double-class selector outranks the base .drawer ceiling whatever
+    // order the route chunk injects in — the geometry law holds while the
+    // loading skeleton is on screen ("overflow phải khi tải").
+    const panel = rule('.drawer.dispatch-container-detail-drawer');
+    expect(panel).toMatch(/box-sizing:\s*border-box/);
+    expect(panel).toMatch(/width:\s*min\(1240px,\s*100vw\)/);
+    expect(panel).toMatch(/max-width:\s*min\(1240px,\s*100vw\)/);
+  });
+
+  it('never lets the loading/empty/error bands widen the panel', () => {
+    const band = css.match(/\.dispatch-container-detail__loading,[^{]*\{([^}]*)\}/);
+    expect(band, 'the shared loading/empty/error rule must exist').toBeTruthy();
+    expect(band![1]).toMatch(/min-width:\s*0/);
+    expect(band![1]).toMatch(/max-width:\s*100%/);
+  });
+});
