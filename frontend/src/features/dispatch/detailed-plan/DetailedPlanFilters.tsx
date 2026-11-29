@@ -62,20 +62,20 @@ const DIRECTION_OPTIONS: Array<{ id: string; label: string }> = [
 
 // QA 28/11 UX-05 — the assignment sweep speaks ONE three-state vocabulary
 // everywhere (quick chips, this select, the counters, the row chip):
-// Chưa gán xe (no carrier) / Đã gán nhà xe · Chờ biển (carrier set, plate
+// Chưa gán xe (no carrier) / Đã gán nhà xe · Chờ bổ sung biển (carrier set, plate
 // pending) / Đã gán xe (carrier + plate). The old Chưa/Đã điều xe pairing
 // named the same ids with different words on the same bar.
 const ASSIGNMENT_OPTIONS: Array<{ id: string; label: string }> = [
   { id: 'ALL_ASSIGNMENTS', label: 'Tất cả' },
   { id: 'UNASSIGNED', label: 'Chưa gán xe' },
-  { id: 'AWAITING_PLATE', label: 'Đã gán nhà xe · Chờ biển' },
+  { id: 'AWAITING_PLATE', label: 'Đã gán nhà xe · Chờ bổ sung biển' },
   { id: 'ASSIGNED', label: 'Đã gán xe' },
 ];
 
 /**
  * Quick assignment scope of the strip (card 20261002_274, A07): the
  * dispatcher's most-used sweep — Tất cả / Chưa gán xe / Đã gán nhà xe ·
- * Chờ biển / Đã gán xe — rides the band's `quickFilters` slot as the shared
+ * Chờ bổ sung biển / Đã gán xe — rides the band's `quickFilters` slot as the shared
  * boxed group (law §263). It drives the SAME `assignmentStatus` state as the
  * Điều xe select inside `Bộ lọc` (the presets-and-fields precedent: one
  * state, a quick control on the bar and the full select in the dialog).
@@ -88,7 +88,7 @@ const ASSIGNMENT_QUICK_TABS: Array<TabItem & { countKey?: 'UNASSIGNED' | 'AWAITI
   // count: warning = chưa có nhà xe, info = nhà xe xong đang chờ biển,
   // accent = gán xe xong. '0' renders as 0, never blank.
   { id: 'UNASSIGNED', label: 'Chưa gán xe', countKey: 'UNASSIGNED', countTone: 'warning' },
-  { id: 'AWAITING_PLATE', label: 'Đã gán nhà xe · Chờ biển', countKey: 'AWAITING_PLATE', countTone: 'info' },
+  { id: 'AWAITING_PLATE', label: 'Đã gán nhà xe · Chờ bổ sung biển', countKey: 'AWAITING_PLATE', countTone: 'info' },
   { id: 'ASSIGNED', label: 'Đã gán xe', countKey: 'ASSIGNED', countTone: 'accent' },
 ];
 

@@ -15,6 +15,7 @@
 //     in nhầm BKS ảo cũ.
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../components/UI';
+import { SearchableSelect } from '../../../design-system';
 import { DisabledActionTip } from '../../../components/shared/DisabledActionTip';
 import { useToast } from '../../../components/shared/Toast';
 import { USearchableField } from '../../shipments/create/uui-searchable-field';
@@ -51,6 +52,73 @@ const OWN_CARRIER_LABEL = 'SilverSea — xe nội bộ';
 const VIETNAM_PLATE_PATTERN = /^\d{2}[A-Z]{1,2}-(?:\d{4}|\d{5}|\d{3}\.\d{2})$/;
 const DEFERRED_PLATE_LABEL_PATTERN = /^bổ\s+sung\s+sau$/;
 
+/* ── SIL-1397 (DSP-06) — the group 'Đổi nhà xe/BKS' carrier field ─────────
+ * QA: a member of an allocated two-lot LCL group opened 'Đổi nhà xe/BKS' and
+ * got a shared-plate field + Save only — no carrier search, so KHÁCH TỰ VC
+ * (and freshly created suppliers) could never be picked for the group. The
+ * single-FCL 'Đổi nhà xe' form already owns a working SearchableSelect fed by
+ * listDispatchFleetResources('EXTERNAL_CARRIER') (KHÁCH TỰ VC is a row of that
+ * catalog), so the group surfaces speak the same vocabulary: OWN (SilverSea) +
+ * every external carrier, keyed 'OWN' / 'EXT:<id>'. The carrier PICK is raised
+ * to the page (onCarrierSave) — each member lot carries its own fulfillment,
+ * so persisting 'both members' means one plan-carrier write per member, the
+ * same save path the quick-assign batch uses. No new backend contract. */
+export interface GroupCarrierPick {
+  carrierType: 'OWN' | 'EXTERNAL';
+  externalCarrierId: number | null;
+}
+
+const GROUP_OWN_CARRIER_KEY = 'OWN';
+const GROUP_EXTERNAL_PREFIX = 'EXT:';
+
+/** The select key matching a row's persisted carrier ('' = chưa gán). */
+export function groupCarrierKeyOf(carrierType: 'OWN' | 'EXTERNAL' | null | undefined, externalCarrierId: number | null | undefined): string {
+  if (carrierType === 'EXTERNAL' && externalCarrierId != null) return `${GROUP_EXTERNAL_PREFIX}${externalCarrierId}`;
+  if (carrierType === 'OWN') return GROUP_OWN_CARRIER_KEY;
+  return '';
+}
+
+export function parseGroupCarrierKey(key: string): GroupCarrierPick | null {
+  if (key === GROUP_OWN_CARRIER_KEY) return { carrierType: 'OWN', externalCarrierId: null };
+  if (key.startsWith(GROUP_EXTERNAL_PREFIX)) {
+    const raw = Number(key.slice(GROUP_EXTERNAL_PREFIX.length));
+    return Number.isInteger(raw) && raw > 0 ? { carrierType: 'EXTERNAL', externalCarrierId: raw } : null;
+  }
+  return null;
+}
+
+/** The carrier catalog every group 'Đổi nhà xe/BKS' surface offers: SilverSea
+ *  + all external carriers (KHÁCH TỰ VC included, newly created suppliers
+ *  appear on the next open). A quiet catalog failure leaves OWN only — the
+ *  plate field still saves. */
+export function useGroupCarrierOptions(enabled: boolean): { options: Array<{ value: string; label: string }>; loading: boolean } {
+  const [options, setOptions] = useState<Array<{ value: string; label: string }>>([
+    { value: GROUP_OWN_CARRIER_KEY, label: 'SilverSea (Xe nhà)' },
+  ]);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let active = true;
+    setLoading(true);
+    listDispatchFleetResources('EXTERNAL_CARRIER', { limit: 100 })
+      .then((res) => {
+        if (!active) return;
+        setOptions([
+          { value: GROUP_OWN_CARRIER_KEY, label: 'SilverSea (Xe nhà)' },
+          ...res.items.map((c) => ({ value: `${GROUP_EXTERNAL_PREFIX}${c.id}`, label: c.name })),
+        ]);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setOptions([{ value: GROUP_OWN_CARRIER_KEY, label: 'SilverSea (Xe nhà)' }]);
+        setLoading(false);
+      });
+    return () => { active = false; };
+  }, [enabled]);
+  return { options, loading };
+}
+
 export function groupPlateInputError(
   raw: string,
   plateOptions: ReadonlyArray<{ value: string; label: string }>,
@@ -73,6 +141,10 @@ export interface LclGroupTruckEditDialogProps {
   onClose: () => void;
   /** Sau khi updateLclTruck thành công — page invalidate/refetch grid. */
   onSaved: () => void;
+  /** SIL-1397 — lưu nhà xe MỚI cho cả nhóm (một plan-carrier write mỗi thành
+   *  viên, page sở hữu — cùng đường savePlan của gán-xe-nhanh). Bỏ qua khi
+   *  người dùng không đổi nhà xe; ném lỗi để dialog nêu lý do. */
+  onCarrierSave?: (pick: GroupCarrierPick) => Promise<void>;
 }
 
 /**
@@ -81,11 +153,16 @@ export interface LclGroupTruckEditDialogProps {
  * (FB-093) — không API mới. GP-03: không ô BKS báo khách ở ĐV (spec 23/10
  * §1) — payload không bao giờ mang billingTruckNo.
  */
-export function LclGroupTruckEditDialog({ row, onClose, onSaved }: LclGroupTruckEditDialogProps) {
+export function LclGroupTruckEditDialog({ row, onClose, onSaved, onCarrierSave }: LclGroupTruckEditDialogProps) {
   const { toast } = useToast();
   const group = row?.lcl?.group != null && costGroupOf(row.lcl.group) != null ? row.lcl.group : null;
 
   const [actualTruckNo, setActualTruckNo] = useState(group?.actualTruckNo ?? '');
+  // SIL-1397 — 'Nhà xe (cả nhóm)': seeded from the row's persisted carrier so
+  // Save with an untouched select changes nothing (the plate-only flow keeps
+  // its old shape exactly).
+  const [carrierKey, setCarrierKey] = useState(groupCarrierKeyOf(row?.dispatch?.carrierType, row?.dispatch?.externalCarrierId));
+  const { options: carrierOptions, loading: loadingCarriers } = useGroupCarrierOptions(row != null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Round-19 law (TripReassignDialog): BKS là SELECTOR trên fleet của chính
@@ -137,25 +214,58 @@ export function LclGroupTruckEditDialog({ row, onClose, onSaved }: LclGroupTruck
     if (saving || !row || !group) return;
     setError(null);
     const raw = actualTruckNo.trim();
-    const inputError = groupPlateInputError(raw, plateOptions);
-    if (inputError) {
-      setError(inputError);
-      return;
+    // SIL-1397 — plate validation only bites when the plate itself changed:
+    // a carrier-only save (plate untouched, possibly still empty for an
+    // external group) must not be blocked by the plate gate.
+    const plateChanged = raw !== (group.actualTruckNo ?? '').trim();
+    if (plateChanged) {
+      const inputError = groupPlateInputError(raw, plateOptions);
+      if (inputError) {
+        setError(inputError);
+        return;
+      }
+    }
+    // SIL-1397 — a carrier pick is optional; a changed one must be persistable.
+    const seededCarrierKey = groupCarrierKeyOf(row.dispatch?.carrierType, row.dispatch?.externalCarrierId);
+    const carrierChanged = carrierKey !== seededCarrierKey;
+    let carrierPick: GroupCarrierPick | null = null;
+    if (carrierChanged) {
+      carrierPick = parseGroupCarrierKey(carrierKey);
+      if (!carrierPick) {
+        setError('Chọn nhà xe từ danh sách trước khi lưu.');
+        return;
+      }
+      if (!onCarrierSave) {
+        setError('Chưa có đường lưu nhà xe nhóm — đóng rồi mở lại dialog.');
+        return;
+      }
     }
     // Canonical display form (SIL-494): '30k 123.45' saves as 30K-123.45 —
     // the same shape every BKS column already prints.
     const actual = raw.toUpperCase().replace(/\s+/g, '-');
     setSaving(true);
     try {
+      // SIL-1397 — the carrier rides first: per-member plan-carrier writes,
+      // the same savePlan path the quick-assign batch uses. A failure stops
+      // the save with its own message (the plate write is not half-applied).
+      if (carrierPick && onCarrierSave) {
+        await onCarrierSave(carrierPick);
+      }
       // GP-03 — only BKS thực rides the ĐV write; billingTruckNo is the
-      // CUS-side identity and never appears on this payload.
-      await updateLclTruck({
-        shipmentId: row.shipmentId,
-        actualTruckNo: actual,
-      });
+      // CUS-side identity and never appears on this payload. An empty plate
+      // (the untouched field of an external group awaiting its plate) writes
+      // nothing — a blank is not a plate (SIL-1224).
+      if (actual !== '') {
+        await updateLclTruck({
+          shipmentId: row.shipmentId,
+          actualTruckNo: actual,
+        });
+      }
       toast({
         kind: 'success',
-        message: `Đã đổi BKS nhóm ${group.memberCount ?? '?'} lô — BKS thực ${actual}`,
+        message: carrierPick
+          ? `Đã đổi nhà xe + BKS cho nhóm ${group.memberCount ?? '?'} lô — BKS thực ${actual}`
+          : `Đã đổi BKS nhóm ${group.memberCount ?? '?'} lô — BKS thực ${actual}`,
       });
       onSaved();
       onClose();
@@ -204,6 +314,23 @@ export function LclGroupTruckEditDialog({ row, onClose, onSaved }: LclGroupTruck
     >
       {error && <p className="lcl-group-truck-dialog__error" role="alert">{error}</p>}
       <div className="lcl-group-truck-dialog">
+        {/* SIL-1397 — 'Nhà xe (cả nhóm)': searchable over the SAME catalog the
+            FCL 'Đổi nhà xe' form uses — SilverSea + every external carrier,
+            KHÁCH TỰ VC and newly created suppliers included. Seeded from the
+            row's persisted carrier; untouched = no carrier write. */}
+        <div className="lcl-group-truck-dialog__vehicle">
+          <span className="lcl-group-truck-dialog__label">Nhà xe (cả nhóm)</span>
+          <SearchableSelect
+            id="lcl-group-carrier"
+            value={carrierKey}
+            onChange={setCarrierKey}
+            options={carrierOptions}
+            placeholder={loadingCarriers ? 'Đang tải nhà xe…' : 'Chọn SilverSea hoặc nhà thầu ngoài'}
+            searchPlaceholder="Tìm nhà xe…"
+            disabled={saving}
+            size="sm"
+          />
+        </div>
         {/* FB-066 — the "BKS thực" picker gets the quick-add affordance the
             dispatch editor and trip form already own: a dispatcher meeting a
             brand-new plate registers it under this lot's nhà xe without

@@ -1,6 +1,6 @@
 // SIL-935 (KB §7.2.1 K7.20) — bảng chuyến (/trips) names the external-carrier
 // awaiting-plate state: the XE cell (desktop table) and the <640px mobile
-// card render the 'Chờ biển' chip beside the dash instead of a silent '—'.
+// card render the 'Chờ bổ sung biển' chip beside the dash instead of a silent '—'.
 // Internal-fleet trips keep the exact prior cell shapes.
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -62,28 +62,28 @@ function renderCard(trip: TripDetail) {
   );
 }
 
-describe('SIL-935 — bảng chuyến hiển thị chip Chờ biển', () => {
-  it('XE cell: xe ngoài chưa biển → dash + chip Chờ biển', () => {
+describe('SIL-935 — bảng chuyến hiển thị chip Chờ bổ sung biển', () => {
+  it('XE cell: xe ngoài chưa biển → dash + chip Chờ bổ sung biển', () => {
     renderTruckCell(mkExternalTrip(null));
     expect(screen.getByText('—')).toBeTruthy();
-    expect(screen.getByText('Chờ biển')).toBeTruthy();
+    expect(screen.getByText('Chờ bổ sung biển')).toBeTruthy();
   });
 
   it('XE cell: xe ngoài có biển → biển số là câu trả lời, không chip', () => {
     renderTruckCell(mkExternalTrip('29K-777.77'));
     expect(screen.getByText('29K-777.77')).toBeTruthy();
-    expect(screen.queryByText('Chờ biển')).toBeNull();
+    expect(screen.queryByText('Chờ bổ sung biển')).toBeNull();
   });
 
   it('XE cell: đội nội bộ giữ nguyên dáng cũ — không chip', () => {
     renderTruckCell(mkOwnTrip());
     expect(screen.getByText('29H-111.11')).toBeTruthy();
-    expect(screen.queryByText('Chờ biển')).toBeNull();
+    expect(screen.queryByText('Chờ bổ sung biển')).toBeNull();
   });
 
-  it('mobile card: xe ngoài chưa biển → chip Chờ biển cạnh dòng biển số', () => {
+  it('mobile card: xe ngoài chưa biển → chip Chờ bổ sung biển cạnh dòng biển số', () => {
     renderCard(mkExternalTrip(null));
-    expect(screen.getByText('Chờ biển')).toBeTruthy();
+    expect(screen.getByText('Chờ bổ sung biển')).toBeTruthy();
     // The Xe ngoài badge still rides the customer line.
     expect(screen.getByText('Xe ngoài')).toBeTruthy();
   });
@@ -91,6 +91,6 @@ describe('SIL-935 — bảng chuyến hiển thị chip Chờ biển', () => {
   it('mobile card: xe ngoài có biển → không chip', () => {
     renderCard(mkExternalTrip('29K-777.77'));
     expect(screen.getByText('29K-777.77')).toBeTruthy();
-    expect(screen.queryByText('Chờ biển')).toBeNull();
+    expect(screen.queryByText('Chờ bổ sung biển')).toBeNull();
   });
 });

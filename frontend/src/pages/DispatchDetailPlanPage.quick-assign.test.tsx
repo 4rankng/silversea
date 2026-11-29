@@ -249,4 +249,54 @@ describe('DispatchDetailPlanPage — DSP-02 container rows select independently'
     const savedContainers = plan.savePlan.mock.calls.map((call) => (call[0] as DispatchDetailPlanRow).shipmentContainerId);
     expect(savedContainers.sort()).toEqual([41, 42]);
   });
+
+  // SIL-1365 retest (QA-R12-QUICK, QATU1721314 + QATU1721320) — the
+  // pre-decompose wire shape: two container rows of ONE bill whose rows carry
+  // NO container id at all. The shipment-namespace key collided, so one tick
+  // lit both rows, the count held one, and the save covered one container.
+  it('selects two containerless-id rows of one bill independently and saves both', async () => {
+    const shared = {
+      shipmentId: 11,
+      shipmentCode: 'SS-000200',
+      fulfillmentId: null as unknown as number,
+      shipmentContainerId: null as unknown as number,
+      docs: { billNumber: 'QA-R12-QUICK', tradeDirection: 'EXPORT' as const, declarationNumbers: [] },
+    };
+    plan.items = [
+      plannedRow(1, { ...shared, container: { containerNumber: 'QATU1721314', containerTypeLabel: "20'GP", cargoWeightKg: '11000.00' } }),
+      plannedRow(2, { ...shared, container: { containerNumber: 'QATU1721320', containerTypeLabel: "20'GP", cargoWeightKg: '11000.00' } }),
+    ] as DispatchDetailPlanRow[];
+    fleetResources.mockImplementation(((resource: string) => (resource === 'EXTERNAL_CARRIER'
+      ? Promise.resolve({ items: [{ id: 77, name: 'KHÁCH TỰ VC' }], total: 1, limit: 1, nextCursor: null })
+      : Promise.resolve({ items: [], total: 0, limit: 1, nextCursor: null }))) as never);
+    renderPage();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Gộp hàng' }));
+
+    const tickA = await screen.findByRole('checkbox', { name: 'Chọn lô QA-R12-QUICK · cont QATU1721314' });
+    const tickB = screen.getByRole('checkbox', { name: 'Chọn lô QA-R12-QUICK · cont QATU1721320' });
+
+    // First tick: exactly ONE row paints — never both (the QA defect).
+    fireEvent.click(tickA);
+    expect(tickA).toHaveAttribute('aria-checked', 'true');
+    expect(tickB).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('status').textContent).toContain('Đang chọn 1 dòng để gán nhà xe');
+
+    // Second tick adds its own row; clicking again removes only itself.
+    fireEvent.click(tickB);
+    expect(screen.getByRole('status').textContent).toContain('Đang chọn 2 dòng để gán nhà xe');
+
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Gán xe nhanh' }));
+    expect(await screen.findByText('Gán nhà xe nhanh (2 dòng)')).toBeTruthy();
+    const scope = screen.getByTestId('quick-assign-scope');
+    expect(scope.textContent).toContain('QATU1721314');
+    expect(scope.textContent).toContain('QATU1721320');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'KHÁCH TỰ VC' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+    await waitFor(() => expect(plan.savePlan).toHaveBeenCalledTimes(2));
+    const savedContainers = plan.savePlan.mock.calls.map((call) => (call[0] as DispatchDetailPlanRow).container.containerNumber);
+    expect(savedContainers.sort()).toEqual(['QATU1721314', 'QATU1721320']);
+  });
 });

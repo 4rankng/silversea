@@ -532,7 +532,7 @@ describe('detailed-plan Bộ lọc reset keeps the whole date scope (card 202610
 });
 
 describe('DetailedPlanFilters — quick assignment chips (card 20261002_274, A07)', () => {
-  it('carries the Tất cả / Chưa gán xe / Đã gán nhà xe · Chờ biển / Đã gán xe quick chips on the bar', () => {
+  it('carries the Tất cả / Chưa gán xe / Đã gán nhà xe · Chờ bổ sung biển / Đã gán xe quick chips on the bar', () => {
     const onChange = vi.fn();
     renderFilters(<DetailedPlanFilters {...baseProps(onChange)} />);
 
@@ -543,7 +543,7 @@ describe('DetailedPlanFilters — quick assignment chips (card 20261002_274, A07
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ assignmentStatus: 'UNASSIGNED' }));
     // QA 28/11 UX-05 — the middle chip is its own state (carrier set, plate
     // pending), not a rendering of the two old halves.
-    fireEvent.click(within(group).getByRole('tab', { name: /^Đã gán nhà xe · Chờ biển/ }));
+    fireEvent.click(within(group).getByRole('tab', { name: /^Đã gán nhà xe · Chờ bổ sung biển/ }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ assignmentStatus: 'AWAITING_PLATE' }));
     fireEvent.click(within(group).getByRole('tab', { name: /^Đã gán xe/ }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ assignmentStatus: 'ASSIGNED' }));
@@ -568,7 +568,7 @@ describe('DetailedPlanFilters — assignment chip counts (card 20261008_3)', () 
 
     const group = screen.getByRole('group', { name: 'Lọc nhanh gán xe' });
     const unassigned = within(group).getByRole('tab', { name: /^Chưa gán xe/ });
-    const awaiting = within(group).getByRole('tab', { name: /^Đã gán nhà xe · Chờ biển/ });
+    const awaiting = within(group).getByRole('tab', { name: /^Đã gán nhà xe · Chờ bổ sung biển/ });
     const assigned = within(group).getByRole('tab', { name: /^Đã gán xe/ });
     const all = within(group).getByRole('tab', { name: 'Tất cả' });
 
@@ -594,7 +594,7 @@ describe('DetailedPlanFilters — assignment chip counts (card 20261008_3)', () 
     renderFilters(<DetailedPlanFilters {...baseProps()} assignmentCounts={{ UNASSIGNED: 0, AWAITING_PLATE: 0, ASSIGNED: 0 }} />);
 
     const group = screen.getByRole('group', { name: 'Lọc nhanh gán xe' });
-    for (const name of [/^Chưa gán xe/, /^Đã gán nhà xe · Chờ biển/, /^Đã gán xe/]) {
+    for (const name of [/^Chưa gán xe/, /^Đã gán nhà xe · Chờ bổ sung biển/, /^Đã gán xe/]) {
       const count = within(group).getByRole('tab', { name }).querySelector('.ds-tabs__count');
       expect(count).not.toBeNull();
       expect(count?.textContent).toBe('0');
@@ -606,7 +606,7 @@ describe('DetailedPlanFilters — assignment chip counts (card 20261008_3)', () 
 
     const group = screen.getByRole('group', { name: 'Lọc nhanh gán xe' });
     expect(within(group).getByRole('tab', { name: /^Chưa gán xe/ }).querySelector('.ds-tabs__count')?.textContent).toBe('0');
-    expect(within(group).getByRole('tab', { name: /^Đã gán nhà xe · Chờ biển/ }).querySelector('.ds-tabs__count')?.textContent).toBe('0');
+    expect(within(group).getByRole('tab', { name: /^Đã gán nhà xe · Chờ bổ sung biển/ }).querySelector('.ds-tabs__count')?.textContent).toBe('0');
     expect(within(group).getByRole('tab', { name: /^Đã gán xe/ }).querySelector('.ds-tabs__count')?.textContent).toBe('0');
   });
 });

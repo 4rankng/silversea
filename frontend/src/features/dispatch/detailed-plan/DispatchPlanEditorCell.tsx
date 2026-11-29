@@ -1177,7 +1177,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
             already reads 'Chưa phân xe' (any unassigned row), the plate line
             stays empty instead of printing the label twice. SIL-935 (KB
             §7.2.1 K7.20): an EXTERNAL carrier with no plate yet IS a named
-            state — the 'Chờ biển' chip sits where the plate line would. */}
+            state — the 'Chờ bổ sung biển' chip sits where the plate line would. */}
         {currentPlate ? (
           <span className="dispatch-assignment-cell__plate">{currentPlate}</span>
         ) : row.dispatch.carrierType === 'OWN' && carrierName != null ? (

@@ -6,7 +6,7 @@
  * the shared SIL-714 external-plate dialog (server allowlist already admits
  * CUS). Pins: awaiting external lines offer the entry, plated/OWN/terminal
  * lines stay read-only, non-external lots render nothing, load errors speak,
- * and a save refetches so the plate replaces the "Chờ biển" slot.
+ * and a save refetches so the plate replaces the "Chờ bổ sung biển" slot.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,14 +89,14 @@ beforeEach(() => {
 });
 
 describe('ShipmentExternalPlateSection — SIL-1034 (K4.23)', () => {
-  it('shows the awaiting external trip with the plate entry and the Chờ biển slot', async () => {
+  it('shows the awaiting external trip with the plate entry and the Chờ bổ sung biển slot', async () => {
     getDetailMock.mockResolvedValue(makeDetail([
       makeLine({ id: 1, ordinal: 1, tripId: 39, carrierType: 'EXTERNAL', tripStatus: 'CREATED', plateNumber: null, carrierName: 'ATS' }),
     ]));
     render(<ShipmentExternalPlateSection shipmentId={113} />);
     await waitFor(() => expect(getDetailMock).toHaveBeenCalledWith(113));
     expect(await screen.findByText('ATS')).toBeTruthy();
-    expect(screen.getByText('Chờ biển')).toBeTruthy();
+    expect(screen.getByText('Chờ bổ sung biển')).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Cập nhật biển số' });
     expect(button).toBeTruthy();
   });
@@ -109,9 +109,9 @@ describe('ShipmentExternalPlateSection — SIL-1034 (K4.23)', () => {
     render(<ShipmentExternalPlateSection shipmentId={113} />);
     expect(await screen.findByText('29H-456.78')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cập nhật biển số' })).toBeNull();
-    // Only the plate-less terminal line reads "Chờ biển"; the plated line
+    // Only the plate-less terminal line reads "Chờ bổ sung biển"; the plated line
     // shows its plate instead.
-    expect(screen.getAllByText('Chờ biển')).toHaveLength(1);
+    expect(screen.getAllByText('Chờ bổ sung biển')).toHaveLength(1);
   });
 
   it('renders nothing on a lot without external trips', async () => {
@@ -146,7 +146,7 @@ describe('ShipmentExternalPlateSection — SIL-1034 (K4.23)', () => {
     expect(screen.queryByRole('button', { name: 'Cập nhật biển số' })).toBeNull();
   });
 
-  it('saves through the shared dialog and refetches so the plate replaces Chờ biển', async () => {
+  it('saves through the shared dialog and refetches so the plate replaces Chờ bổ sung biển', async () => {
     getDetailMock
       .mockResolvedValueOnce(makeDetail([
         makeLine({ id: 1, ordinal: 1, tripId: 39, carrierType: 'EXTERNAL', tripStatus: 'CREATED', plateNumber: null, carrierName: 'ATS' }),
