@@ -302,8 +302,8 @@ export async function renderFuelVoucherHtml(data: FuelVoucherData): Promise<stri
           <th style="width: 50px;">STT</th>
           <th>Hạng mục</th>
           <th style="width: 110px;">Số lượng (Lít)</th>
-          <th style="width: 120px;">Đơn giá (đ/Lít)</th>
-          <th style="width: 140px;">Thành tiền (đ)</th>
+          <th style="width: 120px;">Đơn giá (₫/Lít)</th>
+          <th style="width: 140px;">Thành tiền (₫)</th>
         </tr>
       </thead>
       <tbody>
@@ -324,7 +324,7 @@ export async function renderFuelVoucherHtml(data: FuelVoucherData): Promise<stri
     <div class="vendor">
       <div class="vrow"><span class="k">Nhà cung cấp:</span><span><strong>${escapeHtml(data.supplierName ?? '—')}</strong></span></div>
       ${data.supplierNote ? `<div class="vrow"><span class="k">Ghi chú:</span><span>${escapeHtml(data.supplierNote)}</span></div>` : ''}
-      <div class="vrow"><span class="k">Giá áp dụng:</span><span>${formatVND(data.effectiveFuelPrice)} đ/Lít</span></div>
+      <div class="vrow"><span class="k">Giá áp dụng:</span><span>${formatVND(data.effectiveFuelPrice)} ₫/Lít</span></div>
     </div>
 
     <div class="signatures">
@@ -445,7 +445,7 @@ export async function renderFuelVoucherXlsx(data: FuelVoucherData, writable: imp
   // Table header
   const hdrRow = ws.getRow(row);
   hdrRow.height = 22;
-  const headers = ['STT', 'Hạng mục', 'Số lượng (Lít)', 'Đơn giá (đ/Lít)', 'Thành tiền (đ)'];
+  const headers = ['STT', 'Hạng mục', 'Số lượng (Lít)', 'Đơn giá (₫/Lít)', 'Thành tiền (₫)'];
   for (let i = 0; i < headers.length; i++) {
     const c = hdrRow.getCell(i + 1);
     c.value = headers[i];
@@ -517,7 +517,7 @@ export async function renderFuelVoucherXlsx(data: FuelVoucherData, writable: imp
   const priceRow = ws.getRow(row);
   priceRow.height = 16;
   ws.mergeCells(`A${row}:E${row}`);
-  priceRow.getCell(1).value = `Giá áp dụng: ${formatVND(data.effectiveFuelPrice)} đ/Lít`;
+  priceRow.getCell(1).value = `Giá áp dụng: ${formatVND(data.effectiveFuelPrice)} ₫/Lít`;
   priceRow.getCell(1).font = { name: F, size: 10, color: { argb: 'FF374151' } };
   row++;
 

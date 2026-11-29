@@ -508,5 +508,6 @@ function countFuelWarningTrips(
 }
 
 function formatVnd(value: number): string {
-  return `${Math.round(value).toLocaleString('vi-VN')} đ`;
+  // SIL-1412 D2 — ₫ là ký hiệu VND duy nhất (ruling 29/11), khớp pricing.service.ts.
+  return `${Math.round(value).toLocaleString('vi-VN')} ₫`;
 }

@@ -417,7 +417,76 @@
     font-size: var(--fs-2xs);
     margin-top: 4px;
   }
+}
 
+/* SIL-1412 (id 1812) — the D1 dense one-line recipe at desktop (≥768px):
+   row 36–40px (px-2.5 py-1.5 = 6px 10px gutters, 28px avatar/control = the
+   row's content), 13px body text, tabular right-aligned money, and the row
+   divider as an inset shadow — a border-bottom would add a 41st pixel to
+   the 40px box (same fix as the shared record-table dense recipe). Long
+   faces cut with an ellipsis and keep the FULL value in the element's
+   title (the factories SIL-467 one-line law). */
+@media (min-width: 768px) {
+  .adv-page .adv-grid-head,
+  .adv-page .adv-grid-row {
+    padding: 6px 10px;
+  }
+
+  .adv-page .adv-grid-row {
+    /* In-row controls (btn--sm / .btn--icon) resolve at 28px like the
+       shared dense recipe, so action rows land at exactly 40px. */
+    --control-compact-h: 28px;
+    border-bottom: 0;
+    box-shadow: inset 0 -1px 0 var(--line);
+    white-space: nowrap;
+  }
+
+  .adv-page .adv-grid-row:last-child {
+    box-shadow: none;
+    border-radius: 0 0 14px 14px;
+  }
+
+  .adv-page .adv-grid-row > div,
+  .adv-page .adv-requester-name,
+  .adv-page .adv-amount,
+  .adv-page .adv-date,
+  .adv-page .adv-reason,
+  .adv-page .adv-approver {
+    font-size: 13px;
+  }
+
+  /* (No local tabular-nums here: the amount cell renders <Money> and the
+     shared .money primitive owns the tabular grid — a page copy would fork
+     the shared-primitives contract the font-family law pins.) */
+
+  /* One line per record — cut + title, never a wrapped row. The reason
+     cell's base `white-space: normal` needs an explicit override here. */
+  .adv-page .adv-requester-name,
+  .adv-page .adv-reason,
+  .adv-page .adv-approver {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+}
+
+/* 768–1279px: the grid's own min-content (952px) exceeds the content
+   pane, so the head+rows run scrolls horizontally — the record-table
+   --scroll idiom. The sticky head pins at the wrap's top edge inside the
+   scrollport (P2-21) instead of the app-body offset; ≥1280px keeps the
+   app-body pin unchanged. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .adv-page .adv-grid-scroll {
+    overflow-x: auto;
+  }
+  .adv-page .adv-grid-scroll .adv-grid-head {
+    top: 0;
+  }
+}
+
+/* ── Responsive: phones keep the card stack (spec: cards <768px) ────── */
+@media (max-width: 767px) {
   /* Hide desktop grid, show mobile cards */
   .adv-page .adv-grid-head,
   .adv-page .adv-grid-row { display: none; }

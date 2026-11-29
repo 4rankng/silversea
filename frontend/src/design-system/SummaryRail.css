@@ -218,7 +218,13 @@
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
-  min-height: 56px;
+  /* SIL-1412 retest — the strip is EXACTLY 56px border-box. The band = the
+     item + the rail's 1px top/bottom rules, so the item must be 54px:
+     36.85px content (11px label × 1.35 + 2px gap + 16px value × 1.25) +
+     2×8px padding = 52.85px, the 54px floor governs → 54.00 + 2 = 56.00.
+     (The old 10px padding + 56px floor measured 58.85px — QA 29/11.) */
+  min-height: 54px;
+  padding-block: 8px;
 }
 
 .summary-rail--kpi dd {

@@ -450,8 +450,22 @@
   .record-table.record-table--dense tbody td {
     padding: 6px 10px;
     /* On table cells height is a min-height floor: text rows land 36px,
-       compact-control rows grow to exactly 40px (28px control + 2×6px). */
+       compact-control rows grow to exactly 40px (28px control + 2×6px).
+       SIL-1412 retest: the row divider is an inset shadow, NOT a border —
+       a 1px border-bottom added a 41st pixel to every control row and QA
+       measured exactly that overshoot. The shadow draws the same rule
+       without entering the box. */
     height: 36px;
+    border-bottom: 0;
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+
+  /* SIL-1412 retest — actions stay ONE row. Two btn--sm triggers in a
+     squeezed action cell wrapped to two 28px lines and made the row 69px
+     (deposit-tracker). nowrap keeps the run inline; an over-wide run rides
+     the shared --scroll boundary instead of stacking. */
+  .record-table.record-table--dense tbody td.record-table__action {
+    white-space: nowrap;
   }
 
   .record-table.record-table--dense tbody td.num {

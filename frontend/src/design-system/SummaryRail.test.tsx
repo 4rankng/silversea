@@ -209,7 +209,13 @@ describe('SummaryRail — kpi variant (SIL-1412, id 1812)', () => {
     const css = readFileSync('src/design-system/SummaryRail.css', 'utf8');
     const item = css.match(/\.summary-rail--kpi \.summary-rail__item\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(item).toMatch(/flex-direction:\s*column/);
-    expect(item).toMatch(/min-height:\s*56px/);
+    // SIL-1412 retest: the STRIP is 56px border-box = the 54px item + the
+    // rail's 1px top/bottom rules. The item box is content 36.85px
+    // (11px×1.35 label + 2px gap + 16px×1.25 value) + 2×8px padding =
+    // 52.85px, floored to 54px → 54 + 2 = 56.00px exactly. The old 56px
+    // floor + 10px padding measured 58.85px and failed QA.
+    expect(item).toMatch(/min-height:\s*54px/);
+    expect(item).toMatch(/padding-block:\s*8px/);
     // Flat-surface law: the band is ruled, never a card.
     expect(item).not.toMatch(/border-radius|background|box-shadow/);
     expect(css).toMatch(/\.summary-rail--kpi dd\s*\{[^}]*font-size:\s*var\(--text-dialog-title-size\);/);

@@ -161,7 +161,9 @@ function AdvanceGridRow({
         <div className="adv-avatar">
           <Wallet size={16} />
         </div>
-        <span className="adv-requester-name">
+        {/* SIL-1412 — one-line face at desktop: the span cuts with an
+            ellipsis and the FULL name stays in its title. */}
+        <span className="adv-requester-name" title={req.requesterName || 'Đối tác không còn trong danh sách'}>
           {req.requesterName || 'Đối tác không còn trong danh sách'}
         </span>
       </div>
@@ -184,7 +186,7 @@ function AdvanceGridRow({
       </div>
 
       {/* Reason */}
-      <div className="adv-reason">{req.reason}</div>
+      <div className="adv-reason" title={req.reason}>{req.reason}</div>
 
       {/* FB-100 (card 141026230770): dòng PENDING (Ops mới gửi) có nút
           xác nhận giải ngân cho kế toán; bấm mở modal xác nhận, chỉ xác
@@ -470,30 +472,34 @@ export default function AdminAdvancesPage({ embedded = false }: { embedded?: boo
           <>
             {approveError && <p role="alert" className="adv-approve-error">{approveError}</p>}
 
-            {/* Desktop: grid header + rows */}
-            <div className="adv-grid-head ops-table">
-              <GridSortHeader label="Người yêu cầu" sortKey="requesterName" sort={sort} onSortChange={handleSort} />
-              <GridSortHeader label="Số tiền" sortKey="amount" sort={sort} onSortChange={handleSort} align="right" />
-              <GridSortHeader label="Ngày tạo" sortKey="createdAt" sort={sort} onSortChange={handleSort} align="center" />
-              <GridSortHeader label="Trạng thái" sortKey="status" sort={sort} onSortChange={handleSort} />
-              <GridSortHeader label="Lý do" sortKey="reason" sort={sort} onSortChange={handleSort} />
-              {/* SIL-1387 (id 1772) — the action column names itself like the
-                  sibling tabs (Phiếu hoàn ứng / Báo cáo hoàn ứng): a blank
-                  header over the disbursement buttons read as a missing
-                  column title. Right-aligned like the flex-end action cell. */}
-              <div className="col-right">Thao tác</div>
-            </div>
+            {/* Desktop: grid header + rows. The scroll wrap keeps the 6-column
+                run reachable at the 768–1279px band (SIL-1412 one-line face);
+                ≥1280px the wrap is a plain box and the head pins as before. */}
+            <div className="adv-grid-scroll">
+              <div className="adv-grid-head ops-table">
+                <GridSortHeader label="Người yêu cầu" sortKey="requesterName" sort={sort} onSortChange={handleSort} />
+                <GridSortHeader label="Số tiền" sortKey="amount" sort={sort} onSortChange={handleSort} align="right" />
+                <GridSortHeader label="Ngày tạo" sortKey="createdAt" sort={sort} onSortChange={handleSort} align="center" />
+                <GridSortHeader label="Trạng thái" sortKey="status" sort={sort} onSortChange={handleSort} />
+                <GridSortHeader label="Lý do" sortKey="reason" sort={sort} onSortChange={handleSort} />
+                {/* SIL-1387 (id 1772) — the action column names itself like the
+                    sibling tabs (Phiếu hoàn ứng / Báo cáo hoàn ứng): a blank
+                    header over the disbursement buttons read as a missing
+                    column title. Right-aligned like the flex-end action cell. */}
+                <div className="col-right">Thao tác</div>
+              </div>
 
-            <div>
-              {table.rows.map((req) => (
-                <AdvanceGridRow
-                  key={req.id}
-                  req={req}
-                  focusId={`adv-${req.id}`}
-                  onApprove={approveRequest}
-                  approveBusy={approveBusyId === req.id}
-                />
-              ))}
+              <div>
+                {table.rows.map((req) => (
+                  <AdvanceGridRow
+                    key={req.id}
+                    req={req}
+                    focusId={`adv-${req.id}`}
+                    onApprove={approveRequest}
+                    approveBusy={approveBusyId === req.id}
+                  />
+                ))}
+              </div>
             </div>
 
             {/* Mobile: stacked cards */}

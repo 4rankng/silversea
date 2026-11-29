@@ -52,6 +52,27 @@ describe('record-table dense recipe (.record-table--dense)', () => {
     expect(denseBlock).toMatch(/--control-compact-h:\s*28px;/);
   });
 
+  it('draws the row divider OUTSIDE the box (SIL-1412 retest: 40px not 41px)', () => {
+    // A 1px border-bottom added a 41st pixel to every control row
+    // (28 + 12 + 1) and QA measured exactly that overshoot. The rule is
+    // an inset shadow — same line, zero layout height. Text rows keep the
+    // 36px floor; control rows land exactly 40px.
+    const body = denseBlock.match(
+      /\.record-table\.record-table--dense tbody th,\s*\.record-table\.record-table--dense tbody td\s*\{([^}]*)\}/,
+    )?.[1] ?? '';
+    expect(body).toMatch(/border-bottom:\s*0;/);
+    expect(body).toMatch(/box-shadow:\s*inset 0 -1px 0 var\(--line\);/);
+  });
+
+  it('keeps the action run on ONE row (SIL-1412 retest: deposit 69px → 40px)', () => {
+    // Two btn--sm triggers wrapped to two 28px lines in a squeezed action
+    // cell (2×28 + 12 + 1 = 69px). nowrap keeps the run inline; an
+    // over-wide run rides the shared --scroll boundary instead.
+    expect(denseBlock).toMatch(
+      /\.record-table\.record-table--dense tbody td\.record-table__action\s*\{[^}]*white-space:\s*nowrap;/,
+    );
+  });
+
   it('restores the shared .num money law (right edge, atomic) where the card band would drop it', () => {
     expect(denseBlock).toMatch(
       /\.record-table\.record-table--dense tbody td\.num\s*\{[^}]*text-align:\s*right;[^}]*white-space:\s*nowrap;[^}]*overflow-wrap:\s*normal;/,
