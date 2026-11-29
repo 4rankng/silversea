@@ -539,6 +539,23 @@ export function canonicalSignedBalance(components: CanonicalSignedComponents): n
   return round2dp(components.recorded - components.dntt - components.returned - components.settled);
 }
 
+/** SIL-1396 (FIN-06) — the roster law of 'Nhân viên được quyết toán': a staff
+ *  keeps their seat on (a) a RECORDED advance, (b) confirmed OPS ĐNTT /
+ *  returns / settlement activity, OR (c) a non-zero signed balance — a
+ *  0-balance staff WITH activity (PT-2611-0027 settled Trần Thiên Dương and
+ *  QA Ui qaops 1128 exactly to 0) must stay selectable so the selection
+ *  equals the Báo cáo hoàn ứng roster (5 = 5). Only a phantom all-zero row
+ *  (no activity at all) drops. */
+export function isSettlementEligibleRow(
+  row: Pick<SettlementEligibleStaffBalanceItem, 'outstanding' | 'components'>,
+): boolean {
+  return row.outstanding !== 0
+    || row.components.recorded !== 0
+    || row.components.dntt !== 0
+    || row.components.returned !== 0
+    || row.components.settled !== 0;
+}
+
 /** One staff's signed settlement balance WITH the whole-book components it
  *  computes from (SIL-1146): the Báo cáo hoàn ứng row carries them so the
  *  displayed inputs sum to the displayed total on every surface. */
@@ -765,7 +782,11 @@ export async function getSettlementEligibleStaffBalances(forwarderUserId?: numbe
         components,
       };
     })
-    .filter((row) => row.outstanding !== 0)
+    // SIL-1396 (FIN-06) — was `.filter((row) => row.outstanding !== 0)`, which
+    // dropped 0-balance staff WITH activity and broke the 5-report = 5-selection
+    // parity (and the KPI count riding this wire). The eligibility law is
+    // {@link isSettlementEligibleRow}.
+    .filter(isSettlementEligibleRow)
     .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'vi'));
 
   return {

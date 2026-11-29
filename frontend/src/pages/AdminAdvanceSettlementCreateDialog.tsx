@@ -94,8 +94,9 @@ export default function AdminAdvanceSettlementCreateDialog({ open, onClose, init
   // direction belongs to the balance (linked-item phiếu keep the free FB-100
   // signed field — their refund is computed, not balance-settling).
   // The direction source is the FIRST non-zero of the two views of the same
-  // balance: the live canonical list drops a settled staff (outstanding 0),
-  // so the row's own cell value (initialRemaining) still names the direction.
+  // balance: the canonical list keeps a settled staff with activity (SIL-1396,
+  // outstanding 0), whose row still names the direction through the cell value
+  // (initialRemaining).
   const directionSource = selectedStaff && Number(selectedStaff.outstanding) !== 0
     ? Number(selectedStaff.outstanding)
     : (initialRemaining ?? 0);
