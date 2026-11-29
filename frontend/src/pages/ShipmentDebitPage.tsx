@@ -30,14 +30,17 @@ import {
   type DebitMergeItem,
 } from '../api/shipmentDebit';
 import {
+  listSettlementRounds,
+  DEBIT_SETTLEMENT_ROUNDS_KEY,
   createSettlementRound,
   type AccountingDebitBoardRow,
   type CreateSettlementRoundBody,
+  type DebitNoteRoundPreview,
 } from '../api/accountingDebitClient';
 import { useToast } from '../components/shared/Toast';
 import { ApiError } from '../lib/api';
 import { Breadcrumbs } from '../components/shared/Breadcrumbs';
-import { Drawer } from '../components/UI';
+import { Btn, Drawer, Modal } from '../components/UI';
 import { UuiSelectField } from '../design-system/forms/UuiSelectField';
 import { qk } from '../api/keys';
 import { Alert } from '../components/shared/Alert';
@@ -50,6 +53,8 @@ import { DebitLotLclFacts } from '../features/shipments/debit/DebitLotLclFacts';
 import { DebitLotSettlementSummary, type DebitLotSettlementEntry } from '../features/shipments/debit/DebitLotSettlementSummary';
 import { ShipmentDebitWorkspace } from '../features/shipments/debit/ShipmentDebitWorkspace';
 import { DebitSettlementRoundDialog } from './accounting/DebitSettlementRoundDialog';
+import { DebitNotePreviewDialog, type DebitNoteSavePayload } from './accounting/DebitNotePreviewDialog';
+import { issueConsolidatedDebitNote, downloadRoundPreviewXlsx } from './accounting/debit-note-export';
 import { lotLabelOf } from '../features/shipments/debit/debitMoney';
 import { actionErrorMessage } from '../lib/api/action-error';
 import './ShipmentDebitPage.css';
@@ -126,6 +131,13 @@ export function ShipmentDebitPage() {
   const [settlementOpen, setSettlementOpen] = useState(false);
   const settlementDialogRowsRef = useRef<AccountingDebitBoardRow[]>([]);
   const { toast } = useToast();
+  // SIL-1402 — the export step's state, the SAME shape the Ghép bộ Debit
+  // page runs (SIL-866): consent modal for still-unlocked picks, then the
+  // preview dialog over the đợt list.
+  const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
+  const [exportingNote, setExportingNote] = useState(false);
+  const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   // Khóa lô: ShipmentDebitWorkspace's canLock law, preserved verbatim.
   const canLock = user?.role === Role.ADMIN || user?.role === Role.ACCOUNTANT || user?.role === Role.CUS;
@@ -136,6 +148,19 @@ export function ShipmentDebitPage() {
   // every picked lot is LOCKED they get [Mở khóa]; everyone else gets the
   // read-only [Đã khóa] face (24/11, mục 11 — no ticketing flow).
   const canUnlock = user?.role === Role.ADMIN || user?.role === Role.MANAGER || user?.role === Role.ACCOUNTANT;
+  // SIL-1402 (DEB-03) — [Xuất Debit Note] rides THIS toolbar with the SAME
+  // gate + chain the Ghép bộ Debit page runs (SIL-866 preview-first, FB-094
+  // lock consent): granted to every role that can complete the whole chain —
+  // ADMIN + ACCOUNTANT (the preview reads the đợt's frozen basis are
+  // office-only routes). The issue endpoint (POST /shipments/debit-notes)
+  // additionally names CUS, but the debit-note chain is deliberately NOT
+  // part of the CUS surface (SIL-970, backend authz-grants): the preview
+  // exposes an đợt's full lot money without per-customer scoping, so a CUS
+  // button could not complete the preview→[Lưu] act it opens. CUS therefore
+  // keeps exactly the action set its role model grants here — Khóa lô +
+  // Chọn Debit (+ the [Đã khóa] face) — with the grid's complete
+  // disabled-reason tooltips, never a dead-end export step.
+  const canExportDebitNote = user?.role === Role.ADMIN || user?.role === Role.ACCOUNTANT;
   const { prompt, dialog: reasonDialog } = useReasonPrompt();
 
   const queryClient = useQueryClient();
@@ -165,6 +190,15 @@ export function ShipmentDebitPage() {
     staleTime: 10_000,
   });
   const bootstrap = useQuery({ queryKey: qk.shipmentDebit.bootstrap, queryFn: () => tripClient.getBootstrap() });
+  // SIL-1401 (DEB-02) — the đợt chốt list behind the Chọn Debit popup's
+  // Lần default + closed-slot labels: the SAME source the chot-debit board
+  // and the Ghép bộ Debit page read (GET /debit-board/settlement-rounds is
+  // granted to CUS — SETTLEMENT_ROUND_ROLES). Without it the CUS popup ran
+  // the blind Lần 1 default and never saw a closed lần.
+  const roundsQuery = useQuery({
+    queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY,
+    queryFn: listSettlementRounds,
+  });
 
   const rows = useMemo(() => {
     const all = sortDebitMergeRowsDesc(board.data?.items ?? []);
@@ -258,6 +292,10 @@ export function ShipmentDebitPage() {
       setSettlementOpen(false);
       setSelectedIds(new Set());
       refreshBoards();
+      // SIL-1401 — the just-closed đợt must reach the NEXT Chọn Debit open:
+      // the rounds list re-reads so the Lần default moves past the slot
+      // this act closed (a stale list would suggest it again → 400).
+      void queryClient.invalidateQueries({ queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY });
       toast({ kind: 'success', message: 'Đã chốt đợt Chọn Debit.' });
     },
     onError: (error: Error) => {
@@ -268,6 +306,88 @@ export function ShipmentDebitPage() {
       if (message) toast({ kind: 'error', message });
     },
   });
+
+  // SIL-1402 — the selection drives the export exactly as on the Ghép bộ
+  // Debit page: the selection scopes the preview's đợt picker, and a
+  // still-unlocked selection asks for consent first (FB-094).
+  const selectedRows = useMemo(
+    () => rows.filter((row) => selectedIds.has(row.shipmentId)),
+    [rows, selectedIds],
+  );
+  const selectedCustomerIds = useMemo(
+    () => [...new Set(selectedRows.map((row) => row.customerId).filter((id): id is number => id != null))],
+    [selectedRows],
+  );
+  const unlockedSelectedRows = useMemo(
+    () => selectedRows.filter((row) => row.control.lockStatus !== 'LOCKED'),
+    [selectedRows],
+  );
+  // SIL-1401 — the Chọn Debit popup's closed-slot set reads the đợt already
+  // closed for THIS customer (the dialog's single-customer law; a mixed
+  // selection cannot be scoped, so the unfiltered list stands).
+  const settlementUsedRounds = useMemo(() => {
+    const items = roundsQuery.data?.items ?? [];
+    if (selectedCustomerIds.length !== 1) return items;
+    return items.filter((round) => round.customerId === selectedCustomerIds[0]);
+  }, [roundsQuery.data, selectedCustomerIds]);
+
+  function requestExportDebitNote() {
+    if (selectedRows.length === 0 || exportingNote) return;
+    setPreviewError(null);
+    // Every preview open re-reads the đợt list (SIL-1325 law): a chốt made
+    // in another surface reaches the picker without a reload.
+    void queryClient.invalidateQueries({ queryKey: DEBIT_SETTLEMENT_ROUNDS_KEY });
+    if (unlockedSelectedRows.length > 0) setLockConfirmOpen(true);
+    else setExportPreviewOpen(true);
+  }
+  /** FB-094 law, moved with the button (SIL-866): the consent act locks the
+   *  still-unlocked selected lots (the SAME lockShipmentCost channel the
+   *  [Khóa lô] button runs), then the preview opens. */
+  const lockSelectedForExport = async () => {
+    for (const row of unlockedSelectedRows) {
+      await lockShipmentCost(row.shipmentId, crypto.randomUUID());
+    }
+  };
+  /** The SAVE act — the ONE shared implementation (debit-note-export,
+   *  SIL-1402); this page only adds its board invalidation. */
+  async function saveDebitNote(payload: DebitNoteSavePayload): Promise<void> {
+    await issueConsolidatedDebitNote(payload);
+    void queryClient.invalidateQueries({ queryKey: debitMergeKeys.all });
+    void queryClient.invalidateQueries({ queryKey: qk.shipmentDebit.summaryAll });
+  }
+  async function saveDebitNoteOnly(payload: DebitNoteSavePayload) {
+    if (exportingNote) return;
+    setExportingNote(true);
+    setPreviewError(null);
+    try {
+      await saveDebitNote(payload);
+      setExportPreviewOpen(false);
+      toast({ kind: 'success', message: `Đã lưu Debit Note (${payload.lotIds.length} lô, đợt ${payload.roundLabel}) — số liệu đã đẩy sang Công nợ.` });
+    } catch (error) {
+      const message = error instanceof Error && error.message ? error.message : 'Không lưu được Debit Note. Vui lòng thử lại.';
+      setPreviewError(message);
+      toast({ kind: 'error', message });
+    } finally {
+      setExportingNote(false);
+    }
+  }
+  /** [Lưu và tải file XLSX] — the ONE shared preview builder
+   *  (debit-note-export, SIL-1402): export only, no Debit Note, no Công nợ. */
+  async function downloadDebitNotePreview(preview: DebitNoteRoundPreview) {
+    if (exportingNote) return;
+    setExportingNote(true);
+    setPreviewError(null);
+    try {
+      await downloadRoundPreviewXlsx(preview, selectedRows[0]?.billOrBookNumber || 'chua-xac-dinh');
+      toast({ kind: 'success', message: `Đã tải file XLSX (${preview.items.length} lô, đợt Lần ${preview.round.roundNo} · ${preview.round.periodKey} · ${preview.round.direction === 'THU' ? 'Phải thu' : 'Phải trả'}) — bản xem trước, chưa ghi công nợ.` });
+    } catch (error) {
+      const message = error instanceof Error && error.message ? error.message : 'Không xuất được file XLSX. Vui lòng thử lại.';
+      setPreviewError(message);
+      toast({ kind: 'error', message });
+    } finally {
+      setExportingNote(false);
+    }
+  }
 
   const customerOptions = (bootstrap.data?.customers ?? []).map((customer) => ({
     value: String(customer.id),
@@ -325,6 +445,8 @@ export function ShipmentDebitPage() {
             }}
             canLock={canLock}
             canChooseDebit={canChooseDebit}
+            canExportDebitNote={canExportDebitNote}
+            exportDebitPending={exportingNote}
             lockPending={lockMutation.isPending}
             onLockSelected={(ids) => lockMutation.mutate(ids)}
             canUnlock={canUnlock}
@@ -339,6 +461,7 @@ export function ShipmentDebitPage() {
               settlementDialogRowsRef.current = picked.map(toSettlementDialogRow);
               setSettlementOpen(true);
             }}
+            onExportDebitNote={canExportDebitNote ? () => requestExportDebitNote() : undefined}
             onOpenLot={canManage
               ? (row: DebitMergeItem) => toggleExpandedLot(row.shipmentId)
               : undefined}
@@ -441,11 +564,73 @@ export function ShipmentDebitPage() {
         );
       })()}
 
+      {/* SIL-1402 — FB-094 consent, moved with the button (SIL-866), the SAME
+          surface the Ghép bộ Debit page runs: explicit consent before the
+          export locks the still-unlocked lots in the selection. Cancel locks
+          nothing; a lock refusal surfaces and the preview never opens. */}
+      <Modal
+        isOpen={lockConfirmOpen}
+        title="Khóa chi phí để xuất Debit Note"
+        onClose={() => setLockConfirmOpen(false)}
+      >
+        <p style={{ margin: '0 0 8px' }}>
+          {unlockedSelectedRows.length} lô trong lựa chọn chưa khóa chi phí.
+          Debit Note chỉ xuất được từ số liệu đã chốt: hệ thống sẽ khóa chi phí
+          {' '}{unlockedSelectedRows.length} lô này — đóng băng đúng số liệu bảng đang hiển thị — rồi xuất Debit Note cho toàn bộ {selectedRows.length} lô đã chọn.
+        </p>
+        <p className="debit-note" style={{ margin: '0 0 12px' }}>
+          {unlockedSelectedRows.map((row) => row.billOrBookNumber ?? row.code ?? `#${row.shipmentId}`).join(', ')}
+        </p>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <Btn variant="secondary" size="sm" onClick={() => setLockConfirmOpen(false)}>Hủy</Btn>
+          <Btn
+            variant="primary"
+            size="sm"
+            disabled={exportingNote}
+            onClick={async () => {
+              setLockConfirmOpen(false);
+              try {
+                await lockSelectedForExport();
+              } catch (error) {
+                toast({
+                  kind: 'error',
+                  message: error instanceof Error && error.message ? error.message : 'Không khóa được lô. Vui lòng thử lại.',
+                });
+                return;
+              }
+              refreshBoards();
+              setExportPreviewOpen(true);
+            }}
+          >
+            Khóa &amp; xem trước
+          </Btn>
+        </div>
+      </Modal>
+
+      {/* SIL-1402 — the preview between [Xuất Debit Note] and the issue, on
+          the CUS settlement surface: gom theo đợt Lần/Tháng/Năm (server
+          preview trên cùng nền khóa đông lạnh), 4 dòng tổng đối chiếu được;
+          ONLY [Lưu] pushes the đợt to Công nợ. canReconcile rides the unlock
+          clearance: CUS sees the variance table without the reconciliation
+          action, the office trio gets it exactly as on the staff page. */}
+      <DebitNotePreviewDialog
+        open={exportPreviewOpen}
+        customerIds={selectedCustomerIds}
+        rounds={roundsQuery.data?.items ?? []}
+        busy={exportingNote}
+        error={previewError}
+        canReconcile={canUnlock}
+        onSaveOnly={(payload) => void saveDebitNoteOnly(payload)}
+        onDownloadXlsx={(preview) => void downloadDebitNotePreview(preview)}
+        onClose={() => setExportPreviewOpen(false)}
+      />
+
       <DebitSettlementDialogHost
         isOpen={settlementOpen}
         rowsRef={settlementDialogRowsRef}
         serverError={settlementMutation.error instanceof Error ? settlementMutation.error.message : null}
         isPending={settlementMutation.isPending}
+        usedRounds={settlementUsedRounds}
         onSubmit={settlementMutation.mutateAsync}
         onClose={() => setSettlementOpen(false)}
       />
@@ -455,12 +640,15 @@ export function ShipmentDebitPage() {
 }
 
 /** The settlement dialog reads its rows once per open — the ref keeps the
- *  picked rows stable across the dialog's own re-renders. */
-function DebitSettlementDialogHost({ isOpen, rowsRef, serverError, isPending, onSubmit, onClose }: {
+ *  picked rows stable across the dialog's own re-renders. `usedRounds` rides
+ *  beside them (SIL-1401): the customer-scoped closed-đợt set behind the
+ *  Lần default + the disabled «đã đóng» slots. */
+function DebitSettlementDialogHost({ isOpen, rowsRef, serverError, isPending, usedRounds, onSubmit, onClose }: {
   isOpen: boolean;
   rowsRef: RefObject<AccountingDebitBoardRow[]>;
   serverError: string | null;
   isPending: boolean;
+  usedRounds: Array<{ roundNo: number; periodKey: string; direction: 'THU' | 'TRA' }>;
   onSubmit: (body: CreateSettlementRoundBody) => void | Promise<unknown>;
   onClose: () => void;
 }) {
@@ -471,9 +659,10 @@ function DebitSettlementDialogHost({ isOpen, rowsRef, serverError, isPending, on
       defaultDateFrom=""
       defaultDateTo=""
       serverError={serverError}
+      isPending={isPending}
+      usedRounds={usedRounds}
       onSubmit={onSubmit}
       onClose={onClose}
-      isPending={isPending}
     />
   );
 }

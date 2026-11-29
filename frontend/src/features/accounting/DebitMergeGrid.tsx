@@ -558,24 +558,20 @@ export function DebitMergeGrid({
     }
     return byGroup;
   }, [stickyColumns]);
-  // SIL-897 r10 — a filter-driven rows change RESETS the horizontal scroll.
-  // The table is content-sized: the new result set reflows every column
-  // width, and a pane still parked at scrollLeft>0 then shows the MIDDLE of
-  // the new table with the sticky dock overlaying its first columns — QA
-  // round 10 read the CƯỚC PHẢI THU group (values intact in the DOM, behind
-  // the opaque dock) as "collapsed to 0 width"; scrolling fully left
-  // restored it. The AC (CR-010.1) resets scrollLeft = 0 on a filter change,
-  // so the board re-enters at the sticky zone. Identity-keyed: the SAME rows
-  // array (a pagination tap, a toolbar re-render) never snaps the view; a
-  // NEW array (search keystroke, facet, month, board refresh) re-enters
-  // left. Declared BEFORE the measure effect so the occlusion sweep reads
-  // the final scroll position in the same commit.
-  useLayoutEffect(() => {
-    // SIL-1254 — the scrollport is the PANE (the board owns its horizontal
-    // rail; the document never scrolls wide).
-    const pane = paneRef.current;
-    if (pane != null && pane.scrollLeft !== 0) pane.scrollLeft = 0;
-  }, [rows]);
+  // SIL-1379 (FIN-02, supersedes the CR-010.1 r10 reset) — a filter-driven
+  // rows change PRESERVES the pane's horizontal scroll position. QA (29/11)
+  // measured both debit views snapping scrollLeft 1000→0 on a search change,
+  // dropping the operator's place among the right-side expense columns. The
+  // r10 reset existed because a mid-table scrollLeft under the opaque sticky
+  // dock read as "collapsed to 0 width"; the dock-width policy below now
+  // guarantees the leading NGÀY·KHÁCH·NHÀ MÁY·TUYẾN·LOẠI CONT block stays
+  // pinned at every pane width (and the measured offsets re-run on this same
+  // commit), so the board re-enters wherever the operator left it with the
+  // context columns still docked. The browser itself clamps scrollLeft when
+  // a narrowed result set shortens the table. Identity-keyed by React: the
+  // SAME rows array (pagination tap, toolbar re-render) never re-runs this.
+  // SIL-1254 — the scrollport is the PANE (the board owns its horizontal
+  // rail; the document never scrolls wide).
   // SIL-897 r9 — the no-truncate sweep: hide a scrolling header label while
   // its OWN glyph box straddles the dock edge (never a half-glyph label).
   // The cell box lies: a 955px group th keeps its centered label fully clear

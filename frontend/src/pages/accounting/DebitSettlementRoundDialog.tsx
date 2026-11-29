@@ -96,11 +96,25 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   const [vatRate, setVatRate] = useState<0 | 5 | 8 | 10 | null>(null);
   const [ghiChu, setGhiChu] = useState('');
 
-  // SIL-1325 (K6.64) — smallest Lần NOT yet used for (tháng, chiều): the
-  // duplicate-lần server guard (400) names exactly this pair, so the default
-  // reads the same key. No chiều yet → the lần must be unused in EITHER
-  // direction (both are still open). All 12 taken → the last slot.
-  const nextUnusedRoundNo = (forMonth: number, forYear: number, forDirection: 'THU' | 'TRA' | null): number => {
+  // SIL-1325 (K6.64) + SIL-1401 (DEB-02) — smallest Lần NOT yet used for
+  // (tháng, năm, chiều): the duplicate-lần server guard (400) names exactly
+  // this pair, so the default reads the same key. No chiều yet → the lần
+  // must be unused in EITHER direction (both are still open). ALL 12 taken
+  // → null: the QA repro (Long Minh 11/2026, 12 đợt đã chốt) showed the old
+  // fallback defaulting the ALREADY-CLOSED Lần 12 and eating the 400 — the
+  // default may never name a closed lần; the exhausted range blocks
+  // pre-submit with the explanation note instead.
+  const closedRoundNos = useMemo(() => {
+    const key = `${year}-${String(month).padStart(2, '0')}`;
+    const closed = new Set<number>();
+    for (const round of usedRounds ?? []) {
+      if (round.periodKey !== key) continue;
+      if (direction != null && round.direction !== direction) continue;
+      closed.add(round.roundNo);
+    }
+    return closed;
+  }, [usedRounds, month, year, direction]);
+  const nextOpenRoundNo = (forMonth: number, forYear: number, forDirection: 'THU' | 'TRA' | null): number | null => {
     const key = `${forYear}-${String(forMonth).padStart(2, '0')}`;
     const used = new Set(
       (usedRounds ?? [])
@@ -110,7 +124,7 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
     for (let candidate = 1; candidate <= 12; candidate++) {
       if (!used.has(candidate)) return candidate;
     }
-    return 12;
+    return null;
   };
 
   // A freshly opened popup re-derives every field from the current selection —
@@ -129,6 +143,13 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
     () => [...new Set(rows.map((r) => r.ngay).filter((v): v is string => v != null))].sort(),
     [rows],
   );
+  // SIL-1401 — a failed Chốt đợt (the 400-family refusal reads INSIDE the
+  // popup) carries the operator's chiều + VAT into the NEXT open, so
+  // reopening after an error never makes them re-pick the whole act; the
+  // grid's lot selection survives on the pages (cleared on success only).
+  // A clean open (no failed attempt in between) resets, per the standing
+  // re-derive law.
+  const carriedAfterErrorRef = useRef<{ direction: 'THU' | 'TRA'; vatRate: 0 | 5 | 8 | 10 } | null>(null);
   useEffect(() => {
     if (!isOpen) { openedFor.current = false; return; }
     if (openedFor.current) return;
@@ -148,8 +169,10 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
       setYear(parsedFrom);
       setMonth(Number(fallbackFrom.slice(5, 7)) || new Date().getMonth() + 1);
     }
-    setDirection(null);
-    setVatRate(null);
+    const carried = carriedAfterErrorRef.current;
+    carriedAfterErrorRef.current = null;
+    setDirection(carried?.direction ?? null);
+    setVatRate(carried?.vatRate ?? null);
     setGhiChu('');
     roundNoTouched.current = false;
     setSubmitError(null);
@@ -158,14 +181,17 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-seed once per open; dateKeys/default* intentionally excluded so in-open changes cannot re-seed (ref guard above)
   }, [isOpen]);
 
-  // SIL-1325 (K6.64) — the Lần default follows (tháng, chiều): reopening on
-  // a month whose Lần 1 is taken lands on the next unused slot, and picking
-  // the chiều re-keys the default to that direction — UNTIL the operator
-  // picks a Lần by hand (touched law above).
+  // SIL-1325 (K6.64) + SIL-1401 — the Lần default follows (tháng, chiều):
+  // reopening on a month whose Lần 1 is taken lands on the next OPEN slot,
+  // and picking the chiều re-keys the default to that direction — UNTIL the
+  // operator picks a Lần by hand (touched law above). Exhausted range (all
+  // 12 closed) → the roundNo stays where it is and the pre-submit block
+  // below explains; the default never names a closed lần.
   useEffect(() => {
     if (!isOpen || roundNoTouched.current) return;
-    setRoundNo(nextUnusedRoundNo(month, year, direction));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- nextUnusedRoundNo closes over usedRounds only; month/year/direction are the re-keys
+    const candidate = nextOpenRoundNo(month, year, direction);
+    if (candidate != null) setRoundNo(candidate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nextOpenRoundNo closes over usedRounds only; month/year/direction are the re-keys
   }, [isOpen, direction, month, year, usedRounds]);
 
   const scopedRows = useMemo(
@@ -224,8 +250,15 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   }, [scopedRows, direction]);
 
   const pairValid = scopedRows.length > 0 && customerNames.length === 1 && (direction !== 'TRA' || carrierKeyCount === 1);
+  // SIL-1401 (DEB-02) — a lần already closed for this (khách, tháng, chiều)
+  // blocks BEFORE submit: the Chốt đợt button disables and the note names
+  // the exact closed slot (the server's duplicate-lần 400 stays the
+  // backstop, but the dialog never sends a doomed request).
+  const roundClosed = closedRoundNos.has(roundNo);
+  const roundsExhausted = direction != null && closedRoundNos.size >= 12;
   const canSubmit = pairValid && direction != null && vatRate != null
-    && dateFrom !== '' && dateTo !== '' && dateFrom <= dateTo;
+    && dateFrom !== '' && dateTo !== '' && dateFrom <= dateTo
+    && !roundClosed;
   const vatAmount = vatRate == null ? 0 : Math.round(baseAmount * vatRate) / 100;
   const totalAmount = baseAmount + vatAmount;
 
@@ -257,7 +290,10 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
       });
     } catch (error) {
       // Pattern catch surface error.message: the refusal (403/409/400) reads
-      // INSIDE the still-open popup, never a silent failure.
+      // INSIDE the still-open popup, never a silent failure. SIL-1401 — the
+      // failed act's chiều + VAT carry into the next open (the operator
+      // fixes only the Lần, never re-picks the whole form).
+      carriedAfterErrorRef.current = { direction, vatRate };
       setSubmitError(
         error instanceof Error && error.message
           ? error.message
@@ -325,6 +361,22 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
           {direction === 'TRA' && carrierKeyCount !== 1 && (
             <p role="note" style={{ color: 'var(--err)', margin: 0 }}>Chốt phải trả yêu cầu các lô cùng một nhà xe.</p>
           )}
+          {/* SIL-1401 (DEB-02) — the pre-submit block: a closed (or exhausted)
+              lần explains itself BEFORE [Chốt đợt], never as a server 400
+              after the act. Gated on the chosen chiều: before it is picked
+              the closed-slot labels in the Lần selector carry the state. */}
+          {direction != null && roundClosed && (
+            <p role="note" data-testid="dsr-round-closed-note" style={{ color: 'var(--err)', margin: 0 }}>
+              Lần {roundNo} đã chốt cho khách hàng này trong tháng {month}/{year}
+              {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) — chọn Lần chưa đóng.
+            </p>
+          )}
+          {roundsExhausted && (
+            <p role="note" data-testid="dsr-round-exhausted-note" style={{ color: 'var(--err)', margin: 0 }}>
+              Cả 12 lần đã chốt cho khách hàng này trong tháng {month}/{year}
+              {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) — không còn Lần mở để tạo đợt mới. Hãy chọn tháng khác hoặc liên hệ Kế toán.
+            </p>
+          )}
           {errorLine && (
             <p role="note" style={{ color: 'var(--err)', margin: 0 }}>{errorLine}</p>
           )}
@@ -338,7 +390,15 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
               size="md"
               value={String(roundNo)}
               onChange={(event) => { roundNoTouched.current = true; setRoundNo(Number(event.target.value)); }}
-              options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `Lần ${i + 1}` }))}
+              // SIL-1401 — a lần already closed for the current
+              // (khách, tháng, chiều) renders disabled + labelled «đã đóng»:
+              // the selector shows WHY a slot cannot be picked, and the
+              // default never lands on a closed lần (nextOpenRoundNo).
+              options={Array.from({ length: 12 }, (_, i) => {
+                const round = i + 1;
+                const closed = closedRoundNos.has(round);
+                return { value: String(round), label: closed ? `Lần ${round} — đã đóng` : `Lần ${round}`, disabled: closed };
+              })}
             />
             <UuiSelectField
               label="Tháng"

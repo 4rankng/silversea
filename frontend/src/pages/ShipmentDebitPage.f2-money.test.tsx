@@ -40,7 +40,11 @@ vi.mock('../api/shipmentClient', () => ({
   listShipmentCostLockHistory: vi.fn().mockResolvedValue([]),
   saveShipmentDebitEdits: vi.fn(),
 }));
-vi.mock('../api/accountingDebitClient', () => ({ createSettlementRound: vi.fn() }));
+vi.mock('../api/accountingDebitClient', () => ({
+  createSettlementRound: vi.fn(),
+  listSettlementRounds: vi.fn().mockResolvedValue({ items: [] }),
+  DEBIT_SETTLEMENT_ROUNDS_KEY: ['accounting-debit-settlement-rounds'],
+}));
 vi.mock('../api/dispatchPlanningClient', () => ({
   mergeLclRevGroup: vi.fn(),
   unmergeLclLot: vi.fn(),
@@ -141,7 +145,10 @@ describe('F-2 — Cước cell reads the override channel (ruling b) on the merg
     });
     renderPage();
     await screen.findByText('BL-S');
-    expect(screen.getAllByText('1.234.000').length).toBeGreaterThan(0);
+    // SIL-1390's house money law (landed after this pin was written): the
+    // Cước cell renders grouped digits + ' ₫' via formatCurrency — the
+    // number never reads bare.
+    expect(screen.getAllByText('1.234.000 ₫').length).toBeGreaterThan(0);
     expect(document.querySelector('.debit-merge-money__mergetag')).toBeNull();
   });
 });
