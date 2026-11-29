@@ -91,7 +91,7 @@ describe('Chi phí Ops header wrap law (SIL-858)', () => {
     // verbatim; the table grows past 100% (used table width = max(specified
     // width, sum of column widths)) and the scroll wrapper takes the rest.
     expect(css).toContain('.ops-acc th.ops-wallet__col--declaration {\n  width: 124px;\n}');
-    expect(css).toContain('.ops-acc th.ops-acc__col--invoice {\n  width: 126px;\n}');
+    expect(css).toContain('.ops-acc th.ops-acc__col--invoice {\n  width: 184px;\n}');
     expect(css).toContain('.ops-acc th.ops-acc__col--fee {\n  width: 120px;\n}');
     // a % share under a px width is dead weight — none may survive
     expect(css).not.toContain('.ops-wallet__col--declaration { width:');
@@ -116,7 +116,7 @@ describe('Chi phí Ops header wrap law (SIL-858)', () => {
     expect(scrollRule).toContain('overflow-x: auto');
     // floors hold the QA tokens one line (Inter Digits 7.78px/digit + 24px chrome)
     expect(124 - 24).toBeGreaterThanOrEqual(12 * 7.78); // tờ khai '309183503920'
-    expect(126 - 24).toBeGreaterThanOrEqual(97.5); // Số HĐ 'TEST-QA-CR0101' ≈97.5px rendered
+    expect(184 - 24).toBeGreaterThanOrEqual(157); // Số HĐ 'QA-R29-3ROW-EDITED' 157px (SIL-1442)
   });
 
   it('SIL-895 round 4 — every board column carries its measured share (SIL-921: all tracks are px, board scrolls)', () => {
@@ -140,13 +140,13 @@ describe('Chi phí Ops header wrap law (SIL-858)', () => {
       ['ops-acc__col--settlement-code', 112], // 'OS-2611-0009' 86.81 + 24
       ['ops-acc__col--confirm', 102], // '23/11/2026' line 74.33 whole
     ];
-    let trackSum = 34 + 124 + 126 + 120 + 180; // select + the pinned tracks
+    let trackSum = 34 + 124 + 184 + 120 + 180; // select + the pinned tracks
     for (const [cls, width] of tracks) {
       expect(css).toContain(`.ops-acc .${cls} { width: ${width}px; }`);
       trackSum += width;
     }
     // the board scrolls instead of squeezing the floors back
-    expect(trackSum).toBe(1623);
+    expect(trackSum).toBe(1681);
     expect(trackSum).toBeGreaterThan(1144);
     const scrollRule = css.match(/\.ops-acc \.ops-wallet__scroll\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(scrollRule).toContain('overflow-x: auto');
