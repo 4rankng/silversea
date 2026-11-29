@@ -83,6 +83,11 @@ describe('freight-rate-terms column floors (ticket 18/11, Web PC 1440)', () => {
     expect(css).not.toContain('.record-table--config');
   });
 
+  it("NGÀY HIỆU LỰC date token is atomic — never '28/11/202' + '6' (SIL-1392)", () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/pages/config/FreightRateTermsConfigPage.css'), 'utf8');
+    expect(css).toMatch(/\.cfg-page--freight-rate-terms \.record-table td\[data-label='Ngày hiệu lực'\]\s*\{[^}]*min-width:\s*104px;[^}]*white-space:\s*nowrap;[^}]*overflow-wrap:\s*normal;/);
+  });
+
   it('the Tuyến fact carries the full route name in a title tooltip (P2 QA sweep 28/11)', () => {
     // The ≤639px card band clips the nowrap route fact to one line
     // (ellipsis); the cell's full text must stay reachable in a tooltip,

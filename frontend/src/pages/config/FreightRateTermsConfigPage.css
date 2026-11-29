@@ -65,6 +65,18 @@
   word-break: keep-all;
 }
 
+/* SIL-1392 (id 1779, 29/11): NGÀY HIỆU LỰC gãy đôi giữa số ('28/11/202' +
+   '6') — base cell `overflow-wrap: anywhere` (record-table.css) phục vụ cột
+   identity/notes, không dùng cho token ngày. Nguyên tử: nowrap + cột nở theo
+   giá trị; 104px floor (date-col precedent phoi-phieu). Cùng pattern 'Tuyến'
+   ở trên — page-scoped, shared CrudTable/record-table law untouched. */
+.cfg-page--freight-rate-terms .record-table td[data-label='Ngày hiệu lực'] {
+  min-width: 104px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
 /* P2 QA sweep 28/11 (390px): the nowrap law above rides unscoped into the
    ≤639px card band, where the 2-up card track is ~185px — the nowrap route
    fact ('KCN Đồng Văn, Ninh Bình', 205px on one line) painted past the card
