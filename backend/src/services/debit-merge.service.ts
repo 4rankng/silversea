@@ -268,7 +268,7 @@ export function debitMergeLclParams(row: {
  *  TypeError (ab50b4c9 dereferenced `revenue!.otherSell` and 500'd the whole
  *  board for one such lot; mirrors shipment-debit-summary.service.ts's
  *  `(revenue?.otherSell ?? 0) + (revenue?.derived ?? 0)`). */
-export function debitMergeTongTcUnlocked(input: {
+export interface DebitMergeReceivableInput {
   revenue: { otherSell: number; derived: number } | undefined;
   freightAuto: number | null;
   psKnownTotal: number | null;
@@ -282,7 +282,9 @@ export function debitMergeTongTcUnlocked(input: {
    *  known, else null — the chốt board's Tổng thu counts it (spec ch6:
    *  Tổng thu = cước + Lạch Huyện + phát sinh). */
   zoneChargeKnownTotal?: number | null;
-}): number | null {
+}
+
+export function debitMergeTongTcUnlocked(input: DebitMergeReceivableInput): number | null {
   const revenue = input.revenue;
   const hasAnyRevenue = receivableDetermined({
     hasRevenueRows: revenue != null,
@@ -301,6 +303,39 @@ export function debitMergeTongTcUnlocked(input: {
     + (input.opsChargeKnownTotal ?? 0)
     + (input.psAutoKnownTotal ?? 0)
     + (input.zoneChargeKnownTotal ?? 0);
+}
+
+/** SIL-1404 — the receivable's own money lines: cước gốc / phụ phí dầu / chi
+ *  phí đã duyệt. phụ phí dầu rides its OWN line and 'Chi phí đã duyệt' is
+ *  summed from its OWN channels — the fuel is NEVER folded into the approved
+ *  cost (no `bucket − phụ phí` derivation: that read-time split subtracted a
+ *  foreign live fuel into the approved figure — 20.800 − 660.000 = −639.200
+ *  on the QA đợt Lần 12 · 2026-11). The total is the ONE receivable law
+ *  (debitMergeTongTcUnlocked — unchanged), so the three lines add back to it
+ *  by construction. A channel the freeze never knew stays `null` (unknown,
+ *  never a fabricated 0₫). */
+export function debitMergeReceivableSplit(input: DebitMergeReceivableInput): {
+  freight: number | null;
+  fuelSurcharge: number | null;
+  approvedCost: number | null;
+  total: number | null;
+} {
+  const total = debitMergeTongTcUnlocked(input);
+  if (total == null) return { freight: null, fuelSurcharge: null, approvedCost: null, total: null };
+  const approvedChannels: Array<number | null> = [
+    input.revenue != null ? input.revenue.otherSell + input.revenue.derived : null,
+    input.psKnownTotal,
+    input.opsChargeKnownTotal,
+    input.zoneChargeKnownTotal ?? null,
+  ];
+  const approvedKnown = approvedChannels.filter((value): value is number => value != null);
+  return {
+    freight: input.freightAuto,
+    fuelSurcharge: input.psAutoKnownTotal ?? null,
+    // Knowns-sum of the approved channels ONLY — no fuel term anywhere.
+    approvedCost: approvedKnown.length > 0 ? approvedKnown.reduce((sum, value) => sum + value, 0) : null,
+    total,
+  };
 }
 
 export async function getDebitMergeBoard(query: {
@@ -929,11 +964,16 @@ export async function getDebitMergeBoard(query: {
     // display gate). Locked lots read their own frozen snapshot; an unlocked
     // merge member reads the law's 0₫ (its whole receivable face is 0 —
     // Lô 1 carries 100%).
-    let tongTc = lock != null
-      ? frozenNumber(lock.snapshot, 'receivableTotal')
+    const receivableSplit = lock != null
+      ? {
+        freight: frozenNumber(lock.snapshot, 'freightAuto'),
+        fuelSurcharge: frozenNumber(lock.snapshot, 'fuelSurcharge'),
+        approvedCost: frozenNumber(lock.snapshot, 'approvedCost'),
+        total: frozenNumber(lock.snapshot, 'receivableTotal'),
+      }
       : isRevMergeMember
-        ? 0
-        : debitMergeTongTcUnlocked({
+        ? { freight: 0, fuelSurcharge: 0, approvedCost: 0, total: 0 }
+        : debitMergeReceivableSplit({
           revenue,
           freightAuto,
           psKnownTotal: ps?.known ? ps.total : null,
@@ -941,6 +981,7 @@ export async function getDebitMergeBoard(query: {
           psAutoKnownTotal: psAuto != null ? psAuto : null,
           zoneChargeKnownTotal: zoneChargeByLot.has(lot.id) ? zoneChargeByLot.get(lot.id)! : null,
         });
+    let tongTc = receivableSplit.total;
     tongTc = receivableDisplayValue({
       value: tongTc,
       freightKnown: receivableCellFreightKnown({
@@ -993,6 +1034,11 @@ export async function getDebitMergeBoard(query: {
       },
       control: {
         tongTc: tongTc == null ? null : String(tongTc),
+        // SIL-1404 — the receivable's own money lines (cước gốc / phụ phí
+        // dầu / chi phí đã duyệt) for the cost-lock freeze to snapshot: the
+        // fuel is its own line and the approved cost never folds it in. A
+        // locked lot reads its frozen lines (the same frozen law as tongTc).
+        receivableSplit,
         lockStatus: (lock != null ? 'LOCKED' : 'OPEN') as 'LOCKED' | 'OPEN',
         lockedAt: lock?.lockedAt.toISOString() ?? null,
         pendingFeeCount: pendingFeeCountByLot.get(lot.id) ?? 0,

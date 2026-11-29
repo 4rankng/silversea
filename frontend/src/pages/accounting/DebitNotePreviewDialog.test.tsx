@@ -116,7 +116,7 @@ const MISMATCH_VARIANCE = {
         vat: { export: 160000, closed: 185520, diff: -25520 },
       } },
   ],
-  totals: { exportNet: 3998800, closedTotal: 4638000, varianceNet: -639200 },
+  totals: { exportNet: 3998800, exportVat: 319904, exportGross: 4318704, closedNet: 4638000, closedVat: 371040, closedGross: 5009040, closedTotal: 4638000, varianceNet: -639200 },
   mismatchCount: 2,
   reconciled: false,
   closedBasis: 'CHOT_RECORDED',
@@ -383,7 +383,7 @@ describe('DebitNotePreviewDialog bản kê nhàxe (SIL-1092)', () => {
 // reconciliation for the office trio, and the SAME export gate (Save/XLSX
 // unlock ONLY through the preview passing on the reconciled record). ───
 describe('DebitNotePreviewDialog — FIN-01 line variance + controlled reconciliation', () => {
-  const MISMATCH_ALERT = 'Tổng Debit Note lệch với đợt chốt Lần 1 · 2026-09 (#7): bảng khóa lô cho 3.998.800 + VAT 319.904 = 4.318.704 ₫, đợt đã chốt 4.638.000 + VAT 371.040 = 5.009.040 ₫.';
+  const MISMATCH_ALERT = 'Tổng Debit Note lệch với đợt chốt Lần 1 · 2026-09 (#7): bảng khóa lô cho 3.998.800 ₫ + VAT 319.904 ₫ = 4.318.704 ₫, đợt đã chốt 4.638.000 ₫ + VAT 371.040 ₫ = 5.009.040 ₫.';
 
   function seedMismatch() {
     roundPreview.mockRejectedValue(new Error(MISMATCH_ALERT));
@@ -656,5 +656,113 @@ describe('DebitNotePreviewDialog — SIL-1324 per-line 4-component reconciliatio
     expect(diffRows.length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Lưu và tải file XLSX' })).toBeDisabled();
+  });
+});
+
+// ─── SIL-1404 (QA đợt Lần 12 · 2026-11) — the preview's two total rows ────
+// 'Tổng trước thuế' = Σ the pre-VAT rows; 'Tổng' = trước thuế + VAT (VAT 0 →
+// the two rows are equal). The footer 'Tổng' renders the ROW-DERIVED gross —
+// the recorded total never shows beside rows that already count their own
+// components (the QA self-contradiction: 'Tổng trước thuế' 4.658.800 vs
+// 'Tổng' 4.638.000 — a drop of the already-counted chi phí đã duyệt 20.800).
+describe('DebitNotePreviewDialog — SIL-1404 Tổng = Tổng trước thuế + VAT (the two rows never disagree)', () => {
+  const pickRound = async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Xem trước Debit Note' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Đợt chốt \(Lần · Tháng · Năm\)/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Lần 1 · 2026-09 · Phải thu' }));
+    await screen.findByRole('region', { name: 'Bảng tổng hợp Debit Note' });
+    return dialog;
+  };
+  const totalRows = (region: HTMLElement) => {
+    const rows = within(region).getAllByRole('row');
+    return {
+      netRow: rows.find((row) => (row.textContent ?? '').includes('Tổng trước thuế'))!,
+      tongRow: rows.find((row) => (row.textContent ?? '').includes('Tổng') && !(row.textContent ?? '').includes('Tổng trước thuế'))!,
+    };
+  };
+
+  it('VAT 0: the two total rows are equal (4.658.800 ₫) — the footer never prints the stale recorded 4.638.000 ₫', async () => {
+    roundVariance.mockResolvedValue({
+      round: { id: 13, roundNo: 12, periodKey: '2026-11', direction: 'THU', vatRate: 0, closedAmount: 4638000, closedVat: 0, closedGross: 4638000 },
+      items: [{
+        shipmentId: 28265,
+        billOrBooking: 'QA-E2E-1128-28265',
+        exportNet: 4658800,
+        closedNet: 4658800,
+        diff: 0,
+        exportVat: 0,
+        closedVat: 0,
+        mismatch: false,
+        components: {
+          cuocGoc: { export: 3978000, closed: 3978000, diff: 0 },
+          phuPhiDau: { export: 660000, closed: 660000, diff: 0 },
+          chiPhiDuyet: { export: 20800, closed: 20800, diff: 0 },
+          vat: { export: 0, closed: 0, diff: 0 },
+        },
+      }],
+      totals: {
+        exportNet: 4658800, exportVat: 0, exportGross: 4658800,
+        closedNet: 4658800, closedVat: 0, closedGross: 4658800,
+        closedTotal: 4638000, varianceNet: 20800,
+      },
+      firstMismatch: null,
+      mismatchCount: 0,
+      reconciled: true,
+      closedBasis: 'CHOT_RECORDED',
+      history: [],
+    });
+    renderDialog();
+    const dialog = await pickRound();
+    const okRegion = screen.getByRole('region', { name: 'Đối soát từng dòng' });
+    const { netRow, tongRow } = totalRows(okRegion);
+    // 'Tổng trước thuế' = Σ the pre-VAT rows …
+    expect(netRow.textContent).toContain('4.658.800 ₫');
+    // … and 'Tổng' = trước thuế + VAT (VAT 0 → equal): BOTH rows agree and
+    // the already-counted chi phí đã duyệt is never dropped.
+    expect(tongRow.textContent).toContain('4.658.800 ₫');
+    expect(tongRow.textContent).not.toContain('4.638.000 ₫');
+    // Totals match → the export unlocks.
+    expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Lưu và tải file XLSX' })).toBeEnabled();
+  });
+
+  it('VAT 8%: Tổng = trước thuế + VAT (4.658.800 ₫ + 372.704 ₫ = 5.031.504 ₫), never the pre-tax sum twice', async () => {
+    roundVariance.mockResolvedValue({
+      round: { id: 13, roundNo: 12, periodKey: '2026-11', direction: 'THU', vatRate: 8, closedAmount: 4638000, closedVat: 371040, closedGross: 5009040 },
+      items: [{
+        shipmentId: 28265,
+        billOrBooking: 'QA-E2E-1128-28265',
+        exportNet: 4658800,
+        closedNet: 4658800,
+        diff: 0,
+        exportVat: 372704,
+        closedVat: 372704,
+        mismatch: false,
+        components: {
+          cuocGoc: { export: 3978000, closed: 3978000, diff: 0 },
+          phuPhiDau: { export: 660000, closed: 660000, diff: 0 },
+          chiPhiDuyet: { export: 20800, closed: 20800, diff: 0 },
+          vat: { export: 372704, closed: 372704, diff: 0 },
+        },
+      }],
+      totals: {
+        exportNet: 4658800, exportVat: 372704, exportGross: 5031504,
+        closedNet: 4658800, closedVat: 372704, closedGross: 5031504,
+        closedTotal: 4638000, varianceNet: 20800,
+      },
+      firstMismatch: null,
+      mismatchCount: 0,
+      reconciled: true,
+      closedBasis: 'CHOT_RECORDED',
+      history: [],
+    });
+    renderDialog();
+    await pickRound();
+    const okRegion = screen.getByRole('region', { name: 'Đối soát từng dòng' });
+    const { netRow, tongRow } = totalRows(okRegion);
+    expect(netRow.textContent).toContain('4.658.800 ₫');
+    expect(tongRow.textContent).toContain('5.031.504 ₫');
+    expect(tongRow.textContent).not.toContain('4.658.800 ₫');
+    expect(okRegion).toHaveTextContent('372.704 ₫');
   });
 });

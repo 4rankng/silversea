@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-11-29 — fix(/accounting/ghep-bo-debit): Debit Note đợt Lần 12 · 2026-11 không xuất được — khóa lô trừ phụ phí dầu vào "Chi phí đã duyệt", hai dòng tổng preview tự mâu thuẫn (SIL-1404)
+
+Đợt chốt "Lần 12 · 2026-11" (lô QA-E2E-1128-28265) 409 mãi: tổng khóa lô
+3.998.800 ₫ lệch đợt đã chốt 4.638.000 ₫, [Lưu]/[Lưu và tải file XLSX] tắt.
+Ba nguyên nhân gốc, mỗi mục một fix:
+
+- **"Chi phí đã duyệt" phía khóa lô = 20.800 − 660.000 = −639.200** — công
+  thức đọc lúc so khớp derived `bucket − phụ phí` bằng phụ phí dầu của bảng
+  điều động LIVE, trong khi bucket đóng băng không chứa nó (bản khóa trước
+  khi Tổng TC kịp cộng phụ phí): phí dầu bị TRỪ vào chi phí đã duyệt. Nay
+  bản khóa lô chụp hai dòng riêng của chính nó (`fuelSurcharge` /
+  `approvedCost`, từ `debitMergeReceivableSplit` — cộng kênh riêng, KHÔNG
+  trừ phụ phí dầu) và bảng đối chiếu đọc đúng hai dòng đóng băng đó; bản
+  khóa cũ (thiếu key) giữ luật unknown cũ — bucket nguyên khối dưới chi phí
+  đã duyệt, phụ phí dầu đọc "—", không bao giờ ra số âm. Khóa mới (Mở khóa →
+  Khóa lại, mỗi lần Khóa lô chụp lại toàn bộ số từ bảng) ra số đúng:
+  3.978.000 + 660.000 + 20.800 = 4.658.800 ₫.
+- **Hai dòng tổng preview lệch nhau một khoản đã tính** — dòng "Tổng trước
+  thuế" đọc Σ dòng trước VAT (4.658.800) còn dòng "Tổng" đọc tổng GHI NHẬN
+  (4.638.000, đã lệch chính chi phí đã duyệt 20.800). Nay "Tổng" = "Tổng
+  trước thuế" + VAT ngay trên các dòng của bảng (VAT 0 → hai dòng bằng
+  nhau); số ghi nhận chỉ còn ở dòng cảnh báo + cổng đối chiếu, không đội lốt
+  tổng dòng.
+- **Chuỗi tiền + ký hiệu VND (owner ruling 29/11)** — banner "Tổng Debit Note
+  lệch…" in số trần `3998800 + VAT 0 = 3998800 ₫`; nay mọi số qua
+  formatVND() ('3.998.800 ₫'), prompt đối chiếu hết '₫ ₫' đôi, ô tiền XLSX
+  Debit Note là number cell định dạng '#,##0" ₫"', và 'đ' trong ô tiền bản
+  kê statement đổi thành ₫ (₫ là ký hiệu VND duy nhất). Hướng dẫn sửa trong
+  banner nêu rõ Mở khóa → Khóa lại chụp lại số (bản khóa cũ không tự đổi).
+
+Test: `sil1404-debit-note-lock-split.test.ts` (snapshot formula theo số
+ticket — chi phí đã duyệt 20.800 không trừ phụ phí, tổng khóa = tổng chốt =
+4.658.800; hai dòng tổng nhất quán; ₫ formatVND; relock recompute) +
+`DebitNotePreviewDialog.test.tsx` (footer "Tổng" = trước thuế + VAT hai
+bên) · scoped accounting debit/settlement/lock + tsc.
+
 ## 2026-11-28 — fix(/shipments-debit): Tổng phải trả K2.74 rơi dòng cho lô khóa và lô cước trả thiếu chân (SIL-1238, QA bounce build 61999831)
 
 Dải QUYẾT TOÁN sau 65cd5d70 vẫn trống '—' 716/769 lô; API `payableTotal` null

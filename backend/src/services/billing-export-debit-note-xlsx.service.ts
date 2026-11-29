@@ -240,7 +240,9 @@ async function renderLongMinhDebitXlsx(
   const headerBottomRow = 16;
   const firstDataRow = 17;
   const lastColumn = columns.length;
-  const moneyFmt = '#,##0';
+  // SIL-1404 (owner ruling 29/11 — ₫ là ký hiệu VND DUY NHẤT): ô tiền là
+  // number cell đúng định dạng '10.000 ₫' — không trộn ký hiệu đ/₫.
+  const moneyFmt = '#,##0" ₫"';
 
   ws.properties.defaultRowHeight = 18;
   ws.pageSetup = {
@@ -358,8 +360,10 @@ async function renderLongMinhDebitXlsx(
         right: { style: 'thin', color: { argb: 'FF000000' } },
         bottom: { style: 'thin', color: { argb: 'FF000000' } },
       };
-      if (column.format === 'currency' || column.format === 'number') {
+      if (column.format === 'currency') {
         cell.numFmt = moneyFmt;
+      } else if (column.format === 'number') {
+        cell.numFmt = '#,##0';
       } else if (value instanceof Date) {
         cell.numFmt = 'dd/mm/yyyy';
       }
@@ -440,7 +444,9 @@ export async function renderDebitNoteXlsx(
   const fixedLastColumn = 8;
   const lastColumn = fixedLastColumn + extraColumns.length;
   const totalAmount = dataLines.reduce((sum, line) => sum + effectiveAmount(line), 0);
-  const moneyFmt = '#,##0';
+  // SIL-1404 (owner ruling 29/11 — ₫ là ký hiệu VND DUY NHẤT): ô tiền là
+  // number cell đúng định dạng '10.000 ₫' — không trộn ký hiệu đ/₫.
+  const moneyFmt = '#,##0" ₫"';
   const baseFont = { name: 'Tahoma', size: 10, color: { argb: 'FF000000' } };
   const boldFont = { ...baseFont, bold: true };
   const templateGrayFont = { ...baseFont, color: { argb: 'FF969696' } };

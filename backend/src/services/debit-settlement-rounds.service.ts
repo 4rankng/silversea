@@ -20,8 +20,9 @@ import { operationalName } from '../db/master-data-name';
 import { ApiError } from '../errors';
 import { getAccountingDebitBoard } from './accounting-debit-close.service';
 import { lockApplicationOwnedUniquenessSet } from './application-owned-uniqueness.service';
-import { lotCarrierKeys, assertRoundIssuanceTotals, buildDebitRoundVarianceReport, buildRoundReconciliationPlan, type CarrierDerivationEntry, type PlannedCarrierIdentity, type DebitRoundVarianceLineInput, type DebitRoundVarianceComponents, type DebitRoundVarianceReport, type RoundReconciliationLine, type RoundReconciliationPlan } from './debit-settlement-shared';
+import { lotCarrierKeys, assertRoundIssuanceTotals, buildDebitRoundVarianceReport, buildDebitRoundVarianceLineComponents, ladderKnownSum, buildRoundReconciliationPlan, type CarrierDerivationEntry, type PlannedCarrierIdentity, type DebitRoundVarianceLineInput, type DebitRoundVarianceReport, type FrozenReceivableSplit, type RoundReconciliationLine, type RoundReconciliationPlan } from './debit-settlement-shared';
 import { billOrBookNumberFor } from './cus-workspace-mapping.service';
+import { formatVND } from '../lib/format';
 import { assertNoPendingApprovalFees } from './shipment-pending-fees.service';
 import { buildFrozenShipmentDebitLines, buildRoundReconciliationBillLines } from './shipment-cost-lock-lines';
 import { loadRevGroupMergeContext, revGroupMergeNote } from './rev-group-merge-note.service';
@@ -649,85 +650,6 @@ export interface DebitRoundVarianceAuditEvent {
   varianceNet: number;
 }
 
-/** SIL-1324 (K2.173 §2.2.9) — one ladder cell read as money. A blank cell is
- *  unknown (`null`), never a fabricated 0₫. */
-function ladderCellNumber(cell: string | number | null | undefined): number | null {
-  if (cell == null || cell === '') return null;
-  const value = Number(cell);
-  return Number.isFinite(value) ? value : null;
-}
-
-/** Knowns-sum of two ladder cells: a single known cell reads alone, two
- *  knowns add, two unknowns stay unknown (the board's own knowns-sum law). */
-function ladderKnownSum(a: string | number | null | undefined, b: string | number | null | undefined): number | null {
-  const left = ladderCellNumber(a);
-  const right = ladderCellNumber(b);
-  if (left == null && right == null) return null;
-  return (left ?? 0) + (right ?? 0);
-}
-
-/** SIL-1324 — ONE line's 4-component pairs (cước gốc / phụ phí dầu / chi phí
- *  đã duyệt / VAT) between the Debit Note sẽ xuất and the đợt đã chốt.
- *
- *  THU (the Debit Note side): the export components come from the FROZEN
- *  lines the note prints — cước gốc = the FREIGHT line net; the fee bucket =
- *  the SERVICE_FEE line net ("Phí và phát sinh thu khách (đã khóa)");
- *  phụ phí dầu reads the SAME fuel channel both computations price (the
- *  board's Phụ ps cell — the merge never moves the fuel component onto the
- *  override channel), so chi phí đã duyệt xuất = bucket − phụ phí, the
- *  frozen remainder. An unknown fuel cell leaves the bucket whole under chi
- *  phí đã duyệt and phụ phí unknown — components always add back to the
- *  bucket, never a fabricated split.
- *
- *  TRA (the nhà xe bản kê side): the export basis IS the live ladder (the
- *  existing net law), so both sides read the same cells — the component
- *  rows reconcile by construction and the net row carries the recorded
- *  total drift. TRA has no fuel split: phụ phí dầu stays unknown.
- *
- *  The closed components read the live ladder cells (cuocThu / phuPs /
- *  lạch huyện + phát sinh) — the same ladder the chốt summed; a
- *  CHOT_RECORDED round froze only the per-lot total, which stays the gate
- *  on the net row. */
-function buildDebitRoundVarianceLineComponents(input: {
-  direction: 'THU' | 'TRA';
-  exportNet: number | null;
-  exportFreightNet: number | null;
-  exportFeeBucketNet: number | null;
-  ladder: {
-    cuoc: string | number | null;
-    phuPhi: string | number | null;
-    chiPhi: string | number | null;
-  } | null;
-  closedNet: number | null;
-}): DebitRoundVarianceComponents {
-  const ladderCuoc = input.ladder == null ? null : ladderCellNumber(input.ladder.cuoc);
-  const ladderPhuPhi = input.ladder == null ? null : ladderCellNumber(input.ladder.phuPhi);
-  const ladderChiPhi = input.ladder == null ? null : ladderCellNumber(input.ladder.chiPhi);
-  if (input.direction === 'THU') {
-    // Export split of the frozen fee bucket: the fuel channel first, the
-    // frozen remainder as chi phí đã duyệt. phuPhi unknown → the bucket
-    // stays whole under chi phí đã duyệt (sums still exact).
-    const exportPhuPhi = ladderPhuPhi;
-    const exportChiPhi = input.exportFeeBucketNet == null
-      ? null
-      : exportPhuPhi == null
-        ? input.exportFeeBucketNet
-        : input.exportFeeBucketNet - exportPhuPhi;
-    return {
-      cuocGoc: { export: input.exportFreightNet, closed: ladderCuoc, diff: input.exportFreightNet != null && ladderCuoc != null ? input.exportFreightNet - ladderCuoc : null },
-      phuPhiDau: { export: exportPhuPhi, closed: ladderPhuPhi, diff: exportPhuPhi != null && ladderPhuPhi != null ? 0 : null },
-      chiPhiDuyet: { export: exportChiPhi, closed: ladderChiPhi, diff: exportChiPhi != null && ladderChiPhi != null ? exportChiPhi - ladderChiPhi : null },
-      vat: { export: null, closed: null, diff: null }, // the builder stamps the VAT spread
-    };
-  }
-  return {
-    cuocGoc: { export: ladderCuoc, closed: ladderCuoc, diff: ladderCuoc == null ? null : 0 },
-    phuPhiDau: { export: null, closed: null, diff: null },
-    chiPhiDuyet: { export: ladderChiPhi, closed: ladderChiPhi, diff: ladderChiPhi == null ? null : 0 },
-    vat: { export: null, closed: null, diff: null }, // the builder stamps the VAT spread
-  };
-}
-
 /** The per-lot variance table for ONE đợt + its reconciliation trail. The
  *  export basis mirrors the preview EXACTLY (THU: the frozen lock snapshot
  *  per lot; TRA: the board's Tổng 1 ladder) so a line that shows no diff is a
@@ -780,6 +702,7 @@ async function loadRoundVarianceCore(roundId: number) {
     let exportNet: number | null = null;
     let exportFreightNet: number | null = null;
     let exportFeeBucketNet: number | null = null;
+    let exportSplit: FrozenReceivableSplit | null = null;
     let basisError: string | null = null;
     if (isTra) {
       const cell = boardCellOf(lot.shipmentId);
@@ -790,12 +713,29 @@ async function loadRoundVarianceCore(roundId: number) {
       if (!lockRow) {
         basisError = 'Lô chưa khóa chi phí — chưa có nền số liệu khóa để đối chiếu.';
       } else {
+        // SIL-1404 — the freeze's OWN component lines (its own keys): phụ
+        // phí dầu is its own line and 'Chi phí đã duyệt' its own — the read
+        // never subtracts the fuel into the approved cost. A legacy freeze
+        // without the keys keeps exportSplit null (the documented unknown
+        // law — the bucket stays whole under chi phí đã duyệt; Mở khóa →
+        // Khóa lại re-snapshots the split).
+        const snapshot = (lockRow.snapshot ?? {}) as Record<string, unknown>;
+        const hasSplit = Object.prototype.hasOwnProperty.call(snapshot, 'fuelSurcharge')
+          || Object.prototype.hasOwnProperty.call(snapshot, 'approvedCost');
+        exportSplit = !hasSplit ? null : {
+          fuelSurcharge: snapshot.fuelSurcharge == null || snapshot.fuelSurcharge === ''
+            ? null
+            : Number.isFinite(Number(snapshot.fuelSurcharge)) ? Number(snapshot.fuelSurcharge) : null,
+          approvedCost: snapshot.approvedCost == null || snapshot.approvedCost === ''
+            ? null
+            : Number.isFinite(Number(snapshot.approvedCost)) ? Number(snapshot.approvedCost) : null,
+        };
         // The SAME frozen-basis math the preview runs per lot. A broken
         // freeze (the usual root cause of the aggregate mismatch) surfaces
         // HERE as the line's own error instead of hiding the whole table.
         try {
           const frozenLines = buildFrozenShipmentDebitLines(
-            (lockRow.snapshot ?? {}) as Record<string, unknown>,
+            snapshot,
             lot.shipmentCode ?? String(lot.shipmentId),
             { vatRatePercent: round.vatRate },
           );
@@ -844,6 +784,7 @@ async function loadRoundVarianceCore(roundId: number) {
         exportNet,
         exportFreightNet,
         exportFeeBucketNet,
+        exportSplit,
         ladder,
         closedNet,
       }),
@@ -1061,7 +1002,7 @@ export async function reconcileDebitSettlementRound(input: {
     if (varianceNet === 0) {
       // The control: nothing drifts, nothing to correct — refuse instead of
       // writing the same number back with an audit row (no silent writes).
-      throw new ApiError(409, `Đợt Lần ${round.roundNo} · ${round.periodKey} đã khớp tổng (${target} ₫) — không có chênh lệch để đối chiếu.`);
+      throw new ApiError(409, `Đợt Lần ${round.roundNo} · ${round.periodKey} đã khớp tổng (${formatVND(target, true)}) — không có chênh lệch để đối chiếu.`);
     }
 
     // Pre-flight: the post-write record must pass the SAME money law the

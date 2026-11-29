@@ -4,6 +4,7 @@
 // service→service import cycle.
 import { vatForAmount } from '@tingting/shared';
 import { ApiError } from '../errors';
+import { formatVND } from '../lib/format';
 
 export interface CarrierDerivationEntry {
   plate: string | null;      // own-fleet plate (truck without a carrier owner)
@@ -117,9 +118,11 @@ export function assertRoundIssuanceTotals(
   if (totals.net === roundAmount && totals.gross === roundGross) return;
   throw new ApiError(409,
     `Tổng Debit Note lệch với đợt chốt Lần ${round.roundNo} · ${round.periodKey} (#${round.id}): `
-    + `bảng khóa lô cho ${totals.net} + VAT ${totals.tax} = ${totals.gross} ₫, đợt đã chốt ${roundAmount} + VAT ${roundVat} = ${roundGross} ₫. `
+    + `bảng khóa lô cho ${formatVND(totals.net, true)} + VAT ${formatVND(totals.tax, true)} = ${formatVND(totals.gross, true)}, `
+    + `đợt đã chốt ${formatVND(roundAmount, true)} + VAT ${formatVND(roundVat, true)} = ${formatVND(roundGross, true)}. `
     + 'Nguyên nhân thường gặp: một lô của đợt bị khóa khi chưa có đủ số tiền cước (ô Cước thu trống trên bảng Kiểm soát lô hàng tại thời điểm khóa). '
-    + 'Mở khóa lô, bảo đảm bảng đã có đủ số tiền, khóa lại rồi mới xuất Debit Note — tiền không bao giờ được đẩy thiếu so với đợt chốt.'
+    + 'Mở khóa lô, bảo đảm bảng đã có đủ số tiền, khóa lại rồi mới xuất Debit Note — mỗi lần Khóa lô chụp lại toàn bộ số tiền từ bảng hiện hành '
+    + '(bản khóa cũ không tự đổi số), tiền không bao giờ được đẩy thiếu so với đợt chốt.'
     + (remedyHint ? ` ${remedyHint}` : ''));
 }
 
@@ -188,6 +191,97 @@ export type DebitRoundVarianceComponents = Record<
   DebitRoundVarianceComponentPair
 >;
 
+/** SIL-1324 (K2.173 §2.2.9) — one ladder cell read as money. A blank cell is
+ *  unknown (`null`), never a fabricated 0₫. */
+export function ladderCellNumber(cell: string | number | null | undefined): number | null {
+  if (cell == null || cell === '') return null;
+  const value = Number(cell);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Knowns-sum of two ladder cells: a single known cell reads alone, two
+ *  knowns add, two unknowns stay unknown (the board's own knowns-sum law). */
+export function ladderKnownSum(a: string | number | null | undefined, b: string | number | null | undefined): number | null {
+  const left = ladderCellNumber(a);
+  const right = ladderCellNumber(b);
+  if (left == null && right == null) return null;
+  return (left ?? 0) + (right ?? 0);
+}
+
+/** SIL-1404 — the lock side's frozen component lines (from the cost-lock
+ *  snapshot's own keys). `null` = the freeze never knew the line — never a
+ *  fabricated 0₫. */
+export interface FrozenReceivableSplit {
+  fuelSurcharge: number | null;
+  approvedCost: number | null;
+}
+
+/** SIL-1324 — ONE line's 4-component pairs (cước gốc / phụ phí dầu / chi phí
+ *  đã duyệt / VAT) between the Debit Note sẽ xuất and the đợt đã chốt.
+ *
+ *  THU (the Debit Note side): the export components come from the FROZEN
+ *  lines the note prints — cước gốc = the FREIGHT line net; the fee bucket =
+ *  the SERVICE_FEE line net ("Phí và phát sinh thu khách (đã khóa)"). The
+ *  split of that bucket reads the FREEZE's own lines (SIL-1404):
+ *  phụ phí dầu is its own frozen line and 'Chi phí đã duyệt' its own — NEVER
+ *  `bucket − phụ phí`. The old derivation folded a foreign LIVE fuel into
+ *  the approved cost whenever the frozen bucket lacked the fuel (the QA đợt
+ *  Lần 12 · 2026-11 lot: 20.800 − 660.000 = −639.200). A legacy freeze
+ *  without the split keys keeps the documented unknown law: the bucket stays
+ *  WHOLE under chi phí đã duyệt and phụ phí dầu reads unknown — components
+ *  always add back to the bucket, never a fabricated split.
+ *
+ *  TRA (the nhà xe bản kê side): the export basis IS the live ladder (the
+ *  existing net law), so both sides read the same cells — the component
+ *  rows reconcile by construction and the net row carries the recorded
+ *  total drift. TRA has no fuel split: phụ phí dầu stays unknown.
+ *
+ *  The closed components read the live ladder cells (cuocThu / phuPs /
+ *  lạch huyện + phát sinh) — the same ladder the chốt summed; a
+ *  CHOT_RECORDED round froze only the per-lot total, which stays the gate
+ *  on the net row. */
+export function buildDebitRoundVarianceLineComponents(input: {
+  direction: 'THU' | 'TRA';
+  exportNet: number | null;
+  exportFreightNet: number | null;
+  exportFeeBucketNet: number | null;
+  /** SIL-1404 — the freeze's own component lines (null = legacy freeze
+   *  without the split keys). */
+  exportSplit: FrozenReceivableSplit | null;
+  ladder: {
+    cuoc: string | number | null;
+    phuPhi: string | number | null;
+    chiPhi: string | number | null;
+  } | null;
+  closedNet: number | null;
+}): DebitRoundVarianceComponents {
+  const ladderCuoc = input.ladder == null ? null : ladderCellNumber(input.ladder.cuoc);
+  const ladderPhuPhi = input.ladder == null ? null : ladderCellNumber(input.ladder.phuPhi);
+  const ladderChiPhi = input.ladder == null ? null : ladderCellNumber(input.ladder.chiPhi);
+  if (input.direction === 'THU') {
+    // SIL-1404 — the frozen split (its own lines), never `bucket − phụ phí`.
+    // A legacy freeze keeps the bucket whole under chi phí đã duyệt and
+    // phụ phí dầu unknown (the fuel is NOT in that bucket — folding the
+    // ladder's fuel into the approved cost is exactly the defect).
+    const exportPhuPhi = input.exportSplit?.fuelSurcharge ?? null;
+    const exportChiPhi = input.exportSplit != null
+      ? input.exportSplit.approvedCost
+      : input.exportFeeBucketNet;
+    return {
+      cuocGoc: { export: input.exportFreightNet, closed: ladderCuoc, diff: input.exportFreightNet != null && ladderCuoc != null ? input.exportFreightNet - ladderCuoc : null },
+      phuPhiDau: { export: exportPhuPhi, closed: ladderPhuPhi, diff: exportPhuPhi != null && ladderPhuPhi != null ? exportPhuPhi - ladderPhuPhi : null },
+      chiPhiDuyet: { export: exportChiPhi, closed: ladderChiPhi, diff: exportChiPhi != null && ladderChiPhi != null ? exportChiPhi - ladderChiPhi : null },
+      vat: { export: null, closed: null, diff: null }, // the builder stamps the VAT spread
+    };
+  }
+  return {
+    cuocGoc: { export: ladderCuoc, closed: ladderCuoc, diff: ladderCuoc == null ? null : 0 },
+    phuPhiDau: { export: null, closed: null, diff: null },
+    chiPhiDuyet: { export: ladderChiPhi, closed: ladderChiPhi, diff: ladderChiPhi == null ? null : 0 },
+    vat: { export: null, closed: null, diff: null }, // the builder stamps the VAT spread
+  };
+}
+
 /** The FIRST divergence of the đợt: the first line (input order) whose
  *  component scan finds a nonzero diff, checked in the fixed order cước gốc
  *  → phụ phí dầu → chi phí đã duyệt → VAT → net; a totals-only drift (a
@@ -215,11 +309,24 @@ export interface DebitRoundVarianceReport {
   };
   items: DebitRoundVarianceLine[];
   totals: {
-    /** Σ export basis; null when ANY line lacks its export basis — the
-     *  aggregate is never summed over holes (that is how half-money shipped
-     *  in R3P-677-C). */
+    /** Σ export basis (pre-VAT); null when ANY line lacks its export basis —
+     *  the aggregate is never summed over holes (that is how half-money
+     *  shipped in R3P-677-C). */
     exportNet: number | null;
+    /** SIL-1404 — the preview's two total rows obey ONE rule ('Tổng trước
+     *  thuế' = Σ the pre-VAT rows; 'Tổng' = trước thuế + VAT; VAT 0 → the two
+     *  rows are equal): these ROW-DERIVED per-side sums are what the footer
+     *  'Tổng' renders — the recorded total never masquerades as a row sum
+     *  beside rows that already count their own components. */
+    exportVat: number | null;
+    exportGross: number | null;
+    closedNet: number | null;
+    closedVat: number | null;
+    closedGross: number | null;
+    /** The đợt's RECORDED total (round.amount) — the gate truth the summary
+     *  and the reconciliation assert against, never a row sum. */
     closedTotal: number;
+    /** Σ export basis − the RECORDED total (the export gate's drift). */
     varianceNet: number | null;
   };
   /** Per-component aggregates over the lines — the same never-sum-over-holes
@@ -296,9 +403,21 @@ export function buildDebitRoundVarianceReport(input: {
       mismatch: diff != null && diff !== 0,
     };
   });
-  const exportTotal = items.every((item) => item.exportNet != null)
-    ? items.reduce((sum, item) => sum + (item.exportNet ?? 0), 0)
-    : null;
+  // Never-sum-over-holes on every column: a line missing either basis nulls
+  // its aggregate (the R3P-677-C half-money law).
+  const columnSum = (pick: (item: DebitRoundVarianceLine) => number | null): number | null =>
+    items.every((item) => pick(item) != null)
+      ? items.reduce((sum, item) => sum + (pick(item) ?? 0), 0)
+      : null;
+  const exportTotal = columnSum((item) => item.exportNet);
+  const closedNetTotal = columnSum((item) => item.closedNet);
+  const exportVatTotal = columnSum((item) => item.exportVat);
+  const closedVatTotal = columnSum((item) => item.closedVat);
+  // SIL-1404 — 'Tổng' = 'Tổng trước thuế' + VAT, derived from the SAME rows
+  // (documentVatTotals' net/tax/gross meaning): the two preview total rows
+  // can never disagree by an already-counted component again.
+  const exportGross = exportTotal != null && exportVatTotal != null ? exportTotal + exportVatTotal : null;
+  const closedGross = closedNetTotal != null && closedVatTotal != null ? closedNetTotal + closedVatTotal : null;
   const varianceNet = exportTotal == null ? null : exportTotal - closedTotal;
   // SIL-1324 — the vat pair rides the line's derived VAT spread (the same
   // per-line law the table prints), not a caller-provided copy.
@@ -344,7 +463,16 @@ export function buildDebitRoundVarianceReport(input: {
       closedGross: closedTotal + vatForAmount(closedTotal, input.round.vatRate),
     },
     items,
-    totals: { exportNet: exportTotal, closedTotal, varianceNet },
+    totals: {
+      exportNet: exportTotal,
+      exportVat: exportVatTotal,
+      exportGross,
+      closedNet: closedNetTotal,
+      closedVat: closedVatTotal,
+      closedGross,
+      closedTotal,
+      varianceNet,
+    },
     componentTotals,
     firstMismatch,
     mismatchCount: items.filter((item) => item.mismatch).length,
@@ -419,8 +547,8 @@ export function buildRoundReconciliationPlan(input: {
       return {
         lines: [],
         block: {
-          message: `Dòng ${lotName} của đợt chốt ${roundTag} in thừa ${(-delta).toLocaleString('vi-VN')} ₫ so với số đợt đã chốt `
-            + `(khóa lô cho ${item.exportNet.toLocaleString('vi-VN')} ₫, đợt chốt ${item.closedNet.toLocaleString('vi-VN')} ₫)`
+          message: `Dòng ${lotName} của đợt chốt ${roundTag} in thừa ${formatVND(-delta, true)} so với số đợt đã chốt `
+            + `(khóa lô cho ${formatVND(item.exportNet, true)}, đợt chốt ${formatVND(item.closedNet, true)})`
             + ' — không thể ghi thiếu số tiền đợt chốt; nêu rõ dòng này để xử lý thủ công.',
         },
       };
@@ -441,7 +569,7 @@ export function buildRoundReconciliationPlan(input: {
       lines: [],
       block: {
         message: `Tổng số chốt các dòng của đợt ${roundTag} vượt số tiền đợt ghi nhận `
-          + `(${closedSum.toLocaleString('vi-VN')} ₫ > ${input.round.amount.toLocaleString('vi-VN')} ₫)`
+          + `(${formatVND(closedSum, true)} > ${formatVND(input.round.amount, true)})`
           + ' — không thể ghi thiếu số tiền đợt chốt; nêu rõ chênh lệch để xử lý thủ công.',
       },
     };

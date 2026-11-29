@@ -131,7 +131,16 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
    *  (lệch under the alert, khớp as the export evidence). The net row leads
    *  each line (the export gate), the four components follow; a wire without
    *  `components` (rolling deploy) degrades to the net row only. */
-  const varianceComponentTable = (report: DebitRoundVarianceReport) => (
+  const varianceComponentTable = (report: DebitRoundVarianceReport) => {
+    // SIL-1404 — the two total rows obey ONE rule ('Tổng trước thuế' = Σ the
+    // pre-VAT rows; 'Tổng' = trước thuế + VAT; VAT 0 → equal): the footer
+    // renders the ROW-DERIVED gross, never the recorded total beside rows
+    // that already count their own components. A rolling-deploy wire without
+    // the gross fields degrades to the legacy figures.
+    const tongExport = report.totals.exportGross ?? report.totals.exportNet;
+    const tongClosed = report.totals.closedGross ?? report.totals.closedTotal;
+    const tongDiff = tongExport != null && tongClosed != null ? tongExport - tongClosed : null;
+    return (
     <table className="debit-round-variance__table">
       <thead>
         <tr>
@@ -178,13 +187,14 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
       <tfoot>
         <tr>
           <td colSpan={2}>Tổng</td>
-          <td className="debit-round-variance__money">{report.totals.exportNet == null ? '—' : formatCurrency(report.totals.exportNet)}</td>
-          <td className="debit-round-variance__money">{formatCurrency(report.totals.closedTotal)}</td>
-          <td className="debit-round-variance__money debit-round-variance__diff">{report.totals.varianceNet == null ? '—' : formatCurrency(report.totals.varianceNet)}</td>
+          <td className="debit-round-variance__money">{tongExport == null ? '—' : formatCurrency(tongExport)}</td>
+          <td className="debit-round-variance__money">{tongClosed == null ? '—' : formatCurrency(tongClosed)}</td>
+          <td className="debit-round-variance__money debit-round-variance__diff">{tongDiff == null ? '—' : formatCurrency(tongDiff)}</td>
         </tr>
       </tfoot>
     </table>
-  );
+    );
+  };
 
   const queryClient = useQueryClient();
   const [reconcileError, setReconcileError] = useState<string | null>(null);
@@ -208,7 +218,7 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
     const varianceRoundLabel = `Lần ${variance.round.roundNo} · ${variance.round.periodKey} · ${variance.round.direction === 'THU' ? 'Phải thu' : 'Phải trả'}`;
     void prompt(
       `Đối chiếu đợt ${varianceRoundLabel} theo phí đã khóa: `
-      + `tổng ghi nhận ${formatCurrency(variance.totals.closedTotal)} → ${variance.totals.exportNet == null ? '—' : formatCurrency(variance.totals.exportNet)} ₫. Lý do (bắt buộc) sẽ ghi cùng người sửa vào nhật ký đối chiếu.`,
+      + `tổng ghi nhận ${formatCurrency(variance.totals.closedTotal)} → ${formatCurrency(variance.totals.exportNet)}. Lý do (bắt buộc) sẽ ghi cùng người sửa vào nhật ký đối chiếu.`,
       { confirmLabel: 'Đối chiếu', reasonLabel: 'Lý do đối chiếu (bắt buộc)' },
     ).then((reason) => {
       if (reason != null && reason.trim() !== '') reconcileMutation.mutate({ reason });

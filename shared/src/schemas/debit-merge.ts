@@ -110,6 +110,16 @@ export const debitMergeNoInvoiceSchema = z.object({
  *  debit-note export eligibility law). */
 export const debitMergeControlSchema = z.object({
   tongTc: moneyString.nullable(),
+  /** SIL-1404 — the receivable's own money lines (cước gốc / phụ phí dầu /
+   *  chi phí đã duyệt) for the cost-lock freeze to snapshot. phụ phí dầu is
+   *  its own line; the approved cost never folds the fuel in. Optional on the
+   *  wire (rolling deploy / pre-SIL-1404 rows). */
+  receivableSplit: z.object({
+    freight: z.number().nullable(),
+    fuelSurcharge: z.number().nullable(),
+    approvedCost: z.number().nullable(),
+    total: z.number().nullable(),
+  }).optional(),
   lockStatus: z.enum(['OPEN', 'LOCKED']),
   lockedAt: z.iso.datetime().nullable(),
   /** SIL-883 (3.2) — how many of the lot's saved fees still await Kế toán

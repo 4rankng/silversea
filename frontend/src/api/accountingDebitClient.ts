@@ -331,7 +331,24 @@ export interface DebitRoundVarianceReport {
     closedGross: number;
   };
   items: DebitRoundVarianceItem[];
-  totals: { exportNet: number | null; closedTotal: number; varianceNet: number | null };
+  totals: {
+    exportNet: number | null;
+    /** SIL-1404 — the two preview total rows obey ONE rule ('Tổng trước
+     *  thuế' = Σ the pre-VAT rows; 'Tổng' = trước thuế + VAT; VAT 0 → the two
+     *  rows are equal): the footer 'Tổng' renders the ROW-DERIVED gross
+     *  below — never the recorded total beside rows that already count their
+     *  own components. Optional so a rolling deployment can lag the wire
+     *  (the footer then degrades to the legacy figures). */
+    exportVat?: number | null;
+    exportGross?: number | null;
+    closedNet?: number | null;
+    closedVat?: number | null;
+    closedGross?: number | null;
+    /** The đợt's RECORDED total (round.amount) — the gate truth the summary
+     *  and reconciliation assert against, never a row sum. */
+    closedTotal: number;
+    varianceNet: number | null;
+  };
   /** Per-component aggregates (never summed over holes). Optional so a
    *  rolling deployment can lag the wire. */
   componentTotals?: DebitRoundVarianceComponents;

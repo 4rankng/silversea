@@ -186,6 +186,13 @@ async function buildCostSnapshot(shipmentId: number, executor: Executor = db): P
   const frozenFreight = mergeCuoc == null || mergeCuoc === ''
     ? null
     : Number.isFinite(Number(mergeCuoc)) ? Number(mergeCuoc) : null;
+  // SIL-1404 — the receivable's own money lines from the SAME board read:
+  // phụ phí dầu (the board's Phụ ps money) is its OWN frozen line and
+  // 'Chi phí đã duyệt' its own — summed WITHOUT folding the fuel in. The old
+  // lock-side read derived the approved cost as `bucket − phụ phí`, which
+  // subtracted a foreign live fuel into the approved figure (20.800 −
+  // 660.000 = −639.200 on the QA đợt Lần 12 · 2026-11 lot).
+  const mergeSplit = mergeItem?.control.receivableSplit ?? null;
   const frozenChiHo = item?.chiHoTotal != null && item.chiHoTotal !== ''
     && Number.isFinite(Number(item.chiHoTotal)) ? Number(item.chiHoTotal) : null;
   const payables = await computeLotPayablesBreakdown(shipmentId);
@@ -232,6 +239,13 @@ async function buildCostSnapshot(shipmentId: number, executor: Executor = db): P
     // SIL-1022 — the board's TỔNG TC (merge receivable law), no longer the
     // summary's variant: locking must not change the number it displays.
     receivableTotal: frozenTongTc,
+    // SIL-1404 — the frozen component split (its own lines): phụ phí dầu
+    // never folds into 'Chi phí đã duyệt'. New locks snapshot the correct
+    // numbers; a pre-SIL-1404 freeze lacks these keys (readers keep the
+    // legacy unknown law — the bucket stays whole under chi phí đã duyệt)
+    // and Mở khóa → Khóa lại re-snapshots with this formula.
+    fuelSurcharge: mergeSplit?.fuelSurcharge ?? null,
+    approvedCost: mergeSplit?.approvedCost ?? null,
     // Frozen profit over the SAME one-law triple (lô 1225: 4.052.000 −
     // 3.952.000 − chi hộ) — never the summary's mixed-law spread.
     profit: frozenTongTc != null && frozenFreight != null && frozenChiHo != null

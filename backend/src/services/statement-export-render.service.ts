@@ -97,7 +97,7 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
 
   sheet.getCell(`E${outstandingRow}`).value = config.totalOutstanding;
   sheet.getCell(`E${outstandingRow}`).font = { name: 'Segoe UI', size: 12, bold: true, color: { argb: 'FFDC2626' } };
-  sheet.getCell(`E${outstandingRow}`).numFmt = '#,##0" đ"';
+  sheet.getCell(`E${outstandingRow}`).numFmt = '#,##0" ₫"';
   sheet.mergeCells(`E${outstandingRow}:H${outstandingRow}`);
   sheet.getRow(outstandingRow).height = 22;
   currentOffset++;
