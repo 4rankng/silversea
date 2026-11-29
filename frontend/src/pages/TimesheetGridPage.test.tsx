@@ -680,3 +680,15 @@ describe('SIL-1430 — legend có dòng hint phím', () => {
     expect(screen.getByText('Gõ phím K Q Đ L N P · Enter ô kế tiếp · Backspace về ô trước · Esc xóa')).toBeTruthy();
   });
 });
+
+// SIL-1432 — AC 'Header Công sau Chuyến': hai cột số đúng thứ tự Chuyến →
+// Công (QA fail cũ: header dừng ở CHUYẾN). Tổng tuần + khớp KPI đã pin ở
+// describe SIL-1432 trước; pin này giữ VỊ TRÍ cột.
+describe('SIL-1432 — header cột Công ngay sau Chuyến', () => {
+  it('thứ tự header kết thúc: Chuyến | Công', async () => {
+    const { container } = page();
+    await screen.findAllByRole('textbox');
+    const heads = Array.from(container.querySelectorAll('.ts-grid thead th')).map(th => th.textContent);
+    expect(heads.slice(-2)).toEqual(['Chuyến', 'Công']);
+  });
+});
