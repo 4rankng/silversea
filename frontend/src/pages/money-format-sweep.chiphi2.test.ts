@@ -61,7 +61,7 @@ describe('money-format sweep (card 191026160000 §1)', () => {
   // (Thực chi / correction / fuel per FB-100).
   it('CP2-M4: ops/treasury/expense/salary/shipment-finance money inputs are grouped', async () => {
     const cases: Array<[string, RegExp]> = [
-      ['features/ops/OpsAdvanceRequestModal.tsx', /<NumberField[^>]*label="Số tiền \(VND\)"[^>]*grouped/],
+      ['features/ops/OpsAdvanceRequestModal.tsx', /<NumberField[^>]*label="Số tiền \(₫\)"[^>]*grouped/],
       ['features/treasury/TreasuryAccountDrawer.tsx', /<NumberField[^>]*label="Số dư đầu kỳ \(VND\)"[^>]*grouped/],
       ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực chi \(VND\)"[^>]*min=\{-999_999_999_999_999\}[^>]*grouped signed/],
       ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực thu — thu khách \(VND\)"[^>]*grouped/],
