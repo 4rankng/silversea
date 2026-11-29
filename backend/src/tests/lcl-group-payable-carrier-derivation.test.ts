@@ -16,6 +16,7 @@ import { db } from '../db';
 import * as s from '../db/schema';
 import { disconnectRedis } from '../lib/redis';
 import { getAccountingDebitBoard } from '../services/accounting-debit-close.service';
+import { getDebitMergeBoard } from '../services/debit-merge.service';
 import { createDebitSettlementRound } from '../services/debit-settlement-rounds.service';
 
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -111,6 +112,21 @@ describe('FIN-04 — grouped payable keeps the dispatch carrier and rate', () =>
     // Nhóm rate từ nhóm đã lưu: Lô 1 = 90,000 (Cước trả ĐVVC gõ tay), Lô 2 = 0₫.
     assert.equal(rowA.tra.tong1, '90000');
     assert.equal(rowB.tra.tong1, '0');
+
+    // The QA screen's OWN payload (GET /api/accounting/debit-merge — Ghép bộ
+    // Debit): the Chọn Debit dialog reads THIS row contract, so the wire must
+    // carry the same carrier identity + payable fallback (QA measured "0 lần
+    // xuất hiện 'carrier' trong payload" when it did not).
+    const merge = await getDebitMergeBoard({ shipmentIds: [lotA.shipmentId, lotB.shipmentId] });
+    const mergeA = merge.items.find((row) => row.shipmentId === lotA.shipmentId);
+    const mergeB = merge.items.find((row) => row.shipmentId === lotB.shipmentId);
+    assert.ok(mergeA && mergeB, 'both group rows on the merge board');
+    for (const row of [mergeA, mergeB]) {
+      assert.deepEqual(row.carrierKeys, [`CUST:${carrier.id}`]);
+      assert.ok(row.phanXe.includes(carrier.name), `merge phanXe names the dispatch carrier, got ${JSON.stringify(row.phanXe)}`);
+    }
+    assert.equal(mergeA.carrierPayable, '90000');
+    assert.equal(mergeB.carrierPayable, '0');
 
     const created = await createDebitSettlementRound({
       shipmentIds: [lotA.shipmentId, lotB.shipmentId],

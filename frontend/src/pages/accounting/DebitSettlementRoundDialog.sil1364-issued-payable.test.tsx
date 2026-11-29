@@ -117,9 +117,32 @@ describe('DebitSettlementRoundDialog — SIL-1364 issued LCL group payable', () 
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Phải trả (cho nhà xe)' }));
     expect(within(dialog).getByText('Chốt phải trả yêu cầu các lô cùng một nhà xe.')).toBeInTheDocument();
+    // FIN-04 — the block NAMES the lots still missing their phân xe (the
+    // settlement guard's own refusal wording), never a silent generic stop.
+    expect(within(dialog).getByText('Lô QA-R12-LCL-A, QA-R12-LCL-B chưa có phân xe.')).toBeInTheDocument();
     expect(within(dialog).getByText('Chưa xác định')).toBeInTheDocument();
     // Even with every other input picked, the unresolvable carrier keeps the
     // close disabled — the guard, not a missing field.
+    fireEvent.click(within(dialog).getByRole('radio', { name: '0%' }));
+    expect(within(dialog).getByRole('button', { name: 'Chốt đợt' })).toBeDisabled();
+  });
+
+  it('a MIXED pair (one lot resolved, one lot missing its phân xe) never closes as "same carrier" — the missing lot is named', async () => {
+    const mixed = issuedRows.map((row) => (row.shipmentId === 102
+      ? {
+          ...row,
+          carrierKeys: [] as string[],
+          phanXe: [] as string[],
+          tra: { cuocTraDv: null, lachHuyenDv: null, phatSinhDv: null, tong1: null, phiRu: null },
+        }
+      : row));
+    renderDialog(mixed);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Phải trả (cho nhà xe)' }));
+    // ONE key across the selection is not enough: the unresolved lot blocks
+    // and is named.
+    expect(within(dialog).getByText('Chốt phải trả yêu cầu các lô cùng một nhà xe.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Lô QA-R12-LCL-B chưa có phân xe.')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('radio', { name: '0%' }));
     expect(within(dialog).getByRole('button', { name: 'Chốt đợt' })).toBeDisabled();
   });

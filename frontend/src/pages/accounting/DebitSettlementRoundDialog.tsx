@@ -216,6 +216,17 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
     () => new Set(scopedRows.flatMap((r) => r.carrierKeys)).size,
     [scopedRows],
   );
+  // FIN-04 — a TRA close needs EVERY lot to name its nhà xe and all lots to
+  // share ONE. A lot the derivation could not resolve is named verbatim
+  // ("Lô … chưa có phân xe" — the settlement guard's own refusal wording),
+  // never a silent generic block.
+  const missingCarrierLabels = useMemo(
+    () => scopedRows
+      .filter((r) => r.carrierKeys.length === 0)
+      .map((r) => r.billOrBooking ?? r.code ?? `#${r.shipmentId}`),
+    [scopedRows],
+  );
+  const sameCarrier = carrierKeyCount === 1 && missingCarrierLabels.length === 0;
   const { baseAmount, amountKnown } = useMemo(() => {
     let sum = 0;
     let known = scopedRows.length > 0;
@@ -227,7 +238,7 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
     return { baseAmount: sum, amountKnown: known };
   }, [scopedRows, direction]);
 
-  const pairValid = scopedRows.length > 0 && customerNames.length === 1 && (direction !== 'TRA' || carrierKeyCount === 1);
+  const pairValid = scopedRows.length > 0 && customerNames.length === 1 && (direction !== 'TRA' || sameCarrier);
   // SIL-1395 (DEB-01) — availability follows the REAL lot state, live: a picked
   // lot that lost its cost lock (state changed after the form opened) blocks
   // the submit outright — 'Chọn Debit cần lô đã khóa' is the same law the
@@ -339,8 +350,11 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
           {customerNames.length !== 1 && (
             <p role="note" style={{ color: 'var(--err)', margin: 0 }}>Các lô đã chọn phải thuộc cùng một khách hàng.</p>
           )}
-          {direction === 'TRA' && carrierKeyCount !== 1 && (
+          {direction === 'TRA' && !sameCarrier && (
             <p role="note" style={{ color: 'var(--err)', margin: 0 }}>Chốt phải trả yêu cầu các lô cùng một nhà xe.</p>
+          )}
+          {direction === 'TRA' && missingCarrierLabels.length > 0 && (
+            <p role="note" style={{ color: 'var(--err)', margin: 0 }}>Lô {missingCarrierLabels.join(', ')} chưa có phân xe.</p>
           )}
           {/* SIL-1395 (DEB-01) — a state change while the form is open reads as
               a BLOCKED action: named lots, no submit possible, and the [Làm mới]

@@ -166,6 +166,17 @@ export const debitMergeItemSchema = z.object({
   chiHo: debitMergeChiHoSchema,
   noInvoice: debitMergeNoInvoiceSchema,
   control: debitMergeControlSchema,
+  // FIN-04 (SIL-1364) — the Chọn Debit settlement facts (dialog-only): the
+  // lot's dispatch carrier identity + labels ("phân bổ xe" of the Gán xe
+  // nhóm flow, trips as fallback — the SAME lotCarrierKeys law the chốt
+  // board and the settlement guard run) and the payable fallback the TRA leg
+  // displays (Lô 1 = the group's Cước trả ĐVVC, members 0₫; null = unknown,
+  // never a fabricated 0₫). NOT grid money: no merge column reads these —
+  // the wire still carries no giá vốn for the grid (SIL-776 REV2). Optional
+  // per the late-added wire convention.
+  carrierKeys: z.array(z.string()).optional(),
+  phanXe: z.array(z.string()).optional(),
+  carrierPayable: moneyString.nullable().optional(),
   // FB-092/093 LCL grouping facts (the merge-tag law + ghép-cùng notes).
   // Optional per the late-added wire convention; null on FCL/ungrouped rows.
   cargoMode: z.enum(['FCL', 'LCL']).nullable().optional(),

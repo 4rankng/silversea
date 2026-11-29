@@ -34,7 +34,8 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import * as s from '../db/schema';
 import { db } from '../db';
 import { liveDebitOpsExpense, liveDebitTripExpense, standaloneDebitTripRevenue } from './live-debit-expense-scope';
-import { Role, sumExcludingNegative } from '@tingting/shared';
+import { Role, sumExcludingNegative, OWN_FLEET_CARRIER_LABEL } from '@tingting/shared';
+import { lotCarrierKeys, type CarrierDerivationEntry, type PlannedCarrierIdentity } from './debit-settlement-shared';
 import type {
   DebitMergeChiHo,
   DebitMergeInvoiceFee,
@@ -381,6 +382,9 @@ export async function getDebitMergeBoard(query: {
     // board reads).
     costGroupId: s.shipments.costGroupId,
     costGroupOrder: s.shipments.costGroupOrder,
+    // FIN-04 — the saved group's "Cước trả ĐVVC" (the payable fallback the
+    // settlement dialog displays when the trips carry no vendor money).
+    costGroupFreightManual: s.shipments.costGroupFreightManual,
     revVehicleClassId: s.shipments.revVehicleClassId,
     costVehicleClassId: s.shipments.costVehicleClassId,
     // 18/11 Task 1.2 — NV phụ trách.
@@ -841,6 +845,138 @@ export async function getDebitMergeBoard(query: {
     unattachedByLot.set(trip.shipmentId, lot);
   }
 
+  // ── FIN-04 (SIL-1364) — the Chọn Debit settlement facts: the dispatch
+  // carrier identity + labels and the payable fallback. ONE derivation law
+  // with the chốt-debit board and the settlement guard (lotCarrierKeys in
+  // debit-settlement-shared): for a grouped lot the Gán-xe-nhóm saved group
+  // ("phân bổ xe" fulfillment channel) is the vendor truth — that flow's
+  // issued trips carry only the type and the money hook — and the trips
+  // derive as always otherwise. These ride the wire FOR THE SETTLEMENT
+  // DIALOG only (Nhà xe line, TRA payable, the same-carrier guard); the
+  // merge grid still renders no giá vốn (SIL-776 REV2).
+  const carrierTripRows = await db.select({
+    shipmentId: s.trips.shipmentId,
+    licensePlate: s.trucks.licensePlate,
+    truckCarrierId: s.trucks.carrierId,
+    externalEntityId: s.tripCarrierInfo.externalEntityId,
+    externalEntityType: s.tripCarrierInfo.externalEntityType,
+    externalPlate: s.tripCarrierInfo.externalPlateNumber,
+    externalFreightCost: s.tripCarrierInfo.externalFreightCost,
+  }).from(s.trips)
+    .leftJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+    .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
+    .where(and(
+      inArray(s.trips.shipmentId, lotIds),
+      isNull(s.trips.deletedAt),
+      ne(s.trips.status, 'CANCELED'),
+    ));
+  const carrierEntriesByLot = new Map<number, CarrierDerivationEntry[]>();
+  const carrierNameIds = new Set<number>();
+  const freightByLot = new Map<number, { total: number; known: number; trips: number }>();
+  for (const row of carrierTripRows) {
+    if (row.shipmentId == null) continue;
+    const entries = carrierEntriesByLot.get(row.shipmentId) ?? [];
+    entries.push({
+      plate: row.truckCarrierId == null ? row.licensePlate : null,
+      carrierId: row.truckCarrierId,
+      externalId: row.externalEntityType === 'CUSTOMER' && row.externalEntityId != null ? row.externalEntityId : null,
+      externalPlate: row.externalPlate,
+    });
+    carrierEntriesByLot.set(row.shipmentId, entries);
+    if (row.truckCarrierId != null) carrierNameIds.add(row.truckCarrierId);
+    if (row.externalEntityType === 'CUSTOMER' && row.externalEntityId != null) carrierNameIds.add(row.externalEntityId);
+    const freight = freightByLot.get(row.shipmentId) ?? { total: 0, known: 0, trips: 0 };
+    freight.trips += 1;
+    if (row.externalFreightCost != null) {
+      freight.known += 1;
+      freight.total += toNumber(row.externalFreightCost);
+    }
+    freightByLot.set(row.shipmentId, freight);
+  }
+  const plannedCarrierRows = await db.select({
+    shipmentId: s.shipmentFulfillments.shipmentId,
+    carrierType: s.shipmentFulfillments.plannedCarrierType,
+    externalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
+    plate: s.shipmentFulfillments.plannedVehiclePlateNumber,
+    plannedCost: s.shipmentFulfillments.plannedCarrierCost,
+  }).from(s.shipmentFulfillments)
+    .where(and(
+      inArray(s.shipmentFulfillments.shipmentId, lotIds),
+      isNull(s.shipmentFulfillments.canceledAt),
+    ))
+    .orderBy(asc(s.shipmentFulfillments.id));
+  const plannedByLot = new Map<number, PlannedCarrierIdentity & { plate: string | null; plannedCost: string | null }>();
+  for (const row of plannedCarrierRows) {
+    if (row.shipmentId == null || plannedByLot.has(row.shipmentId)) continue;
+    plannedByLot.set(row.shipmentId, {
+      carrierType: row.carrierType,
+      externalCarrierId: row.externalCarrierId,
+      plate: row.plate,
+      plannedCost: row.plannedCost,
+    });
+    if (row.externalCarrierId != null) carrierNameIds.add(row.externalCarrierId);
+  }
+  const carrierNameRows = carrierNameIds.size > 0 ? await db.select({
+    id: s.customers.id,
+    name: operationalName(s.customers.shortName, s.customers.name),
+  }).from(s.customers)
+    .where(inArray(s.customers.id, [...carrierNameIds])) : [];
+  const carrierNames = new Map(carrierNameRows.map((row) => [row.id, row.name]));
+  const settlementFactsByLot = new Map<number, { carrierKeys: string[]; phanXe: string[]; carrierPayable: string | null }>();
+  for (const lot of lots) {
+    const entries = carrierEntriesByLot.get(lot.id) ?? [];
+    const planned = plannedByLot.get(lot.id) ?? null;
+    const carrierKeys = lotCarrierKeys(entries, planned, lot.costGroupId != null);
+    // Labels — the chốt board's Phân xe law: a trip names its owning carrier
+    // (trucks.carrier_id), an own-fleet trip names the fixed internal label,
+    // an external-carrier trip names the customer-as-carrier; an LCL lot whose
+    // trips yield no identity keeps its saved group's name (the FIN-04 case).
+    const labels: string[] = [];
+    for (const entry of entries) {
+      const carrierName = entry.carrierId != null ? carrierNames.get(entry.carrierId) : null;
+      if (carrierName) labels.push(carrierName);
+      else if (entry.plate) labels.push(OWN_FLEET_CARRIER_LABEL);
+      if (entry.externalId != null) {
+        const name = carrierNames.get(entry.externalId);
+        if (name) labels.push(name);
+        else if (entry.externalPlate) labels.push(entry.externalPlate);
+      }
+    }
+    if (lot.cargoMode === 'LCL' && labels.length === 0 && planned != null) {
+      if (planned.carrierType === 'OWN') {
+        labels.push(OWN_FLEET_CARRIER_LABEL);
+      } else if (planned.externalCarrierId != null) {
+        const name = carrierNames.get(planned.externalCarrierId);
+        if (name) labels.push(name);
+        else if (planned.plate) labels.push(planned.plate);
+      } else if (planned.plate) {
+        labels.push(planned.plate);
+      }
+    }
+    // The payable fallback — the chốt board's Phải trả law (FIN-04): the
+    // trips' vendor money when EVERY trip carries it, else the saved group
+    // (Lô 1 = the group's Cước trả ĐVVC manual else the mirrored plan cost,
+    // members 0₫ — the group pays the vendor once). Unknown stays null —
+    // never a fabricated 0₫.
+    const freight = freightByLot.get(lot.id);
+    let carrierPayable: number | null = null;
+    if (freight != null && freight.trips > 0 && freight.known === freight.trips) {
+      carrierPayable = freight.total;
+    } else if (lot.costGroupId != null) {
+      if ((lot.costGroupOrder ?? 1) > 1) {
+        carrierPayable = 0;
+      } else {
+        const groupRate = lot.costGroupFreightManual ?? planned?.plannedCost ?? null;
+        carrierPayable = groupRate != null ? toNumber(groupRate) : null;
+      }
+    }
+    settlementFactsByLot.set(lot.id, {
+      carrierKeys,
+      phanXe: [...new Set(labels)],
+      carrierPayable: carrierPayable == null ? null : String(carrierPayable),
+    });
+  }
+
   // ── PS thực tế (the receivable's container-side component).
   const psRows = await db.select({
     shipmentId: s.shipmentContainers.shipmentId,
@@ -996,6 +1132,8 @@ export async function getDebitMergeBoard(query: {
       gnFee: null, gnPaid: null, psFee: null, psPaid: null,
       gnFeePending: false, gnPaidPending: false, psFeePending: false, psPaidPending: false, fees: [],
     };
+    const settlementFacts = settlementFactsByLot.get(lot.id)
+      ?? { carrierKeys: [] as string[], phanXe: [] as string[], carrierPayable: null as string | null };
     return {
       shipmentId: lot.id,
       code: lot.code,
@@ -1050,6 +1188,9 @@ export async function getDebitMergeBoard(query: {
       // keys on (the chot-debit strip's same law: ghép TRẢ ĐV names only
       // costGroupId; revGroupId is null on those rows).
       costGroupId: lot.costGroupId,
+      carrierKeys: settlementFacts.carrierKeys,
+      phanXe: settlementFacts.phanXe,
+      carrierPayable: settlementFacts.carrierPayable,
       lclParams: debitMergeLclParams(lot, lclClassCodes, lclPrincipalRefs),
       unattachedTrips: unattachedByLot.get(lot.id) ?? [],
     };

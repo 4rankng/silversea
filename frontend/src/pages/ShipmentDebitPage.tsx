@@ -61,19 +61,20 @@ const EXPANDED_LOT_KEY = 'shipment-debit.expanded-lot';
 export const TEAM_TOGGLE_LABEL = 'Hiện thông tin lô hàng team';
 
 /** The settlement dialog rides the chot-debit board's row contract; the
- *  merge rows carry every field it reads — the trả side stays empty (no giá
- *  vốn on this surface). Same adapter the staff page runs. */
+ *  merge rows carry every field it reads — the trả side carries ONLY the
+ *  FIN-04 payable fallback (Lô 1 = nhóm rate, lô phụ 0₫; no giá vốn on this
+ *  surface). Same adapter the staff page runs. */
 function toSettlementDialogRow(row: DebitMergeItem): AccountingDebitBoardRow {
   return {
     shipmentId: row.shipmentId,
     code: row.code,
     customerName: row.customerName,
     customerId: row.customerId,
-    carrierKeys: [],
+    carrierKeys: row.carrierKeys ?? [],
     ngay: row.deliveryDate,
     billOrBooking: row.billOrBookNumber,
     containers: row.containers.map((container) => container.containerNumber ?? ''),
-    phanXe: [],
+    phanXe: row.phanXe ?? [],
     factoryName: row.factoryName,
     routeName: row.routeName,
     truckPlates: [],
@@ -85,7 +86,7 @@ function toSettlementDialogRow(row: DebitMergeItem): AccountingDebitBoardRow {
       phatSinhCus: row.revenue.phatSinh,
       tongThu: row.revenue.tong,
     },
-    tra: { cuocTraDv: null, lachHuyenDv: null, phatSinhDv: null, tong1: null, phiRu: null },
+    tra: { cuocTraDv: row.carrierPayable ?? null, lachHuyenDv: null, phatSinhDv: null, tong1: row.carrierPayable ?? null, phiRu: null },
     chiPhiNgoai: null,
     loiNhuan: null,
     ghiChu: null,
