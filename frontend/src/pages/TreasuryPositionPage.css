@@ -101,3 +101,24 @@
 .treasury-account-form > p { margin: 0; color: var(--fg-2); }
 .treasury-account-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 480px) { .treasury-account-fields { grid-template-columns: minmax(0, 1fr); } }
+
+/* SIL-1425 — the Số phiếu cell: the short reference token (prefix…tail) plus
+   the house copy button carrying the FULL value for audit lookup. The token
+   never wraps; the tooltip on the cell holds the full reference. */
+.treasury-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.treasury-ref__copy.driver-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--fg-2);
+  cursor: pointer;
+}

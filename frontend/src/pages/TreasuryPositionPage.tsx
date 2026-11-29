@@ -8,6 +8,8 @@ import { Alert, SkeletonTable, SortHeader } from '../components/shared';
 import { Breadcrumbs } from '../components/shared/Breadcrumbs';
 import { DateRangeFields, EmptyState, FilterBar, SummaryRail, type SummaryRailItem } from '../design-system';
 import { downloadCSV } from '../lib/csv';
+import { shortReference } from '../lib/business-reference';
+import { CopyCodeButton } from '../components/trip/CopyCodeButton';
 import { formatCurrency, formatDate, formatDateTimeVN } from '../lib/format';
 import { nextTableSort, type TableSortState } from '../lib/table-sort';
 import { customerServiceFinanceClient, type TreasuryPosition } from '../api/customerServiceFinanceClient';
@@ -403,7 +405,20 @@ export default function TreasuryPositionPage() {
                 <tbody>
                   {visibleLedgerRows.map((row) => (
                     <tr key={row.id}>
-                      <td data-label="Số phiếu">{row.code ?? '—'}</td>
+                      {/* SIL-1425 — Số phiếu renders RÚT GỌN (prefix + tail) at
+                          board density; the full reference stays the audit key:
+                          tooltip + the house copy button, and the search/export
+                          below keep folding over the full `row.code`. */}
+                      <td data-label="Số phiếu">
+                        {row.code
+                          ? (
+                            <span className="treasury-ref" title={row.code}>
+                              {shortReference(row.code)}
+                              <CopyCodeButton value={row.code} label={`Số phiếu ${row.code}`} className="treasury-ref__copy" />
+                            </span>
+                          )
+                          : '—'}
+                      </td>
                       <td data-label="Ngày">{formatDate(row.valueDate)}</td>
                       <td data-label="Đối tượng">{row.counterpartyName ?? '—'}</td>
                       <td data-label="Mô tả">{row.description ?? '—'}</td>
