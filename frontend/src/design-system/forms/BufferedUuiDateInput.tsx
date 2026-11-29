@@ -49,9 +49,14 @@ export interface BufferedUuiDateInputProps
   /** Extra attributes forwarded to the underlying <input> element. */
   inputProps?: Record<string, unknown>;
   /** SIL-608: fires when the last (năm) segment completes in range — the
-   * date-first hosts (drawer schedule editor, CUS quick edit) hand focus to
-   * their giờ box the same way SplitDateTimeField hands năm → giờ. */
+   *  date-first hosts (drawer schedule editor, CUS quick edit) hand focus to
+   *  their giờ box the same way SplitDateTimeField hands năm → giờ. */
   onComplete?: () => void;
+  /** SIL-1446 — reports draft validity (false while the visible draft is
+   *  invalid/out-of-range, e.g. an inverted from/to pair) so hosts can gate
+   *  actions that would silently run on a different period. Optional: hosts
+   *  without gating needs pass nothing. */
+  onValidityChange?: (valid: boolean) => void;
 }
 
 /** Shared DD/MM/YYYY field with a local draft and the existing calendar.
@@ -73,6 +78,7 @@ export function BufferedUuiDateInput({
   fieldPrefix,
   inputProps,
   onComplete,
+  onValidityChange,
   ...rest
 }: BufferedUuiDateInputProps) {
   const generatedId = useId();
@@ -94,6 +100,14 @@ export function BufferedUuiDateInput({
   const { draft, setDraft, setTouched, parsed, validation, message, emit, update } = useBufferedDateTextValue({ value, onChange, min, max, inputRef });
   const describedBy = [nativeProps?.['aria-describedby'] ?? rest['aria-describedby'], (message || hint) ? `${id}-hint` : undefined].filter(Boolean).join(' ') || undefined;
   const dismiss = () => { setOpen(false); inputRef.current?.focus(); };
+
+  // SIL-1446 — report draft validity flips to the host (live, not just after
+  // touch): an invalid visible draft must gate period-scoped actions before
+  // the user blurs the field.
+  const invalidDraft = Boolean(validation);
+  const validityCallbackRef = useRef(onValidityChange);
+  validityCallbackRef.current = onValidityChange;
+  useEffect(() => { validityCallbackRef.current?.(!invalidDraft); }, [invalidDraft]);
 
   useEffect(() => { if (disabled || readOnly) setOpen(false); }, [disabled, readOnly]);
   useEffect(() => () => { if (blurFrame.current != null) cancelAnimationFrame(blurFrame.current); }, []);

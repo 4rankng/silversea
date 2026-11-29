@@ -370,6 +370,7 @@ export async function exportStatementXlsx(data: CustomerStatementData, dateStr: 
     totalOutstanding: data.totalOutstanding,
     unappliedCash: data.unappliedCash ?? 0,
     closingBalance: data.periodSummary?.closingBalance,
+    period: { dateFrom: data.periodSummary?.dateFrom ?? null, dateTo: data.periodSummary?.dateTo ?? null },
     agingBuckets: data.agingBuckets,
     unpaidTrips: data.unpaidTrips,
   }, dateStr, writable);
@@ -386,6 +387,7 @@ export async function exportStatementHtml(data: CustomerStatementData, dateStr: 
     totalOutstanding: data.totalOutstanding,
     unappliedCash: data.unappliedCash ?? 0,
     closingBalance: data.periodSummary?.closingBalance,
+    period: { dateFrom: data.periodSummary?.dateFrom ?? null, dateTo: data.periodSummary?.dateTo ?? null },
     agingBuckets: data.agingBuckets,
     unpaidTrips: data.unpaidTrips,
   }, dateStr);

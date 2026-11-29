@@ -36,8 +36,19 @@ export const STATEMENT_XLSX_HEADERS = ['Ngày', 'Tuyến đường', 'Số Conta
 // SIL-1444 — "dư nợ" and "tiền thu chưa phân bổ" are two distinct metrics
 // (Folio §6.2: phân biệt ghi nợ, thực thu và phân bổ). The ending balance
 // carries its reconciliation (phép đối chiếu) in its own label, so no output
-// can show two unlabeled "Số dư" meanings again.
+// can show two unlabelled "Số dư" meanings again.
 export const STATEMENT_RECONCILIATION = 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ';
+
+// SIL-1446 — every exported file states the period it covers ("ghi rõ khoảng
+// ngày trong file") so a file can never masquerade as another range. Date-only
+// ISO is formatted manually — no TZ-dependent Date parsing on the server.
+export function statementPeriodLabel(period?: { dateFrom: string | null; dateTo: string | null } | null): string {
+  const fmt = (iso: string) => iso.split('-').reverse().join('/');
+  if (period?.dateFrom && period.dateTo) return `Kỳ sao kê: Từ ${fmt(period.dateFrom)} đến ${fmt(period.dateTo)}`;
+  if (period?.dateFrom) return `Kỳ sao kê: Từ ${fmt(period.dateFrom)}`;
+  if (period?.dateTo) return `Kỳ sao kê: Đến ${fmt(period.dateTo)}`;
+  return 'Kỳ sao kê: Toàn bộ lịch sử';
+}
 
 interface StatementExportConfig {
   heading: string;
@@ -52,6 +63,10 @@ interface StatementExportConfig {
    *  block. Omitted (supplier leaves) renders only the debt total. */
   unappliedCash?: number;
   closingBalance?: number;
+  /** SIL-1446 — the period the file covers ("ghi rõ khoảng ngày trong file").
+   *  `undefined` (supplier leaves) omits the line; `null` bounds render
+   *  "Toàn bộ lịch sử". */
+  period?: { dateFrom: string | null; dateTo: string | null } | null;
   agingBuckets: Array<{ range: string; amount: number }>;
   unpaidTrips?: CustomerStatementData['unpaidTrips'];
 }
@@ -126,6 +141,15 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
   sheet.mergeCells(`A${currentOffset}:H${currentOffset}`);
   sheet.getRow(currentOffset).height = 18;
   currentOffset++;
+
+  // SIL-1446 — the period this file covers.
+  if (config.period !== undefined) {
+    sheet.getCell(`A${currentOffset}`).value = statementPeriodLabel(config.period);
+    sheet.getCell(`A${currentOffset}`).font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: 'FF6B7280' } };
+    sheet.mergeCells(`A${currentOffset}:H${currentOffset}`);
+    sheet.getRow(currentOffset).height = 18;
+    currentOffset++;
+  }
 
   // Total Outstanding Row
   const outstandingRow = currentOffset;
@@ -426,7 +450,7 @@ ${header}
 <div class="meta">
   ${config.entityLabel}: <strong>${escapeHtml(config.entityName)}</strong><br>
   ${contactHtml}<br>
-  Ngày xuất: ${dateStr}
+  ${config.period !== undefined ? `${escapeHtml(statementPeriodLabel(config.period))}<br>` : ''}Ngày xuất: ${dateStr}
 </div>
 <div class="total">Tổng nợ (dư nợ phải thu): ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
 ${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${(config.closingBalance ?? (config.totalOutstanding - config.unappliedCash)).toLocaleString('vi-VN')} ₫</div>` : ''}

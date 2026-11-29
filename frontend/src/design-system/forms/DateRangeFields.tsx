@@ -1,4 +1,5 @@
 import { Tabs, type TabItem } from '../Tabs';
+import { useEffect, useRef, useState } from 'react';
 import { BufferedUuiDateInput } from './BufferedUuiDateInput';
 import { InlineLabelSelect } from './InlineLabelSelect';
 import './DateRangeFields.css';
@@ -52,6 +53,10 @@ export interface DateRangeFieldsProps {
   /** Base id; the Từ field takes it, the Đến field takes `${id}-to`. */
   id?: string;
   className?: string;
+  /** SIL-1446 — reports pair validity (false while EITHER visible draft is
+   *  invalid/out-of-range) so hosts can gate period-scoped actions like
+   *  exports. Optional. */
+  onValidityChange?: (valid: boolean) => void;
 }
 
 export function DateRangeFields({
@@ -64,6 +69,7 @@ export function DateRangeFields({
   size = 'sm',
   id,
   className = '',
+  onValidityChange,
 }: DateRangeFieldsProps) {
   // Order is enforced by the fields themselves: each one carries the other's
   // value as `min`/`max`, so a complete date that would invert the range is
@@ -71,6 +77,17 @@ export function DateRangeFields({
   // here, and a clamp could never fire anyway.
   const setFrom = (value: string) => onChange({ from: value, to });
   const setTo = (value: string) => onChange({ from, to: value });
+
+  // SIL-1446 — the pair is valid only while both visible drafts are; hosts
+  // gate period-scoped actions on this instead of trusting the last emitted
+  // ISO pair (an inverted draft never emits).
+  const [fromDraftValid, setFromDraftValid] = useState(true);
+  const [toDraftValid, setToDraftValid] = useState(true);
+  const validityCallbackRef = useRef(onValidityChange);
+  validityCallbackRef.current = onValidityChange;
+  useEffect(() => {
+    validityCallbackRef.current?.(fromDraftValid && toDraftValid);
+  }, [fromDraftValid, toDraftValid]);
 
   return (
     <div className={`date-range-fields${className ? ` ${className}` : ''}`} role="group" aria-label={ariaLabel}>
@@ -82,6 +99,7 @@ export function DateRangeFields({
         size={size}
         value={from}
         onChange={setFrom}
+        onValidityChange={setFromDraftValid}
         inputProps={{ max: to || undefined }}
       />
       {/* The seam marker: decorative only — the two fields stay independent
@@ -95,6 +113,7 @@ export function DateRangeFields({
         size={size}
         value={to}
         onChange={setTo}
+        onValidityChange={setToDraftValid}
         inputProps={{ min: from || undefined }}
       />
     </div>

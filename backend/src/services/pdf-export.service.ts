@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import type { BillingDocument } from '@tingting/shared';
 import type { CustomerStatementData } from './statement.service';
-import { statementReceiptCode, STATEMENT_RECONCILIATION } from './statement-export-render.service';
+import { statementReceiptCode, STATEMENT_RECONCILIATION, statementPeriodLabel } from './statement-export-render.service';
 
 const serviceDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -113,6 +113,9 @@ export async function exportDebitNotePdf(docData: BillingDocument): Promise<Buff
 export async function exportCustomerStatementPdf(data: CustomerStatementData): Promise<Buffer> {
   return collectPdf((doc) => {
     heading(doc, 'SAO KÊ CÔNG NỢ', `Khách hàng: ${data.customer.name}`);
+    // SIL-1446 — the file states the period it covers.
+    doc.font('Regular').fontSize(10).fillColor('#52635b')
+      .text(statementPeriodLabel({ dateFrom: data.periodSummary?.dateFrom ?? null, dateTo: data.periodSummary?.dateTo ?? null }));
     const [debtLine, unappliedLine, reconciliationLine] = customerStatementPdfHeaderLines(data);
     doc.font('Bold').fontSize(12).fillColor('#14251d').text(debtLine);
     doc.font('Regular').fontSize(10).fillColor('#52635b').text(unappliedLine);

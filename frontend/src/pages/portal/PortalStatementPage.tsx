@@ -40,6 +40,10 @@ export default function PortalStatementPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [appliedRange, setAppliedRange] = useState({ dateFrom: '', dateTo: '' });
+  // SIL-1446 — an invalid visible draft (e.g. inverted from/to) never emits,
+  // so exports would silently run on the last applied period while the fields
+  // show another range: gate the exports on the draft's real validity.
+  const [draftValid, setDraftValid] = useState(true);
   const [sort, setSort] = useState<TableSortState | null>(null);
   const [data, setData] = useState<CustomerStatement | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,6 +114,15 @@ export default function PortalStatementPage() {
   const unappliedCash = Number(data?.unappliedCash ?? 0);
   const reconciliationLabel = `Đối chiếu: dư nợ phải thu ${formatMoney(debtOutstanding)} đồng trừ tiền thu chưa phân bổ ${formatMoney(unappliedCash)} đồng bằng số dư cuối kỳ ${formatMoney(closingBalance)} đồng`;
   const activityOperator = periodActivity < 0 ? '−' : '+';
+  // SIL-1446 — the exports always follow the APPLIED period: state it exactly
+  // next to the buttons and inside the blocking notice.
+  const appliedRangeLabel = appliedRange.dateFrom && appliedRange.dateTo
+    ? `Từ ${formatIsoDisplayDate(appliedRange.dateFrom)} đến ${formatIsoDisplayDate(appliedRange.dateTo)}`
+    : appliedRange.dateFrom
+      ? `Từ ${formatIsoDisplayDate(appliedRange.dateFrom)}`
+      : appliedRange.dateTo
+        ? `Đến ${formatIsoDisplayDate(appliedRange.dateTo)}`
+        : 'Toàn bộ lịch sử';
   const balanceEquationLabel = [
     `Số dư đầu kỳ ${formatMoney(openingBalance)} đồng`,
     `${periodActivity < 0 ? 'trừ' : 'cộng'} ${formatMoney(Math.abs(periodActivity))} đồng`,
@@ -134,7 +147,7 @@ export default function PortalStatementPage() {
       <div className="portal-panel">
         <div className="portal-panel__heading">
           <div><span>Khoảng thời gian</span><h2>Lọc và xuất sao kê</h2></div>
-          <strong>{appliedRange.dateFrom || appliedRange.dateTo ? 'Đang lọc theo kỳ' : 'Toàn bộ lịch sử'}</strong>
+          <strong>{appliedRange.dateFrom || appliedRange.dateTo ? `Kỳ đã áp dụng: ${appliedRangeLabel}` : 'Toàn bộ lịch sử'}</strong>
         </div>
         {/* One bar, app-wide (card 20260927_152): the from/to group is the
             shared `DateRangeFields` and `Áp dụng kỳ` + the exports ride the
@@ -150,8 +163,8 @@ export default function PortalStatementPage() {
             actions={(
               <>
                 <button type="submit" className="portal-button portal-button--primary" disabled={loading}>Áp dụng kỳ</button>
-                <button type="button" className="portal-button" disabled={exporting || loading || Boolean(error) || !data} onClick={() => void exportStatement('xlsx')}><Download size={16} /> XLSX</button>
-                <button type="button" className="portal-button" disabled={exporting || loading || Boolean(error) || !data} onClick={() => void exportStatement('pdf')}><Printer size={16} /> PDF</button>
+                <button type="button" className="portal-button" disabled={exporting || loading || Boolean(error) || !data || !draftValid} onClick={() => void exportStatement('xlsx')}><Download size={16} /> XLSX</button>
+                <button type="button" className="portal-button" disabled={exporting || loading || Boolean(error) || !data || !draftValid} onClick={() => void exportStatement('pdf')}><Printer size={16} /> PDF</button>
               </>
             )}
           >
@@ -164,9 +177,16 @@ export default function PortalStatementPage() {
                 setDateFrom(next.from);
                 setDateTo(next.to);
               }}
+              onValidityChange={setDraftValid}
             />
           </FilterBar>
         </form>
+
+        {!draftValid && (
+          <div className="portal-notice portal-notice--error" role="alert">
+            Khoảng ngày đang nhập không hợp lệ — bản xuất bị chặn để tránh xuất nhầm phạm vi. Sửa hoặc xóa khoảng ngày; bản xuất luôn theo kỳ đã áp dụng: {appliedRangeLabel}.
+          </div>
+        )}
 
         {exportError && <div className="portal-notice portal-notice--error" role="alert">{exportError}</div>}
         {loading ? (
