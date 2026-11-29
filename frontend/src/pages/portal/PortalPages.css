@@ -568,6 +568,12 @@ a.portal-list__row:focus-visible {
   color: var(--accent-ink);
 }
 
+/* SIL-1444 — the reconciliation band sits under the period equation as its
+   own block (the two metrics' phép đối chiếu). */
+.portal-balance-equation--recon {
+  margin-top: 12px;
+}
+
 .portal-due-list {
   display: grid;
   margin: 16px;

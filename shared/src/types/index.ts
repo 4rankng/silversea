@@ -760,7 +760,8 @@ export interface SupplierStatement {
   ledgerRows: LedgerEntry[];
   totalOutstanding: number;
   agingBuckets: AgingBucket[];
-  /** Only present when the request was scoped to a date range. */
+  /** Computed for the requested range; an unscoped request returns the
+   *  whole-history summary (SIL-1444 — closing = the table's last balance). */
   periodSummary?: PeriodSummary;
 }
 
@@ -1890,7 +1891,8 @@ export interface CustomerStatement {
   utilization: number | null;
   availableCapacity: number | null;
   unpaidTrips: UnpaidTrip[];
-  /** Only present when the request was scoped to a date range. */
+  /** Computed for the requested range; an unscoped request returns the
+   *  whole-history summary (SIL-1444 — closing = the table's last balance). */
   periodSummary?: PeriodSummary;
 }
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import type { BillingDocument } from '@tingting/shared';
 import type { CustomerStatementData } from './statement.service';
-import { statementReceiptCode } from './statement-export-render.service';
+import { statementReceiptCode, STATEMENT_RECONCILIATION } from './statement-export-render.service';
 
 const serviceDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -62,6 +62,17 @@ export function customerStatementPdfRowLines(row: CustomerStatementData['ledgerR
   return lines;
 }
 
+// SIL-1444 — the statement head labels "dư nợ phải thu" and "tiền thu chưa
+// phân bổ" separately and ends on the reconciliation (phép đối chiếu), so
+// the PDF can never show two unlabelled "Số dư" meanings again.
+export function customerStatementPdfHeaderLines(data: Pick<CustomerStatementData, 'totalOutstanding' | 'unappliedCash' | 'periodSummary'>): string[] {
+  return [
+    `Dư nợ phải thu: ${money(data.totalOutstanding)}`,
+    `Tiền thu chưa phân bổ: ${money(data.unappliedCash ?? 0)}`,
+    `${STATEMENT_RECONCILIATION}: ${money(data.periodSummary?.closingBalance ?? 0)}`,
+  ];
+}
+
 export async function exportDebitNotePdf(docData: BillingDocument): Promise<Buffer> {
   return collectPdf((doc) => {
     heading(
@@ -102,8 +113,10 @@ export async function exportDebitNotePdf(docData: BillingDocument): Promise<Buff
 export async function exportCustomerStatementPdf(data: CustomerStatementData): Promise<Buffer> {
   return collectPdf((doc) => {
     heading(doc, 'SAO KÊ CÔNG NỢ', `Khách hàng: ${data.customer.name}`);
-    doc.font('Bold').fontSize(12).fillColor('#14251d')
-      .text(`Số dư: ${money(data.totalOutstanding)}`);
+    const [debtLine, unappliedLine, reconciliationLine] = customerStatementPdfHeaderLines(data);
+    doc.font('Bold').fontSize(12).fillColor('#14251d').text(debtLine);
+    doc.font('Regular').fontSize(10).fillColor('#52635b').text(unappliedLine);
+    doc.font('Regular').fontSize(10).fillColor('#52635b').text(reconciliationLine);
     doc.moveDown(0.8);
 
     if (data.ledgerRows.length === 0) {

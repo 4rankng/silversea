@@ -22,9 +22,31 @@ const row = (id: number, ts: string, debit: number, credit: number, balance: num
 });
 
 describe('computePeriodSummary', () => {
-  test('returns null when no date bounds are provided', () => {
-    assert.equal(computePeriodSummary([], undefined, undefined, 'CUSTOMER'), null);
-    assert.equal(computePeriodSummary([row(1, '2025-01-01', 100, 0, 100)], undefined, undefined, 'VENDOR'), null);
+  test('whole history when no date bounds are provided (SIL-1444)', () => {
+    assert.deepEqual(computePeriodSummary([], undefined, undefined, 'CUSTOMER'), {
+      openingBalance: 0,
+      closingBalance: 0,
+      periodActivity: 0,
+      debitTotal: 0,
+      creditTotal: 0,
+      dateFrom: null,
+      dateTo: null,
+    });
+    // Unallocated receipt (QA SIL-1444 repro): closing must be the same
+    // metric as the statement table's last balance (−30), never the debt
+    // total. Before the fix this case returned null and the UI fell back to
+    // totalOutstanding — "cuối kỳ 0 ₫" against a table row of −30 ₫.
+    const rows = [row(1, '2025-01-01', 100, 0, 100), row(2, '2025-01-02', 0, 130, -30)];
+    const summary = computePeriodSummary(rows, undefined, undefined, 'CUSTOMER');
+    assert.equal(summary.openingBalance, 0);
+    assert.equal(summary.debitTotal, 100);
+    assert.equal(summary.creditTotal, 130);
+    assert.equal(summary.periodActivity, -30);
+    assert.equal(summary.closingBalance, -30);
+
+    // VENDOR keeps the mirrored sign convention unbounded too.
+    const vendor = computePeriodSummary([row(1, '2025-01-01', 30, 0, 30)], undefined, undefined, 'VENDOR');
+    assert.equal(vendor.periodActivity, -30);
   });
 
   test('opening balance = 0 when no rows precede dateFrom', () => {

@@ -100,8 +100,15 @@ export default function PortalStatementPage() {
   );
   const applySort = (key: string) => setSort((current) => nextTableSort(current, key));
   const openingBalance = Number(summary?.openingBalance ?? 0);
-  const periodActivity = Number(summary?.periodActivity ?? data?.totalOutstanding ?? 0);
-  const closingBalance = Number(summary?.closingBalance ?? data?.totalOutstanding ?? 0);
+  const periodActivity = Number(summary?.periodActivity ?? 0);
+  const closingBalance = Number(summary?.closingBalance ?? 0);
+  // SIL-1444 — two distinct metrics (Folio §6.2): "dư nợ phải thu" and "tiền
+  // thu chưa phân bổ" get their own labels and the ending balance carries its
+  // reconciliation (phép đối chiếu). The band above closes over the same rows
+  // as the table, so its closing IS the table's last balance.
+  const debtOutstanding = Number(data?.totalOutstanding ?? 0);
+  const unappliedCash = Number(data?.unappliedCash ?? 0);
+  const reconciliationLabel = `Đối chiếu: dư nợ phải thu ${formatMoney(debtOutstanding)} đồng trừ tiền thu chưa phân bổ ${formatMoney(unappliedCash)} đồng bằng số dư cuối kỳ ${formatMoney(closingBalance)} đồng`;
   const activityOperator = periodActivity < 0 ? '−' : '+';
   const balanceEquationLabel = [
     `Số dư đầu kỳ ${formatMoney(openingBalance)} đồng`,
@@ -117,8 +124,8 @@ export default function PortalStatementPage() {
           <h1>Sao kê công nợ</h1>
           <p>Đối chiếu số dư, các khoản phát sinh và thanh toán theo từng thời kỳ.</p>
         </div>
-        <div className="portal-page__headline-stat" aria-label="Số dư công nợ hiện tại">
-          <span>Số dư hiện tại</span>
+        <div className="portal-page__headline-stat" aria-label="Dư nợ phải thu hiện tại">
+          <span>Dư nợ phải thu</span>
           <strong>{loading || error || !data ? '—' : `${formatMoney(Number(data.totalOutstanding))} ₫`}</strong>
           <small>{loading || error ? 'Tài khoản đang xem' : data?.customer.name ?? 'Tài khoản đang xem'}</small>
         </div>
@@ -179,6 +186,14 @@ export default function PortalStatementPage() {
               <div><span>Số dư đầu kỳ</span><strong>{`${formatMoney(openingBalance)} ₫`}</strong></div>
               <span className="portal-balance-equation__operator" aria-hidden="true">{activityOperator}</span>
               <div><span>Phát sinh trong kỳ</span><strong>{`${formatMoney(Math.abs(periodActivity))} ₫`}</strong></div>
+              <span className="portal-balance-equation__operator" aria-hidden="true">=</span>
+              <div className="portal-balance-equation__result"><span>Số dư cuối kỳ</span><strong>{`${formatMoney(closingBalance)} ₫`}</strong></div>
+            </div>
+            {/* SIL-1444 — phép đối chiếu: the two metrics, labelled apart, reconcile to the ending balance the table shows. */}
+            <div className="portal-balance-equation portal-balance-equation--recon" aria-label={reconciliationLabel}>
+              <div><span>Dư nợ phải thu</span><strong>{`${formatMoney(debtOutstanding)} ₫`}</strong></div>
+              <span className="portal-balance-equation__operator" aria-hidden="true">−</span>
+              <div><span>Tiền thu chưa phân bổ</span><strong>{`${formatMoney(unappliedCash)} ₫`}</strong></div>
               <span className="portal-balance-equation__operator" aria-hidden="true">=</span>
               <div className="portal-balance-equation__result"><span>Số dư cuối kỳ</span><strong>{`${formatMoney(closingBalance)} ₫`}</strong></div>
             </div>

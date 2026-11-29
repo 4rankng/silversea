@@ -354,7 +354,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       { range: '61-90 ngày', amount: aging.d60 },
       { range: 'Trên 90 ngày', amount: aging.over90 },
     ],
-    ...(periodSummary ? { periodSummary } : null),
+    periodSummary,
   };
 }
 
@@ -368,6 +368,8 @@ export async function exportStatementXlsx(data: CustomerStatementData, dateStr: 
     txnLabels: TXN_LABELS,
     ledgerRows: data.ledgerRows,
     totalOutstanding: data.totalOutstanding,
+    unappliedCash: data.unappliedCash ?? 0,
+    closingBalance: data.periodSummary?.closingBalance,
     agingBuckets: data.agingBuckets,
     unpaidTrips: data.unpaidTrips,
   }, dateStr, writable);
@@ -382,6 +384,8 @@ export async function exportStatementHtml(data: CustomerStatementData, dateStr: 
     txnLabels: TXN_LABELS,
     ledgerRows: data.ledgerRows,
     totalOutstanding: data.totalOutstanding,
+    unappliedCash: data.unappliedCash ?? 0,
+    closingBalance: data.periodSummary?.closingBalance,
     agingBuckets: data.agingBuckets,
     unpaidTrips: data.unpaidTrips,
   }, dateStr);

@@ -403,10 +403,14 @@ describe('customer portal pages', () => {
     render(<MemoryRouter><PortalStatementPage /></MemoryRouter>);
 
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/portal/statement'));
-    expect(screen.getAllByText('1.250.000 ₫')).toHaveLength(3);
-    const equation = screen.getByLabelText(/Số dư đầu kỳ 0 đồng/);
-    expect(equation.textContent).toContain('Số dư đầu kỳ');
-    expect(equation.textContent).toContain('Số dư cuối kỳ');
+    // SIL-1444 — the debt figure lives only on its labelled metrics ("Dư nợ
+    // phải thu" headline + reconciliation band); the period band closes over
+    // the statement rows and never parades totalOutstanding as "phát sinh" /
+    // "cuối kỳ" (the old fallback that produced two different "Số dư cuối kỳ").
+    const periodEquation = screen.getByLabelText(/Số dư đầu kỳ 0 đồng/);
+    expect(periodEquation.textContent).toContain('Số dư đầu kỳ');
+    expect(periodEquation.textContent).toContain('Số dư cuối kỳ');
+    expect(periodEquation.textContent).not.toContain('1.250.000');
     expect(screen.getByText('Ngày theo hợp đồng')).toBeTruthy();
     expect(screen.getByText('02/08/2026')).toBeTruthy();
     expect(screen.getByText('03/08/2026')).toBeTruthy();
@@ -455,11 +459,11 @@ describe('customer portal pages', () => {
     apiGet.mockRejectedValueOnce(new Error('Unavailable'));
     render(<MemoryRouter><PortalStatementPage /></MemoryRouter>);
     await screen.findByRole('alert');
-    expect(screen.getByLabelText('Số dư công nợ hiện tại').textContent).toContain('—');
+    expect(screen.getByLabelText('Dư nợ phải thu hiện tại').textContent).toContain('—');
     expect(screen.getByRole('button', { name: 'XLSX' })).toBeDisabled();
     apiGet.mockResolvedValue({ customer: { id: 3, name: 'Khách A' }, totalOutstanding: 1250000, ledgerRows: [], unpaidTrips: [], agingBuckets: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại sao kê' }));
-    await waitFor(() => expect(screen.getByLabelText('Số dư công nợ hiện tại').textContent).toContain('1.250.000'));
+    await waitFor(() => expect(screen.getByLabelText('Dư nợ phải thu hiện tại').textContent).toContain('1.250.000'));
     expect(apiGet).toHaveBeenLastCalledWith('/portal/statement');
   });
 
@@ -472,7 +476,7 @@ describe('customer portal pages', () => {
     await screen.findByText('Đang tải sao kê…');
     expect(screen.getByRole('button', { name: 'XLSX' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'PDF' })).toBeDisabled();
-    expect(screen.getByLabelText('Số dư công nợ hiện tại').textContent).toContain('—');
+    expect(screen.getByLabelText('Dư nợ phải thu hiện tại').textContent).toContain('—');
   });
 
   it('clears a canceled debit dispute before opening another document', async () => {

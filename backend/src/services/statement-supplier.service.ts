@@ -152,7 +152,7 @@ export async function getSupplierStatement(supplierId: number, dateFrom?: string
       { range: '61-90 ngày', amount: aging.d60 },
       { range: 'Trên 90 ngày', amount: aging.over90 },
     ],
-    ...(periodSummary ? { periodSummary } : null),
+    periodSummary,
   };
 }
 
@@ -242,7 +242,7 @@ export async function getCarrierPayableStatement(
       { range: '61-90 ngày', amount: aging.d60 },
       { range: 'Trên 90 ngày', amount: aging.over90 },
     ],
-    ...(periodSummary ? { periodSummary } : null),
+    periodSummary,
   };
 }
 

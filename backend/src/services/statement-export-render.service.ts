@@ -33,6 +33,12 @@ export function statementNoteHtml(row: Pick<EnrichedLedgerRow, 'txnType' | 'rece
 /** Owner ruling 29/11 (SIL-1413 supersession): ₫ is the only VND symbol. */
 export const STATEMENT_XLSX_HEADERS = ['Ngày', 'Tuyến đường', 'Số Container', 'Loại giao dịch', 'Nợ (₫)', 'Có (₫)', 'Số dư (₫)', 'Ghi chú'] as const;
 
+// SIL-1444 — "dư nợ" and "tiền thu chưa phân bổ" are two distinct metrics
+// (Folio §6.2: phân biệt ghi nợ, thực thu và phân bổ). The ending balance
+// carries its reconciliation (phép đối chiếu) in its own label, so no output
+// can show two unlabeled "Số dư" meanings again.
+export const STATEMENT_RECONCILIATION = 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ';
+
 interface StatementExportConfig {
   heading: string;
   sheetName?: string;
@@ -42,6 +48,10 @@ interface StatementExportConfig {
   txnLabels: Record<string, string>;
   ledgerRows: EnrichedLedgerRow[];
   totalOutstanding: number;
+  /** SIL-1444 — the two labelled metrics + closing for the reconciliation
+   *  block. Omitted (supplier leaves) renders only the debt total. */
+  unappliedCash?: number;
+  closingBalance?: number;
   agingBuckets: Array<{ range: string; amount: number }>;
   unpaidTrips?: CustomerStatementData['unpaidTrips'];
 }
@@ -49,6 +59,7 @@ const SHARED_CSS = `body { font-family: -apple-system, BlinkMacSystemFont, 'Sego
   h1 { font-size: 18px; margin: 0 0 4px; }
   .meta { color: #6b7280; font-size: 13px; margin-bottom: 16px; }
   .total { font-size: 16px; font-weight: 700; color: #111827; margin: 12px 0; }
+  .total-sub { font-size: 13px; color: #374151; margin: -6px 0 12px; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12.5px; }
   th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; }
   th { background: #f3f4f6; font-weight: 700; }
@@ -118,7 +129,7 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
 
   // Total Outstanding Row
   const outstandingRow = currentOffset;
-  sheet.getCell(`A${outstandingRow}`).value = 'TỔNG CỘNG NỢ HIỆN TẠI:';
+  sheet.getCell(`A${outstandingRow}`).value = 'TỔNG CỘNG NỢ HIỆN TẠI (DƯ NỢ PHẢI THU):';
   sheet.getCell(`A${outstandingRow}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FFDC2626' } };
   sheet.mergeCells(`A${outstandingRow}:D${outstandingRow}`);
 
@@ -128,6 +139,32 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
   sheet.mergeCells(`E${outstandingRow}:H${outstandingRow}`);
   sheet.getRow(outstandingRow).height = 22;
   currentOffset++;
+
+  // SIL-1444 — the second metric gets its own labelled row and the ending
+  // balance carries its reconciliation (phép đối chiếu) in its label.
+  if (config.unappliedCash !== undefined) {
+    const unappliedRow = currentOffset;
+    sheet.getCell(`A${unappliedRow}`).value = 'TIỀN THU CHƯA PHÂN BỔ:';
+    sheet.getCell(`A${unappliedRow}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF374151' } };
+    sheet.mergeCells(`A${unappliedRow}:D${unappliedRow}`);
+    sheet.getCell(`E${unappliedRow}`).value = config.unappliedCash;
+    sheet.getCell(`E${unappliedRow}`).font = { name: 'Segoe UI', size: 12, bold: true, color: { argb: 'FF374151' } };
+    sheet.getCell(`E${unappliedRow}`).numFmt = '#,##0" ₫"';
+    sheet.mergeCells(`E${unappliedRow}:H${unappliedRow}`);
+    sheet.getRow(unappliedRow).height = 22;
+    currentOffset++;
+
+    const closingRow = currentOffset;
+    sheet.getCell(`A${closingRow}`).value = `${STATEMENT_RECONCILIATION.toLocaleUpperCase('vi-VN')}:`;
+    sheet.getCell(`A${closingRow}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF00702F' } };
+    sheet.mergeCells(`A${closingRow}:D${closingRow}`);
+    sheet.getCell(`E${closingRow}`).value = config.closingBalance ?? (config.totalOutstanding - config.unappliedCash);
+    sheet.getCell(`E${closingRow}`).font = { name: 'Segoe UI', size: 12, bold: true, color: { argb: 'FF00702F' } };
+    sheet.getCell(`E${closingRow}`).numFmt = '#,##0" ₫"';
+    sheet.mergeCells(`E${closingRow}:H${closingRow}`);
+    sheet.getRow(closingRow).height = 22;
+    currentOffset++;
+  }
 
   // Space
   currentOffset++;
@@ -391,7 +428,8 @@ ${header}
   ${contactHtml}<br>
   Ngày xuất: ${dateStr}
 </div>
-<div class="total">Tổng nợ: ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
+<div class="total">Tổng nợ (dư nợ phải thu): ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
+${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${(config.closingBalance ?? (config.totalOutstanding - config.unappliedCash)).toLocaleString('vi-VN')} ₫</div>` : ''}
 <table class="aging">${agingRows}</table>
 ${dueDateTable}
 <table>

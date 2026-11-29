@@ -270,17 +270,17 @@ export function statementPeriodBounds(dateFrom?: string, dateTo?: string): {
  * backdated payments have a business timestamp earlier than rows inserted
  * before them, while the stored balance necessarily follows insertion order.
  *
- * Returns `null` when neither bound is supplied — the caller then omits the
- * field entirely and the frontend renders a loading skeleton.
+ * When neither bound is supplied the whole history is the period (opening 0,
+ * activity = Σ, closing = Σ) — SIL-1444: "Toàn bộ lịch sử" must close over the
+ * same rows the statement table shows, so số dư cuối kỳ equals the last row's
+ * balance instead of a different metric's total.
  */
 export function computePeriodSummary(
   rows: Array<{ id: number; timestamp: Date | string; debit: string | null; credit: string | null; balance: string }>,
   dateFrom: string | undefined,
   dateTo: string | undefined,
   entityType: 'CUSTOMER' | 'VENDOR',
-): PeriodSummary | null {
-  if (!dateFrom && !dateTo) return null;
-
+): PeriodSummary {
   const { fromInclusive: fromTs, toExclusive: toTs } = statementPeriodBounds(dateFrom, dateTo);
 
   let openingBalance = 0;
