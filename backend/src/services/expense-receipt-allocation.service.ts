@@ -107,7 +107,12 @@ export async function allocateExpenseReceipt(executor: Executor, receiptId: numb
     // Move only the ledger attribution from unapplied to its canonical target.
     await LedgerService.postEntry(executor, { txnType: TxnType.ADJUSTMENT, txnId: 0, receiptId: receipt.receiptId,
       entityType: 'CUSTOMER', entityId: receipt.customerId, debit: group.amount, credit: 0, note: 'Phân bổ tiền đã nhận — không phát sinh thu mới' });
-    await LedgerService.postEntry(executor, { txnType: TxnType.PAYMENT_RECEIVED, txnId: group.target.sourceTripId ?? 0, receiptId: receipt.receiptId,
+    // SIL-1361 (FIN-05) — a document target without a trip anchors on the bill
+    // itself (txnId = document id, the GBN convention); txnId 0 is the
+    // unapplied-cash marker and would put the credited money back into the
+    // unapplied figure it is leaving.
+    await LedgerService.postEntry(executor, { txnType: TxnType.PAYMENT_RECEIVED, txnId: group.target.sourceTripId
+      ?? (group.target.targetType === 'BILLING_DOCUMENT' ? group.target.targetId : 0), receiptId: receipt.receiptId,
       entityType: 'CUSTOMER', entityId: receipt.customerId, debit: 0, credit: group.amount, note: 'Phân bổ tiền đã nhận cho khoản chi hộ' });
     // That credit is a term of the trip's own outstanding (txnId = sourceTripId), so a
     // later group on the same trip must re-read instead of trusting the snapshot.

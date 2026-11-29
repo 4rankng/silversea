@@ -187,8 +187,8 @@ function normalizePaymentReceiptInput(
 }
 
 function compareDueOrder(
-  a: { effectiveDueDate: string; issueTimestamp: string; tripId: number; ledgerId: number },
-  b: { effectiveDueDate: string; issueTimestamp: string; tripId: number; ledgerId: number },
+  a: { effectiveDueDate: string; issueTimestamp: string; tripId: number | null; ledgerId: number },
+  b: { effectiveDueDate: string; issueTimestamp: string; tripId: number | null; ledgerId: number },
 ): number {
   if (a.effectiveDueDate !== b.effectiveDueDate) {
     return a.effectiveDueDate.localeCompare(b.effectiveDueDate);
@@ -199,11 +199,94 @@ function compareDueOrder(
   if (a.ledgerId !== b.ledgerId) {
     return a.ledgerId - b.ledgerId;
   }
-  return a.tripId - b.tripId;
+  return (a.tripId ?? 0) - (b.tripId ?? 0);
 }
 
 function effectiveDueDate(processingDueDate: string | null, originalDueDate: string | null, issueTimestamp: string) {
   return processingDueDate ?? originalDueDate ?? issueTimestamp.slice(0, 10);
+}
+
+/** SIL-1361 (FIN-05) — one candidate the OLDEST_DUE plan may pay: a trip
+ *  authority or a document-only bill authority (sourceTripId null). */
+export interface ReceivableAllocationCandidate {
+  sourceTripId: number | null;
+  targetType: 'TRIP' | 'BILLING_DOCUMENT';
+  targetId: number;
+  billingDocumentId: number | null;
+  originalDueDate: string | null;
+  processingDueDate: string | null;
+  effectiveDueDate: string;
+  issueTimestamp: string;
+  ledgerId: number;
+}
+
+/**
+ * Pure OLDEST_DUE allocation plan (SIL-1361 FIN-05): FIFO across the
+ * receivable candidates in their due order, each capped by its target's
+ * outstanding; money past every outstanding stays unallocated (the caller
+ * posts it as unapplied cash). Trip-mapped and document-only authorities
+ * de-duplicate by target key — the first entry wins, so callers pass
+ * trip-mapped authorities first. Exported pure (no DB) so the exact-total
+ * edge is unit-testable under the 2026-10-19 owner ruling.
+ */
+export function planOldestDueAllocations(
+  candidates: ReceivableAllocationCandidate[],
+  outstandingByTargetKey: ReadonlyMap<string, number>,
+  receivedAmount: number,
+  maxAllocations: number = MAX_DEFAULT_AUTO_ALLOCATIONS,
+): Array<ReceivableAllocationCandidate & { amount: number }> {
+  const seenTargetKeys = new Set<string>();
+  const candidatesInDueOrder = candidates
+    .filter((candidate) => {
+      // First occurrence wins: callers pass trip-mapped authorities before
+      // their document-only twins so the kept entry carries the trip anchor.
+      const key = `${candidate.targetType}:${candidate.targetId}`;
+      if (seenTargetKeys.has(key)) return false;
+      seenTargetKeys.add(key);
+      return true;
+    })
+    .filter((candidate) => (outstandingByTargetKey.get(`${candidate.targetType}:${candidate.targetId}`) ?? 0) > 0)
+    .sort((left, right) => compareDueOrder(
+      {
+        effectiveDueDate: left.effectiveDueDate,
+        issueTimestamp: left.issueTimestamp,
+        tripId: left.sourceTripId,
+        ledgerId: left.ledgerId,
+      },
+      {
+        effectiveDueDate: right.effectiveDueDate,
+        issueTimestamp: right.issueTimestamp,
+        tripId: right.sourceTripId,
+        ledgerId: right.ledgerId,
+      },
+    ));
+  const allocations: Array<ReceivableAllocationCandidate & { amount: number }> = [];
+  let remaining = receivedAmount;
+  for (const candidate of candidatesInDueOrder) {
+    if (remaining <= 0) break;
+    if (allocations.length >= maxAllocations) {
+      throw new ApiError(
+        422,
+        `Thanh toán tự động chỉ hỗ trợ tối đa ${maxAllocations} chuyến mỗi lần. Vui lòng chọn payments cụ thể.`,
+      );
+    }
+    const outstanding = outstandingByTargetKey.get(`${candidate.targetType}:${candidate.targetId}`) ?? 0;
+    const amount = Math.min(outstanding, remaining);
+    allocations.push({
+      sourceTripId: candidate.sourceTripId,
+      targetType: candidate.targetType,
+      targetId: candidate.targetId,
+      billingDocumentId: candidate.billingDocumentId,
+      amount,
+      originalDueDate: candidate.originalDueDate,
+      processingDueDate: candidate.processingDueDate,
+      effectiveDueDate: candidate.effectiveDueDate,
+      issueTimestamp: candidate.issueTimestamp,
+      ledgerId: candidate.ledgerId,
+    });
+    remaining -= amount;
+  }
+  return allocations;
 }
 
 async function assertActiveCustomerTx(executor: Executor, customerId: number): Promise<void> {
@@ -231,10 +314,32 @@ export interface TripReceivableState {
   tripCodeById: Map<number, string>;
   authorityByTripId: Map<number, TripAuthoritySnapshot>;
   outstandingByTargetKey: Map<string, number>;
+  /** SIL-1361 (FIN-05) — issued bills whose money exists only at the document
+   *  level: frozen ADHOC lines whose lot no longer resolves to live trips,
+   *  EXPENSE-line bills, or notes issued before the lot-claim law. The
+   *  receivable snapshot and the statement see them through billing_documents;
+   *  the receipt engine must too, or a billed customer reads "0 nợ" and every
+   *  receipt lands as unapplied cash. Populated by the customer-wide read
+   *  (no tripIds); an explicit trip-scoped read leaves it empty. */
+  documentAuthorities: DocumentReceivableAuthority[];
+}
+
+export interface DocumentReceivableAuthority {
+  /** Document-only authority: no trip anchors it, so the allocation row and
+   *  the journal credit anchor on the bill itself (sourceTripId null). */
+  sourceTripId: null;
+  targetType: 'BILLING_DOCUMENT';
+  targetId: number;
+  billingDocumentId: number;
+  originalDueDate: string | null;
+  processingDueDate: string | null;
+  effectiveDueDate: string;
+  issueTimestamp: string;
+  ledgerId: number;
 }
 
 type TripAuthoritySnapshot = {
-  sourceTripId: number;
+  sourceTripId: number | null;
   targetType: 'TRIP' | 'BILLING_DOCUMENT';
   targetId: number;
   billingDocumentId: number | null;
@@ -252,6 +357,15 @@ type BillingDocumentAuthoritySnapshot = {
   processingDueDate: string | null;
   effectiveDueDate: string;
   issueTimestamp: string;
+};
+
+/** One issued customer bill from the customer-wide seed (SIL-1361 FIN-05). */
+type CustomerDocumentSeedRow = {
+  documentId: number;
+  originalDueDate: string | null;
+  processingDueDate: string | null;
+  issuedAt: Date | null;
+  createdAt: Date;
 };
 
 type CustomerPaymentLedgerRowInput = {
@@ -279,12 +393,36 @@ export async function getTripReceivableState(
   const tripCodeById = new Map(tripRows.map((trip) => [trip.tripId, trip.tripCode || '']));
   const authorityByTripId = new Map<number, TripAuthoritySnapshot>();
   const outstandingByTargetKey = new Map<string, number>();
+  const documentAuthorities: DocumentReceivableAuthority[] = [];
 
-  if (resolvedTripIds.length === 0) {
-    return { resolvedTripIds, tripCodeById, authorityByTripId, outstandingByTargetKey };
-  }
+  // SIL-1361 (FIN-05) — the customer-wide document seed (auto allocation
+  // only; explicit trip instructions resolve authority through their trips).
+  // A bill whose money exists only at document level — ADHOC frozen lines
+  // whose lot no longer resolves to live trips, EXPENSE-line bills, notes
+  // issued before the lot-claim law — is invisible to the trip-derived
+  // authority paths while the receivable snapshot and the statement see it:
+  // the QA repro "phân bổ 0 ₫ vào 0 nợ" with the bill standing at 180.000 ₫.
+  // Same document law as the snapshot's docSeedRows.
+  const tripScopedInstructions = tripIds != null && tripIds.length > 0;
+  const customerDocumentRows: Array<CustomerDocumentSeedRow & { sourceTripId: null }> = tripScopedInstructions
+    ? []
+    : (await executor.select({
+      documentId: s.billingDocuments.id,
+      originalDueDate: s.billingDocuments.originalDueDate,
+      processingDueDate: s.billingDocuments.processingDueDate,
+      issuedAt: s.billingDocuments.issuedAt,
+      createdAt: s.billingDocuments.createdAt,
+    })
+      .from(s.billingDocuments)
+      .where(and(
+        eq(s.billingDocuments.entityType, 'CUSTOMER'),
+        eq(s.billingDocuments.entityId, customerId),
+        eq(s.billingDocuments.type, 'DEBIT_NOTE'),
+        isNull(s.billingDocuments.deletedAt),
+        sql`coalesce(${s.billingDocuments.debitNoteStatus}, 'DRAFT') not in ('DRAFT', 'CANCELED')`,
+      ))).map((row) => ({ ...row, sourceTripId: null }));
 
-  const authorityRows = await executor.select({
+  const authorityRows = resolvedTripIds.length === 0 ? [] : await executor.select({
     tripId: s.ledger.txnId,
     ledgerId: s.ledger.id,
     issueTimestamp: s.ledger.timestamp,
@@ -334,7 +472,7 @@ export async function getTripReceivableState(
     }
   }
 
-  const directOutstandingRows = await executor.select({
+  const directOutstandingRows = resolvedTripIds.length === 0 ? [] : await executor.select({
     tripId: s.ledger.txnId,
     outstanding: sql<string>`coalesce(sum(${s.ledger.debit}), 0) - coalesce(sum(${s.ledger.credit}), 0)`,
   }).from(s.ledger)
@@ -352,7 +490,7 @@ export async function getTripReceivableState(
     directOutstandingByTripId.set(row.tripId, Math.max(0, Number(row.outstanding ?? 0)));
   }
 
-  const documentRows = await executor.select({
+  const documentRows = resolvedTripIds.length === 0 ? [] : await executor.select({
     documentId: s.billingDocuments.id,
     sourceTripId: s.billingDocumentLines.sourceId,
     originalDueDate: s.billingDocuments.originalDueDate,
@@ -377,7 +515,7 @@ export async function getTripReceivableState(
   // "0 nợ" for a billed customer (the QA repro: phân bổ 0 ₫ vào 0 nợ while
   // the bill stood at 180.000 ₫). Same document filter as the line-derived
   // path — one authority law, two link shapes.
-  const lotDocumentRows = await executor.select({
+  const lotDocumentRows = resolvedTripIds.length === 0 ? [] : await executor.select({
     documentId: s.billingDocuments.id,
     sourceTripId: s.trips.id,
     originalDueDate: s.billingDocuments.originalDueDate,
@@ -398,7 +536,7 @@ export async function getTripReceivableState(
       isNull(s.trips.deletedAt),
     ))
     .where(inArray(s.trips.id, resolvedTripIds));
-  const allDocumentRows = [...documentRows, ...lotDocumentRows];
+  const allDocumentRows = [...documentRows, ...lotDocumentRows, ...customerDocumentRows];
   const documentIds = [...new Set(allDocumentRows.map((row) => row.documentId))];
   // 2026-09-11 (governance_actions dropped): debit-note adjustments persist as
   // CUSTOMER ADJUSTMENT ledger rows stamped `GBN-ADJ:` by the apply adapter, so
@@ -533,7 +671,35 @@ export async function getTripReceivableState(
     );
   }
 
-  return { resolvedTripIds, tripCodeById, authorityByTripId, outstandingByTargetKey };
+  // SIL-1361 (FIN-05) — bills no trip resolves to still owe their money at
+  // document level. Each unmapped issued bill becomes its own allocation
+  // authority (trip-mapped bills are already covered above and win the
+  // candidate de-dup by target key). One authority law with the snapshot:
+  // billing_documents is the source, not the trip link shape.
+  const tripMappedDocumentIds = new Set(
+    [...documentAuthorityByTripId.values()].map((authority) => authority.documentId),
+  );
+  for (const row of customerDocumentRows) {
+    if (tripMappedDocumentIds.has(row.documentId)) continue;
+    const issueTimestamp = new Date(row.issuedAt ?? row.createdAt).toISOString();
+    documentAuthorities.push({
+      sourceTripId: null,
+      targetType: 'BILLING_DOCUMENT',
+      targetId: row.documentId,
+      billingDocumentId: row.documentId,
+      originalDueDate: row.originalDueDate,
+      processingDueDate: row.processingDueDate,
+      effectiveDueDate: effectiveDueDate(row.processingDueDate, row.originalDueDate, issueTimestamp),
+      issueTimestamp,
+      ledgerId: row.documentId,
+    });
+    outstandingByTargetKey.set(
+      `BILLING_DOCUMENT:${row.documentId}`,
+      Math.max(0, documentOutstandingById.get(row.documentId) ?? 0),
+    );
+  }
+
+  return { resolvedTripIds, tripCodeById, authorityByTripId, outstandingByTargetKey, documentAuthorities };
 }
 
 async function getLegacyReceiptConflict(executor: Executor, receiptId: string): Promise<boolean> {
@@ -662,7 +828,7 @@ async function createOrReplayPaymentReceiptTx(
   const { authorityByTripId, outstandingByTargetKey, tripCodeById } = receivableState;
 
   let allocations: Array<{
-    sourceTripId: number;
+    sourceTripId: number | null;
     targetType: 'TRIP' | 'BILLING_DOCUMENT';
     targetId: number;
     billingDocumentId: number | null;
@@ -718,51 +884,15 @@ async function createOrReplayPaymentReceiptTx(
       });
     }
   } else if (!input.unappliedOnly) {
-    const candidates = [...new Map(
-      [...authorityByTripId.values()].map((candidate) => [
-        `${candidate.targetType}:${candidate.targetId}`,
-        candidate,
-      ]),
-    ).values()]
-      .filter((candidate) => (outstandingByTargetKey.get(`${candidate.targetType}:${candidate.targetId}`) ?? 0) > 0)
-      .sort((left, right) => compareDueOrder(
-        {
-          effectiveDueDate: left.effectiveDueDate,
-          issueTimestamp: left.issueTimestamp,
-          tripId: left.sourceTripId,
-          ledgerId: left.ledgerId,
-        },
-        {
-          effectiveDueDate: right.effectiveDueDate,
-          issueTimestamp: right.issueTimestamp,
-          tripId: right.sourceTripId,
-          ledgerId: right.ledgerId,
-        },
-      ));
-    let remaining = input.receivedAmount;
-    allocations = [];
-    for (const candidate of candidates) {
-      if (remaining <= 0) break;
-      if (allocations.length >= MAX_DEFAULT_AUTO_ALLOCATIONS) {
-        throw new ApiError(
-          422,
-          `Thanh toán tự động chỉ hỗ trợ tối đa ${MAX_DEFAULT_AUTO_ALLOCATIONS} chuyến mỗi lần. Vui lòng chọn payments cụ thể.`,
-        );
-      }
-      const outstanding = outstandingByTargetKey.get(`${candidate.targetType}:${candidate.targetId}`) ?? 0;
-      const amount = Math.min(outstanding, remaining);
-      allocations.push({
-        sourceTripId: candidate.sourceTripId,
-        targetType: candidate.targetType,
-        targetId: candidate.targetId,
-        billingDocumentId: candidate.billingDocumentId,
-        amount,
-        originalDueDate: candidate.originalDueDate,
-        processingDueDate: candidate.processingDueDate,
-        issueTimestamp: candidate.issueTimestamp,
-      });
-      remaining -= amount;
-    }
+    // SIL-1361 (FIN-05) — trip authorities AND document-only authorities go
+    // through the same FIFO plan; the de-dup by target key lets a trip-mapped
+    // bill win over its document-only twin (the mapped entry carries the trip
+    // anchor the journal row keeps).
+    allocations = planOldestDueAllocations(
+      [...authorityByTripId.values(), ...receivableState.documentAuthorities],
+      outstandingByTargetKey,
+      input.receivedAmount,
+    );
   }
 
   const allocatedTotal = allocations.reduce((sum, allocation) => sum + allocation.amount, 0);
@@ -803,17 +933,23 @@ async function createOrReplayPaymentReceiptTx(
     })));
 
     for (const allocation of allocations) {
-      const tripLabel = tripCodeById.get(allocation.sourceTripId) || '';
+      const docAnchored = allocation.sourceTripId == null && allocation.targetType === 'BILLING_DOCUMENT';
+      const tripLabel = allocation.sourceTripId != null ? tripCodeById.get(allocation.sourceTripId) || '' : '';
       // SIL-1361 (FIN-05) — "giữ tham chiếu hóa đơn": a payment against a
-      // billed obligation keeps its invoice reference on the journal row.
+      // billed obligation keeps its invoice reference on the journal row. A
+      // bill with no resolvable trip anchors the row on the document itself
+      // (the GBN/GBN-ADJ ledger convention, txnId = document id) — never
+      // txnId 0, which the ledger law reads as unapplied cash.
       const invoiceRef = allocation.targetType === 'BILLING_DOCUMENT' && allocation.billingDocumentId != null
         ? ` — Giấy báo nợ #${allocation.billingDocumentId}`
         : '';
       ledgerCredits.push({
-        txnId: allocation.sourceTripId,
+        txnId: docAnchored ? allocation.targetId : allocation.sourceTripId ?? 0,
         receiptId: input.receiptId,
         credit: allocation.amount,
-        note: `${tripLabel ? `Thanh toán chuyến ${tripLabel}` : 'Thanh toán chuyến'}${invoiceRef}`,
+        note: docAnchored
+          ? `Thanh toán Giấy báo nợ #${allocation.targetId}`
+          : `${tripLabel ? `Thanh toán chuyến ${tripLabel}` : 'Thanh toán chuyến'}${invoiceRef}`,
       });
     }
   }
