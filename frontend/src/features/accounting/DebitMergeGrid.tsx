@@ -211,9 +211,17 @@ const BASE_COLUMNS: GridColumnDef[] = [
   { key: 'pick', label: 'Chọn', group: 1, pinned: true },
   { key: 'ngay', label: 'Ngày', group: 1 },
   { key: 'lot', label: 'Lô hàng', group: 1, pinned: true },
-  { key: 'customer', label: 'Khách hàng', group: 1 },
-  { key: 'factory', label: 'Nhà máy', group: 1 },
-  { key: 'route', label: 'Tuyến đường', group: 1 },
+  // SIL-1413 (id 1813) supersession 2026-11-29 — the register's hide rule
+  // ("tự ẩn cột nào toàn —") joins the name leaves: Khách hàng / Nhà máy /
+  // Tuyến đường auto-hide while EVERY rendered lot leaves them blank (the
+  // audit's named all-empty cases were NHÀ MÁY and TUYẾN ĐƯỜNG), returning
+  // by themselves the moment one lot carries a name. NV phụ trách takes the
+  // same rule when the team mode renders it. Money/fee/cont/date/action
+  // leaves keep their designed faces (SIL-1081 / u14 AC-4 pins) and never
+  // take part.
+  { key: 'customer', label: 'Khách hàng', group: 1, autoHideWhenEmpty: true },
+  { key: 'factory', label: 'Nhà máy', group: 1, autoHideWhenEmpty: true },
+  { key: 'route', label: 'Tuyến đường', group: 1, autoHideWhenEmpty: true },
   { key: 'cont', label: 'Số cont', group: 2 },
   { key: 'contType', label: 'Loại cont', group: 2 },
   // SIL-944 (K9.19) — cột 'Thông số': the LCL container-params facts
@@ -440,26 +448,35 @@ export function DebitMergeGrid({
 }: DebitMergeGridProps) {
   const columns = useMemo<GridColumnDef[]>(() => (
     showCreator
-      ? [...BASE_COLUMNS.slice(0, 5), { key: 'creator', label: 'NV phụ trách', group: 1 }, ...BASE_COLUMNS.slice(5)]
+      ? [...BASE_COLUMNS.slice(0, 5), { key: 'creator', label: 'NV phụ trách', group: 1, autoHideWhenEmpty: true }, ...BASE_COLUMNS.slice(5)]
       : BASE_COLUMNS
   ), [showCreator]);
   const columnsApi = useHiddenColumns({
     storageKey,
     columns,
     // SIL-1411 6a (design law 2026-09-29 "a column with no value is not a
-    // column — absence is not data", card 20260928_193): 'Thông số' is the
-    // grid's pure-absence leaf — while every loaded lot is FCL/ungrouped the
-    // column is a run of empty faces and stays OUT; the moment one lot carries
-    // `lclParams` it returns by itself, and an explicit Cột-picker choice
-    // always wins over this default (resolveHiddenColumns's contract).
-    // Scope (the law's own bounds): totals (Tổng/Tổng TC), identity (group 1
-    // + Số/Loại cont) and action (Chọn/Trạng thái) leaves never take part,
-    // and no other value leaf joins — the money leaves carry the SIL-1081
-    // '—' missing-data face and the fee stacks the SIL-896 empty-cell face
-    // (u14 AC-4 pins both as rendered states, not missing columns), so their
-    // blank face is a designed value face, not the pure absence 'Thông số'
-    // renders for FCL rows.
-    hasData: (column) => column.key !== 'thongSo' || rows.some((lot) => lot.lclParams != null),
+    // column — absence is not data", card 20260928_193): an empty column
+    // stays OUT of the board and returns by itself the moment one lot carries
+    // its value; an explicit Cột-picker choice always wins over this default
+    // (resolveHiddenColumns's contract).
+    // SIL-1413 (id 1813) supersession 2026-11-29 — hasData is REAL: it now
+    // answers per leaf from the rendered rows instead of "true but Thông
+    // số". Participants: the pure-absence leaves (Thông số + the name family
+    // flagged above). Scope kept from the SIL-1411 law: totals (Tổng/Tổng
+    // TC), identity codes (Ngày/Số cont/Loại cont) and action (Chọn/Trạng
+    // thái) leaves never take part, and the money/fee leaves keep their
+    // SIL-1081 '—' missing-data face and the SIL-896 empty-cell face (u14
+    // AC-4 pins both as rendered states, not missing columns).
+    hasData: (column) => {
+      switch (column.key) {
+        case 'thongSo': return rows.some((lot) => lot.lclParams != null);
+        case 'customer': return rows.some((lot) => Boolean((lot.customerName ?? '').trim()));
+        case 'factory': return rows.some((lot) => Boolean((lot.factoryName ?? '').trim()));
+        case 'route': return rows.some((lot) => Boolean((lot.routeName ?? '').trim()));
+        case 'creator': return rows.some((lot) => Boolean((lot.creatorName ?? '').trim()));
+        default: return true;
+      }
+    },
   });
   const visibleColumns = useMemo(
     () => columns.filter((column) => !columnsApi.isHidden(column.key)),
@@ -1034,10 +1051,14 @@ export function DebitMergeGrid({
                         )}
                       </td>
                     );
-                  case 'customer': return <td key={key} data-col={key}>{lot.customerName ?? ''}</td>;
-                  case 'factory': return <td key={key} data-col={key}>{lot.factoryName ?? ''}</td>;
-                  case 'route': return <td key={key} data-col={key}>{lot.routeName ?? ''}</td>;
-                  case 'creator': return <td key={key} data-col={key}>{lot.creatorName ?? ''}</td>;
+                  // SIL-1413 (id 1813) supersession 2026-11-29 — the four
+                  // free-text name cells cut at 200px (CSS below) and carry
+                  // the FULL value in their title tooltip (SIL-467 factories
+                  // pattern).
+                  case 'customer': return <td key={key} data-col={key} title={lot.customerName ?? undefined}>{lot.customerName ?? ''}</td>;
+                  case 'factory': return <td key={key} data-col={key} title={lot.factoryName ?? undefined}>{lot.factoryName ?? ''}</td>;
+                  case 'route': return <td key={key} data-col={key} title={lot.routeName ?? undefined}>{lot.routeName ?? ''}</td>;
+                  case 'creator': return <td key={key} data-col={key} title={lot.creatorName ?? undefined}>{lot.creatorName ?? ''}</td>;
                   case 'cont':
                     // SIL-912 — mỗi container một dòng RIÊNG: ô này chỉ bao
                     // giờ mang đúng MỘT số cont (không còn stack, không nén).

@@ -125,7 +125,8 @@ describe('AllowanceSection return-cargo control', () => {
     expect(checkbox.closest('.as-return-cargo-field')).not.toBeNull();
     expect((checkbox as HTMLElement).style.width).not.toBe('36px');
     expect((checkbox as HTMLElement).style.height).not.toBe('36px');
-    expect(screen.getByText('Cộng 200.000 đ vào tiền đi đường')).toBeTruthy();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByText('Cộng 200.000 ₫ vào tiền đi đường')).toBeTruthy();
   });
 
   it('keeps the return-cargo state change wired to the trip form', () => {

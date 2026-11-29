@@ -147,7 +147,7 @@ describe('PhoiPhieuControlPage — the not-charged reason column (card 20260928_
 // phơi phiếu: các chuyến chưa gắn đầu việc vận chuyển trong cùng cửa sổ,
 // hiển thị để đối soát; ẩn hoàn toàn khi mảng rỗng.
 // CR-011 §10.7.1 — TIỀN ĐƯỜNG shows the approved value plus a red
-// 'Chờ duyệt: X đ (n)' line when unconfirmed driver road money exists, and
+// 'Chờ duyệt: X ₫ (n)' line when unconfirmed driver road money exists, and
 // the quick chip 'Có chi phí chờ duyệt' narrows the board to those rows.
 describe('PhoiPhieuControlPage — pending road money line + quick chip (CR-011)', () => {
   function pendingRow(overrides: Record<string, unknown> = {}) {
@@ -202,7 +202,7 @@ describe('PhoiPhieuControlPage — pending road money line + quick chip (CR-011)
     await screen.findByText('BILL-51');
     const moneyRow = screen.getByText('BILL-51').closest('tr')!;
     expect(within(moneyRow).getByText(/120\.000/)).toBeInTheDocument();
-    expect(within(moneyRow).getByText('Chờ duyệt: 450.000 đ (2)')).toBeInTheDocument();
+    expect(within(moneyRow).getByText('Chờ duyệt: 450.000 ₫ (2)')).toBeInTheDocument();
   });
 
   it('a row with nothing pending reads only the approved value', async () => {

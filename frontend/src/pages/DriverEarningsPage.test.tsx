@@ -8,7 +8,7 @@ const { queries, animateCounters } = vi.hoisted(() => ({
   },
   animateCounters: vi.fn((targets: Array<{ el: HTMLElement }>) => {
     // Model a mid-animation frame: accounting amounts must never be passed here.
-    for (const target of targets) target.el.textContent = '123 đ';
+    for (const target of targets) target.el.textContent = '123 ₫';
   }),
 }));
 vi.mock('../hooks/useQueries', () => queries);
@@ -42,24 +42,25 @@ describe('driver earnings trustworthy amounts and read failures', () => {
 
   it('shows authoritative monetary details immediately and after earnings update, without counting through invented amounts', () => {
     const view = render(<DriverEarningsPage />);
-    expect(amount('Lương cơ bản')).toBe('5.000.000 đ');
-    expect(amount('Khấu trừ kỷ luật')).toBe('-50.000 đ');
-    expect(amount('Lương sản xuất')).toBe('200.000 đ');
-    expect(amount('Tiền đi đường')).toBe('800.000 đ');
-    expect(amount('Đã tạm ứng/đã thanh toán')).toBe('100.000 đ');
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(amount('Lương cơ bản')).toBe('5.000.000 ₫');
+    expect(amount('Khấu trừ kỷ luật')).toBe('-50.000 ₫');
+    expect(amount('Lương sản xuất')).toBe('200.000 ₫');
+    expect(amount('Tiền đi đường')).toBe('800.000 ₫');
+    expect(amount('Đã tạm ứng/đã thanh toán')).toBe('100.000 ₫');
     expect(animateCounters).not.toHaveBeenCalled();
 
     queries.useDriverEarnings.mockReturnValue({ data: { ...earnings, roadAllowance: '850000' }, isLoading: false });
     view.rerender(<DriverEarningsPage />);
-    expect(amount('Tiền đi đường')).toBe('850.000 đ');
-    expect(screen.queryByText('123 đ')).toBeNull();
+    expect(amount('Tiền đi đường')).toBe('850.000 ₫');
+    expect(screen.queryByText('123 ₫')).toBeNull();
   });
 
   it('retains earnings when deduction history fails and retries that read instead of claiming no deductions', () => {
     const refetch = vi.fn();
     queries.useDriverPenalties.mockReturnValue({ data: undefined, error: new Error('Unavailable'), isLoading: false, refetch, isFetching: false });
     const view = render(<DriverEarningsPage />);
-    expect(amount('Lương cơ bản')).toBe('5.000.000 đ');
+    expect(amount('Lương cơ bản')).toBe('5.000.000 ₫');
     expect(screen.getByRole('alert').textContent).toContain('Không thể tải lịch sử khấu trừ');
     expect(screen.queryByText('Chưa có khoản khấu trừ nào')).toBeNull();
     expect(screen.queryByText('0 khoản khấu trừ')).toBeNull();
@@ -210,7 +211,7 @@ describe('SIL-1346 — hero nguồn tiền, đã-thanh-toán-đủ, ẩn dòng 0
     expect(screen.getByText('Còn chưa thanh toán').parentElement?.textContent).toContain('920.000');
     // The ledger balance stays visible as its own labelled fact — never the
     // headline number.
-    expect(screen.getByText(/Số dư sổ lương \(kế toán\): 0 đ/)).toBeTruthy();
+    expect(screen.getByText(/Số dư sổ lương \(kế toán\): 0 ₫/)).toBeTruthy();
     // No orphan grey dash: the hero is the positive unpaid state.
     expect(document.querySelector('.earnings-hero-bento--positive')).toBeTruthy();
     // Zero day-wage rows say WHY (no configured base) instead of raw zeros.

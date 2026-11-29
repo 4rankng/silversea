@@ -417,7 +417,7 @@ export function PostCloseAdjustmentModal({
           <input className="input" value={targetPeriod} onChange={(event) => setTargetPeriod(event.target.value)} placeholder="2026-08" />
         </label>
         <label className="input-group">
-          <span>Số tiền điều chỉnh (VND)</span>
+          <span>Số tiền điều chỉnh (₫)</span>
           <input className="input" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="250000" />
         </label>
         <label className="input-group">
@@ -560,7 +560,7 @@ export function DriverPayoutModal({
             onChange={n => setForm(f => ({ ...f, amount: n === '' ? '' : String(n) }))}
           />
           {overLimit && (
-            <div className="commission-form__error" role="note">Số tiền vượt quá giới hạn tối đa 1 tỷ VND.</div>
+            <div className="commission-form__error" role="note">Số tiền vượt quá giới hạn tối đa 1 tỷ ₫.</div>
           )}
         </div>
         <UuiSelectField

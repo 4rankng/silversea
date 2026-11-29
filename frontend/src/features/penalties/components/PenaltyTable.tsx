@@ -294,7 +294,7 @@ export function PenaltyTable({
                 <div className="penalty-empty-divider" />
                 <div className="penalty-empty-stat">
                   <div className="lbl">Tiết kiệm phạt</div>
-                  <div className="val pos">~{formatNumber(ytdTotal)}<span className="u"> đ</span></div>
+                  <div className="val pos">~{formatNumber(ytdTotal)}<span className="u"> ₫</span></div>
                 </div>
               </div>
               <div className="penalty-empty-actions">
@@ -511,7 +511,7 @@ export function PenaltyTable({
                       {windowHasActivity && (
                         <td data-label={mergedColLabel} className="num">
                           <span className={`penalty-money ${d.violations === 0 && d.fineYtd === 0 ? 'zero' : ''}`}>
-                            {`${d.violations} / ${formatNumber(d.fineYtd)}`}<span className="unit"> đ</span>
+                            {`${d.violations} / ${formatNumber(d.fineYtd)}`}<span className="unit"> ₫</span>
                           </span>
                         </td>
                       )}

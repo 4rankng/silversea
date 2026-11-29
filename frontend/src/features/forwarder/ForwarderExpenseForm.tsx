@@ -81,10 +81,10 @@ export function ForwarderExpenseForm({
         </FormGroup>
 
         <FormGroup
-          label="Giá mua vào (VNĐ) *"
+          label="Giá mua vào (₫) *"
         >
           <NumberField
-            aria-label="Giá mua vào (VNĐ)"
+            aria-label="Giá mua vào (₫)"
             grouped
             value={expenseForm.buyAmount === '' ? '' : Number(expenseForm.buyAmount)}
             onChange={(n) => setBuyAmount(n === '' ? '' : String(n))}
@@ -106,8 +106,8 @@ export function ForwarderExpenseForm({
           )}
           {isLiftExpense && !liftPriceStatus.isFetching && suggestedLiftPrice > 0 && (
             <span className="fwd-price-hint">
-              Áp tự động {formatMoney(suggestedLiftPrice)} VNĐ
-              {liftPriceDelta !== 0 ? ` · chênh ${liftPriceDelta > 0 ? '+' : ''}${formatMoney(liftPriceDelta)} VNĐ` : ''}
+              Áp tự động {formatMoney(suggestedLiftPrice)} ₫
+              {liftPriceDelta !== 0 ? ` · chênh ${liftPriceDelta > 0 ? '+' : ''}${formatMoney(liftPriceDelta)} ₫` : ''}
             </span>
           )}
           {isLiftExpense && liftPriceStatus.manualSource && (
@@ -116,10 +116,10 @@ export function ForwarderExpenseForm({
         </FormGroup>
 
         <FormGroup
-          label="Giá bán ra (VNĐ)"
+          label="Giá bán ra (₫)"
         >
           <NumberField
-            aria-label="Giá bán ra (VNĐ)"
+            aria-label="Giá bán ra (₫)"
             grouped
             value={expenseForm.sellAmount === '' ? '' : Number(expenseForm.sellAmount)}
             onChange={(n) => patch({ sellAmount: n === '' ? '' : String(n) })}
@@ -359,8 +359,8 @@ export function ForwarderExpenseForm({
                 </div>
                 {expenseErrors.evidence && <div className="field-error">{expenseErrors.evidence}</div>}
                 <div className="fwd-evidence-hint">
-                  Ngưỡng hiện tại: {formatMoney(noInvoiceLimits.perItem)} đ/khoản,
-                  {' '}{formatMoney(noInvoiceLimits.perDay)} đ/người/ngày.
+                  Ngưỡng hiện tại: {formatMoney(noInvoiceLimits.perItem)} ₫/khoản,
+                  {' '}{formatMoney(noInvoiceLimits.perDay)} ₫/người/ngày.
                   Nếu chọn ảnh hiện trường, hãy lưu xong rồi tải ảnh lên ngay dưới dòng chi phí.
                 </div>
               </>

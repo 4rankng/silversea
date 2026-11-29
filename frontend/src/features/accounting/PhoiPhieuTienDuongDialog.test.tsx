@@ -51,7 +51,8 @@ describe('driver cost confirmation uses current source version', () => {
     // (card 20260930_224), so the control's display value carries separators.
     const current = screen.getByLabelText('Thực chi dòng 1');
     expect(current).toHaveValue('75.000');
-    expect(screen.getByRole('columnheader', { name: 'Thực chi hiện tại (đ)' })).toBeInTheDocument();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByRole('columnheader', { name: 'Thực chi hiện tại (₫)' })).toBeInTheDocument();
   });
   it('does not duplicate a pending confirmation', async () => {
     api.confirm.mockReturnValue(new Promise(() => {})); mount(); const button = await screen.findByRole('button', { name: 'Tích duyệt' });
@@ -75,20 +76,20 @@ describe('modal table headers never clip (case QA-2026-09-24-01; design law §4)
     expect(css).toMatch(/\.phoi-detail-matrix\s*\{[^}]*table-layout:\s*auto/);
     mount();
     await screen.findByRole('columnheader', { name: 'STT' });
-    for (const name of ['Lái xe nhập ban đầu (đ)', 'Thực chi hiện tại (đ)', 'Kế toán duyệt']) {
+    for (const name of ['Lái xe nhập ban đầu (₫)', 'Thực chi hiện tại (₫)', 'Kế toán duyệt']) {
       expect(screen.getByRole('columnheader', { name }).closest('table')).toHaveClass('phoi-detail-matrix');
     }
   });
   it('the modal shell budgets the 8-column table — no 640px equal-share squeeze', async () => {
     mount();
-    await screen.findByRole('columnheader', { name: 'Thực chi hiện tại (đ)' });
+    await screen.findByRole('columnheader', { name: 'Thực chi hiện tại (₫)' });
     const content = screen.getByRole('dialog', { name: 'Chi tiết tiền đường' }).querySelector('.modal__content');
     expect(content).not.toBeNull();
     expect((content as HTMLElement).style.getPropertyValue('--modal-max-w')).toBe('1240px');
-    const table = screen.getByRole('columnheader', { name: 'Thực chi hiện tại (đ)' }).closest('table')!;
+    const table = screen.getByRole('columnheader', { name: 'Thực chi hiện tại (₫)' }).closest('table')!;
     expect(table).toHaveClass('record-table');
     expect(table.parentElement).toHaveClass('record-table-wrap');
-    expect([...table.querySelectorAll('tbody td')].map(cell => (cell as HTMLElement).dataset.label)).toEqual(['STT', 'Khoản lái xe nhập', 'Ngày', 'Lái xe', 'Lái xe nhập ban đầu (đ)', 'Thực chi hiện tại (đ)', 'Người thanh toán', 'Kế toán duyệt']);
+    expect([...table.querySelectorAll('tbody td')].map(cell => (cell as HTMLElement).dataset.label)).toEqual(['STT', 'Khoản lái xe nhập', 'Ngày', 'Lái xe', 'Lái xe nhập ban đầu (₫)', 'Thực chi hiện tại (₫)', 'Người thanh toán', 'Kế toán duyệt']);
     expect(table.closest('.table-scroll')).toBeNull();
   });
 });

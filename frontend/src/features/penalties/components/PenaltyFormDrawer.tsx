@@ -209,7 +209,7 @@ export function PenaltyFormDrawer({
             );
           })()}
         </FormGroup>
-        <FormGroup label="Số tiền khấu trừ (đ) *">
+        <FormGroup label="Số tiền khấu trừ (₫) *">
           <NumberField grouped placeholder="0" value={formAmount === '' ? '' : Number(formAmount)} onChange={n => setFormAmount(n === '' ? '' : String(n))} />
         </FormGroup>
         <FormGroup label="Ngày vi phạm *">

@@ -178,7 +178,7 @@ function QuotationFuelApprovalAlert({ pulse }: { pulse: number }) {
                       <span style={{ display: 'block', color: 'var(--ink-3)' }}>{formatDate(row.quotationEffectiveDate)}</span>
                     </td>
                     <td>
-                      {fmtPrice(row.periodUnitPrice)} đ/lít
+                      {fmtPrice(row.periodUnitPrice)} ₫/lít
                       <span style={{ display: 'block', color: 'var(--ink-3)' }}>từ {formatDate(row.periodEffectiveFrom)}</span>
                     </td>
                     <td>
@@ -267,7 +267,7 @@ function FuelPricePeriodForm({ saving, item, onsave, oncancel, onDelete, deletin
         </Field>
       </div>
       <div style={{ flex: 1, minWidth: 160 }}>
-        <Field label="Giá dầu mới (đ/lít)">
+        <Field label="Giá dầu mới (₫/lít)">
           <NumberField
             grouped
             required
@@ -362,7 +362,7 @@ export default function FuelPricePeriodsConfigPage() {
               );
             },
           },
-          { header: 'Giá dầu (đ/lít)', width: 130, className: 'num', render: r => fmtPrice(r.unitPrice) },
+          { header: 'Giá dầu (₫/lít)', width: 130, className: 'num', render: r => fmtPrice(r.unitPrice) },
           {
             // SIL-1037 (K5.21/K5.23) — cơ sở giá phải hiển thị được: chưa VAT
             // hay đã quy đổi. Kỳ cũ chưa ghi → '—', không suy đoán.

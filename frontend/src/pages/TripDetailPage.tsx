@@ -307,7 +307,7 @@ export default function TripDetailPage() {
           </div>
         )}
         <div className="field">
-          <label htmlFor="adjustAmount">Số tiền điều chỉnh (đ) *</label>
+          <label htmlFor="adjustAmount">Số tiền điều chỉnh (₫) *</label>
           <NumberField id="adjustAmount" name="adjustAmount" grouped signed placeholder="Ví dụ: -500.000 hoặc 300.000"
             value={ui.adjustAmount === '' ? '' : Number(ui.adjustAmount)} onChange={(n) => page.setAdjustAmount(n === '' ? '' : String(n))} />
         </div>

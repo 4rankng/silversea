@@ -52,7 +52,8 @@ describe('ExpenseEntryPage load and recovery', () => {
     expect(await screen.findByRole('heading', { name: 'Không tải được chi phí' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Không tìm thấy phiếu chi');
     expect(screen.queryByRole('button', { name: 'Cập nhật' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Số tiền (đ)', { exact: false })).not.toBeInTheDocument();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.queryByLabelText('Số tiền (₫)', { exact: false })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Về danh sách chi phí' }));
     expect(screen.getByText('Danh sách chi phí')).toBeInTheDocument();
   });
@@ -71,7 +72,7 @@ describe('ExpenseEntryPage load and recovery', () => {
     suppliers.mockRejectedValueOnce(new Error('Mất kết nối'));
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được danh mục');
-    const amount = screen.getByLabelText('Số tiền (đ)', { exact: false });
+    const amount = screen.getByLabelText('Số tiền (₫)', { exact: false });
     fireEvent.change(amount, { target: { value: '250000' } });
     fireEvent.change(screen.getByLabelText('Ghi chú'), { target: { value: 'Giữ bản nháp của tôi' } });
     expect(screen.getByRole('button', { name: 'Lưu chi phí' })).toBeDisabled();
@@ -88,11 +89,11 @@ describe('ExpenseEntryPage load and recovery', () => {
     const save = await screen.findByRole('button', { name: 'Lưu chi phí' });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
-    expect(screen.getByLabelText('Số tiền (đ)', { exact: false })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Số tiền (₫)', { exact: false })).toHaveAttribute('aria-invalid', 'true');
     const selectErrors = [...document.querySelectorAll('.ds-uui-select__error')].map(e => e.textContent);
     expect(selectErrors).toContain('Vui lòng chọn nhà cung cấp');
     expect(selectErrors).toContain('Vui lòng chọn hạng mục chi phí');
-    expect(screen.getByText('Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999đ')).toBeInTheDocument();
+    expect(screen.getByText('Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999 ₫')).toBeInTheDocument();
     // The app validates and displays itself; no offscreen native [required]
     // control participates (AC 2).
     expect(document.querySelectorAll('[required]')).toHaveLength(0);
@@ -102,15 +103,15 @@ describe('ExpenseEntryPage load and recovery', () => {
     renderPage();
     const save = await screen.findByRole('button', { name: 'Lưu chi phí' });
     await waitFor(() => expect(save).toBeEnabled());
-    const amount = screen.getByLabelText('Số tiền (đ)', { exact: false });
+    const amount = screen.getByLabelText('Số tiền (₫)', { exact: false });
     fireEvent.change(amount, { target: { value: '-30000' } });
     fireEvent.click(save);
     expect(amount).toHaveValue('-30.000');
-    expect(screen.getByText('Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999đ')).toBeInTheDocument();
+    expect(screen.getByText('Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999 ₫')).toBeInTheDocument();
     fireEvent.change(amount, { target: { value: '30000' } });
     fireEvent.click(save);
     expect(amount).toHaveValue('30.000');
-    expect(screen.queryByText('Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999đ')).not.toBeInTheDocument();
+    expect(screen.queryByText('Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999 ₫')).not.toBeInTheDocument();
     expect(document.querySelector('.ds-uui-select__error')).toHaveTextContent('Vui lòng chọn nhà cung cấp');
   });
 });

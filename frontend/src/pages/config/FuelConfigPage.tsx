@@ -139,13 +139,13 @@ export default function FuelConfigPage() {
             <p className="cfg-field-hint">Số lít bổ sung thêm mặc định cho mỗi chuyến.</p>
           </div>
           <div className="field" id="fuel-unit-price-field">
-            <label htmlFor="fuel-unit-price">Đơn giá nhiên liệu hiện hành (đ/lít)</label>
+            <label htmlFor="fuel-unit-price">Đơn giá nhiên liệu hiện hành (₫/lít)</label>
             <input id="fuel-unit-price" name="unitPrice" className="input" type="number" value={form.unitPrice} onChange={e => setForm(f => ({ ...f, unitPrice: e.target.value }))} placeholder="Ví dụ: 23.000" />
           </div>
         </div>
         <div className="cfg-form-grid">
           <div className="field" id="fuel-base-unit-price-field">
-            <label htmlFor="fuel-base-unit-price">Giá dầu gốc tính phụ phí (đ/lít)</label>
+            <label htmlFor="fuel-base-unit-price">Giá dầu gốc tính phụ phí (₫/lít)</label>
             <input id="fuel-base-unit-price" name="baseUnitPrice" className="input" type="number" value={form.baseUnitPrice} onChange={e => setForm(f => ({ ...f, baseUnitPrice: e.target.value }))} placeholder="Để trống nếu chưa áp dụng" />
             <p className="cfg-field-hint">Chỉ phần giá hiện hành cao hơn giá gốc mới được dùng để tính phụ phí.</p>
           </div>
@@ -154,7 +154,7 @@ export default function FuelConfigPage() {
             <div className="input" aria-live="polite" style={{ display: 'flex', alignItems: 'center' }}>
               {surchargeDelta == null
                 ? 'Không phát sinh chênh lệch'
-                : <span className="data-token">{formatMoney(surchargeDelta)} đ/lít</span>}
+                : <span className="data-token">{formatMoney(surchargeDelta)} ₫/lít</span>}
             </div>
           </div>
         </div>

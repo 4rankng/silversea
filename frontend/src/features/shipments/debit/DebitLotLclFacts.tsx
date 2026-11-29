@@ -319,7 +319,7 @@ export function DebitLotLclFacts({ row, plateOptions, onChanged }: DebitLotLclFa
             hint={groupLock.hint ?? undefined}
           />
           <NumberField
-            label="Giá cước thu khách (đ)"
+            label="Giá cước thu khách (₫)"
             value={manualFreightRevenue}
             onChange={setManualFreightRevenue}
             grouped

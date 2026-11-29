@@ -162,10 +162,10 @@ export default function DriverEarningsPage() {
           <p className="earnings-hero-bento__eyebrow">{paidInFull ? 'Đã thanh toán đủ' : payableLabel}</p>
           <div className="earnings-hero-bento__amount">
             <span>{formatNumber(unpaidNum)}</span>
-            <span className="earnings-hero-bento__currency">đ</span>
+            <span className="earnings-hero-bento__currency">₫</span>
           </div>
           <p className="earnings-hero-bento__note">
-            Thu nhập đã phát sinh trong kỳ trừ các khoản đã tạm ứng/đã thanh toán. Số dư sổ lương (kế toán): {formatNumber(earnings.payableBalance)} đ.
+            Thu nhập đã phát sinh trong kỳ trừ các khoản đã tạm ứng/đã thanh toán. Số dư sổ lương (kế toán): {formatNumber(earnings.payableBalance)} ₫.
           </p>
         </div>
         <div className="earnings-hero-bento__icon">
@@ -217,20 +217,20 @@ export default function DriverEarningsPage() {
           {showDayWageRows && (
             <div className="earnings-equation__item">
               <span>Lương ngày công <span className="earnings-equation__source">(đã tính)</span></span>
-              <strong>{formatNumber(earnings.netIncome)} đ</strong>
+              <strong>{formatNumber(earnings.netIncome)} ₫</strong>
             </div>
           )}
           <div className="earnings-equation__item">
             <span>Lương chuyến + đi đường <span className="earnings-equation__source">(đã tính)</span></span>
-            <strong>{formatNumber(tripIncomeNum)} đ</strong>
+            <strong>{formatNumber(tripIncomeNum)} ₫</strong>
           </div>
           <div className="earnings-equation__item">
             <span>Đã tạm ứng/đã thanh toán <span className="earnings-equation__source">(đã trả)</span></span>
-            <strong>{formatNumber(earnings.paidOrAdvanced ?? '0')} đ</strong>
+            <strong>{formatNumber(earnings.paidOrAdvanced ?? '0')} ₫</strong>
           </div>
           <div className={`earnings-equation__item earnings-equation__item--total ${payableState === 'negative' ? 'earnings-equation__item--danger' : payableState === 'positive' ? 'earnings-equation__item--success' : 'earnings-equation__item--zero'}`}>
             <span>Còn chưa thanh toán <span className="earnings-equation__source">(chưa trả)</span></span>
-            <strong>{formatNumber(unpaidNum)} đ</strong>
+            <strong>{formatNumber(unpaidNum)} ₫</strong>
           </div>
         </div>
       </div>
@@ -251,7 +251,7 @@ export default function DriverEarningsPage() {
             {!(tripBased && parseFloat(earnings.baseSalary) === 0) && (
               <div>
                 <dt>Lương cơ bản</dt>
-                <dd>{formatNumber(earnings.baseSalary)} đ</dd>
+                <dd>{formatNumber(earnings.baseSalary)} ₫</dd>
               </div>
             )}
             {/* SIL-1321: zero day-wage rows with NO configured base read as a
@@ -267,17 +267,17 @@ export default function DriverEarningsPage() {
             {adjustmentNum !== 0 && (
               <div>
                 <dt>{adjustmentLabel}</dt>
-                <dd className={adjustmentNum >= 0 ? 'is-success' : 'is-danger'}>{adjustmentValue} đ</dd>
+                <dd className={adjustmentNum >= 0 ? 'is-success' : 'is-danger'}>{adjustmentValue} ₫</dd>
               </div>
             )}
             <div>
               <dt>Khấu trừ kỷ luật</dt>
-              <dd className={penaltyNum > 0 ? 'is-danger' : ''}>{penaltyNum > 0 ? '-' : ''}{formatNumber(earnings.penalties)} đ</dd>
+              <dd className={penaltyNum > 0 ? 'is-danger' : ''}>{penaltyNum > 0 ? '-' : ''}{formatNumber(earnings.penalties)} ₫</dd>
             </div>
             {showDayWageRows && (
               <div>
                 <dt>Lương thực tế</dt>
-                <dd>{formatNumber(earnings.netIncome)} đ</dd>
+                <dd>{formatNumber(earnings.netIncome)} ₫</dd>
               </div>
             )}
           </dl>
@@ -293,15 +293,15 @@ export default function DriverEarningsPage() {
           <dl className="earnings-ledger-list">
             <div>
               <dt>Lương sản xuất</dt>
-              <dd>{formatNumber(earnings.productionSalary)} đ</dd>
+              <dd>{formatNumber(earnings.productionSalary)} ₫</dd>
             </div>
             <div>
               <dt>Tiền đi đường</dt>
-              <dd>{formatNumber(earnings.roadAllowance)} đ</dd>
+              <dd>{formatNumber(earnings.roadAllowance)} ₫</dd>
             </div>
             <div>
               <dt>Đã tạm ứng/đã thanh toán</dt>
-              <dd>{formatNumber(earnings.paidOrAdvanced ?? '0')} đ</dd>
+              <dd>{formatNumber(earnings.paidOrAdvanced ?? '0')} ₫</dd>
             </div>
             <div className="earnings-ledger-list__note">
               <dt>Ghi chú</dt>
@@ -319,7 +319,7 @@ export default function DriverEarningsPage() {
             <span>Công hưởng lương: <strong>{earnings.paidDays} ngày</strong></span>
           )}
           {earnings.dailyRate !== undefined && earnings.dailyRate > 0 && (
-            <span>Đơn giá ngày: <strong>{formatNumber(earnings.dailyRate)} đ</strong></span>
+            <span>Đơn giá ngày: <strong>{formatNumber(earnings.dailyRate)} ₫</strong></span>
           )}
         </div>
       )}

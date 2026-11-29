@@ -98,6 +98,34 @@
   margin-top: 2px;
 }
 
+/* SIL-1413 (id 1813) — atomic cells (Mã NV, Tên đăng nhập) stay one whole
+   nowrap run, never cut mid-token (money/code law). */
+.user-atom {
+  white-space: nowrap;
+}
+
+/* SIL-1413 (id 1813) supersession 2026-11-29 — free-text cells (Họ tên /
+   Email / Bộ phận) cut on ONE baseline at 200px with the full value in the
+   cell's title tooltip (pattern SIL-467 .factory-name). The card 20260922_37
+   no-truncation doctrine yields for exactly these cells per the SIL-1413
+   owner directive; atomic cells above keep their whole run. Desktop table
+   only — the mobile card list renders its own wrapping fields. */
+.user-cell-cut {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* SIL-1413 (id 1813) — 'an cot all-empty' (the register's hide rule "tự ẩn
+   cột nào toàn —"): a value column whose data is missing for EVERY rendered
+   row hides — a DISPLAY rule only, reversible when data appears. */
+.users-table-panel .user-col--all-empty {
+  display: none;
+}
+
 /* ── Contact info rows ──────────────────────────────────────────────────── */
 
 .user-contact {
@@ -144,12 +172,33 @@
    toolbar itself (card 20260927_152): the filter strip is the shared
    `ListFilterBar` card above the panel, so the panel's first row is the legend. */
 
+/* SIL-1413 (id 1813) D4 — "bo khoang trang filter card thua": on /users the
+   strip's shared toolbar-card chrome is redundant (the panel right below
+   already carries the surface card), so the strip goes flat and flush —
+   page-scoped only, the shared FilterBar.css primitive stays untouched. The
+   SummaryRail likewise tightens onto the panel's left edge (its shared
+   12px 16px card margin is the stacked rhythm the audit removed). */
+.users-admin-page .summary-rail {
+  margin: 8px 0 0;
+}
+
+.users-admin-page .filter-bar--card {
+  margin: 8px 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* SIL-1413 (id 1813) D4 — the panel's first row is a legend, not a toolbar:
+   the audit's 10px 18px block + 20px gaps are excess filter-card whitespace,
+   tightened to the shared strip rhythm (8px 12px / 12px). */
 .users-list-legend {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 18px;
+  padding: 8px 12px;
   color: var(--ink-3);
   font-size: var(--text-caption-size);
   border-bottom: 1px solid var(--line-2);

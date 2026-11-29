@@ -124,7 +124,8 @@ describe('TimesheetReconciliationPage', () => {
     await screen.findByText('Tổng lương');
     fireEvent.click(screen.getByRole('button', { name: /Hình thức lương/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Lương theo tháng (trốn vé)' }));
-    fireEvent.change(screen.getByLabelText('Lương tháng cố định (VND)'), { target: { value: '10000000' } });
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    fireEvent.change(screen.getByLabelText('Lương tháng cố định (₫)'), { target: { value: '10000000' } });
     fireEvent.click(screen.getByRole('button', { name: /Lưu chế độ lương/ }));
     await waitFor(() => expect(updateTimesheetMode).toHaveBeenCalledWith(7, {
       salaryMode: 'FLAT_MONTHLY', dailyBase: null, flatAmount: 10000000,

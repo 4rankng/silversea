@@ -356,8 +356,8 @@ export default function PayableDetailPage() {
             <div className="dd-sum-label">TỔNG CỘNG NỢ</div>
             <div className={`dd-sum-total ${hasDebt ? '' : ' dd-sum-total--clear'}`}>
               {hasDebt
-                ? <>{formatCurrency(totalOutstanding).replace(' ₫', '')}<span className="dd-cur">đ</span></>
-                : <>0<span className="dd-cur">đ</span></>
+                ? <>{formatCurrency(totalOutstanding).replace(' ₫', '')}<span className="dd-cur">₫</span></>
+                : <>0<span className="dd-cur">₫</span></>
               }
             </div>
             {hasDebt && (
@@ -569,7 +569,7 @@ export default function PayableDetailPage() {
         }
       >
         <div className="field">
-          <label htmlFor="payment-amount">Số tiền (đ) *</label>
+          <label htmlFor="payment-amount">Số tiền (₫) *</label>
           <NumberField
             id="payment-amount"
             grouped

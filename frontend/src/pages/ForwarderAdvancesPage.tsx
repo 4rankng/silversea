@@ -214,7 +214,7 @@ export default function ForwarderAdvancesPage() {
 
           <form onSubmit={handleSubmit}>
             <div className="fadv-form-panel__fields">
-              <FormGroup label="Số tiền (đ)">
+              <FormGroup label="Số tiền (₫)">
                 <NumberField
                   min={1}
                   step={1}

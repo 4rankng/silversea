@@ -86,7 +86,7 @@ export function PairSalarySection() {
       )}
       <div className="cfg-section" style={{ display: 'grid', gap: 14 }}>
         <div className="field">
-          <label htmlFor="pair-surcharge-kep">Phụ phí Kẹp (VND)</label>
+          <label htmlFor="pair-surcharge-kep">Phụ phí Kẹp (₫)</label>
           <NumberField
             id="pair-surcharge-kep"
             grouped
@@ -99,7 +99,7 @@ export function PairSalarySection() {
           </p>
         </div>
         <div className="field">
-          <label htmlFor="pair-surcharge-ket-hop">Phụ phí Kết hợp (VND)</label>
+          <label htmlFor="pair-surcharge-ket-hop">Phụ phí Kết hợp (₫)</label>
           <NumberField
             id="pair-surcharge-ket-hop"
             grouped
@@ -123,7 +123,7 @@ export function PairSalarySection() {
         </button>
         {!valid && (
           <span role="alert" className="cfg-form-error">
-            Phụ phí phải là số nguyên VND không âm.
+            Phụ phí phải là số nguyên ₫ không âm.
           </span>
         )}
         {save.error && (

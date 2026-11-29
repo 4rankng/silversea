@@ -106,14 +106,42 @@ describe('u14 holdout laws on the rebuilt grid — density & legibility', () => 
       items: [row({ shipmentId: 301, billOrBookNumber: 'BL-E', code: 'SHP-26-0301', factoryName: null, routeName: null })],
       total: 1,
     });
-    renderPage();
+    const first = renderPage();
     // SIL-1238 — the settlement band repeats the lot label; grid-pinned laws
     // scope to the grid root (findAllByText tolerates the band's copy).
     await screen.findAllByText('BL-E');
     const grid = document.querySelector('[data-component="debit-merge-grid"]') as HTMLElement;
     const identityRow = within(grid).getAllByText('BL-E')[0]!.closest('tr')!;
-    for (const key of ['lot', 'factory', 'route', 'customer']) {
+    // SIL-1413 (id 1813) supersession 2026-11-29: the register's hide rule
+    // ("tự ẩn cột nào toàn —") hides an all-empty NAME column instead of
+    // rendering empty cells — on this all-null board Nhà máy / Tuyến đường are
+    // GONE, the stronger form of "no standalone —". The u14 AC-2 no-dash law
+    // itself is NOT superseded: where a name column renders, a null cell is
+    // EMPTY, never a bare dash (asserted on the mixed board below).
+    for (const key of ['lot', 'customer']) {
       const cell = identityRow.querySelector(`td[data-col="${key}"]`) as HTMLElement;
+      expect(cell, key).not.toBeNull();
+      expect(within(cell).queryByText('—')).toBeNull();
+    }
+    expect(identityRow.querySelector('td[data-col="factory"]'), 'factory all-empty → hidden').toBeNull();
+    expect(identityRow.querySelector('td[data-col="route"]'), 'route all-empty → hidden').toBeNull();
+    first.unmount();
+
+    // Mixed board — one lot carrying the names brings the columns back, and
+    // the null factory/route cells stay empty (u14 AC-2 stands).
+    listMerge.mockResolvedValue({
+      items: [
+        row({ shipmentId: 301, billOrBookNumber: 'BL-E', code: 'SHP-26-0301', factoryName: null, routeName: null }),
+        row({ shipmentId: 302, billOrBookNumber: 'BL-F', code: 'SHP-26-0302', factoryName: 'NM B', routeName: 'Tuyến B' }),
+      ],
+      total: 2,
+    });
+    renderPage();
+    await screen.findAllByText('BL-E');
+    const mixedGrid = document.querySelector('[data-component="debit-merge-grid"]') as HTMLElement;
+    const mixedRow = within(mixedGrid).getAllByText('BL-E')[0]!.closest('tr')!;
+    for (const key of ['factory', 'route']) {
+      const cell = mixedRow.querySelector(`td[data-col="${key}"]`) as HTMLElement;
       expect(cell, key).not.toBeNull();
       expect(within(cell).queryByText('—')).toBeNull();
     }

@@ -15,7 +15,8 @@ function screenTree() {
 function fillRequired() {
   fireEvent.change(screen.getByLabelText('Định mức có tải (lít/100km)'), { target: { value: '35' } });
   fireEvent.change(screen.getByLabelText('Định mức xe không (lít/100km)'), { target: { value: '22' } });
-  fireEvent.change(screen.getByLabelText('Đơn giá nhiên liệu hiện hành (đ/lít)'), { target: { value: '23000' } });
+  // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+  fireEvent.change(screen.getByLabelText('Đơn giá nhiên liệu hiện hành (₫/lít)'), { target: { value: '23000' } });
 }
 
 beforeEach(() => {

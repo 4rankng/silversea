@@ -30,7 +30,7 @@ export function TreasuryAccountDrawer({ account, onClose, onSaved }: { account?:
     const create = treasuryAccountSetupSchema.safeParse({ fundCode, code, name, type, bankName: type === 'BANK' ? bankName : undefined,
       bankAccountNumber: type === 'BANK' ? bankAccountNumber : undefined, openingBalance: balance, openingBalanceDate: date, reason, openingBalanceEvidence: evidence });
     const parsed = account ? edit : create;
-    if (!parsed.success) { setError('Chọn nguồn quỹ và điền đầy đủ thông tin hợp lệ. Số dư phải là số nguyên VND.'); return; }
+    if (!parsed.success) { setError('Chọn nguồn quỹ và điền đầy đủ thông tin hợp lệ. Số dư phải là số nguyên ₫.'); return; }
     const payload = JSON.stringify(parsed.data);
     if (command.current?.payload !== payload) command.current = { payload, key: crypto.randomUUID() };
     lock.current = true; setBusy(true); setError('');
@@ -58,7 +58,7 @@ export function TreasuryAccountDrawer({ account, onClose, onSaved }: { account?:
           <TextField controlSize="sm" label="Số tài khoản ngân hàng" maxLength={80} value={bankAccountNumber} disabled={busy} onChange={event => setBankAccountNumber(event.target.value)} />
         </div>}
         <div className="treasury-account-fields">
-          <NumberField controlSize="sm" label="Số dư đầu kỳ (VND)" required value={balance} step={1} grouped signed disabled={busy} onChange={setBalance} />
+          <NumberField controlSize="sm" label="Số dư đầu kỳ (₫)" required value={balance} step={1} grouped signed disabled={busy} onChange={setBalance} />
           <DateField controlSize="sm" label="Ngày số dư đầu kỳ" required value={date} disabled={busy} onChange={setDate} />
         </div>
         <TextField controlSize="sm" label="Chứng từ số dư đầu kỳ" required maxLength={255} value={evidence} disabled={busy} onChange={event => setEvidence(event.target.value)} />

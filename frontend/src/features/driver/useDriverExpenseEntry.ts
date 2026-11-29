@@ -146,7 +146,7 @@ export function useDriverExpenseEntry(tripId: number, readOnly: boolean) {
       // still rejected — 0 is an empty row, not a signed one. (SIL-1042: the
       // driver screen no longer accepts the ÂM half; Ops keeps it.)
       if (row.amount === '' || !Number.isSafeInteger(row.amount) || row.amount === 0 || Math.abs(row.amount) > 999_999_999_999_999) {
-        setError(`Dòng ${index + 1}: Nhập số tiền nguyên, tối đa 999.999.999.999.999đ (0 không dùng được).`); return;
+        setError(`Dòng ${index + 1}: Nhập số tiền nguyên, tối đa 999.999.999.999.999 ₫ (0 không dùng được).`); return;
       }
       const option = DRIVER_EXPENSE_OPTIONS.find(item => item.code === row.option);
       if (!option) { setError(`Dòng ${index + 1}: Loại chi phí không còn trong danh mục. Chọn lại trước khi lưu.`); return; }

@@ -67,7 +67,10 @@
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  /* SIL-1413 (id 1813) D4 — "bo khoang trang filter card thua": the audit's
+     cumulative 8/10px row/column seams tighten to the shared ListFilterBar
+     action-gap idiom (8px) — one compact strip, no wasted rows. */
+  gap: 6px 8px;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -88,13 +91,25 @@
   min-height: 36px;
 }
 
+/* SIL-1413 (id 1813) D4 — tighten the strip to the shared ListFilterBar
+   label idiom: the 13px caption stacked above every control with loose seams
+   is the audit's wasted filter whitespace; the shared strip's hosted labels
+   ride the 11px --text-label-size scale with a 2px seam (FilterBar.css
+   .filter-bar__search-label / ListFilterBar.css label spacing). P2-02's
+   label-over-control family look stays at every width — page-scoped, the
+   shared .debit-merge-filter primitive (ShipmentDebit twin) is untouched. */
+.debit-merge-page .debit-merge-filterbar .debit-merge-filter {
+  gap: 2px;
+  font-size: var(--text-label-size);
+}
+
 .debit-merge-filterbar__count {
   min-width: 18px;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--brand);
   color: var(--fg-on-brand);
-  font-size: 11px;
+  font-size: var(--text-label-size);
   font-weight: 700;
   line-height: 18px;
   text-align: center;
@@ -129,7 +144,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     align-items: end;
-    gap: 10px;
+    gap: 8px;
     flex-basis: 100%;
   }
 }

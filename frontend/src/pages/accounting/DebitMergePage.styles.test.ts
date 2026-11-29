@@ -75,3 +75,21 @@ describe('DebitMergePage — UX-02 mobile card band (styles)', () => {
     expect(listCss).not.toMatch(/\.debit-merge-card\s*\{[^}]*width:\s*\d{3,}px/);
   });
 });
+
+/* SIL-1413 (id 1813) — D4 "bo khoang trang filter card thua": the strip
+   tightens to the shared ListFilterBar idiom (11px label scale over each
+   control, 2px label seam, 6/8px bar gaps) instead of the 13px caption stack
+   with loose cumulative seams. P2-02's label-over-control family look stays
+   at every width. */
+describe('DebitMergePage — SIL-1413 (id 1813) D4 filter strip', () => {
+  it('the strip gaps tighten to the shared idiom and the labels ride the label-size token', () => {
+    expect(css).toMatch(/\.debit-merge-filterbar \{[^}]*gap:\s*6px 8px;/);
+    expect(css).toMatch(/\.debit-merge-page \.debit-merge-filterbar \.debit-merge-filter \{[^}]*gap:\s*2px;[^}]*font-size:\s*var\(--text-label-size\);/);
+    expect(css).toMatch(/\.debit-merge-filterbar__panel--open \{[^}]*gap:\s*8px;/);
+  });
+
+  it('no raw px font-size survives on the page sheet (token scale only)', () => {
+    expect(css).not.toMatch(/font-size:\s*\d+px/);
+    expect(css).toMatch(/\.debit-merge-filterbar__count \{[^}]*font-size:\s*var\(--text-label-size\);/);
+  });
+});

@@ -236,7 +236,8 @@ describe('AppSettingsConfigPage', () => {
     fireEvent.change(screen.getByLabelText('Ngưỡng cảnh báo công nợ mặc định (%)'), {
       target: { value: '75' },
     });
-    fireEvent.change(screen.getByLabelText('Ngưỡng vượt hạn mức cấp 1 (VND)'), {
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    fireEvent.change(screen.getByLabelText('Ngưỡng vượt hạn mức cấp 1 (₫)'), {
       target: { value: '1500000' },
     });
     fireEvent.click(screen.getAllByRole('button', { name: 'Lưu cài đặt' })[0]);
@@ -363,8 +364,8 @@ describe('AppSettingsConfigPage', () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Hồ sơ tài chính xe' }));
-    expect(screen.getAllByText('1.250.000.000 VND').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('24.000.000 VND').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('1.250.000.000 ₫').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('24.000.000 ₫').length).toBeGreaterThan(0);
   });
 
   it('saves the OCR toggle and replacement key through the independent OCR contract', async () => {

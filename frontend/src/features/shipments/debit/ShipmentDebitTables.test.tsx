@@ -53,7 +53,8 @@ describe('DebitCoHdBlock — the read-only Phí Có HĐ block (SIL-837)', () => 
     render(<DebitCoHdBlock detail={value} />);
     expect(screen.getByText('180.000')).toBeInTheDocument();
     expect(screen.getByText('HD: TD-001')).toBeInTheDocument();
-    expect(screen.getByText('[ 350.000 đ ]')).toBeInTheDocument();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByText('[ 350.000 ₫ ]')).toBeInTheDocument();
   });
 
   it('an intake lot with no Ops money names the empty state', () => {

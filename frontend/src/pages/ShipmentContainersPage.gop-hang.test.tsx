@@ -173,7 +173,8 @@ describe('SIL-547 — [Gộp hàng] mode on Chi tiết lô hàng', () => {
     expect(await screen.findByRole('heading', { name: 'Gộp xe thu khách' })).toBeTruthy();
     expect(screen.getByText('Loại xe tính cước thu khách')).toBeTruthy();
     expect(screen.getByText('BKS báo khách (chung nhóm)')).toBeTruthy();
-    expect(screen.getByText('Cước thu khách Lô 1 (đ)')).toBeTruthy();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByText('Cước thu khách Lô 1 (₫)')).toBeTruthy();
   });
 
   it('tick lô khác khách → chặn NGAY khi tích (toast nêu lô + khách), bar không đổi', async () => {

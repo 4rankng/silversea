@@ -160,7 +160,7 @@ export function BaseSalaryEditModal({
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Input
-          label="Lương cứng (đ/tháng)"
+          label="Lương cứng (₫/tháng)"
           value={amount}
           onChange={setAmount}
           placeholder="Ví dụ: 8000000"

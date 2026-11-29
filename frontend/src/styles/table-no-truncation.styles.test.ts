@@ -152,6 +152,35 @@ describe('table data cells never truncate (card 20260922_37)', () => {
     const moneyTh = rules(css, /\.debit-merge__table th\.debit-merge-col--cuoc/)[0];
     expect(moneyTh).toMatch(/min-width:\s*96px/);
     expect(moneyTh).toMatch(/text-align:\s*right/);
+
+    // SIL-1413 (id 1813) supersession 2026-11-29: the wrap doctrine yields
+    // for EXACTLY the four genuine free-text name cells (Khách hàng / Nhà máy
+    // / Tuyến đường / NV phụ trách) — one baseline cut at 200px with the full
+    // value in the cell title (the SIL-467 factories pattern). Every other
+    // cell keeps the expand law pinned above: money/fee/status/lot/cont/date
+    // stay nowrap-no-clip and these four cells are the ONLY ellipsis the
+    // board may carry.
+    for (const freeText of [
+      /td\[data-col='customer'\]/,
+      /td\[data-col='factory'\]/,
+      /td\[data-col='route'\]/,
+      /td\[data-col='creator'\]/,
+    ]) {
+      const cutRule = rules(css, freeText)[0];
+      expect(cutRule, `free-text cut rule for ${freeText}`).toMatch(/white-space:\s*nowrap/);
+      expect(cutRule).toMatch(/overflow:\s*hidden/);
+      expect(cutRule).toMatch(/text-overflow:\s*ellipsis/);
+      expect(cutRule).toMatch(/max-width:\s*200px/);
+    }
+    const gridSrc = read('src/features/accounting/DebitMergeGrid.tsx');
+    for (const title of [
+      'title={lot.customerName ?? undefined}',
+      'title={lot.factoryName ?? undefined}',
+      'title={lot.routeName ?? undefined}',
+      'title={lot.creatorName ?? undefined}',
+    ]) {
+      expect(gridSrc, `${title} on the cut cell`).toContain(title);
+    }
   });
 
   it('fuel-period note truncates on ONE baseline with a tooltip (SIL-466 owner review 24/10 supersedes the wrap doctrine here)', () => {

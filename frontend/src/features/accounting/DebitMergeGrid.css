@@ -250,21 +250,30 @@
   white-space: nowrap;
 }
 
-/* Text columns hug short values tightly and wrap long names instead of
-   stretching the entire column to 260px+ of blank space for every row.
-   SIL-1180 (R5 retest) — the wrap budgets compress (130→112, 150→112) so
-   the whole board narrows and more group bands start inside the 1177px
-   default window: at 1440 every band title that begins on screen reads
-   complete from its band's left edge. */
+/* SIL-1413 (id 1813) supersession 2026-11-29 — the four genuine free-text
+   name cells (Khách hàng / NV phụ trách / Nhà máy / Tuyến đường) run ONE
+   baseline and cut at 200px with the FULL value in the cell's title tooltip
+   (the SIL-467 .factory-name pattern): the 29/11 owner directive supersedes
+   the card 20260922_37 wrap doctrine for exactly these cells. Atomic cells
+   (money/fee/status/lot/cont/date) keep the 18/11 expand law untouched and
+   never clip. */
 .debit-merge__table td[data-col='customer'],
-.debit-merge__table td[data-col='creator'] {
-  white-space: normal;
-  overflow-wrap: break-word;
-  max-width: 112px;
+.debit-merge__table td[data-col='creator'],
+.debit-merge__table td[data-col='factory'],
+.debit-merge__table td[data-col='route'] {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.debit-merge__table td[data-col='factory'],
-.debit-merge__table td[data-col='route'],
+/* THÔNG SỐ and the legacy note faces keep the wrap law (SIL-1269 below
+   builds on this budget): hug short values tightly and wrap long names
+   instead of stretching the entire column to 260px+ of blank space for
+   every row. SIL-1180 (R5 retest) — the wrap budget compresses (130→112,
+   150→112) so the whole board narrows and more group bands start inside the
+   1177px default window: at 1440 every band title that begins on screen
+   reads complete from its band's left edge. */
 .debit-merge__table td[data-col='thongSo'],
 .debit-merge__table td[data-col='note'],
 .debit-merge__table td[data-col='ghiChu'] {
@@ -344,7 +353,7 @@
    the only in-table fee-type disambiguation. */
 .debit-merge__head-qual {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-label-size);
   font-weight: 600;
   color: var(--ink-3);
   white-space: nowrap;
@@ -464,7 +473,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  font-size: 11px;
+  font-size: var(--text-label-size);
   font-weight: 600;
   color: #dc2626;
   cursor: help;
@@ -481,7 +490,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  font-size: 11px;
+  font-size: var(--text-label-size);
   font-weight: 600;
   color: var(--ink-2);
   cursor: help;
@@ -564,7 +573,7 @@
 }
 
 .debit-merge__lock-state {
-  font-size: 11px;
+  font-size: var(--text-label-size);
   color: var(--ink-3);
 }
 

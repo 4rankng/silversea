@@ -330,7 +330,7 @@ function FuelInvoiceEditor({
           />
         </div>
         <div className="field">
-          <label htmlFor="fuel-invoice-price">Đơn giá (VND/lít) <span className="req" aria-hidden="true">*</span></label>
+          <label htmlFor="fuel-invoice-price">Đơn giá (₫/lít) <span className="req" aria-hidden="true">*</span></label>
           <input
             id="fuel-invoice-price"
             className="input"

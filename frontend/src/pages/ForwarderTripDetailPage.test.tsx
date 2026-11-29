@@ -249,7 +249,8 @@ describe('ForwarderTripDetailPage photo upload geolocation recovery', () => {
       date: expect.any(String),
     }));
     await waitFor(() => expect((screen.getAllByPlaceholderText('0')[0] as HTMLInputElement).value).toBe('950.000'));
-    expect(screen.getByText(/Áp tự động 950.000 VNĐ/)).toBeTruthy();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByText(/Áp tự động 950.000 ₫/)).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText('Số hóa đơn'), { target: { value: 'HD-LIFT-001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu chi phí' }));
     await waitFor(() => expect(createExpenseMock).toHaveBeenCalledWith(

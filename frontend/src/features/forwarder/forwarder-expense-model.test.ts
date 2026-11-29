@@ -30,14 +30,15 @@ describe('validateExpenseForm', () => {
     const errors = validateExpenseForm(form, { ...validCtx, isLiftExpense: true, matrixPriceValid: false });
     expect(errors.buyAmount).toBe('Chưa có biểu giá nâng/hạ hợp lệ cho Cảng + Loại cont + Hàng/Rỗng đã chọn');
     // Matrix error wins — the generic signed-amount message is not stacked on top.
-    expect(Object.values(errors).filter(v => v === 'Giá mua vào phải là số nguyên khác 0, tối đa 999.999.999.999.999đ')).toHaveLength(0);
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(Object.values(errors).filter(v => v === 'Giá mua vào phải là số nguyên khác 0, tối đa 999.999.999.999.999 ₫')).toHaveLength(0);
   });
 
   it('requires a non-zero buy amount on non-lift rows — 0 is an empty row, not a signed one', () => {
     const form = invoicedForm();
     form.buyAmount = '0';
     const errors = validateExpenseForm(form, validCtx);
-    expect(errors.buyAmount).toBe('Giá mua vào phải là số nguyên khác 0, tối đa 999.999.999.999.999đ');
+    expect(errors.buyAmount).toBe('Giá mua vào phải là số nguyên khác 0, tối đa 999.999.999.999.999 ₫');
   });
 
   it('accepts a NEGATIVE buy amount — the PM sign convention for removing a row', () => {

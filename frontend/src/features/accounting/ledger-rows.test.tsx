@@ -17,11 +17,12 @@ const row = {
 };
 
 describe('ledger row money spacing (card 071026141540)', () => {
-  it('renders ledger amounts spaced — "73.500 ₫", never glued "73.500đ"', () => {
+  it('renders ledger amounts spaced — "73.500 ₫", never glued "73.500₫"', () => {
     render(
       <table><tbody><tr><table /><LedgerRow row={row as never} /></tr></tbody></table>,
     );
     expect(screen.getAllByText('73.500 ₫').length).toBeGreaterThanOrEqual(2);
-    expect(document.body.textContent).not.toContain('73.500đ');
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(document.body.textContent).not.toContain('73.500₫');
   });
 });

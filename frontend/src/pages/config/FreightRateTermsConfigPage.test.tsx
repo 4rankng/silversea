@@ -207,7 +207,8 @@ describe('FreightRateTermsConfigPage — TC-CUOC-003/004 rate terms', () => {
     expect(date).toHaveFocus();
     expect(date).toHaveValue(value);
     expect(date.checkValidity()).toBe(false);
-    expect(screen.getByLabelText('Giá dầu mốc (đ/lít)')).toHaveValue(17842.5926);
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByLabelText('Giá dầu mốc (₫/lít)')).toHaveValue(17842.5926);
     if (value) expect(screen.getByRole('alert')).toHaveTextContent('Nhập ngày hợp lệ');
   });
 
@@ -233,7 +234,7 @@ describe('FreightRateTermsConfigPage — TC-CUOC-003/004 rate terms', () => {
     renderForm({ onSave: vi.fn(), item: PCT_ROW as FreightRateTermRow });
 
     const pctInput = screen.getByLabelText('Giá trị ngưỡng phần trăm') as HTMLInputElement;
-    const absInput = screen.getByLabelText('Giá trị ngưỡng VNĐ trên lít') as HTMLInputElement;
+    const absInput = screen.getByLabelText('Giá trị ngưỡng ₫ trên lít') as HTMLInputElement;
     expect(pctInput.disabled).toBe(false);
     expect(absInput.disabled).toBe(true);
 
@@ -262,7 +263,7 @@ describe('FreightRateTermsConfigPage — TC-CUOC-003/004 rate terms', () => {
     renderForm({ onSave, item: PCT_ROW as FreightRateTermRow });
 
     fireEvent.click(screen.getByLabelText('Ngưỡng theo số tiền'));
-    const absInput = screen.getByLabelText('Giá trị ngưỡng VNĐ trên lít') as HTMLInputElement;
+    const absInput = screen.getByLabelText('Giá trị ngưỡng ₫ trên lít') as HTMLInputElement;
     fireEvent.change(absInput, { target: { value: '500' } });
     fireEvent.click(screen.getByText(EDIT_SAVE));
 
@@ -286,7 +287,7 @@ describe('FreightRateTermsConfigPage — TC-CUOC-003/004 rate terms', () => {
     // stays a raw number input (sharePct, km, baseFuel, lag, pct, abs — no
     // multiplier input exists either way).
     expect(numInputs.length).toBe(6);
-    expect(document.body.querySelector('input[aria-label="Giá trị ngưỡng VNĐ trên lít"]')).not.toBeNull();
+    expect(document.body.querySelector('input[aria-label="Giá trị ngưỡng ₫ trên lít"]')).not.toBeNull();
   });
 });
 
@@ -299,7 +300,7 @@ describe('base fuel price column carries its unit and rounds like money (SIL-131
     renderPage();
     const columns = lastCrudProps!.columns as Array<{ header: string; render: (row: FreightRateTermRow) => unknown }>;
     const fuelColumn = columns.find((column) => column.header.includes('Giá gốc dầu F'))!;
-    expect(fuelColumn.header).toBe('Giá gốc dầu F (đ/lít)');
+    expect(fuelColumn.header).toBe('Giá gốc dầu F (₫/lít)');
     expect(fuelColumn.render(PCT_ROW as FreightRateTermRow)).toBe('17.843');
   });
 });

@@ -224,11 +224,11 @@ function draftErrors(block: 'noInvoice' | 'invoice', draft: FeeDraft): string | 
   const valid = amountValidOf(draft.amount);
   if (!draft.typeCode) return 'Chọn "Loại phí".';
   if (!valid) return draft.amount === ''
-    ? 'Nhập số tiền nguyên, tối đa 999.999.999.999đ'
+    ? 'Nhập số tiền nguyên, tối đa 999.999.999.999 ₫'
     : draft.amount === 0 ? 'Số tiền không được bằng 0'
     : draft.amount < 0 ? 'Số tiền không được âm'
     : draft.amount > AMOUNT_MAX ? AMOUNT_MAX_MSG
-    : 'Nhập số tiền nguyên, tối đa 999.999.999.999đ';
+    : 'Nhập số tiền nguyên, tối đa 999.999.999.999 ₫';
   const charge = chargeOf(block, draft, valid);
   if (Number.isNaN(charge) || charge < 0) return '"Thực thu (thu khách)" phải là số không âm.';
   // Tab determines invoice status exclusively: only the 'invoice' tab requires Số hóa đơn.

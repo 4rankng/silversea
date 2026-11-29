@@ -9,7 +9,8 @@ import { InputWithPrefix } from './InputWithPrefix';
 
 function type(raw: string) {
   const onChange = vi.fn();
-  const { container } = render(<InputWithPrefix prefix="đ" type="money" value="" onChange={onChange} />);
+  // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+  const { container } = render(<InputWithPrefix prefix="₫" type="money" value="" onChange={onChange} />);
   const input = container.querySelector('input')!;
   fireEvent.change(input, { target: { value: raw } });
   return { onChange, input };

@@ -10,14 +10,15 @@ function WrappedField({ id }: { id?: string }) {
 
 describe('FormGroup field associations', () => {
   it('links current validation to the field without discarding an existing description', () => {
-    const { rerender } = render(<FormGroup label="Số tiền" helpText="Nhập bằng đồng" error="Số tiền phải lớn hơn 0"><input aria-describedby="currency" /><span id="currency">VND</span></FormGroup>);
+    const { rerender } = render(<FormGroup label="Số tiền" helpText="Nhập bằng đồng" error="Số tiền phải lớn hơn 0"><input aria-describedby="currency" /><span id="currency">₫</span></FormGroup>);
     const input = screen.getByLabelText('Số tiền');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAccessibleDescription('VND Số tiền phải lớn hơn 0');
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(input).toHaveAccessibleDescription('₫ Số tiền phải lớn hơn 0');
     expect(screen.getByRole('alert')).toHaveTextContent('Số tiền phải lớn hơn 0');
-    rerender(<FormGroup label="Số tiền" helpText="Nhập bằng đồng"><input aria-describedby="currency" /><span id="currency">VND</span></FormGroup>);
+    rerender(<FormGroup label="Số tiền" helpText="Nhập bằng đồng"><input aria-describedby="currency" /><span id="currency">₫</span></FormGroup>);
     expect(screen.getByLabelText('Số tiền')).not.toHaveAttribute('aria-invalid');
-    expect(screen.getByLabelText('Số tiền')).toHaveAccessibleDescription('VND Nhập bằng đồng');
+    expect(screen.getByLabelText('Số tiền')).toHaveAccessibleDescription('₫ Nhập bằng đồng');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

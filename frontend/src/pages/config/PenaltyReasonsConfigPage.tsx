@@ -205,7 +205,7 @@ function PenaltyReasonForm({
           autoFocus
         />
       </FormGroup>
-      <FormGroup label="Mức phạt mặc định (VNĐ)">
+      <FormGroup label="Mức phạt mặc định (₫)">
         <NumberField
           grouped
           value={amount === '' ? '' : Number(amount)}
@@ -216,7 +216,7 @@ function PenaltyReasonForm({
         />
         {amountInvalid && (
           <p id="pr-amount-error" role="alert" style={{ margin: '6px 0 0', fontSize: 'var(--text-caption-size)', color: 'var(--danger)' }}>
-            Mức phạt phải là số không âm (VNĐ). Hãy nhập lại để bật nút lưu.
+            Mức phạt phải là số không âm (₫). Hãy nhập lại để bật nút lưu.
           </p>
         )}
       </FormGroup>
@@ -397,7 +397,7 @@ export default function PenaltyReasonsConfigPage() {
             <div className="kpi__icon kpi--success"><DollarSign size={18} /></div>
           </div>
           <div className="kpi__value" style={{ fontFamily: 'var(--font-data)' }}>
-            {statsFailed ? '—' : <>{fmt(totalAmount)}<span className="kpi__value-unit">đ</span></>}
+            {statsFailed ? '—' : <>{fmt(totalAmount)}<span className="kpi__value-unit">₫</span></>}
           </div>
           <div className="kpi__meta">{statsMeta ?? 'Đã ghi nhận trong tháng'}</div>
         </div>
@@ -508,7 +508,7 @@ export default function PenaltyReasonsConfigPage() {
                 <div className="pr-card-foot">
                   <div className="pr-fine">
                     <div className="k">Mức phạt mặc định</div>
-                    <div className="v">{fmt(Number(d.defaultAmount))}<span className="cur">đ</span></div>
+                    <div className="v">{fmt(Number(d.defaultAmount))}<span className="cur">₫</span></div>
                   </div>
                   <div className={`pr-usage ${count === 0 ? 'zero' : ''}`}>
                     <div className="k">Áp dụng tháng này</div>

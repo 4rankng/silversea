@@ -56,3 +56,56 @@ describe('OpsFleetTrackingPage — the plate td keeps table-cell layout (SIL-119
     expect(plate).toMatch(/white-space:\s*nowrap/);
   });
 });
+
+/* SIL-1413 (id 1813) supersession 2026-11-29 — content-aware column budgets
+   + 'an cot all-empty' + D4 filter-strip whitespace, desktop tabular band
+   (≥1024px viewport ≈ the @container (min-width: 701px) face). The free-text
+   cut below is an owner-directive supersession of the card 20260922_37
+   no-truncation doctrine FOR THE TÊN TÀI XẾ CELL ONLY. */
+describe('OpsFleetTrackingPage — SIL-1413 (id 1813) column budgets', () => {
+  it('identifier leaves keep nowrap-whole runs with the named floors (Biển số 110 / Rơ-moóc 115 / Lệnh 145)', () => {
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [col, floor] of [['plate', 110], ['trailer', 115], ['order', 145]] as const) {
+      const pair = bare.match(
+        new RegExp(`\\.ops-fleet \\.ops-fleet__table th\\.ops-fleet__col--${col},\\s*\\n\\s*\\.ops-fleet \\.ops-fleet__table td\\.ops-fleet__col--${col} \\{([^}]*)\\}`),
+      )?.[1] ?? '';
+      expect(pair, `${col} th+td budget rule`).not.toBe('');
+      expect(pair).toMatch(new RegExp(`min-width:\\s*${floor}px`));
+      expect(pair).toMatch(/white-space:\s*nowrap/);
+      expect(pair).not.toMatch(/text-overflow:\s*ellipsis/);
+    }
+    // Widths ride the th (fixed layout sizes columns from the first row).
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--plate \{\s*width:\s*10%;\s*\}/);
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--trailer \{\s*width:\s*10%;\s*\}/);
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--order \{\s*width:\s*11%;\s*\}/);
+  });
+
+  it('the driver name cuts ONE line at 200px with the full name in the title tooltip (supersession 2026-11-29)', () => {
+    const cut = ruleBody('.ops-fleet__cut').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(cut).toMatch(/max-width:\s*200px/);
+    expect(cut).toMatch(/white-space:\s*nowrap/);
+    expect(cut).toMatch(/overflow:\s*hidden/);
+    expect(cut).toMatch(/text-overflow:\s*ellipsis/);
+    const tsx = readFileSync(resolve(process.cwd(), 'src/pages/OpsFleetTrackingPage.tsx'), 'utf8');
+    expect(tsx, 'the cut value carries its full text').toContain('title={truck.driverName}');
+    // The ≤700px card band releases the cap — mobile cards stay whole.
+    const band = css.slice(css.indexOf('@container (max-width: 700px)'));
+    expect(band).toMatch(/\.ops-fleet__cut \{\s*max-width:\s*none;/);
+  });
+
+  it('all-empty value columns hide themselves in the tabular band only (display rule)', () => {
+    const band = css.slice(css.indexOf('@container (min-width: 701px)'));
+    expect(band).toMatch(/\.ops-fleet \.ops-fleet__table \.ops-fleet__col--all-empty \{\s*display:\s*none;\s*\}/);
+    // The class lands on the hidden pair's th+td from the rendered rows' data.
+    const tsx = readFileSync(resolve(process.cwd(), 'src/pages/OpsFleetTrackingPage.tsx'), 'utf8');
+    for (const cls of ['trailerCls', 'orderCls', 'driverCls']) {
+      expect(tsx, `${cls} drives its column`).toContain(cls);
+    }
+  });
+
+  it('no px-6 sites: cells run 12px horizontal (px-3 law) and the filter strip keeps an 8px row', () => {
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(bare).toMatch(/\.ops-fleet__table th,\s*\n\s*\.ops-fleet__table td \{[^}]*padding:\s*10px 12px/);
+    expect(ruleBody('.ops-fleet__scope')).toMatch(/gap:\s*8px/);
+  });
+});

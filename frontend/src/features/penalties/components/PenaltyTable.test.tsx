@@ -226,7 +226,8 @@ describe('PenaltyTable', () => {
     // ('3 / 1.800.000' own-text node; the unit ' đ' rides the child span).
     expect(within(desktopTable).getAllByText('3 / 1.800.000').length).toBeGreaterThan(0);
     for (const cell of within(desktopTable).getAllByText('3 / 1.800.000')) {
-      expect(cell.textContent?.endsWith(' đ')).toBe(true);
+      // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+      expect(cell.textContent?.endsWith(' ₫')).toBe(true);
     }
     // SIL-468: the Mức column is gone — the grade rides beside the name.
     expect(within(desktopTable).getAllByText('B').length).toBeGreaterThan(0);

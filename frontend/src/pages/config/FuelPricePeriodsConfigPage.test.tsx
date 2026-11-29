@@ -69,7 +69,8 @@ const SAVE = 'Thêm';
 
 function fillFuelForm(host: HTMLElement, date: string, price: string, note: string) {
   fireEvent.change(within(host).getByLabelText('Ngày hiệu lực'), { target: { value: date } });
-  fireEvent.change(within(host).getByLabelText('Giá dầu mới (đ/lít)'), { target: { value: price } });
+  // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+  fireEvent.change(within(host).getByLabelText('Giá dầu mới (₫/lít)'), { target: { value: price } });
   fireEvent.change(within(host).getByLabelText('Ghi chú (tùy chọn)'), { target: { value: note } });
 }
 

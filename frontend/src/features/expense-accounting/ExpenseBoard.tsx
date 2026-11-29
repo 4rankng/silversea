@@ -76,7 +76,7 @@ export function ExpenseBoard({ view, filters, catalog, setPage, onEdit, onWork, 
         <button type="button" className="btn btn--primary btn--sm" disabled={busy || !catalog} onClick={() => onVoucher(selected, 'IN')}>Lập phiếu thu</button>
         <button type="button" className="btn btn--primary btn--sm" disabled={busy || !catalog} onClick={() => onVoucher(selected, 'OUT')}>Lập phiếu chi</button>
       </div>}
-      {Boolean(entries.data?.unknownReceivableCount || entries.data?.unknownPayableCount) && <p className="expense-accounting-notice">Một số khoản chưa xác định hoặc chưa phân bổ thanh toán lịch sử. Không coi các giá trị này là 0đ.</p>}
+      {Boolean(entries.data?.unknownReceivableCount || entries.data?.unknownPayableCount) && <p className="expense-accounting-notice">Một số khoản chưa xác định hoặc chưa phân bổ thanh toán lịch sử. Không coi các giá trị này là 0 ₫.</p>}
     </>}
     {view === 'work' && work.data && <div className="expense-accounting-summary">{(['receivable', 'payable', 'road'] as const).map((key, index) => <div key={key}><span>{['Chi hộ phải thu', 'Chi hộ phải trả', 'Tiền đường'][index]}</span><strong>{expenseMoney(work.data.totals[key])}</strong></div>)}</div>}
     {error && <p role="alert" className="expense-accounting-error">{error}</p>}

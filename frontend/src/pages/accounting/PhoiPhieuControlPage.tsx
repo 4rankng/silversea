@@ -115,24 +115,31 @@ export function phoiNotReceivedMessage(
 /** Ticket 18/11 Task 3.1 — bộ lọc Ẩn/Hiện cột (card 20260928_193): the board's
  *  columns in table order; the picker offers exactly this list. The TWO identity
  *  columns (Bill/Booking + Khách hàng/Nhà máy/Tuyến) are pinned — a row outside
- *  its own context is unreadable. The composed Ghi chú carries the card's
- *  auto-hide rule (hidden by default only while every rendered cell is empty);
- *  the three separate note columns never auto-hide, so the red Phơi-chưa-được-
- *  nhận warning and the not-charged reason always have their slots. */
+ *  its own context is unreadable. SIL-1413 (id 1813) supersession 2026-11-29 —
+ *  the register's hide rule ("tự ẩn cột nào toàn —") supersedes the 18/11
+ *  never-auto-hide note law for every PURE-'—' value column: while every
+ *  rendered cell reads '—' the column hides (display default only — data and
+ *  definitions never change), and it returns the moment one row carries a
+ *  value. The red Phơi-chưa-được-nhận warning keeps its slot because the
+ *  warning IS data (hasData below); 'Ghi chú chi phí OPS' keeps its empty slot
+ *  unpinned-from-hide because the house-dash slot is contractually pinned
+ *  (PhoiPhieuControlPage.test.tsx — "names the empty column slot with the house
+ *  dash"). Label-face columns (Thông tin xe, Ngày hẹn, Tiền đường, Trạng thái)
+ *  never read a bare '—' as their whole face and never take part. */
 const PHOI_BOARD_COLUMNS: readonly LedgerColumn[] = [
   { key: 'lich-trinh', label: 'Số Bill / Booking', pinned: true },
   { key: 'customer-route', label: 'Khách hàng / Nhà máy / Tuyến', pinned: true },
-  { key: 'thongso', label: 'Thông số container' },
-  { key: 'diadiem', label: 'Địa điểm nâng / hạ' },
+  { key: 'thongso', label: 'Thông số container', autoHideWhenEmpty: true },
+  { key: 'diadiem', label: 'Địa điểm nâng / hạ', autoHideWhenEmpty: true },
   { key: 'xe', label: 'Thông tin xe' },
   { key: 'hoadon', label: 'Chi phí phát sinh / Số HĐ' },
   { key: 'money', label: 'Tiền đường' },
   { key: 'status', label: 'Trạng thái' },
   { key: 'ghichu', label: 'Ghi chú', autoHideWhenEmpty: true },
   { key: 'date', label: 'Ngày hẹn' },
-  { key: 'ghichu-vantai', label: 'Ghi chú vận tải' },
+  { key: 'ghichu-vantai', label: 'Ghi chú vận tải', autoHideWhenEmpty: true },
   { key: 'ghichu-ops', label: 'Ghi chú chi phí OPS' },
-  { key: 'ghichu-lai-xe', label: 'Ghi chú lái xe' },
+  { key: 'ghichu-lai-xe', label: 'Ghi chú lái xe', autoHideWhenEmpty: true },
 ];
 
 /* SIL-875 (CR-009.1 follow-up 21/11) — the board's chốt ladder floors, in
@@ -316,13 +323,27 @@ export default function PhoiPhieuControlPage() {
   }, [rows, columnFilters, onlyPendingRoad]);
   // Ticket 18/11 Task 3.1 — Ẩn/Hiện cột tùy ý (card 20260928_193): the shared
   // mechanism, storage-keyed per workstation; an explicit choice always wins
-  // over the auto-hide default. The composed Ghi chú only ever auto-hides
-  // while no rendered row carries one.
+  // over the auto-hide default. SIL-1413 (id 1813) — hasData is REAL now: a
+  // participating column carries data the moment ANY rendered row holds its
+  // value (the register's hide rule runs on pure '—' absence only). The
+  // Phơi-chưa-được-nhận warning counts as data for Ghi chú vận tải — the red
+  // warning line is the cell's content, never an empty face.
   const boardColumns = useHiddenColumns({
     storageKey: 'phoi-phieu-hidden-cols',
     columns: PHOI_BOARD_COLUMNS,
-    hasData: (column) => column.key !== 'ghichu'
-      || visibleRows.some((row) => Boolean((row.ghiChu ?? '').trim())),
+    hasData: (column) => {
+      switch (column.key) {
+        case 'ghichu': return visibleRows.some((row) => Boolean((row.ghiChu ?? '').trim()));
+        case 'thongso': return visibleRows.some((row) => Boolean((row.containerNumber ?? '').trim())
+          || Boolean((row.containerTypeLabel ?? '').trim()) || row.containerPayloadKg != null);
+        case 'diadiem': return visibleRows.some((row) => Boolean((row.liftSite ?? '').trim())
+          || Boolean((row.dropSite ?? '').trim()));
+        case 'ghichu-vantai': return visibleRows.some((row) => Boolean(phoiNotReceivedMessage(row))
+          || row.cusDispatchNotes.length > 0);
+        case 'ghichu-lai-xe': return visibleRows.some((row) => Boolean((row.driverNote ?? '').trim()));
+        default: return true;
+      }
+    },
   });
   // SIL-875 (CR-009.1 follow-up) — the chốt ladder rides the RENDERED set:
   // --ppc-min is the rendered floor sum (the wrapper's horizontal-scroll
@@ -574,7 +595,7 @@ export default function PhoiPhieuControlPage() {
             ? <>{money(row.chiHoTra)}<div className="row-meta">Công ty: {money(row.chiHoTripTra)} / thu {money(row.chiHoTripThu)}</div></>
             : money(row.chiHoTra), primary: true },
           { key: 'road', label: 'Tiền đường', value: (row.pendingTienDuongCount ?? 0) > 0
-            ? <>{money(row.tienDuong)}<div className="ppc-pending">Chờ duyệt: {formatMoney(row.pendingTienDuongAmount ?? 0)} đ ({row.pendingTienDuongCount})</div></>
+            ? <>{money(row.tienDuong)}<div className="ppc-pending">Chờ duyệt: {formatMoney(row.pendingTienDuongAmount ?? 0)} ₫ ({row.pendingTienDuongCount})</div></>
             : money(row.tienDuong), primary: true },
           // SIL-783 (id 906) — the same invoice lines the desktop board edits,
           // read-only here; the edit surface is the desktop table input.
@@ -781,7 +802,7 @@ export default function PhoiPhieuControlPage() {
                   <span className="ppc-line"><span className="ppc-value">{money(row.tienDuong)}</span></span>
                   {(row.pendingTienDuongCount ?? 0) > 0 && (
                     <span className="ppc-line ppc-pending">
-                      Chờ duyệt: {formatMoney(row.pendingTienDuongAmount ?? 0)} đ ({row.pendingTienDuongCount})
+                      Chờ duyệt: {formatMoney(row.pendingTienDuongAmount ?? 0)} ₫ ({row.pendingTienDuongCount})
                     </span>
                   )}
                   <button type="button" className="btn btn--secondary" onClick={() => { setChiHoTripId(null); setTienDuongTripId(row.tripId); }}>Xem chi tiết</button>

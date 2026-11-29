@@ -60,24 +60,25 @@ describe('money-format sweep (card 191026160000 §1)', () => {
   // NumberField. Signed only where the business already allows negatives
   // (Thực chi / correction / fuel per FB-100).
   it('CP2-M4: ops/treasury/expense/salary/shipment-finance money inputs are grouped', async () => {
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
     const cases: Array<[string, RegExp]> = [
       ['features/ops/OpsAdvanceRequestModal.tsx', /<NumberField[^>]*label="Số tiền \(₫\)"[^>]*grouped/],
-      ['features/treasury/TreasuryAccountDrawer.tsx', /<NumberField[^>]*label="Số dư đầu kỳ \(VND\)"[^>]*grouped/],
-      ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực chi \(VND\)"[^>]*min=\{-999_999_999_999_999\}[^>]*grouped signed/],
-      ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực thu — thu khách \(VND\)"[^>]*grouped/],
-      ['features/expense-accounting/ExpenseCreateDrawer.tsx', /<NumberField[^>]*label="Thực chi \(VND\)"[^>]*grouped signed/],
-      ['features/expense-accounting/ExpenseCreateDrawer.tsx', /<NumberField[^>]*label="Thực thu — thu khách \(VND\)"[^>]*grouped/],
-      ['features/expense-accounting/ExpenseCashDrawer.tsx', /<NumberField[^>]*label=\{recovery \|\| reconciliation \? 'Tiền hoàn ứng \(VND\)' : 'Tiền tạm ứng \(VND\)'\}[^>]*grouped/],
-      ['components/trip/DriverExpenseCorrection.tsx', /<NumberField[^>]*label="Thực chi \(VND\)"[^>]*grouped signed/],
-      ['components/trip/FuelRefillReportForm.tsx', /<NumberField[^>]*label="Số tiền đổ dầu \(VND\)"[^>]*grouped/],
-      ['pages/TimesheetGridPage.tsx', /<NumberField[^>]*label="Lương ngày \(VND\)"[^>]*grouped/],
-      ['pages/TimesheetGridPage.tsx', /<NumberField[^>]*label="Lương tháng cố định \(VND\)"[^>]*grouped/],
-      ['pages/TimesheetReconciliationPage.tsx', /<NumberField[^>]*label="Lương ngày \(VND\)"[^>]*grouped/],
-      ['pages/TimesheetReconciliationPage.tsx', /<NumberField[^>]*label="Lương tháng cố định \(VND\)"[^>]*grouped/],
-      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Giá trị hóa đơn \(đ\)"[^>]*grouped/],
-      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Phí nhà cung cấp \(đ\)"[^>]*grouped/],
-      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Tiền cược \(đ\)"[^>]*grouped/],
-      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Đã nhận hoàn \(đ\)"[^>]*grouped/],
+      ['features/treasury/TreasuryAccountDrawer.tsx', /<NumberField[^>]*label="Số dư đầu kỳ \(₫\)"[^>]*grouped/],
+      ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực chi \(₫\)"[^>]*min=\{-999_999_999_999_999\}[^>]*grouped signed/],
+      ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực thu — thu khách \(₫\)"[^>]*grouped/],
+      ['features/expense-accounting/ExpenseCreateDrawer.tsx', /<NumberField[^>]*label="Thực chi \(₫\)"[^>]*grouped signed/],
+      ['features/expense-accounting/ExpenseCreateDrawer.tsx', /<NumberField[^>]*label="Thực thu — thu khách \(₫\)"[^>]*grouped/],
+      ['features/expense-accounting/ExpenseCashDrawer.tsx', /<NumberField[^>]*label=\{recovery \|\| reconciliation \? 'Tiền hoàn ứng \(₫\)' : 'Tiền tạm ứng \(₫\)'\}[^>]*grouped/],
+      ['components/trip/DriverExpenseCorrection.tsx', /<NumberField[^>]*label="Thực chi \(₫\)"[^>]*grouped signed/],
+      ['components/trip/FuelRefillReportForm.tsx', /<NumberField[^>]*label="Số tiền đổ dầu \(₫\)"[^>]*grouped/],
+      ['pages/TimesheetGridPage.tsx', /<NumberField[^>]*label="Lương ngày \(₫\)"[^>]*grouped/],
+      ['pages/TimesheetGridPage.tsx', /<NumberField[^>]*label="Lương tháng cố định \(₫\)"[^>]*grouped/],
+      ['pages/TimesheetReconciliationPage.tsx', /<NumberField[^>]*label="Lương ngày \(₫\)"[^>]*grouped/],
+      ['pages/TimesheetReconciliationPage.tsx', /<NumberField[^>]*label="Lương tháng cố định \(₫\)"[^>]*grouped/],
+      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Giá trị hóa đơn \(₫\)"[^>]*grouped/],
+      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Phí nhà cung cấp \(₫\)"[^>]*grouped/],
+      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Tiền cược \(₫\)"[^>]*grouped/],
+      ['features/shipment-finance/ShipmentFinanceForm.tsx', /<NumberField[^>]*label="Đã nhận hoàn \(₫\)"[^>]*grouped/],
     ];
     for (const [rel, pattern] of cases) {
       const source = await src(rel);
@@ -94,16 +95,17 @@ describe('money-format sweep (card 191026160000 §1)', () => {
     // Review F4: ngưỡng VNĐ trên lít là per-liter decimal (positiveNumeric,
     // numeric storage) — stays a RAW decimal input like its fuel sibling;
     // only its state became number|'' with the same null-or-number payload.
-    expect(terms).toMatch(/<input[^>]*aria-label="Giá trị ngưỡng VNĐ trên lít"/);
-    expect(terms).not.toMatch(/<input[^>]*aria-label="Giá trị ngưỡng VNĐ trên lít"[^>]*type="text"/);
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(terms).toMatch(/<input[^>]*aria-label="Giá trị ngưỡng ₫ trên lít"/);
+    expect(terms).not.toMatch(/<input[^>]*aria-label="Giá trị ngưỡng ₫ trên lít"[^>]*type="text"/);
     // The wire contract survives the string→number state change.
     expect(terms).toContain("surchargeThresholdAbs: modeAbs ? (thresholdAbs === '' ? null : thresholdAbs) : null");
     // Batch 2 — the long tail across phân hệ (all bridge string state; wire
     // contracts unchanged). Signed only where negatives are legal.
     const cases: Array<[string, RegExp]> = [
       ['pages/ForwarderAdvancesPage.tsx', /<NumberField[^>]*grouped[^>]*required/],
-      ['features/forwarder/ForwarderExpenseForm.tsx', /aria-label="Giá mua vào \(VNĐ\)"[^>]*grouped/],
-      ['features/forwarder/ForwarderExpenseForm.tsx', /aria-label="Giá bán ra \(VNĐ\)"[^>]*grouped/],
+      ['features/forwarder/ForwarderExpenseForm.tsx', /aria-label="Giá mua vào \(₫\)"[^>]*grouped/],
+      ['features/forwarder/ForwarderExpenseForm.tsx', /aria-label="Giá bán ra \(₫\)"[^>]*grouped/],
       ['features/tires/tire-controls.tsx', /<NumberField id="tire-cost" grouped/],
       ['features/salary-attendance/salary-attendance-components.tsx', /<NumberField[^>]*id="payout-amount"[^>]*grouped/],
       ['features/app-settings/OperationalPolicySection.tsx', /<NumberField[^>]*id="credit-tier-one-amount-cap"[^>]*grouped/],
@@ -116,10 +118,10 @@ describe('money-format sweep (card 191026160000 §1)', () => {
       ['pages/SettlementPrintPage.tsx', /<NumberField grouped value=\{editedAmount === ''/],
       ['pages/PayableListPage.tsx', /<NumberField[^>]*id="commission-amount"[^>]*grouped/],
       ['pages/TripDetailPage.tsx', /<NumberField id="adjustAmount"[^>]*grouped signed/],
-      ['pages/config/CarrierPricingConfigPage.tsx', /<Field label="Cước trả nhà xe \(đ\)"><NumberField grouped/],
+      ['pages/config/CarrierPricingConfigPage.tsx', /<Field label="Cước trả nhà xe \(₫\)"><NumberField grouped/],
       ['pages/config/PenaltyReasonsConfigPage.tsx', /<NumberField\n\s+grouped/],
-      ['pages/config/PricingTablesConfigPage.tsx', /<Field label="Cước thu khách \(đ\)"><NumberField grouped/],
-      ['pages/config/PortZoneSurchargesConfigPage.tsx', /Giá mỗi lần nâng\/hạ \(đ\)">\s*<NumberField grouped/],
+      ['pages/config/PricingTablesConfigPage.tsx', /<Field label="Cước thu khách \(₫\)"><NumberField grouped/],
+      ['pages/config/PortZoneSurchargesConfigPage.tsx', /Giá mỗi lần nâng\/hạ \(₫\)">\s*<NumberField grouped/],
     ];
     // Review F1: giá dầu gốc (đ/lít) is per-liter DECIMAL (numeric(12,4)
     // domain, decimal sibling field) — it stays raw, like payables fuel

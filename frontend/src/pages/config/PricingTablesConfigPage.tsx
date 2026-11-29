@@ -186,10 +186,10 @@ function PricingForm({
         />
       </div>
       <div style={{ flex: 1, minWidth: 120 }}>
-        <Field label="Cước thu khách (đ)"><NumberField grouped value={price === '' ? '' : Number(price)} onChange={(n) => setPrice(n === '' ? '' : String(n))} placeholder="0" /></Field>
+        <Field label="Cước thu khách (₫)"><NumberField grouped value={price === '' ? '' : Number(price)} onChange={(n) => setPrice(n === '' ? '' : String(n))} placeholder="0" /></Field>
       </div>
       <div style={{ flex: 1, minWidth: 120 }}>
-        <Field label="Cước trả (đ)"><NumberField grouped value={carrierPrice === '' ? '' : Number(carrierPrice)} onChange={(n) => setCarrierPrice(n === '' ? '' : String(n))} placeholder="Để trống nếu chưa biết" /></Field>
+        <Field label="Cước trả (₫)"><NumberField grouped value={carrierPrice === '' ? '' : Number(carrierPrice)} onChange={(n) => setCarrierPrice(n === '' ? '' : String(n))} placeholder="Để trống nếu chưa biết" /></Field>
       </div>
       <div style={{ flex: 1, minWidth: 150 }}>
         <UuiSelectField

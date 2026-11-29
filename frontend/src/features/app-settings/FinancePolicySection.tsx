@@ -281,11 +281,11 @@ export function FinancePolicySection({
                   </div>
                   <div>
                     <dt>Nguyên giá</dt>
-                    <dd>{truckProfiles.data?.currentProfile ? formatMoney(truckProfiles.data.currentProfile.acquisitionCost) : '0'} VND</dd>
+                    <dd>{truckProfiles.data?.currentProfile ? formatMoney(truckProfiles.data.currentProfile.acquisitionCost) : '0'} ₫</dd>
                   </div>
                   <div>
                     <dt>Giá trị thu hồi</dt>
-                    <dd>{truckProfiles.data?.currentProfile ? formatMoney(truckProfiles.data.currentProfile.residualValue) : '0'} VND</dd>
+                    <dd>{truckProfiles.data?.currentProfile ? formatMoney(truckProfiles.data.currentProfile.residualValue) : '0'} ₫</dd>
                   </div>
                   <div>
                     <dt>Ngày đưa vào sử dụng</dt>
@@ -297,7 +297,7 @@ export function FinancePolicySection({
                   </div>
                   <div>
                     <dt>Chi phí cố định mỗi tháng</dt>
-                    <dd>{truckProfiles.data?.currentProfile ? formatMoney(truckProfiles.data.currentProfile.monthlyFixedCost) : '0'} VND</dd>
+                    <dd>{truckProfiles.data?.currentProfile ? formatMoney(truckProfiles.data.currentProfile.monthlyFixedCost) : '0'} ₫</dd>
                   </div>
                 </dl>
               )}
@@ -311,9 +311,9 @@ export function FinancePolicySection({
                 const current = truckProfiles.data?.history.find((item) => item.id === row.id);
                 return (
                   <>
-                    <span>Nguyên giá {current ? formatMoney(current.acquisitionCost) : '0'} VND</span>
-                    <span>Giá trị thu hồi {current ? formatMoney(current.residualValue) : '0'} VND</span>
-                    <span>Chi phí cố định {current ? formatMoney(current.monthlyFixedCost) : '0'} VND</span>
+                    <span>Nguyên giá {current ? formatMoney(current.acquisitionCost) : '0'} ₫</span>
+                    <span>Giá trị thu hồi {current ? formatMoney(current.residualValue) : '0'} ₫</span>
+                    <span>Chi phí cố định {current ? formatMoney(current.monthlyFixedCost) : '0'} ₫</span>
                   </>
                 );
               }}
@@ -351,7 +351,7 @@ export function FinancePolicySection({
                 />
               </div>
               <div className="field">
-                <label htmlFor="truck-acquisition-cost">Nguyên giá (VND)</label>
+                <label htmlFor="truck-acquisition-cost">Nguyên giá (₫)</label>
                 <NumberField
                   id="truck-acquisition-cost"
                   grouped
@@ -359,10 +359,10 @@ export function FinancePolicySection({
                   onChange={setTruckAcquisitionCost}
                   disabled={requestTruckProfile.isPending}
                 />
-                <p className="cfg-field-hint">{truckAcquisitionCost !== '' ? `${formatMoney(truckAcquisitionCost)} VND` : 'Nhập đầy đủ số tiền VND'}</p>
+                <p className="cfg-field-hint">{truckAcquisitionCost !== '' ? `${formatMoney(truckAcquisitionCost)} ₫` : 'Nhập đầy đủ số tiền ₫'}</p>
               </div>
               <div className="field">
-                <label htmlFor="truck-residual-value">Giá trị thu hồi (VND)</label>
+                <label htmlFor="truck-residual-value">Giá trị thu hồi (₫)</label>
                 <NumberField
                   id="truck-residual-value"
                   grouped
@@ -370,7 +370,7 @@ export function FinancePolicySection({
                   onChange={setTruckResidualValue}
                   disabled={requestTruckProfile.isPending}
                 />
-                <p className="cfg-field-hint">{truckResidualValue !== '' ? `${formatMoney(truckResidualValue)} VND` : 'Nhập đầy đủ số tiền VND'}</p>
+                <p className="cfg-field-hint">{truckResidualValue !== '' ? `${formatMoney(truckResidualValue)} ₫` : 'Nhập đầy đủ số tiền ₫'}</p>
               </div>
               <div className="field">
                 <label htmlFor="truck-useful-life-months">Thời gian sử dụng (tháng)</label>
@@ -389,7 +389,7 @@ export function FinancePolicySection({
                 )}
               </div>
               <div className="field">
-                <label htmlFor="truck-monthly-fixed-cost">Chi phí cố định mỗi tháng (VND)</label>
+                <label htmlFor="truck-monthly-fixed-cost">Chi phí cố định mỗi tháng (₫)</label>
                 <NumberField
                   id="truck-monthly-fixed-cost"
                   grouped
@@ -397,7 +397,7 @@ export function FinancePolicySection({
                   onChange={setTruckMonthlyFixedCost}
                   disabled={requestTruckProfile.isPending}
                 />
-                <p className="cfg-field-hint">{truckMonthlyFixedCost !== '' ? `${formatMoney(truckMonthlyFixedCost)} VND` : 'Nhập đầy đủ số tiền VND'}</p>
+                <p className="cfg-field-hint">{truckMonthlyFixedCost !== '' ? `${formatMoney(truckMonthlyFixedCost)} ₫` : 'Nhập đầy đủ số tiền ₫'}</p>
               </div>
             </div>
             {truckError && !truckError?.includes('Thời gian sử dụng') && (

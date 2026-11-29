@@ -255,28 +255,45 @@ function DesktopTable({
   sortOrder: 'asc' | 'desc';
   onSort: (field: 'name' | 'role' | 'status' | 'date') => void;
 }) {
+  // SIL-1413 (id 1813) — 'an cot all-empty' (the register's hide rule "tự ẩn
+  // cột nào toàn —"): a value column whose data is missing for EVERY rendered
+  // row hides — display only, data-dependent, reversible when data appears.
+  // Phân quyền / Trạng thái always carry their chip so they never take part;
+  // the desktop table is the only surface (the mobile card list is its own
+  // render and keeps every field).
+  const hasCode = filtered.some((u) => (u.employeeCode ?? '').trim() !== '');
+  const hasName = filtered.some((u) => (u.fullName ?? '').trim() !== '');
+  const hasUsername = filtered.some((u) => (u.username ?? '').trim() !== '');
+  const hasEmail = filtered.some((u) => (u.email ?? '').trim() !== '');
+  const hasUnits = filtered.some((u) => (u.businessUnitIds ?? []).some((id) => (businessUnitMap?.get(id) ?? '').trim() !== ''));
+  const codeCls = hasCode ? '' : ' user-col--all-empty';
+  const nameCls = hasName ? '' : ' user-col--all-empty';
+  const usernameCls = hasUsername ? '' : ' user-col--all-empty';
+  const emailCls = hasEmail ? '' : ' user-col--all-empty';
+  const unitsCls = hasUnits ? '' : ' user-col--all-empty';
+  const visibleCols = 7 - [hasCode, hasName, hasUsername, hasEmail, hasUnits].filter((has) => !has).length;
   return (
     <div className="desktop-only">
       <div className="record-table-wrap record-table-wrap--table">
         <table className="record-table ops-table" style={{ tableLayout: 'fixed' }}>
           <thead>
             <tr>
-              <th>Mã NV</th>
-              <th aria-sort={sortBy === 'name' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+              <th className={`user-col--code${codeCls}`}>Mã NV</th>
+              <th className={`user-col--name${nameCls}`} aria-sort={sortBy === 'name' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
                 <button type="button" className="table-sort-button" onClick={() => onSort('name')}>
                   Họ tên
                   {sortBy === 'name' ? (sortOrder === 'asc' ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />) : <ArrowUpDown size={13} aria-hidden="true" className="table-sort-button__icon--idle" />}
                 </button>
               </th>
-              <th>Tên đăng nhập</th>
+              <th className={`user-col--username${usernameCls}`}>Tên đăng nhập</th>
               <th aria-sort={sortBy === 'role' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
                 <button type="button" className="table-sort-button" onClick={() => onSort('role')}>
                   Phân quyền
                   {sortBy === 'role' ? (sortOrder === 'asc' ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />) : <ArrowUpDown size={13} aria-hidden="true" className="table-sort-button__icon--idle" />}
                 </button>
               </th>
-              <th>Email</th>
-              <th>Bộ phận</th>
+              <th className={`user-col--email${emailCls}`}>Email</th>
+              <th className={`user-col--units${unitsCls}`}>Bộ phận</th>
               <th aria-sort={sortBy === 'status' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
                 <button type="button" className="table-sort-button" onClick={() => onSort('status')}>
                   Trạng thái
@@ -288,7 +305,7 @@ function DesktopTable({
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} data-label="">
+                <td colSpan={visibleCols} data-label="">
                   <div className="users-empty">
                     <EmptyState variant="compact" context="users" title="Không tìm thấy tài khoản" description="Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm" />
                   </div>
@@ -318,35 +335,40 @@ function DesktopTable({
                   tabIndex={editable ? 0 : undefined}
                   style={{ cursor: editable ? 'pointer' : 'default' }}
                 >
-                  <td data-label="Mã NV" style={{ position: 'relative' }}>
+                  <td data-label="Mã NV" className={`user-col--code${codeCls}`} style={{ position: 'relative' }}>
                     <StatusStrip status={u.status} />
-                    <span style={{ fontFamily: 'var(--font-data)', fontSize: 'var(--text-data-size)' }}>{u.employeeCode ?? '—'}</span>
+                    <span className="user-atom" style={{ fontFamily: 'var(--font-data)', fontSize: 'var(--text-data-size)' }}>{u.employeeCode ?? '—'}</span>
                   </td>
-                  <td data-label="Họ tên">
+                  <td data-label="Họ tên" className={`user-col--name${nameCls}`}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <RoleAvatar role={u.role} />
                       <div>
                         <div className="user-name">
-                          {u.fullName || <span style={{ color: 'var(--ink-3)', fontStyle: 'italic' }}>—</span>}
+                          {u.fullName
+                            // SIL-1413 (id 1813) supersession 2026-11-29 — free-text
+                            // name: one baseline, cut at 200px, the full name in the
+                            // title tooltip (pattern SIL-467 .factory-name).
+                            ? <span className="user-cell-cut" title={u.fullName}>{u.fullName}</span>
+                            : <span style={{ color: 'var(--ink-3)', fontStyle: 'italic' }}>—</span>}
                           {isMe && <span className="user-name__you">(bạn)</span>}
                         </div>
                       </div>
                     </div>
                   </td>
-                  <td data-label="Tên đăng nhập">
-                    <span className="user-handle">{u.username || '—'}</span>
+                  <td data-label="Tên đăng nhập" className={`user-col--username${usernameCls}`}>
+                    <span className="user-handle user-atom">{u.username || '—'}</span>
                   </td>
                   <td data-label="Phân quyền">
                     <span className={pill.cls}><span className="dot" />{pill.label}</span>
                   </td>
-                  <td data-label="Email">
+                  <td data-label="Email" className={`user-col--email${emailCls}`}>
                     {u.email
-                      ? <span style={{ fontSize: 'var(--text-data-size)' }}>{u.email}</span>
+                      ? <span className="user-cell-cut" style={{ fontSize: 'var(--text-data-size)' }} title={u.email}>{u.email}</span>
                       : <span style={{ color: 'var(--ink-4)' }}>—</span>}
                   </td>
-                  <td data-label="Bộ phận">
+                  <td data-label="Bộ phận" className={`user-col--units${unitsCls}`}>
                     {unitNames
-                      ? <span style={{ fontSize: 'var(--text-data-size)' }}>{unitNames}</span>
+                      ? <span className="user-cell-cut" style={{ fontSize: 'var(--text-data-size)' }} title={unitNames}>{unitNames}</span>
                       : <span style={{ color: 'var(--ink-4)' }}>—</span>}
                   </td>
                   <td data-label="Trạng thái" style={{ whiteSpace: 'nowrap' }}>

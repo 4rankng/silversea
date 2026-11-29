@@ -93,7 +93,7 @@ export function OpsExpenseEditModal({ entry, onClose }: { entry: OpsExpenseRow; 
   const amountError = amount === '' || amountValid ? undefined
     : amount === 0 ? 'Số tiền không được bằng 0'
     : amount < 0 ? 'Số tiền không được âm'
-    : 'Nhập số tiền nguyên, tối đa 999.999.999.999.999đ';
+    : 'Nhập số tiền nguyên, tối đa 999.999.999.999.999 ₫';
   const typesReady = typesQuery.isSuccess && Boolean(typesData?.items.length);
   // Server-side photo count via readback (reactively updates through cache
   // invalidation from useAttachOpsExpensePhoto → useOpsExpensePhotos).

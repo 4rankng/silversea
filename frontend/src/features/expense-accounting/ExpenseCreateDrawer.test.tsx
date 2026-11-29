@@ -308,8 +308,9 @@ it('KB §10.7.2 — thứ tự trường dòng khai chi, Ngày chi đứng đầ
   // được đúng ô của nó khi tìm TIẾP TỪ vị trí trước — còn thứ tự field là
   // thứ tự DOM của các ô.
   let at = -1;
+  // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
   for (const label of ['Ngày chi', 'Tên khoản chi', 'Bên thực chi', 'Người chi', 'Nhà cung cấp', 'Có hóa đơn', 'Số hóa đơn', 'Ngày hóa đơn',
-    'Loại chi phí lái xe', 'Thực chi (VND)', 'Thực thu — thu khách (VND)', 'Nhập Thu và Trả bằng nhau']) {
+    'Loại chi phí lái xe', 'Thực chi (₫)', 'Thực thu — thu khách (₫)', 'Nhập Thu và Trả bằng nhau']) {
     const found = text.indexOf(label, at + 1);
     expect(found).toBeGreaterThan(at);
     at = found;

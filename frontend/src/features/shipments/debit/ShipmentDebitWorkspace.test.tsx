@@ -249,7 +249,8 @@ describe('Chi phí - Quyết toán L2 workspace (20260918_18/19)', () => {
     renderWorkspace();
     await screen.findByText('Phí Có HĐ');
     expect(document.querySelector('.csc-debit-block__bracket--armed')).toBeTruthy();
-    expect(screen.getByText('[ 350.000 đ ]')).toBeTruthy();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByText('[ 350.000 ₫ ]')).toBeTruthy();
   });
 
   // REV2 (ticket-v2 VI.2): the zone-surcharge column lived on Bảng 2.3's

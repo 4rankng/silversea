@@ -20,7 +20,7 @@ function renderThreshold(r: FreightRateTermRow) {
     return <span style={{ color: 'var(--info-text)' }}>{fmtShare(r.surchargeThresholdPct)}%</span>;
   }
   if (r.surchargeThresholdAbs != null) {
-    return <span className="data-token" style={{ color: 'var(--info-text)' }}>{formatMoney(Number(r.surchargeThresholdAbs))} đ/lít</span>;
+    return <span className="data-token" style={{ color: 'var(--info-text)' }}>{formatMoney(Number(r.surchargeThresholdAbs))} ₫/lít</span>;
   }
   if ((r as { surchargeThresholdMode?: string }).surchargeThresholdMode === 'UNSET') {
     // Distinct from NONE (criterion 3): "chưa chốt" must never share the
@@ -191,7 +191,7 @@ function FreightRateTermsForm({ saving, item, onsave, oncancel, onDelete, deleti
         </Field>
       </div>
       <div style={{ flex: 1, minWidth: 150 }}>
-        <Field label="Giá dầu mốc (đ/lít)">
+        <Field label="Giá dầu mốc (₫/lít)">
           <input
             className="input"
             type="number"
@@ -237,9 +237,9 @@ function FreightRateTermsForm({ saving, item, onsave, oncancel, onDelete, deleti
           <input className="input" type="number" aria-label="Giá trị ngưỡng phần trăm" placeholder="%" min="0.01" step="any" required={modePct} value={thresholdPct} onChange={e => setThresholdPct(e.target.value)} disabled={!modePct} />
           <label>
             <input type="radio" name={radioName} aria-label="Ngưỡng theo số tiền" checked={modeAbs} onChange={() => setThresholdMode('abs')} />
-            VNĐ/lít
+            ₫/lít
           </label>
-          <input className="input" type="number" aria-label="Giá trị ngưỡng VNĐ trên lít" placeholder="đ/lít" min="1" step="any" required={modeAbs} value={thresholdAbs} onChange={e => setThresholdAbs(e.target.value === '' ? '' : Number(e.target.value))} disabled={!modeAbs} />
+          <input className="input" type="number" aria-label="Giá trị ngưỡng ₫ trên lít" placeholder="₫/lít" min="1" step="any" required={modeAbs} value={thresholdAbs} onChange={e => setThresholdAbs(e.target.value === '' ? '' : Number(e.target.value))} disabled={!modeAbs} />
           <label className="freight-terms-threshold__none">
             <input type="radio" name={radioName} aria-label="Không áp dụng ngưỡng" checked={thresholdMode === 'none'} onChange={() => setThresholdMode('none')} />
             Không áp dụng (đã chốt)
@@ -309,7 +309,7 @@ export default function FreightRateTermsConfigPage() {
           // Giá dầu theo kỳ là mẫu) và giá làm tròn theo formatMoney như mọi
           // tiền VND khác — hết '17.842,5926' 4 số lẻ không đơn vị. Ô sửa
           // trong dialog giữ nguyên giá trị gốc (numeric(12,4)).
-          { header: 'Giá gốc dầu F (đ/lít)', className: 'num', render: r => formatMoney(Number(r.baseFuelPrice)) },
+          { header: 'Giá gốc dầu F (₫/lít)', className: 'num', render: r => formatMoney(Number(r.baseFuelPrice)) },
           { header: 'Ngưỡng', render: r => renderThreshold(r) },
           // KB §5.7.4 — an unconfirmed lag is a MISSING contract term: the
           // stored provisional value stays editable in the form but the grid

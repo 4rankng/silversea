@@ -107,7 +107,8 @@ describe('FreightPreviewCard', () => {
       isPending: false,
     } as never);
     const { container } = renderCard({ customerId: 1, routeId: 2, vehicleSizeClassCode: 'CONT40', transportDate: '2026-09-10' });
-    expect(container.querySelector('[data-freight-preview="manual"]')?.textContent).not.toMatch(/0 đ/);
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(container.querySelector('[data-freight-preview="manual"]')?.textContent).not.toMatch(/0 ₫/);
   });
 
   it('SIL-1050 (K2.61) — lô hết chuyến sống: không render tổng billable, chỉ dòng lý do trống', () => {

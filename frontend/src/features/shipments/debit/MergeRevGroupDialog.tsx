@@ -177,7 +177,7 @@ export function MergeRevGroupDialog({ rows, plateOptions, onClose, onMerged }: M
         {/* Field 3 — Cước thu khách Lô 1: blank = auto-trace bảng giá thu
             khách; typed = the negotiated override that wins. */}
         <NumberField
-          label="Cước thu khách Lô 1 (đ)"
+          label="Cước thu khách Lô 1 (₫)"
           value={manualFreightRevenue}
           onChange={setManualFreightRevenue}
           grouped

@@ -109,6 +109,9 @@ describe('SIL-1072 — TỔNG TC ghi rõ tạm tính khi còn phí chờ duyệt
   it('CSS: the tentative tag rides the pending red (#dc2626), small-note sizing', () => {
     const css = readFileSync(resolve(import.meta.dirname, './DebitMergeGrid.css'), 'utf8');
     expect(css).toMatch(/\.debit-merge-money__tentative\s*\{[^}]*color:\s*#dc2626;/s);
-    expect(css).toMatch(/\.debit-merge-money__tentative\s*\{[^}]*font-size:\s*11px;/s);
+    // SIL-1413 (id 1813) supersession 2026-11-29: the raw 11px maps to the
+    // token scale — var(--text-label-size) IS 11px (styles/tokens.css), so
+    // the small-note sizing law holds unchanged.
+    expect(css).toMatch(/\.debit-merge-money__tentative\s*\{[^}]*font-size:\s*var\(--text-label-size\);/s);
   });
 });

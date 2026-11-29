@@ -27,7 +27,7 @@ const money = (value: number | null | undefined) => (value == null || Number.isN
  * zero; null = chưa xác định — never rendered as 0. */
 const bracketMoney = (value: number | null | undefined): { text: string; warn: boolean } => {
   if (value == null || Number.isNaN(value)) return { text: 'Chưa xác định', warn: false };
-  return { text: `[ ${formatMoney(value)} đ ]`, warn: value > 0 };
+  return { text: `[ ${formatMoney(value)} ₫ ]`, warn: value > 0 };
 };
 
 /** REV2 (SIL-837) — khối "Phí Có HĐ": chỉ đọc. Every Ops-sourced figure of the

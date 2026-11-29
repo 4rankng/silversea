@@ -311,7 +311,7 @@ function LotRevFactsEditor({ row, initialClassCode, initialPrice, onClose, onRev
           disabled={revSaving || groupLock.locked}
         />
         <NumberField
-          label="Giá cước thu khách (đ)"
+          label="Giá cước thu khách (₫)"
           value={revPrice}
           onChange={setRevPrice}
           grouped

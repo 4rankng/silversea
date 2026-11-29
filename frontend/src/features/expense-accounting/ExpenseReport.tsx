@@ -97,7 +97,7 @@ function ReportResult({ report, direction, filterKey, onOpenDetail }: {
   onOpenDetail: (detail: { key: string; field: ReportField; filters: string }) => void;
 }) {
   return <>
-    {report.unknownCount > 0 && <p className="expense-accounting-notice">{report.unknownCount} khoản còn thiếu giá trị hoặc chưa phân bổ thanh toán chi tiết. Số chưa xác định không được tính là 0đ.</p>}
+    {report.unknownCount > 0 && <p className="expense-accounting-notice">{report.unknownCount} khoản còn thiếu giá trị hoặc chưa phân bổ thanh toán chi tiết. Số chưa xác định không được tính là 0 ₫.</p>}
     <div className="expense-register-table-wrap"><table className="expense-register-table"><thead><tr><th scope="col">Đối tượng</th><th scope="col">Nâng</th><th scope="col">Hạ</th><th scope="col">Khác</th><th scope="col">Tổng</th><th scope="col">Đã {direction === 'IN' ? 'thu' : 'trả / ứng'}</th><th scope="col">Còn lại</th></tr></thead><tbody>
       {report.items.map(row => <tr key={`${row.entityType}:${row.entityId}:${row.carrierCode}`}><td data-label="Đối tượng" className="expense-register-context"><strong>{row.entityName}</strong></td>{REPORT_FIELDS.map((field, index) => <td key={field} className="num" data-label={REPORT_COLUMN_LABELS[index]}><button type="button" className="btn btn--ghost btn--sm expense-register-money" onClick={() => onOpenDetail({ key: reportKey(row), field, filters: filterKey })} aria-label={`${REPORT_LABELS[field]} · ${row.entityName}`}>{expenseMoney(row[field])}</button></td>)}</tr>)}
     </tbody></table></div>

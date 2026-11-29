@@ -102,7 +102,7 @@ function PortZoneSurchargeForm({
         </Field>
       </div>
       <div style={{ flex: 1, minWidth: 120 }}>
-        <Field label="Giá mỗi lần nâng/hạ (đ)">
+        <Field label="Giá mỗi lần nâng/hạ (₫)">
           <NumberField grouped value={amount === '' ? '' : Number(amount)} onChange={(n) => setAmount(n === '' ? '' : String(n))} placeholder="0" />
         </Field>
       </div>

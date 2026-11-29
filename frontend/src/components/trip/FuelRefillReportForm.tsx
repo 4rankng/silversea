@@ -232,7 +232,7 @@ export function FuelRefillReportForm({ tripId }: FuelRefillReportFormProps) {
           )}
 
           <NumberField
-            label="Số tiền đổ dầu (VND)"
+            label="Số tiền đổ dầu (₫)"
             value={amount}
             onChange={setAmount}
             min={-999_999_999_999_999}

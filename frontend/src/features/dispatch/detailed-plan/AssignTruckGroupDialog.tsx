@@ -528,7 +528,7 @@ export function AssignTruckGroupDialog({
             the manual override that always wins (161026232319). */}
         <div className="assign-truck-group__money-block">
           <NumberField
-            label="Cước trả ĐV Lô 1 (đ)"
+            label="Cước trả ĐV Lô 1 (₫)"
             value={manualFreightCost}
             onChange={setManualFreightCost}
             controlSize="sm"

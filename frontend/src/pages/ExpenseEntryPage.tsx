@@ -258,7 +258,7 @@ export default function ExpenseEntryPage() {
       const FRIENDLY: Record<string, string> = {
         supplierId: 'Vui lòng chọn nhà cung cấp',
         categoryId: 'Vui lòng chọn hạng mục chi phí',
-        amount: 'Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999đ',
+        amount: 'Số tiền phải là số nguyên lớn hơn 0, tối đa 999.999.999.999.999 ₫',
         expenseDate: 'Vui lòng chọn ngày phát sinh chi phí',
         paymentStatus: 'Vui lòng chọn trạng thái thanh toán',
       };
@@ -603,12 +603,12 @@ export default function ExpenseEntryPage() {
                     </div>
                     <div className="expense-grid">
                       <div className="expense-group">
-                        <label htmlFor="amount" className="expense-label">Số tiền (đ) <span className="ds-field__required" aria-hidden="true">*</span></label>
+                        <label htmlFor="amount" className="expense-label">Số tiền (₫) <span className="ds-field__required" aria-hidden="true">*</span></label>
                         <NumberField
                           id="amount"
                           grouped
                           signed
-                          suffix="đ"
+                          suffix="₫"
                           className="expense-amount"
                           aria-invalid={Boolean(errors.amount) || undefined}
                           value={form.amount}

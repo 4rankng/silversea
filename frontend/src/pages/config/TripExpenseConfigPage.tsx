@@ -112,60 +112,60 @@ export default function TripExpenseConfigPage() {
         )}
         <div className="cfg-form-grid">
           <div className="field">
-            <label htmlFor="default-driver-salary">Tiền kết hợp mặc định (đ)</label>
+            <label htmlFor="default-driver-salary">Tiền kết hợp mặc định (₫)</label>
             <input id="default-driver-salary" name="defaultDriverSalary" className="input mono" type="text" value={form.defaultDriverSalary} onChange={set('defaultDriverSalary')} placeholder="400.000" />
             {fieldErrors.defaultDriverSalary && (
               <p role="alert" className="cfg-field-error" style={{ color: 'var(--err, #dc2626)', margin: '4px 0 0', fontSize: 'var(--text-caption-size)' }}>
                 {fieldErrors.defaultDriverSalary}
               </p>
             )}
-            <div className="cfg-field-hint">Áp dụng khi tuyến chưa thiết lập lương riêng. Hiện tại: <strong className="data-token">{fmt(form.defaultDriverSalary)} đ</strong></div>
+            <div className="cfg-field-hint">Áp dụng khi tuyến chưa thiết lập lương riêng. Hiện tại: <strong className="data-token">{fmt(form.defaultDriverSalary)} ₫</strong></div>
           </div>
           <div className="field">
-            <label htmlFor="two-point-delivery-bonus">Trả hàng 2 điểm mặc định (đ)</label>
+            <label htmlFor="two-point-delivery-bonus">Trả hàng 2 điểm mặc định (₫)</label>
             <input id="two-point-delivery-bonus" name="twoPointDeliveryBonus" className="input mono" type="text" value={form.twoPointDeliveryBonus} onChange={set('twoPointDeliveryBonus')} placeholder="200.000" />
             {fieldErrors.twoPointDeliveryBonus && (
               <p role="alert" className="cfg-field-error" style={{ color: 'var(--err, #dc2626)', margin: '4px 0 0', fontSize: 'var(--text-caption-size)' }}>
                 {fieldErrors.twoPointDeliveryBonus}
               </p>
             )}
-            <div className="cfg-field-hint">Gợi ý khi nhập trả hàng 2 điểm trên phiếu chuyến. Hiện tại: <strong className="data-token">{fmt(form.twoPointDeliveryBonus)} đ</strong></div>
+            <div className="cfg-field-hint">Gợi ý khi nhập trả hàng 2 điểm trên phiếu chuyến. Hiện tại: <strong className="data-token">{fmt(form.twoPointDeliveryBonus)} ₫</strong></div>
           </div>
         </div>
 
         <div className="cfg-form-grid">
           <div className="field">
-            <label htmlFor="vehicle-shift-default">Lưu ca xe mặc định (đ)</label>
+            <label htmlFor="vehicle-shift-default">Lưu ca xe mặc định (₫)</label>
             <input id="vehicle-shift-default" name="vehicleShiftDefault" className="input mono" type="text" value={form.vehicleShiftDefault} onChange={set('vehicleShiftDefault')} placeholder="200.000" />
             {fieldErrors.vehicleShiftDefault && (
               <p role="alert" className="cfg-field-error" style={{ color: 'var(--err, #dc2626)', margin: '4px 0 0', fontSize: 'var(--text-caption-size)' }}>
                 {fieldErrors.vehicleShiftDefault}
               </p>
             )}
-            <div className="cfg-field-hint">Thường 200k–400k/ngày. Hiện tại: <strong className="data-token">{fmt(form.vehicleShiftDefault)} đ</strong></div>
+            <div className="cfg-field-hint">Thường 200k–400k/ngày. Hiện tại: <strong className="data-token">{fmt(form.vehicleShiftDefault)} ₫</strong></div>
           </div>
           <div className="field">
-            <label htmlFor="toll-per-station">Tiền trạm thu phí (đ/trạm)</label>
+            <label htmlFor="toll-per-station">Tiền trạm thu phí (₫/trạm)</label>
             <input id="toll-per-station" name="tollPerStation" className="input mono" type="text" value={form.tollPerStation} onChange={set('tollPerStation')} placeholder="55.000" />
             {fieldErrors.tollPerStation && (
               <p role="alert" className="cfg-field-error" style={{ color: 'var(--err, #dc2626)', margin: '4px 0 0', fontSize: 'var(--text-caption-size)' }}>
                 {fieldErrors.tollPerStation}
               </p>
             )}
-            <div className="cfg-field-hint">Trừ cho mỗi trạm BOT đi qua. Hiện tại: <strong className="data-token">{fmt(form.tollPerStation)} đ</strong></div>
+            <div className="cfg-field-hint">Trừ cho mỗi trạm BOT đi qua. Hiện tại: <strong className="data-token">{fmt(form.tollPerStation)} ₫</strong></div>
           </div>
         </div>
 
         <div className="cfg-form-grid" style={{ gridTemplateColumns: '1fr' }}>
           <div className="field">
-            <label htmlFor="return-cargo-bonus">Thưởng chuyến về có hàng (đ)</label>
+            <label htmlFor="return-cargo-bonus">Thưởng chuyến về có hàng (₫)</label>
             <input id="return-cargo-bonus" name="returnCargoBonus" className="input mono" type="text" value={form.returnCargoBonus} onChange={set('returnCargoBonus')} placeholder="300.000" style={{ maxWidth: 320 }} />
             {fieldErrors.returnCargoBonus && (
               <p role="alert" className="cfg-field-error" style={{ color: 'var(--err, #dc2626)', margin: '4px 0 0', fontSize: 'var(--text-caption-size)' }}>
                 {fieldErrors.returnCargoBonus}
               </p>
             )}
-            <div className="cfg-field-hint">Cộng khi chọn "chuyến về có hàng". Hiện tại: <strong className="data-token">{fmt(form.returnCargoBonus)} đ</strong></div>
+            <div className="cfg-field-hint">Cộng khi chọn "chuyến về có hàng". Hiện tại: <strong className="data-token">{fmt(form.returnCargoBonus)} ₫</strong></div>
           </div>
         </div>
 

@@ -219,8 +219,8 @@ export function PhoiPhieuTienDuongDialog({ tripId, shipmentId, billOrBooking, ca
                 <th className="phoi-detail-col--description">Khoản lái xe nhập</th>
                 <th className="phoi-detail-col--date">Ngày</th>
                 <th className="phoi-detail-col--identity">Lái xe</th>
-                <th className="phoi-detail-col--money">Lái xe nhập ban đầu (đ)</th>
-                <th className="phoi-detail-col--money">Thực chi hiện tại (đ)</th>
+                <th className="phoi-detail-col--money">Lái xe nhập ban đầu (₫)</th>
+                <th className="phoi-detail-col--money">Thực chi hiện tại (₫)</th>
                 <th className="phoi-detail-col--identity">Người thanh toán</th>
                 <th className="phoi-detail-col--action">Kế toán duyệt</th>
               </tr></thead>
@@ -231,8 +231,8 @@ export function PhoiPhieuTienDuongDialog({ tripId, shipmentId, billOrBooking, ca
                     <td data-label="Khoản lái xe nhập" className="phoi-detail-col--description">{row.feeName || DRIVER_INCIDENTAL_COST_LABELS[row.costType as keyof typeof DRIVER_INCIDENTAL_COST_LABELS] || row.costType}</td>
                     <td data-label="Ngày" className="phoi-detail-col--date">{row.occurredAt ?? '—'}</td>
                     <td data-label="Lái xe" className="phoi-detail-col--identity">{row.driverName ?? '—'}</td>
-                    <td data-label="Lái xe nhập ban đầu (đ)" className="phoi-detail-col--money"><Money value={row.driverEnteredAmount ?? row.amount} /></td>
-                    <td data-label="Thực chi hiện tại (đ)" className="phoi-detail-col--money">
+                    <td data-label="Lái xe nhập ban đầu (₫)" className="phoi-detail-col--money"><Money value={row.driverEnteredAmount ?? row.amount} /></td>
+                    <td data-label="Thực chi hiện tại (₫)" className="phoi-detail-col--money">
                       {/* Card 211026213838 — unsigned money: a minus is stripped
                           on entry, matching the chi-hộ row edit. Historical
                           negative rows still render and stay excluded from the

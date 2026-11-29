@@ -1258,9 +1258,10 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
 
   it('SIL-1379: team mode ON keeps the REQUIRED dock through NV phụ trách — NGÀY · KHÁCH · NHÀ MÁY · TUYẾN · LOẠI CONT pinned', () => {
     stubGeometry(1000); // budget 680 cannot admit the 1800px full zone → required band
-    // lclParams on the fixture so 'Thông số' renders (SIL-1411 6a auto-hide)
-    // — the dock pins below measure the dock, not the column set.
-    renderGrid({ showCreator: true }, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
+    // lclParams + creatorName on the fixture so 'Thông số' and NV phụ trách
+    // render (SIL-1411 6a / SIL-1413 auto-hide) — the dock pins below measure
+    // the dock, not the column set.
+    renderGrid({ showCreator: true }, [mergeRow({ creatorName: 'Lê Văn Tài', cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
     // Docked: the contiguous REQUIRED prefix through the last present key —
     // creator rides REQUIRED_STICKY_KEYS, and factory/route stay docked on
     // this band (they only drop out when HIDDEN, see the next test). The
@@ -1392,5 +1393,46 @@ describe('SIL-1254 — the board owns its horizontal rail; the document stays vi
   it('the min-content chain is cut at the grid track at EVERY width, not only the phone band', () => {
     expect(css).toMatch(/\.debit-merge \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\);\s*gap: 10px;\s*\}/);
     expect(css.indexOf('grid-template-columns: minmax(0, 1fr)')).toBeLessThan(css.indexOf('@media (max-width: 768px)'));
+  });
+});
+
+/* SIL-1413 (id 1813) supersession 2026-11-29 — the register's hide rule ("tự
+   ẩn cột nào toàn —") joins the name leaves, and the four genuine free-text
+   name cells cut on one baseline with the full value in their title tooltip
+   (the SIL-467 factories pattern; the debit-case supersession lives in
+   styles/table-no-truncation.styles.test.ts). Money/fee/status/lot/cont/date
+   faces keep every 18/11 / u14 AC-4 pin untouched. */
+describe('DebitMergeGrid — SIL-1413 (id 1813) all-empty name leaves + free-text cut', () => {
+  it('Nhà máy / Tuyến đường auto-hide while every lot leaves them blank, and return with data', () => {
+    const first = renderGrid({}, [mergeRow({ factoryName: null, routeName: null })]);
+    expect(document.querySelector('th[data-col="factory"]')).toBeNull();
+    expect(document.querySelector('th[data-col="route"]')).toBeNull();
+    // A name carrier stays; the designed money '—' faces never take part.
+    expect(document.querySelector('th[data-col="customer"]')).not.toBeNull();
+    expect(document.querySelector('td[data-col="cuoc"]')?.textContent).toBe('—');
+    first.unmount();
+
+    renderGrid({}, [mergeRow({ factoryName: 'NM A', routeName: 'Hải Phòng → Bắc Ninh' })]);
+    expect(document.querySelector('thead th[data-col="factory"]')).not.toBeNull();
+    expect(document.querySelector('thead th[data-col="route"]')).not.toBeNull();
+  });
+
+  it('an explicit Cột-picker choice still wins over the auto default', () => {
+    localStorage.setItem('debit-merge-test-cols', JSON.stringify([]));
+    renderGrid({}, [mergeRow({ factoryName: null, routeName: null })]);
+    expect(document.querySelector('th[data-col="factory"]')).not.toBeNull();
+    expect(document.querySelector('th[data-col="route"]')).not.toBeNull();
+  });
+
+  it('the free-text name cells carry the FULL value in their title tooltip', () => {
+    renderGrid({ showCreator: true }, [mergeRow({ creatorName: 'Lê Văn Tài' })]);
+    for (const [col, value] of [
+      ['customer', 'KH A'],
+      ['factory', 'NM A'],
+      ['route', 'Hải Phòng → Bắc Ninh'],
+      ['creator', 'Lê Văn Tài'],
+    ] as const) {
+      expect(document.querySelector(`tbody td[data-col="${col}"]`)?.getAttribute('title'), col).toBe(value);
+    }
   });
 });

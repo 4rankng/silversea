@@ -167,7 +167,7 @@ export function CommissionModal({
             onChange={(n) => setForm(f => ({ ...f, amount: n === '' ? '' : String(n) }))}
           />
           {overLimit && (
-            <div className="commission-form__error" role="note">Số tiền vượt quá giới hạn tối đa 1 tỷ VND.</div>
+            <div className="commission-form__error" role="note">Số tiền vượt quá giới hạn tối đa 1 tỷ ₫.</div>
           )}
         </div>
         <div className="field">

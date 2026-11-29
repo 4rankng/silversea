@@ -83,7 +83,7 @@ export function AddTireForm({
         <SupplierPicker value={supplierText} suppliers={suppliers} onChange={setSupplierText} />
       </div>
       <div className="ttp-field">
-        <label htmlFor="tire-cost">Giá (VND)</label>
+        <label htmlFor="tire-cost">Giá (₫)</label>
         <NumberField id="tire-cost" grouped value={cost === '' ? '' : Number(cost)} onChange={(n) => setCost(n === '' ? '' : String(n))} />
       </div>
       <div className="ttp-field">

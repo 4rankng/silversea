@@ -40,7 +40,8 @@ describe('shipment finance entry', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu hồ sơ' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
     await screen.findByText('Mất kết nối');
-    expect(screen.getByLabelText(/Giá trị hóa đơn \(đ\)/)).toHaveValue('1.000.000'); // grouped display (spec 19/10)
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất (label faces (đ) → (₫)).
+    expect(screen.getByLabelText(/Giá trị hóa đơn \(₫\)/)).toHaveValue('1.000.000'); // grouped display (spec 19/10)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu hồ sơ' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
     await waitFor(() => expect(api.saveInvoice).toHaveBeenCalledTimes(2));
@@ -54,12 +55,12 @@ describe('shipment finance entry', () => {
   });
   it('KT-18 blocks refund above deposit while preserving both entered amounts', async () => {
     show({ kind: 'deposit', record: { id: 6, shipmentId: 12, shipmentCode: 'BL-12', customerName: 'Nhà máy', billNumber: 'BL-12', shippingLineName: 'MSC', amount: '2000000', recoveredAmount: '500000', outstandingAmount: '1500000', depositDate: '2026-09-16', documentsSubmittedDate: null, refundReceivedDate: '2026-09-18', status: 'PARTIAL', version: 1, note: null } });
-    fireEvent.change(screen.getByLabelText(/Đã nhận hoàn \(đ\)/), { target: { value: '2500000' } });
+    fireEvent.change(screen.getByLabelText(/Đã nhận hoàn \(₫\)/), { target: { value: '2500000' } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu hồ sơ' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Tiền hoàn không được vượt tiền cược');
-    expect(screen.getByLabelText(/Tiền cược \(đ\)/)).toHaveValue('2.000.000'); // grouped display (spec 19/10)
-    expect(screen.getByLabelText(/Đã nhận hoàn \(đ\)/)).toHaveValue('2.500.000'); // grouped display (spec 19/10)
+    expect(screen.getByLabelText(/Tiền cược \(₫\)/)).toHaveValue('2.000.000'); // grouped display (spec 19/10)
+    expect(screen.getByLabelText(/Đã nhận hoàn \(₫\)/)).toHaveValue('2.500.000'); // grouped display (spec 19/10)
     expect(api.saveDeposit).not.toHaveBeenCalled();
   });
 });
@@ -67,10 +68,10 @@ describe('shipment finance entry', () => {
 it('FIX-WS-17: locked deposit preserves principal controls while allowing documentary refund follow-up', () => {
   const cache = new QueryClient();
   render(<QueryClientProvider client={cache}><ShipmentFinanceForm principalLocked shipmentId={12} editor={{ kind: 'deposit', record: { id: 6, shipmentId: 12, shipmentCode: 'BL-12', customerName: 'Customer', billNumber: 'BL-12', shippingLineName: 'MSC', amount: '2000000', recoveredAmount: '0', outstandingAmount: '2000000', depositDate: '2026-09-16', documentsSubmittedDate: null, refundReceivedDate: null, status: 'WAITING_DOCUMENTS', version: 1, note: null } }} onClose={vi.fn()} onSaved={vi.fn()} /></QueryClientProvider>);
-  expect(screen.getByLabelText(/Tiền cược \(đ\)/)).toBeDisabled();
+  expect(screen.getByLabelText(/Tiền cược \(₫\)/)).toBeDisabled();
   expect(screen.getByLabelText(/Số Bill/)).toBeDisabled();
   expect(screen.getByLabelText(/Hãng tàu/)).toBeDisabled();
-  expect(screen.getByLabelText(/Đã nhận hoàn \(đ\)/)).not.toBeDisabled();
+  expect(screen.getByLabelText(/Đã nhận hoàn \(₫\)/)).not.toBeDisabled();
   expect(screen.getByLabelText('Ghi chú')).not.toBeDisabled();
 });
 
@@ -87,7 +88,7 @@ describe('CPB-02 — lot context arrives after mount', () => {
   const fillDepositDraft = () => {
     fireEvent.change(screen.getByLabelText(/Số Bill/), { target: { value: 'BL-44' } });
     fireEvent.change(screen.getByLabelText(/Hãng tàu/), { target: { value: 'MSC' } });
-    fireEvent.change(screen.getByLabelText(/Tiền cược \(đ\)/), { target: { value: '2000000' } });
+    fireEvent.change(screen.getByLabelText(/Tiền cược \(₫\)/), { target: { value: '2000000' } });
   };
   it('adopts a late-arriving shipmentId instead of refusing forever', async () => {
     // Mount with NO lot context (the create-from-global path), then hand the

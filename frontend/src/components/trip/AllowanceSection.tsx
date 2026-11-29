@@ -51,24 +51,24 @@ export function AllowanceSection() {
 
       <div className="as-row">
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Tổng tiền đi đường (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Tổng tiền đi đường (₫)</label>
           <InputWithPrefix
             value={tollsAddition}
             onChange={setTollsAddition}
             placeholder="Ví dụ: 2.700.000"
-            prefix="đ"
+            prefix="₫"
             mono
             type="money"
             style={{ width: "100%" }}
           />
         </div>
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Tiền vé (công ty) đã thanh toán (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Tiền vé (công ty) đã thanh toán (₫)</label>
           <InputWithPrefix
             value={tollsDiscount}
             onChange={setTollsDiscount}
             placeholder="Ví dụ: 400.000"
-            prefix="đ"
+            prefix="₫"
             mono
             type="money"
             style={{ width: "100%" }}
@@ -91,7 +91,7 @@ export function AllowanceSection() {
             const twoPoint = Number(twoPointDeliveryBonus) || 0;
             const shift = Number(vehicleShiftAllowance) || 0;
             return Math.max(0, tongTien + salary + twoPoint + shift - discount).toLocaleString("vi-VN");
-          })()} đ
+          })()} ₫
         </span>
       </div>
 
@@ -114,7 +114,7 @@ export function AllowanceSection() {
             onChange={setHasReturnCargo}
             label="Chuyến về có hàng"
             description={returnCargoBonusApplied != null
-              ? `Cộng ${returnCargoBonusApplied.toLocaleString("vi-VN")} đ vào tiền đi đường`
+              ? `Cộng ${returnCargoBonusApplied.toLocaleString("vi-VN")} ₫ vào tiền đi đường`
               : undefined}
           />
         </div>
@@ -122,20 +122,20 @@ export function AllowanceSection() {
 
       <div className="as-row">
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Điều chỉnh tiền đi đường (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Điều chỉnh tiền đi đường (₫)</label>
           <div className="as-input-wrapper">
             <InputWithPrefix
               value={roadAllowanceOverride}
               onChange={setRoadAllowanceOverride}
               placeholder="Để trống = tự tính"
-              prefix="đ"
+              prefix="₫"
               mono
               type="money"
               style={{ width: "100%" }}
             />
             {computedRoadAllowanceHint !== null && (
               <div style={{ fontSize: 'var(--text-caption-size)', lineHeight: 1.35, color: "var(--fg-3)", marginTop: 4 }}>
-                Tự tính: {computedRoadAllowanceHint.toLocaleString("vi-VN")} đ
+                Tự tính: {computedRoadAllowanceHint.toLocaleString("vi-VN")} ₫
                 {roadAllowanceOverride && Number(roadAllowanceOverride) !== computedRoadAllowanceHint && (
                   <span style={{ color: "var(--warning-text)", marginLeft: 8 }}>
                     Đã điều chỉnh
@@ -146,12 +146,12 @@ export function AllowanceSection() {
           </div>
         </div>
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Tiền lương lái xe (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Tiền lương lái xe (₫)</label>
           <InputWithPrefix
             value={driverSalary}
             onChange={setDriverSalary}
             placeholder="Ví dụ: 850.000"
-            prefix="đ"
+            prefix="₫"
             mono
             type="money"
             style={{ width: "100%" }}
@@ -161,13 +161,13 @@ export function AllowanceSection() {
 
       <div className="as-row">
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Trả hàng 2 điểm (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Trả hàng 2 điểm (₫)</label>
           <div className="as-input-wrapper">
             <InputWithPrefix
               value={twoPointDeliveryBonus}
               onChange={setTwoPointDeliveryBonus}
               placeholder={twoPointDeliveryDefault ? twoPointDeliveryDefault.toLocaleString("vi-VN") : "Ví dụ: 200.000"}
-              prefix="đ"
+              prefix="₫"
               mono
               type="money"
               style={{ width: "100%" }}
@@ -176,13 +176,13 @@ export function AllowanceSection() {
           </div>
         </div>
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Lưu ca xe (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Lưu ca xe (₫)</label>
           <div className="as-input-wrapper">
             <InputWithPrefix
               value={vehicleShiftAllowance}
               onChange={setVehicleShiftAllowance}
               placeholder={vehicleShiftDefault ? vehicleShiftDefault.toLocaleString("vi-VN") : "Ví dụ: 200.000"}
-              prefix="đ"
+              prefix="₫"
               mono
               type="money"
               style={{ width: "100%" }}
@@ -194,20 +194,20 @@ export function AllowanceSection() {
 
       <div className="as-row">
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Doanh thu đóng/ trả hàng (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Doanh thu đóng/ trả hàng (₫)</label>
           <div className="as-input-wrapper">
             <InputWithPrefix
               value={revenueEmptyReturn}
               onChange={setRevenueEmptyReturn}
               placeholder="Ví dụ: 4.200.000"
-              prefix="đ"
+              prefix="₫"
               mono
               type="money"
               style={{ width: "100%" }}
             />
             {suggestedPrice !== null && (
               <div className="as-helper">
-                Giá gợi ý từ bảng giá: {Number(suggestedPrice).toLocaleString("vi-VN")} đ{Number(containerCount) > 1 ? ` × ${containerCount} cont = ${(suggestedPrice * Number(containerCount)).toLocaleString("vi-VN")} đ` : ''}
+                Giá gợi ý từ bảng giá: {Number(suggestedPrice).toLocaleString("vi-VN")} ₫{Number(containerCount) > 1 ? ` × ${containerCount} cont = ${(suggestedPrice * Number(containerCount)).toLocaleString("vi-VN")} ₫` : ''}
                 {revenueEmptyReturn && Number(revenueEmptyReturn) !== suggestedPrice * Number(containerCount) && (
                   <span style={{ color: "var(--warning-text)", marginLeft: 8 }}>
                     Giá đã điều chỉnh
@@ -218,12 +218,12 @@ export function AllowanceSection() {
           </div>
         </div>
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Doanh thu kết hợp (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Doanh thu kết hợp (₫)</label>
           <InputWithPrefix
             value={revenueCombine}
             onChange={setRevenueCombine}
             placeholder="Ví dụ: 2.000.000"
-            prefix="đ"
+            prefix="₫"
             mono
             type="money"
             style={{ width: "100%" }}
@@ -233,12 +233,12 @@ export function AllowanceSection() {
 
       <div className="as-row">
         <div className="field">
-          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Hoa hồng chi KH (đ)</label>
+          <label style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>Hoa hồng chi KH (₫)</label>
           <InputWithPrefix
             value={customerCommission}
             onChange={setCustomerCommission}
             placeholder="0"
-            prefix="đ"
+            prefix="₫"
             mono
             type="money"
             style={{ width: "100%" }}

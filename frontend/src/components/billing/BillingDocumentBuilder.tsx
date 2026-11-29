@@ -555,7 +555,7 @@ export default function BillingDocumentBuilder({
                       <th>Container / khoản mục</th>
                       <th>Loại</th>
                       <th>ĐVT</th>
-                      <th>Số tiền (VNĐ)</th>
+                      <th>Số tiền (₫)</th>
                       <th aria-label="Thao tác"></th>
                     </tr>
                   </thead>

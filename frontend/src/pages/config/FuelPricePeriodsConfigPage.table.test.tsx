@@ -112,7 +112,8 @@ describe('FuelPricePeriodsConfigPage — SIL-466 data-dense table', () => {
     expect(screen.queryByText('Cơ sở giá')).toBeNull();
     expect(rowFor('02/10/2026').querySelector('[data-label="Cơ sở giá"]')).toBeNull();
     // Data-filled columns stay.
-    expect(screen.getByText('Giá dầu (đ/lít)')).toBeTruthy();
+    // SIL-1413 (id 1813) supersession 2026-11-29: ₫ là ký hiệu VND duy nhất
+    expect(screen.getByText('Giá dầu (₫/lít)')).toBeTruthy();
   });
 
   it('keeps the "Cơ sở giá" column while any period carries a basis', async () => {

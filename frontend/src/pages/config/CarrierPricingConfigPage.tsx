@@ -139,7 +139,7 @@ function CarrierPricingForm({
         />
       </div>
       <div style={{ flex: 1, minWidth: 130 }}>
-        <Field label="Cước trả nhà xe (đ)"><NumberField grouped value={price === '' ? '' : Number(price)} onChange={(n) => setPrice(n === '' ? '' : String(n))} placeholder="0" /></Field>
+        <Field label="Cước trả nhà xe (₫)"><NumberField grouped value={price === '' ? '' : Number(price)} onChange={(n) => setPrice(n === '' ? '' : String(n))} placeholder="0" /></Field>
       </div>
       <div style={{ flex: 1, minWidth: 140 }}>
         <Field label="Hiệu lực từ"><DateInput className="input" value={effectiveDate} onChange={setEffectiveDate} /></Field>

@@ -73,6 +73,19 @@ export default function OpsFleetTrackingPage() {
   // query's last successful fetch, so a truck with no record at all still
   // names WHEN the board looked, not a bare '—'.
   const checkedAtIso = dataUpdatedAt ? new Date(dataUpdatedAt).toISOString() : null;
+  // SIL-1413 (id 1813) — 'an cot all-empty' (the register's hide rule "tự ẩn
+  //  cột nào toàn —"): a value column whose data is missing for EVERY
+  //  rendered truck wears the hide class on its th/td pair — a DISPLAY rule
+  //  only (the data and the column set never change). The class hides the
+  //  pair in the ≥701px tabular band alone; the ≤700px card band keeps every
+  //  field exactly as it renders today. Data-dependent and reversible: the
+  //  moment one truck carries the value the column returns.
+  const anyTrailer = filtered.some((truck) => (truck.trailerPlate ?? '').trim() !== '');
+  const anyOrder = filtered.some((truck) => truck.tripId != null && (truck.billRef ?? '').trim() !== '');
+  const anyDriver = filtered.some((truck) => (truck.driverName ?? '').trim() !== '');
+  const trailerCls = anyTrailer ? '' : ' ops-fleet__col--all-empty';
+  const orderCls = anyOrder ? '' : ' ops-fleet__col--all-empty';
+  const driverCls = anyDriver ? '' : ' ops-fleet__col--all-empty';
 
   return (
     <div className="ops-fleet page-shell">
@@ -114,23 +127,18 @@ export default function OpsFleetTrackingPage() {
           {/* SIL-1311 — cột Trạng thái + Cập nhật nạp được nội dung rộng nhất
               một dòng ở 1440 (chip pill + chuỗi "Dữ liệu chưa cập nhật · kiểm
               lúc …"); luật SIL-1059: bảng fixed-layout mà cột hẹp hơn nội
-              dung là chữ tràn đè ô bên. */}
-          <colgroup>
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '28%' }} />
-            <col style={{ width: '30%' }} />
-          </colgroup>
+              dung là chữ tràn đè ô bên. SIL-1413 (id 1813): ngân sách cột
+              chuyển từ <colgroup> % sang width/min-width trên th (pattern
+              ppc-lots-col--*) — fixed-layout lấy bề rộng từ hàng đầu, nên một
+              cột all-empty (display:none trên th+td) rút gọn bảng sạch sẽ. */}
           <thead>
             <tr>
-              <th>Biển số xe</th>
-              <th>Rơ-moóc</th>
-              <th>Lệnh đang gán</th>
-              <th>Tài xế</th>
-              <th>Trạng thái</th>
-              <th>Cập nhật</th>
+              <th className="ops-fleet__col--plate">Biển số xe</th>
+              <th className={`ops-fleet__col--trailer${trailerCls}`}>Rơ-moóc</th>
+              <th className={`ops-fleet__col--order${orderCls}`}>Lệnh đang gán</th>
+              <th className={`ops-fleet__col--driver${driverCls}`}>Tài xế</th>
+              <th className="ops-fleet__col--status">Trạng thái</th>
+              <th className="ops-fleet__col--updated">Cập nhật</th>
             </tr>
           </thead>
           <tbody>
@@ -156,16 +164,23 @@ export default function OpsFleetTrackingPage() {
                     openDetail();
                   } : undefined}
                 >
-                  <td className="ops-fleet__plate" data-label="Biển số xe">
+                  <td className="ops-fleet__plate ops-fleet__col--plate" data-label="Biển số xe">
                     {truck.licensePlate}
                   </td>
-                  <td data-label="Rơ-moóc">{truck.trailerPlate ?? <span className="ops-fleet__missing">Chưa có rơ-moóc</span>}</td>
-                  <td className="ops-fleet__wide" data-label="Lệnh đang gán">
+                  <td className={`ops-fleet__col--trailer${trailerCls}`} data-label="Rơ-moóc">{truck.trailerPlate ?? <span className="ops-fleet__missing">Chưa có rơ-moóc</span>}</td>
+                  <td className={`ops-fleet__wide ops-fleet__col--order${orderCls}`} data-label="Lệnh đang gán">
                     {truck.tripId != null
                       ? opsBillReference(truck.billRef)
                       : <span className="ops-fleet__missing">Chưa gán lệnh</span>}
                   </td>
-                  <td data-label="Tài xế">{truck.driverName ?? <span className="ops-fleet__missing">Chưa có tài xế</span>}</td>
+                  <td className={`ops-fleet__col--driver${driverCls}`} data-label="Tài xế">
+                    {truck.driverName != null
+                      // SIL-1413 (id 1813) supersession 2026-11-29 — tên tài
+                      // xế là free-text: một dòng, cắt ở 200px + tooltip giữ
+                      // đủ tên (pattern SIL-467 .factory-name).
+                      ? <span className="ops-fleet__cut" title={truck.driverName}>{truck.driverName}</span>
+                      : <span className="ops-fleet__missing">Chưa có tài xế</span>}
+                  </td>
                   <td data-label="Trạng thái">
                     {status
                       ? (
