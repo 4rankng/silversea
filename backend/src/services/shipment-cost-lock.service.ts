@@ -623,6 +623,12 @@ export async function createDebitNoteFromCostLock(
         .leftJoin(s.vehicleSizeClasses, eq(s.vehicleSizeClasses.id, s.shipments.revVehicleClassId))
         .where(eq(s.shipments.id, input.shipmentId)).limit(1);
       if (!lot) throw new ApiError(404, 'Lô hàng không tồn tại hoặc đã bị xóa.');
+      // SIL-883 (3.2) + SIL-1395 — issuance stays blocked while any saved fee
+      // of the lot still awaits Kế toán duyệt. The guard runs BEFORE the
+      // not-locked check so a pending fee's 409 always names its Số Bill +
+      // count (a pending lot is typically still unlocked, and the generic
+      // khóa message must never swallow it).
+      await assertNoPendingApprovalFees(tx, [input.shipmentId], 'xuất Debit Note');
       const [lock] = await tx.select({ snapshot: s.shipmentCostLocks.costSnapshot })
         .from(s.shipmentCostLocks)
         .where(and(
@@ -634,7 +640,9 @@ export async function createDebitNoteFromCostLock(
       // SIL-883 (3.2) — issuance stays blocked while any saved fee of the
       // lot still awaits Kế toán duyệt (defensive: post-guard locks cannot
       // gain pending rows, pre-guard locks are checked here).
-      await assertNoPendingApprovalFees(tx, [input.shipmentId], 'xuất Debit Note');
+      // SIL-1395 — the guard ran BEFORE the not-locked check (see below); a
+      // pending fee names its Số Bill + count even on a lot that is both
+      // pending and unlocked.
       await assertLotsNotInIssuedDebitNote(tx, [input.shipmentId]);
       // SIL-1094 (KB §3.6.5 K3.87) — a rev-group member row cites the merge
       // ("Ghép xe cùng Bill [Số Bill Lô 1]") on the printed sheet.
@@ -763,6 +771,12 @@ export async function createConsolidatedDebitNote(
   if (lots.length !== shipmentIds.length) throw new ApiError(404, 'Có lô hàng không tồn tại hoặc đã bị xóa.');
   const customerIds = new Set(lots.map((lot) => lot.customerId));
   if (customerIds.size > 1) throw new ApiError(409, 'Các lô phải cùng một khách hàng để gộp kỳ xuất Debit Note.');
+  // SIL-883 (3.2) — same pending-approval hard block as the single-lot
+  // issuance; the 409 names the first blocked lot with its Số Bill.
+  // SIL-1395 — the guard runs BEFORE the not-locked check: a pending fee's
+  // 409 carries bill + count even when the lot is also unlocked, instead of
+  // the generic 'chỉ áp dụng cho lô đã khóa chi phí' message.
+  await assertNoPendingApprovalFees(db, shipmentIds, 'xuất Debit Note');
   const lockRows = await db.select({
     shipmentId: s.shipmentCostLocks.shipmentId,
     snapshot: s.shipmentCostLocks.costSnapshot,
@@ -774,9 +788,6 @@ export async function createConsolidatedDebitNote(
   if (lockRows.length !== shipmentIds.length) {
     throw new ApiError(409, 'Xuất Debit Note chỉ áp dụng cho lô đã khóa chi phí.');
   }
-  // SIL-883 (3.2) — same pending-approval hard block as the single-lot
-  // issuance; the 409 names the first blocked lot with its Số Bill.
-  await assertNoPendingApprovalFees(db, shipmentIds, 'xuất Debit Note');
   const customerId = lots[0]!.customerId ?? 0;
   // Ticket 18/11 Task 2.4 (SIL-855) — the đợt the preview attached must be a
   // THU round of this same customer; a TRA round never posts công nợ phải thu.

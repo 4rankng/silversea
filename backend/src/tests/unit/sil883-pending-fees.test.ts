@@ -86,6 +86,31 @@ describe('SIL-883 — wiring pins: the hard block rides all three money actions'
     assert.match(rounds, /assertNoPendingApprovalFees\(tx, shipmentIds, 'chọn Debit'\)/);
   });
 
+  // SIL-1395 — a pending fee's 409 must never be swallowed by the generic
+  // 'lô đã khóa chi phí' conflict: in every export path the pending guard
+  // runs BEFORE the not-locked check, so the conflict carries the bill +
+  // the exact pending count.
+  it('single-lot export runs the pending guard before the not-locked 409 (SIL-1395)', () => {
+    const body = lockService.slice(lockService.indexOf('export async function createDebitNoteFromCostLock'));
+    const guardAt = body.indexOf("assertNoPendingApprovalFees(tx, [input.shipmentId], 'xuất Debit Note')");
+    const lock409At = body.indexOf('SHIPMENT_COST_NOT_LOCKED_MESSAGE');
+    assert.ok(guardAt > 0 && lock409At > guardAt, 'pending guard precedes the generic not-locked 409');
+  });
+
+  it('consolidated export runs the pending guard before the not-locked 409 (SIL-1395)', () => {
+    const body = lockService.slice(lockService.indexOf('export async function createConsolidatedDebitNote'));
+    const guardAt = body.indexOf("assertNoPendingApprovalFees(db, shipmentIds, 'xuất Debit Note')");
+    const lock409At = body.indexOf("throw new ApiError(409, 'Xuất Debit Note chỉ áp dụng cho lô đã khóa chi phí.'");
+    assert.ok(guardAt > 0 && lock409At > guardAt, 'pending guard precedes the generic not-locked 409');
+  });
+
+  it('the round export preview guards pending fees before its not-locked 409 (SIL-1395)', () => {
+    const body = rounds.slice(rounds.indexOf('export async function getDebitNoteRoundPreview'));
+    const guardAt = body.indexOf("assertNoPendingApprovalFees(db, shipmentIds, 'xuất Debit Note')");
+    const lock409At = body.indexOf('chưa khóa chi phí');
+    assert.ok(guardAt > 0 && lock409At > guardAt, 'pending guard precedes the preview not-locked 409');
+  });
+
   it('the board emits control.pendingFeeCount and drops dead fee rows before the buckets (CR-010.1 SIL-896)', () => {
     assert.match(merge, /pendingFeeCount: pendingFeeCountByLot\.get\(lot\.id\) \?\? 0/);
     // The read itself drops the dead rows: registry-voided sources and
