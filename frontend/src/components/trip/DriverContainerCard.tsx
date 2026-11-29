@@ -62,12 +62,19 @@ interface Props {
   /** SIL-636 — ghép-chuyến pair tag ([KẸP]/[KẾT HỢP]) rendered beside the
    *  container number in the saved hero. Static text, never a button. */
   pairTagLabel?: string | null;
+  /** SIL-1382 (DRI-03) — 1-based position of this card's FIRST container in
+   *  the pair's container sequence. Set when the detail screen shows BOTH
+   *  legs of a Kẹp/Kết-hợp pair: each card's labels and edit controls then
+   *  carry the pair-scoped number ('Số cont 1' / 'Sửa số cont 1' vs '… 2'),
+   *  so the two legs are distinguishable as member 1/2 (Folio Ch.7 matrix).
+   *  Absent on a single-card screen: the classic unnumbered labels stay. */
+  containerOrdinalStart?: number;
   onSaved: () => void;
 }
 
 // AuthedPhotoImg + renderThumb/BentoThumb primitives live in ./DriverTripPhotos
 // (structure-guard split shared across the driver photo surfaces).
-export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys = [], tradeDirection, pairTagLabel, onSaved }: Props) {
+export function DriverContainerCard({ tripId, readOnly = false, containers: sourceContainers, contPhotoKey, sealPhotoKey, deliveryNotePhotoKeys = [], tradeDirection, pairTagLabel, containerOrdinalStart, onSaved }: Props) {
   const { toast } = useToast();
   const [draft, setDraft] = useState({ containerNumber: '', sealNumber: '', containerTypeId: '' });
   const [lastPhotos, setLastPhotos] = useState<{ cont: string | null; seal: string | null }>({ cont: null, seal: null });
@@ -422,11 +429,17 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
         {((hasSaved && !editing) || readOnly) && (
           <div className="dcc-bento">
             {containers.map((c, idx) => {
-              const contLabel = containers.length > 1 ? `Số cont ${idx + 1}` : 'Số cont';
-              const sealLabel = containers.length > 1 ? `Seal ${idx + 1}` : 'Seal';
-              const editAria = containers.length > 1 ? `Sửa số cont ${idx + 1}` : 'Sửa số cont';
-              const contCopyLabel = containers.length > 1 ? `Số container ${idx + 1}` : 'Số container';
-              const sealCopyLabel = containers.length > 1 ? `Số seal ${idx + 1}` : 'Số seal';
+              // SIL-1382 (DRI-03): inside a pair the two cards number their
+              // containers across the pair (member 1/2), even when each card
+              // holds one box — the single-card screens keep the classic
+              // unnumbered labels.
+              const pairNumbered = containerOrdinalStart != null;
+              const ordinal = pairNumbered ? containerOrdinalStart + idx : idx + 1;
+              const contLabel = (pairNumbered || containers.length > 1) ? `Số cont ${ordinal}` : 'Số cont';
+              const sealLabel = (pairNumbered || containers.length > 1) ? `Seal ${ordinal}` : 'Seal';
+              const editAria = (pairNumbered || containers.length > 1) ? `Sửa số cont ${ordinal}` : 'Sửa số cont';
+              const contCopyLabel = (pairNumbered || containers.length > 1) ? `Số container ${ordinal}` : 'Số container';
+              const sealCopyLabel = (pairNumbered || containers.length > 1) ? `Số seal ${ordinal}` : 'Số seal';
               return (
                 <div key={c.id ?? idx} className="dcc-bento__item" data-testid={`driver-container-item-${idx}`} data-cont-index={idx}>
                   <div className="dcc-bento__hero">

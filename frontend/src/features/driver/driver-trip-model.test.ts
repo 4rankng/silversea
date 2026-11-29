@@ -101,6 +101,23 @@ describe('driver-trip-model', () => {
       expect(tagLabelFor(undefined)).toBe('ĐƠN');
     });
 
+    it('SIL-1382 (DRI-03): a Kẹp-classified leg with no ACTIVE pair reads the awaiting state, never a bare KẸP', () => {
+      // QA 29/11 (trips 812/813): the classification-only KẸP badge promised
+      // a pair the trip_pairs table did not have. The awaiting label keeps
+      // the declared kẹp visible and never equals the exact 'KẸP' the
+      // partner-action laws key on.
+      expect(tagLabelFor({ pairKind: null, classification: 'DOUBLE', linked: false, containers: [cont('QATU1721417')] })).toBe('KẸP chờ ghép');
+      expect(tagLabelFor({ pairKind: null, classification: 'DOUBLE', linked: true, containers: [cont('QATU1721417')] }))
+        .toBe('KẸP chờ ghép');
+    });
+
+    it('SIL-1382 (DRI-03): the 2-cont clamp still reads KẸP above the awaiting branch (physical truth)', () => {
+      expect(tagLabelFor({
+        pairKind: null, classification: 'DOUBLE', linked: false,
+        containers: [cont('RTAU4011047'), cont('RTAU4011052')],
+      })).toBe('KẸP');
+    });
+
     it('explicit pairKind and classification stay authoritative over the 2-cont shape', () => {
       const two = [cont('A'), cont('B')];
       expect(tagLabelFor({ pairKind: 'KET_HOP', classification: 'SINGLE', linked: false, containers: two })).toBe('KẾT HỢP');

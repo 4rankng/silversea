@@ -3,6 +3,7 @@ import test from 'node:test';
 import { ApiError } from '../../errors';
 import {
   assertOrderAcceptDirection,
+  readSnapshotDeliverySiteAddress,
   readSnapshotDeliverySiteName,
   readSnapshotPickupWarehouseName,
   resolveDeliveryStage,
@@ -52,6 +53,53 @@ test('FB-020 (card 171026205400): a portless import closes the chain with the de
     { deliveryName: null, returnDepotName: null },
     'a blank snapshot is missing data → the named empty state, not a phantom drop',
   );
+});
+
+test('SIL-1399 (DRI-06): a snapshot-closed Cảng hạ renders the stored return-point name AND address', () => {
+  // QA repro: return point NEWEB + address 'KCN ĐỒNG VĂN, HÀ NAM', no
+  // discharge port — the bare short name used to hide the stored address.
+  assert.deepEqual(
+    resolveDeliveryStage('NEWEB', null, null, 'IMPORT', 'KCN ĐỒNG VĂN, HÀ NAM'),
+    { deliveryName: 'NEWEB, KCN ĐỒNG VĂN, HÀ NAM', returnDepotName: null },
+    'stage 3 composes name, address so the stored location renders in full',
+  );
+  assert.deepEqual(
+    resolveDeliveryStage('NEWEB', null, null, 'IMPORT', '   '),
+    { deliveryName: 'NEWEB', returnDepotName: null },
+    'a blank stored address degrades to the bare name, never a dangling comma',
+  );
+  assert.deepEqual(
+    resolveDeliveryStage('NEWEB', null, null, 'IMPORT', null),
+    { deliveryName: 'NEWEB', returnDepotName: null },
+    'no stored address → unchanged bare-name behavior',
+  );
+  assert.deepEqual(
+    resolveDeliveryStage('NEWEB', null, 'Bãi JJ LOGISTICS', 'IMPORT', 'KCN ĐỒNG VĂN, HÀ NAM'),
+    { deliveryName: 'Bãi JJ LOGISTICS', returnDepotName: null },
+    'a recorded port keeps its exact value — the snapshot address never leaks onto it',
+  );
+  assert.deepEqual(
+    resolveDeliveryStage('NEWEB', 'Bãi Đồng Nhất', null, 'IMPORT', 'KCN ĐỒNG VĂN, HÀ NAM'),
+    { deliveryName: 'Bãi Đồng Nhất', returnDepotName: null },
+    'a dispatcher free-text override keeps its exact value — the snapshot address never leaks onto it',
+  );
+  assert.deepEqual(
+    resolveDeliveryStage('NEWEB', null, null, 'EXPORT', 'KCN ĐỒNG VĂN, HÀ NAM'),
+    { deliveryName: null, returnDepotName: null },
+    'EXPORT stays port-only: the documented export rule never borrows the snapshot or its address',
+  );
+});
+
+test('SIL-1399: the deliverySite address reader applies the same object-shape rule as the name reader', () => {
+  assert.equal(readSnapshotDeliverySiteAddress({ deliverySite: { name: 'NEWEB', address: 'KCN ĐỒNG VĂN, HÀ NAM' } }), 'KCN ĐỒNG VĂN, HÀ NAM');
+  assert.equal(readSnapshotDeliverySiteAddress({ deliverySite: { name: 'NEWEB', address: '  Trimmed  ' } }), 'Trimmed');
+  assert.equal(readSnapshotDeliverySiteAddress({ deliverySite: { name: 'NEWEB', address: '' } }), null, 'blank address is missing');
+  assert.equal(readSnapshotDeliverySiteAddress({ deliverySite: { name: 'NEWEB' } }), null, 'no address key is missing');
+  assert.equal(readSnapshotDeliverySiteAddress({ deliverySite: { address: 42 } }), null, 'a non-string address is not a location');
+  assert.equal(readSnapshotDeliverySiteAddress({ deliverySite: 'NEWEB' }), null, 'string site is not an object');
+  assert.equal(readSnapshotDeliverySiteAddress({}), null);
+  assert.equal(readSnapshotDeliverySiteAddress(null), null);
+  assert.equal(readSnapshotDeliverySiteAddress(undefined), null);
 });
 
 test('unknown direction renders port-safely under the same rule', () => {

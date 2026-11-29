@@ -515,11 +515,8 @@ function DriverTripDetailContent() {
   // next step without hovering. Row 1 = the evidence set ("Đã đủ chứng từ"),
   // row 2 = completion readiness ("Sẵn sàng hoàn thành chuyến") — green only
   // when the CTA itself can run (QA 28/11 finding 05: "eligible" must never
-  // sit beside a disabled button).
-  const tripReady = trip.status === 'IN_TRANSIT'
-    && !milestoneGatedComplete
-    && podReady
-    && !trip.accountingLock;
+  // sit beside a disabled button); readyNotice below derives each row from
+  // the SAME predicate as its tone.
   // SIL-1381 (UX-11) — heading, icon and detail of each notice derive from
   // the SAME predicate as its tone: an affirmative label may only ride a
   // green row. The readiness row names the FIRST unmet gate (lock → journey
@@ -709,6 +706,7 @@ function DriverTripDetailContent() {
             deliveryNotePhotoKeys={deliveryNotePhotoKeys}
             tradeDirection={trip.tradeDirection ?? null}
             pairTagLabel={pairTagLabel}
+            containerOrdinalStart={partnerSource ? 1 : undefined}
             onSaved={handleContainerSaved}
           />
           {/* SIL-1382 (DRI-03) — a Kẹp/Kết-hợp pair shows BOTH container
@@ -716,13 +714,18 @@ function DriverTripDetailContent() {
               (number/seal/weight) with its own Sửa, so the driver no longer
               leaves the detail to open the other order. Photo capture zones
               stay on each leg's own screen — this card is the container
-              facts + edit surface. */}
+              facts + edit surface. The pair numbers the containers across
+              the two cards — own boxes 1..n, the partner's continue — so the
+              two legs' edit controls are distinguishable as member 1/2
+              (Folio Ch.7 matrix; numbering is screen-local and stable across
+              reloads, no wire change needed). */}
           {!closed && partnerContainers != null && partnerContainers.length > 0 && partnerSource && (
             <DriverContainerCard
               tripId={partnerSource.tripId}
               containers={partnerContainers}
               tradeDirection={trip.tradeDirection ?? null}
               pairTagLabel={pairTagLabel}
+              containerOrdinalStart={1 + trip.containers.length}
               onSaved={() => void handlePartnerContainerSaved()}
             />
           )}

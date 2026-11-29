@@ -4,7 +4,7 @@ import { db } from '../db';
 import * as s from '../db/schema';
 import { operationalName } from '../db/master-data-name';
 import { listDispatchTaskTags } from './dispatch-task-tags.service';
-import { readSnapshotDeliverySiteName, readSnapshotPickupWarehouseName, resolveDeliveryStage } from './delivery-stage';
+import { readSnapshotDeliverySiteAddress, readSnapshotDeliverySiteName, readSnapshotPickupWarehouseName, resolveDeliveryStage } from './delivery-stage';
 import { driverBoardPairLocked } from './trip-pair-rules.service';
 import { getDriverCompletionEvidenceStatus } from './trip-pod.service';
 
@@ -388,6 +388,9 @@ export async function getDriverJourneyBoard(
       // One delivery-stage chain shared with the driver detail and the CUS
       // ledger cell (delivery-stage.ts); stage 2 names the empty-container
       // return depot when it differs from the delivery point.
+      // SIL-1399: the stored return-point address rides the snapshot so the
+      // card's Hạ chip matches the detail row ('NEWEB, KCN ĐỒNG VĂN, HÀ
+      // NAM') when the snapshot closes the chain.
       const deliverySiteName = readSnapshotDeliverySiteName(row.siteSnapshot);
       const pickupWarehouseName = readSnapshotPickupWarehouseName(row.siteSnapshot);
       const deliveryStage = resolveDeliveryStage(
@@ -395,6 +398,7 @@ export async function getDriverJourneyBoard(
         row.deliveryLocation,
         row.containerDropoffPortName,
         row.tradeDirection,
+        readSnapshotDeliverySiteAddress(row.siteSnapshot),
       );
       // SIL-815 — the card's container strip = the trip's own containers, the
       // exact list the Chi tiết lệnh screen renders (listTripContainers grain:
