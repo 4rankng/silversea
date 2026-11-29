@@ -634,7 +634,8 @@ export default function SalaryAttendancePage() {
           isOpen={payoutOpen}
           onClose={() => setPayoutOpen(false)}
           initialDriverId={selectedDriverId}
-          drivers={drivers.map(d => ({ id: d.id, name: d.name, code: d.code }))}
+          drivers={drivers.map(d => ({ id: d.id, name: d.name, code: d.code, salary: d.salary }))}
+          periodLabel={`${String(month).padStart(2, '0')}/${year}`}
         />
       )}
       <WorkDayNoteModal

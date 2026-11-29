@@ -5,6 +5,7 @@ import { Money } from '../../components/shared/Money';
 import { Modal } from '../../components/UI';
 import { usePostDriverPayout } from '../../hooks/useFinancialQueries';
 import { expenseAccountingClient } from '../../api/expenseAccountingClient';
+import { financialClient } from '../../api/financialClient';
 import { qk } from '../../api/keys';
 import type {
   WorkDayRecord,
@@ -13,7 +14,8 @@ import type {
 } from '../../api/salaryClient';
 import { useToast } from '../../components/shared/Toast';
 import { toastActionError } from '../../lib/api/action-error';
-import type { TimesheetSalaryMode } from '@tingting/shared';
+import { formatCurrency } from '../../lib/format';
+import { TxnType, type TimesheetSalaryMode } from '@tingting/shared';
 import { DateInput } from '../../design-system/forms/DateInput';
 import { NumberField, UuiSelectField } from '../../design-system';
 import { DOW_LABELS, STATUS_CONFIG } from './salary-attendance-constants';
@@ -525,11 +527,25 @@ export function DriverPayoutModal({
   onClose,
   initialDriverId,
   drivers,
+  periodLabel,
 }: {
   isOpen: boolean;
   onClose: () => void;
   initialDriverId: number | null;
-  drivers: Array<{ id: number; name: string; code?: string | null }>;
+  drivers: Array<{
+    id: number;
+    name: string;
+    code?: string | null;
+    /** SIL-1419 — exactly the salary fields the breakdown reads. */
+    salary?: {
+      netSalary?: number;
+      confirmationStatus?: string;
+      adjustment?: number;
+      postCloseAdjustment?: number;
+    } | null;
+  }>;
+  /** The salary period the screen is on — the breakdown's heading, e.g. '11/2026'. */
+  periodLabel: string;
 }) {
   const payout = usePostDriverPayout();
   const { toast } = useToast();
@@ -564,6 +580,27 @@ export function DriverPayoutModal({
     () => drivers.slice().sort((a, b) => a.name.localeCompare(b.name, 'vi')),
     [drivers],
   );
+
+  // SIL-1419 — QA-R14 retest: 'Hộp thoại không giải thích khoản nào đã thanh
+  // toán hay cách tính số dư từ bảng lương'. The DRIVER ledger is the payable
+  // authority ('Số dư là số dư chạy'): its rows say which payouts consumed it
+  // and its running balance is what the guard admits.
+  const selectedDriverId = form.driverId === '' ? null : Number(form.driverId);
+  const ledger = useQuery({
+    queryKey: qk.financial.driverLedgerEntries(selectedDriverId ?? 0),
+    queryFn: () => financialClient.getLedgerEntries({ entityType: 'DRIVER', entityId: selectedDriverId as number, limit: 100 }),
+    enabled: isOpen && selectedDriverId !== null,
+    staleTime: 30_000,
+  });
+  const ledgerItems = ledger.data?.items ?? [];
+  const payoutRows = ledgerItems.filter((entry) => entry.txnType === TxnType.DRIVER_PAYOUT);
+  const paidTotal = payoutRows.reduce((sum, entry) => sum + Number(entry.debit || 0), 0);
+  const payable = ledgerItems.length > 0 ? Number(ledgerItems[0].balance || 0) : 0;
+  const selectedSalary = sortedDrivers.find((driver) => driver.id === selectedDriverId)?.salary ?? null;
+  const confirmedNet = selectedSalary?.confirmationStatus === 'CONFIRMED' ? Math.round(Number(selectedSalary.netSalary ?? 0)) : null;
+  const confirmedAdjustment = confirmedNet !== null
+    ? Math.round(Number(selectedSalary?.adjustment ?? 0)) + Math.round(Number(selectedSalary?.postCloseAdjustment ?? 0))
+    : 0;
 
   const amountNum = Number(form.amount);
   const overLimit = Number.isFinite(amountNum) && amountNum > 1_000_000_000;
@@ -636,6 +673,57 @@ export function DriverPayoutModal({
           options={[{ value: '', label: '— Chọn lái xe —' }, ...sortedDrivers.map(d => ({ value: String(d.id), label: `${d.name} · ${d.code ?? '—'}` }))]}
           wrapperClassName="field commission-form__field--full"
         />
+        {selectedDriverId !== null && (
+          <div
+            className="field commission-form__field--full"
+            role="status"
+            aria-label={`Tình hình thanh toán lương ${periodLabel}`}
+            style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--text-data-size)', color: 'var(--fg-2)' }}
+          >
+            <strong style={{ fontSize: 'var(--text-body-size)', color: 'var(--fg-1)' }}>
+              Tình hình thanh toán lương · {periodLabel}
+            </strong>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+              <span>Lương đã xác nhận</span>
+              <strong>{confirmedNet !== null ? formatCurrency(confirmedNet) : 'Chưa xác nhận'}</strong>
+            </div>
+            {confirmedNet !== null && confirmedAdjustment !== 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, paddingLeft: 12 }}>
+                <span>trong đó điều chỉnh kỳ</span>
+                <span>{formatCurrency(confirmedAdjustment)}</span>
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+              <span>Đã thanh toán</span>
+              <strong>{formatCurrency(paidTotal)}</strong>
+            </div>
+            {payoutRows.slice(0, 5).map((entry) => (
+              <div
+                key={entry.id}
+                style={{ display: 'flex', justifyContent: 'space-between', gap: 12, paddingLeft: 12, overflow: 'hidden' }}
+              >
+                <span style={{ whiteSpace: 'nowrap' }}>• {new Date(entry.timestamp).toLocaleDateString('vi-VN')}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {formatCurrency(entry.debit)}{entry.note ? ` · ${entry.note}` : ''}
+                </span>
+              </div>
+            ))}
+            {payoutRows.length > 5 && <div style={{ paddingLeft: 12 }}>+{payoutRows.length - 5} khoản khác</div>}
+            <div
+              style={{
+                display: 'flex', justifyContent: 'space-between', gap: 12,
+                borderTop: '1px solid var(--border, rgba(128,128,128,0.35))', paddingTop: 4,
+              }}
+            >
+              <span>Còn được thanh toán</span>
+              <strong style={{ color: 'var(--fg-1)' }}>{formatCurrency(payable)}</strong>
+            </div>
+            <div>
+              Số dư trên sổ cái DRIVER: lương đã xác nhận được ghi có khi xác nhận bảng lương, mỗi
+              khoản thanh toán ghi nợ. Khoản vượt số dư còn lại sẽ bị từ chối.
+            </div>
+          </div>
+        )}
         <div className="field">
           <label htmlFor="payout-amount">Số tiền <span className="req" aria-hidden="true">*</span></label>
           <NumberField

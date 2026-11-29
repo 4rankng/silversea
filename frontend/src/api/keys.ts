@@ -375,6 +375,9 @@ export const qk = {
     /** Broad prefix — matches every customer-statement query regardless of range. */
     customerStatementAll: ['customer-statement'] as const,
     customerLedgerEntries: ['customer-ledger-entries'],
+    /** DRIVER ledger rows per driver — feeds the payout dialog's 'đã thanh toán'
+     *  breakdown (SIL-1419: which payouts consumed the payable). */
+    driverLedgerEntries: (driverId: number) => ['driver-ledger-entries', driverId] as const,
     payablesSummary: (params?: { category?: string; search?: string; page?: number; limit?: number }) =>
       ['payables-summary', params?.category ?? 'all', params?.search ?? '', params?.page ?? 1, params?.limit ?? 25] as const,
     /** Broad prefix — matches all payablesSummary queries regardless of args. */

@@ -124,15 +124,15 @@ export const financialClient = {
       `${WORKSPACES.FINANCIAL_INBOX}${toQuery({ view, page, limit: 100, sortBy: sort?.sortBy, sortDir: sort?.sortDir })}`,
     ),
 
-  getLedgerEntries: (params?: { entityType?: string; limit?: number }) =>
+  getLedgerEntries: (params?: { entityType?: string; entityId?: number; limit?: number }) =>
     api.get<PaginatedResponse<LedgerEntry>>(
       `${FINANCIAL.LEDGER}${toQuery(params)}`,
     ),
 
-  getAllLedgerEntries: (params?: { entityType?: string }) =>
+  getAllLedgerEntries: (params?: { entityType?: string; entityId?: number }) =>
     fetchAllPaginated<LedgerEntry>(
       FINANCIAL.LEDGER,
-      params?.entityType ? { entityType: params.entityType } : undefined,
+      params?.entityType ? { entityType: params.entityType, entityId: params.entityId } : undefined,
     ),
 
   getCustomerStatement: (id: number, range?: { dateFrom?: string; dateTo?: string }) =>

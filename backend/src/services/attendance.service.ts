@@ -396,6 +396,87 @@ export async function computeAllDriverSalaries(year: number, month: number) {
 }
 
 /**
+ * SIL-1419 — the standing SAL-CONF credit of one confirmation: Σ(DRIVER_SALARY
+ * credit − debit) − Σ(UNLOCK_REVERSAL debit) over the rows keyed to its
+ * receiptId. A confirm → unconfirm → confirm cycle reuses the receiptId, so
+ * raw row existence cannot answer "is the payable credit posted" — the
+ * standing net can.
+ */
+async function salaryCreditStanding(executor: Executor, driverId: number, receiptId: string): Promise<number> {
+  const postings = await executor.select({
+    txnType: s.ledger.txnType,
+    debit: s.ledger.debit,
+    credit: s.ledger.credit,
+  })
+    .from(s.ledger)
+    .where(and(
+      eq(s.ledger.entityType, 'DRIVER'),
+      eq(s.ledger.entityId, driverId),
+      eq(s.ledger.receiptId, receiptId),
+    ));
+  let standing = 0;
+  for (const row of postings) {
+    if (row.txnType === 'DRIVER_SALARY') standing += Number(row.credit) - Number(row.debit);
+    if (row.txnType === 'UNLOCK_REVERSAL') standing -= Number(row.debit);
+  }
+  return standing;
+}
+
+/**
+ * SIL-1419 — materialize one confirmation's payable credit up to its confirmed
+ * snapshot net ('payable = tổng lương đã confirm − đã trả'). Idempotent: posts
+ * only the shortfall against the standing credit, so it is safe to re-run for
+ * months confirmed before this credit existed.
+ */
+async function ensureSalaryCreditPosted(
+  executor: Executor,
+  driverId: number,
+  confirmation: { id: number; year: number; month: number; salarySnapshot: unknown },
+): Promise<void> {
+  const snapshot = confirmation.salarySnapshot as { netSalary?: number | string } | null;
+  const netSalary = Math.round(Number(snapshot?.netSalary ?? 0));
+  if (netSalary <= 0) return;
+  const receiptId = `SAL-CONF:${confirmation.id}`;
+  const shortfall = netSalary - await salaryCreditStanding(executor, driverId, receiptId);
+  if (shortfall < 1) return;
+  await LedgerService.postEntry(executor, {
+    txnType: TxnType.DRIVER_SALARY,
+    entityType: 'DRIVER',
+    entityId: driverId,
+    debit: 0,
+    credit: shortfall,
+    receiptId,
+    note: `Lương tháng ${String(confirmation.month).padStart(2, '0')}/${confirmation.year} đã xác nhận`,
+  });
+}
+
+/**
+ * SIL-1419 — 'lương đã confirm phải trả được': every CONFIRMED month of the
+ * driver owes its snapshot net on the DRIVER ledger. The payout guards call
+ * this before reading the payable balance so a month confirmed before the
+ * SAL-CONF credit existed can still be paid; the confirm path calls it for the
+ * freshly confirmed month. Serializes on the DRIVER entity lock (re-entrant
+ * where the caller already holds it).
+ */
+export async function ensureDriverSalaryPayable(executor: Executor, driverId: number): Promise<void> {
+  await LedgerService.lockEntity(executor, 'DRIVER', driverId);
+  const confirmed = await executor.select({
+    id: s.salaryConfirmations.id,
+    year: s.salaryConfirmations.year,
+    month: s.salaryConfirmations.month,
+    salarySnapshot: s.salaryConfirmations.salarySnapshot,
+  })
+    .from(s.salaryConfirmations)
+    .where(and(
+      eq(s.salaryConfirmations.driverId, driverId),
+      eq(s.salaryConfirmations.status, 'CONFIRMED'),
+    ));
+  for (const confirmation of confirmed) {
+    await ensureSalaryCreditPosted(executor, driverId, confirmation);
+  }
+}
+
+/**
  * Confirm a salary period for a driver (DRAFT → CONFIRMED).
  * Upserts a salary_confirmations row.
  */
@@ -426,6 +507,9 @@ export async function confirmSalary(
       .limit(1);
 
     if (existing?.status === 'CONFIRMED') {
+      // SIL-1419 — re-confirming must heal, not just early-return: months
+      // confirmed before the SAL-CONF payable credit existed stay payable.
+      await ensureDriverSalaryPayable(tx, driverId);
       return { confirmation: existing, salary: await computeSalary(driverId, year, month, undefined, tx) };
     }
     const liveSalary = await computeLiveSalary(driverId, year, month, undefined, tx);
@@ -455,27 +539,16 @@ export async function confirmSalary(
 
     const salary = await computeSalary(driverId, year, month, undefined, tx);
 
-    // SIL-1419 — a CONFIRMED salary is a payable: post ONE DRIVER_SALARY
-    // credit so the DRIVER ledger balance (= what the company still owes the
-    // driver) admits payouts. Without it the payout guard reads a 0 balance
-    // and every payment 422s (QA-R14: 100.000₫ confirmed, a 14.239₫ payout
-    // rejected as "còn 0 ₫"). Trip-based production salary already credits
-    // through the trip financial posting — this covers the monthly attendance
-    // salary. Idempotent through the CONFIRMED early-return above; the
-    // close-payslip basis query inner-joins trips, so this txnId-less posting
-    // never pollutes that sum.
-    const netSalary = Math.round(Number(salary.netSalary ?? 0));
-    if (netSalary > 0) {
-      await LedgerService.postEntry(tx, {
-        txnType: TxnType.DRIVER_SALARY,
-        entityType: 'DRIVER',
-        entityId: driverId,
-        debit: 0,
-        credit: netSalary,
-        receiptId: `SAL-CONF:${confirmation.id}`,
-        note: `Lương tháng ${String(month).padStart(2, '0')}/${year} đã xác nhận`,
-      });
-    }
+    // SIL-1419 — a CONFIRMED salary is a payable: materialize ONE DRIVER_SALARY
+    // credit (netSalary, receiptId SAL-CONF:<id>) so the DRIVER ledger balance
+    // (= what the company still owes the driver) admits payouts. Without it
+    // the payout guard reads a 0 balance and every payment 422s (QA-R14:
+    // 100.000₫ confirmed, a 14.239₫ payout rejected as "còn 0 ₫"). Trip-based
+    // production salary already credits through the trip financial posting —
+    // this covers the monthly attendance salary. Idempotent through the
+    // standing-credit check; the close-payslip basis query inner-joins trips,
+    // so this txnId-less posting never pollutes that sum.
+    await ensureDriverSalaryPayable(tx, driverId);
     return { confirmation, salary };
   };
   return runInTx(transaction, execute);
@@ -513,22 +586,7 @@ export async function unconfirmSalary(
       // reopens. A payout that already consumed the payable blocks the
       // reopen: that money left the treasury against a confirmed month.
       const salaryReceiptId = `SAL-CONF:${confirmation.id}`;
-      const postings = await executor.select({
-        txnType: s.ledger.txnType,
-        debit: s.ledger.debit,
-        credit: s.ledger.credit,
-      })
-        .from(s.ledger)
-        .where(and(
-          eq(s.ledger.entityType, 'DRIVER'),
-          eq(s.ledger.entityId, driverId),
-          eq(s.ledger.receiptId, salaryReceiptId),
-        ));
-      let standingCredit = 0;
-      for (const row of postings) {
-        if (row.txnType === 'DRIVER_SALARY') standingCredit += Number(row.credit) - Number(row.debit);
-        if (row.txnType === 'UNLOCK_REVERSAL') standingCredit -= Number(row.debit);
-      }
+      const standingCredit = await salaryCreditStanding(executor, driverId, salaryReceiptId);
       if (standingCredit > 0) {
         await LedgerService.lockEntity(executor, 'DRIVER', driverId);
         const balance = await LedgerService.getBalanceTx(executor, 'DRIVER', driverId);

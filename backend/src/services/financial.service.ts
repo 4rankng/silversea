@@ -11,6 +11,7 @@ import * as s from '../db/schema';
 import { eq, and, inArray, sql, desc, isNull } from 'drizzle-orm';
 import { TxnType } from '@tingting/shared';
 import { LedgerService } from './ledger.service';
+import { ensureDriverSalaryPayable } from './attendance.service';
 import { ApiError } from '../errors';
 import { autoApplyGovernanceAction, requestTripArAdjustment } from './adjustment-governance.service';
 import { assertCanMakeGovernanceAction } from './governance-policy';
@@ -192,6 +193,11 @@ export async function recordDriverPayoutTx(executor: Executor, input: DriverPayo
   // Advisory lock — serialize concurrent payouts for the same driver
   await LedgerService.lockEntity(executor, 'DRIVER', input.driverId);
 
+  // SIL-1419 — payable law 'tổng lương đã confirm − đã trả': materialize any
+  // missing SAL-CONF credits before the balance is read, so a month confirmed
+  // before those credits existed is still payable.
+  await ensureDriverSalaryPayable(executor, input.driverId);
+
   // DRIVER ledger balance = payable (what the company still owes the driver).
   const balance = await LedgerService.getBalanceTx(executor, 'DRIVER', input.driverId);
   if (input.amount > balance + 1) {  // +1 to absorb rounding
@@ -249,6 +255,7 @@ export async function requestDriverPayoutGovernance(input: {
 
     const treasury = await resolveTreasuryPaymentContract(tx, input.payout, new Date());
     await LedgerService.lockEntity(tx, 'DRIVER', input.payout.driverId);
+    await ensureDriverSalaryPayable(tx, input.payout.driverId);
     const currentBalance = await LedgerService.getBalanceTx(tx, 'DRIVER', input.payout.driverId);
     if (input.payout.amount > currentBalance + 1) {
       throw new ApiError(

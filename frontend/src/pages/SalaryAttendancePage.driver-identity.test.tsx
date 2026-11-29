@@ -135,7 +135,7 @@ describe('Hộp ghi thanh toán lương gắn mã nhân viên vào lựa chọn'
       DOMRect.fromRect({ x: 120, y: 200, width: 280, height: 34 }),
     );
     renderWithClient(
-      <DriverPayoutModal isOpen onClose={vi.fn()} initialDriverId={null} drivers={drivers} />,
+      <DriverPayoutModal isOpen onClose={vi.fn()} initialDriverId={null} drivers={drivers} periodLabel="11/2026" />,
     );
     const input = screen.getByRole('combobox', { name: /Lái xe/ });
     await act(async () => { input.focus(); fireEvent.click(input); });
