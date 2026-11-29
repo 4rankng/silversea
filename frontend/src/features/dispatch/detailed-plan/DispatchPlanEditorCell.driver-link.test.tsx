@@ -84,6 +84,22 @@ function renderCell(item: DispatchDetailPlanRow) {
 }
 
 describe('DispatchPlanEditorCell — the Tài xế chưa liên kết chip (QA 28/11 F-E)', () => {
+  it('DSP-01 — the chip prints the SHARED verdict label and the precise repair message', () => {
+    renderCell(row({ dispatch: {
+      carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null,
+      assignedPlate: '15H-052.82', assignedDriverName: 'Trần Văn QAPAY',
+      driverLinked: false,
+      driverLinkLabel: 'Tài khoản bị vô hiệu hóa',
+      driverLinkMessage: 'Tài xế không nhận được lệnh: tài khoản đăng nhập của tài xế đang bị vô hiệu hóa — kích hoạt lại trong Quản trị người dùng.',
+    } as DispatchDetailPlanRow['dispatch'] }));
+    // The failing relationship + repair travel from the ONE eligibility law —
+    // never the flat "chưa liên kết" for an account-side failure.
+    const chip = screen.getByText('Tài khoản bị vô hiệu hóa');
+    expect(chip.getAttribute('title')).toContain('kích hoạt lại trong Quản trị người dùng');
+    expect(screen.queryByText('Tài xế chưa liên kết')).toBeNull();
+    expect(screen.getByText('Trần Văn QAPAY')).toBeTruthy();
+  });
+
   it('prints the warning chip with the Quản trị người dùng fix in its title when the driver is unlinked', () => {
     renderCell(row({ dispatch: { carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '15H-052.82', assignedDriverName: 'Trần Văn QAPAY', driverLinked: false } as DispatchDetailPlanRow['dispatch'] }));
 

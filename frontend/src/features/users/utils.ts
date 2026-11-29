@@ -48,6 +48,10 @@ export interface UserRow {
    *  edit panel's linked-driver read renders from these. */
   driverName?: string | null;
   driverStatus?: string | null;
+  /** DSP-01 — the SHARED delivery-eligibility verdict (failing state + its
+   *  repair message); null/absent = the profile link receives orders. */
+  driverLinkLabel?: string | null;
+  driverLinkMessage?: string | null;
   assignedTruckId: number | null;
   baseSalary: string | null;
   socialInsurance: string | null;

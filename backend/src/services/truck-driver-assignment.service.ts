@@ -17,6 +17,7 @@ import { ApiError } from '../errors';
 import type { AuthUser } from '../middleware/auth';
 import { runIdempotent, IDEMPOTENCY_ENDPOINTS } from './idempotency.service';
 import { assertDispatchActor, type Tx } from './dispatch-planning-utils.service';
+import type { DriverAccountLink } from './driver-delivery-eligibility';
 
 type DbClient = typeof db | Tx;
 
@@ -70,7 +71,7 @@ export async function getActiveAssignment(client: DbClient, truckId: number): Pr
 export async function getActiveAssignmentsByTruckIds(
   client: DbClient,
   truckIds: number[],
-): Promise<Map<number, { driverId: number; driverUserId: number | null; driverName: string; driverPhone: string | null }>> {
+): Promise<Map<number, { driverId: number; driverUserId: number | null; driverName: string; driverPhone: string | null; driverProfileStatus: string | null; driverUser: DriverAccountLink | null }>> {
   const unique = [...new Set(truckIds)];
   if (unique.length === 0) return new Map();
   const rows = await client.select({
@@ -78,18 +79,35 @@ export async function getActiveAssignmentsByTruckIds(
     driverId: s.truckDriverAssignments.driverId,
     // QA 28/11 F-E — the login-account link rides beside the name: the
     // dispatch-detail rows render the "Tài xế chưa liên kết" chip from it
-    // before a batch issue 409s on the same missing link.
+    // before a batch issue 409s on the same missing link. DSP-01 — the WHOLE
+    // eligibility tuple travels here (profile status + account row) so every
+    // surface reads one verdict, not a partial one.
     driverUserId: s.drivers.userId,
+    driverStatus: s.drivers.status,
     driverName: s.drivers.name,
     driverPhone: s.drivers.phone,
+    accountUserId: s.users.id,
+    accountDeletedAt: s.users.deletedAt,
+    accountStatus: s.users.status,
+    accountRole: s.users.role,
   }).from(s.truckDriverAssignments)
     .innerJoin(s.drivers, eq(s.drivers.id, s.truckDriverAssignments.driverId))
+    .leftJoin(s.users, eq(s.users.id, s.drivers.userId))
     .where(and(
       inArray(s.truckDriverAssignments.truckId, unique),
       activePrimary(),
       isNull(s.drivers.deletedAt),
     ));
-  return new Map(rows.map((row) => [row.truckId, { driverId: row.driverId, driverUserId: row.driverUserId, driverName: row.driverName, driverPhone: row.driverPhone }]));
+  return new Map(rows.map((row) => [row.truckId, {
+    driverId: row.driverId,
+    driverUserId: row.driverUserId,
+    driverName: row.driverName,
+    driverPhone: row.driverPhone,
+    driverProfileStatus: row.driverStatus,
+    driverUser: row.accountUserId != null
+      ? { deletedAt: row.accountDeletedAt, status: row.accountStatus, role: row.accountRole ?? '' }
+      : null,
+  }]));
 }
 
 /**

@@ -66,6 +66,22 @@ function renderPanel(user: object, props: Partial<typeof PROPS> = {}) {
 }
 
 describe('EditPanel — Hồ sơ tài xế link control (QA 28/11 F-E)', () => {
+  it('DSP-01 — a failing link shows the SHARED verdict, never a bare "Đang liên kết"', () => {
+    trucksDriversMock.mockReturnValue({ data: catalog(), refetch: vi.fn() });
+    renderPanel({
+      ...DRIVER_USER,
+      driverId: 7,
+      driverName: 'Lê Văn QAPAY (hồ sơ fleet)',
+      driverStatus: 'ACTIVE',
+      driverLinkLabel: 'Tài khoản bị vô hiệu hóa',
+      driverLinkMessage: 'Tài xế không nhận được lệnh: tài khoản đăng nhập của tài xế đang bị vô hiệu hóa — kích hoạt lại trong Quản trị người dùng.',
+    });
+    // Admin and Dispatch read the SAME verdict now — the panel names the
+    // broken relationship and its repair instead of claiming the account
+    // receives orders through the profile.
+    expect(screen.getByText(/tài khoản đăng nhập của tài xế đang bị vô hiệu hóa/)).toBeTruthy();
+    expect(screen.queryByText('Đang liên kết — tài khoản nhận lệnh qua hồ sơ này')).toBeNull();
+  });
   it('pre-picks the fleet profile matching the account Mã NV and links it with its version token', async () => {
     trucksDriversMock.mockReturnValue({ data: catalog(), refetch: vi.fn() });
     const onLinkDriver = vi.fn(async () => true);

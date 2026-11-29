@@ -362,9 +362,9 @@ export function DispatchPlanCardList({
               {row.dispatch.driverLinked === false && (
                 <span
                   className="dispatch-assignment-cell__driver-unlinked"
-                  title="Tài xế chưa được liên kết tài khoản đăng nhập — vào Quản trị người dùng để liên kết, nếu không lệnh sẽ không vào hộp thư của lái xe."
+                  title={row.dispatch.driverLinkMessage ?? 'Tài xế chưa được liên kết tài khoản đăng nhập — vào Quản trị người dùng để liên kết, nếu không lệnh sẽ không vào hộp thư của lái xe.'}
                 >
-                  Tài xế chưa liên kết
+                  {row.dispatch.driverLinkLabel ?? 'Tài xế chưa liên kết'}
                 </span>
               )}
             </span>

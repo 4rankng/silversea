@@ -433,11 +433,16 @@ export interface DispatchDetailPlanRow {
     assignedPlate: string | null;
     /** Trip driver once issued, otherwise current OWN truck assignment. */
     assignedDriverName?: string | null;
-    /** QA 28/11 F-E — whether that fleet driver holds a login account
-     *  (drivers.userId). false renders the "Tài xế chưa liên kết" chip BEFORE
-     *  a batch issue refuses the row; null = no fleet driver in play (external
-     *  contact rows), chip hidden. */
+    /** QA 28/11 F-E — whether that fleet driver may receive issue orders (the
+     *  SHARED delivery-eligibility verdict since DSP-01 — profile + account
+     *  tuple, not just drivers.userId). false renders the pre-allocation
+     *  warning chip BEFORE a batch issue refuses the row; null = no fleet
+     *  driver in play (external contact rows), chip hidden. */
     driverLinked?: boolean | null;
+    /** DSP-01 — the short failing state + the precise message (broken
+     *  relationship + repair surface) the chip prints; null when linked. */
+    driverLinkLabel?: string | null;
+    driverLinkMessage?: string | null;
     /** FB-036 (card 201026135900): driver SĐT on the same branch as the name —
      *  trip driver (or external contact) once issued, else roster driver of
      *  the planned plate. */

@@ -21,6 +21,7 @@ import { positiveWeightKg } from './freight-lot-basis';
 import { listDetailPlanPageKeys, pageKeyPredicate } from './dispatch-detail-plan-page';
 import { requireDispatchZone } from './dispatch-detail-plan-zones.service';
 import { getActiveAssignmentsByTruckIds } from './truck-driver-assignment.service';
+import { driverDeliveryEligibility, type DriverAccountLink } from './driver-delivery-eligibility';
 import { db } from '../db';
 import { ApiError } from '../errors';
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -38,7 +39,7 @@ const revVehicleSizeClassTable = alias(s.vehicleSizeClasses, 'rev_vehicle_size_c
  * driver's SĐT beside the name for planned rows too. `driverUserId` feeds the
  * row's `driverLinked` flag (QA 28/11 F-E — the "Tài xế chưa liên kết" chip
  * reads it BEFORE a batch issue refuses the same link). */
-export async function loadPlannedDrivers(tx: Tx, plates: string[]): Promise<Map<string, { driverName: string; driverPhone: string | null; driverLinked: boolean }>> {
+export async function loadPlannedDrivers(tx: Tx, plates: string[]): Promise<Map<string, { driverName: string; driverPhone: string | null; driverLinked: boolean; driverLinkLabel: string | null; driverLinkMessage: string | null }>> {
   const uniquePlates = [...new Set(plates)];
   if (uniquePlates.length === 0) return new Map();
   const trucks = await tx.select({ id: s.trucks.id, plate: s.trucks.licensePlate })
@@ -47,11 +48,21 @@ export async function loadPlannedDrivers(tx: Tx, plates: string[]): Promise<Map<
   const assignments = await getActiveAssignmentsByTruckIds(tx, trucks.map((truck) => truck.id));
   return new Map(trucks.flatMap((truck) => {
     const assignment = assignments.get(truck.id);
-    return assignment ? [[truck.plate, {
+    if (!assignment) return [];
+    // DSP-01 — ONE verdict for the chip, the Admin panel and the issue guard:
+    // the full tuple (profile status + account row), never `userId != null`
+    // alone (the partial check that made Admin and Dispatch disagree).
+    const verdict = driverDeliveryEligibility(
+      { deletedAt: null, status: assignment.driverProfileStatus, userId: assignment.driverUserId },
+      assignment.driverUser,
+    );
+    return [[truck.plate, {
       driverName: assignment.driverName,
       driverPhone: assignment.driverPhone,
-      driverLinked: assignment.driverUserId != null,
-    }] as const] : [];
+      driverLinked: verdict.ok,
+      driverLinkLabel: verdict.ok ? null : verdict.label,
+      driverLinkMessage: verdict.ok ? null : verdict.message,
+    }] as const];
   }));
 }
 
@@ -547,25 +558,49 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
         trailerId: s.tripsComposite.trailerId,
         driverName: s.drivers.name,
         driverPhone: s.drivers.phone,
-        // QA 28/11 F-E — the fleet driver's account link: null driver row or
-        // null userId both mean "not linked" for the row chip. EXTERNAL trips
-        // carry no fleet driver, so their flag resolves null downstream.
+        // QA 28/11 F-E — the fleet driver's account link. DSP-01 — the WHOLE
+        // eligibility tuple (profile status + account row) so the trip branch
+        // computes the SAME verdict the plan branch and the issue guard use.
         driverUserId: s.drivers.userId,
+        driverStatus: s.drivers.status,
+        accountUserId: s.users.id,
+        accountDeletedAt: s.users.deletedAt,
+        accountStatus: s.users.status,
+        accountRole: s.users.role,
         externalDriverName: s.tripsComposite.externalDriverName,
         externalDriverPhone: s.tripsComposite.externalDriverPhone,
         externalPlateNumber: s.tripsComposite.externalPlateNumber,
       }).from(s.tripsComposite)
         .leftJoin(s.drivers, eq(s.drivers.id, s.tripsComposite.driverId))
+        .leftJoin(s.users, eq(s.users.id, s.drivers.userId))
         .where(inArray(s.tripsComposite.id, tripIds)),
       loadPlannedDrivers(tx, plannedOwnPlates),
     ]);
     const tripDriverNames = new Map(tripDrivers.map((trip) => [trip.tripId,
       trip.carrierType === 'EXTERNAL' ? trip.externalDriverName : trip.driverName]));
     // QA 28/11 F-E — link flag per trip: OWN trips resolve whether their fleet
-    // driver holds a login account; EXTERNAL trips own no fleet driver (null,
-    // no chip). Mirrors exactly the branch the driver NAME uses above.
-    const tripDriverLinked = new Map(tripDrivers.map((trip) => [trip.tripId,
-      trip.carrierType === 'EXTERNAL' ? null : trip.driverUserId != null]));
+    // driver may receive orders; EXTERNAL trips own no fleet driver (null, no
+    // chip). Mirrors exactly the branch the driver NAME uses above. DSP-01 —
+    // the flag is the SHARED verdict (label + message ride along so the chip
+    // names the failing relationship), never `userId != null` alone.
+    const tripDriverLinked = new Map<number, boolean | null>();
+    const tripDriverLinkLabel = new Map<number, string | null>();
+    const tripDriverLinkMessage = new Map<number, string | null>();
+    for (const trip of tripDrivers) {
+      if (trip.carrierType === 'EXTERNAL') {
+        tripDriverLinked.set(trip.tripId, null);
+        continue;
+      }
+      const verdict = driverDeliveryEligibility(
+        { deletedAt: null, status: trip.driverStatus, userId: trip.driverUserId },
+        trip.accountUserId != null
+          ? { deletedAt: trip.accountDeletedAt, status: trip.accountStatus, role: trip.accountRole ?? '' }
+          : null,
+      );
+      tripDriverLinked.set(trip.tripId, verdict.ok);
+      tripDriverLinkLabel.set(trip.tripId, verdict.ok ? null : verdict.label);
+      tripDriverLinkMessage.set(trip.tripId, verdict.ok ? null : verdict.message);
+    }
     // FB-036 (card 201026135900): the SĐT rides the same branch the name
     // does — the trip's own driver record once issued, the external driver
     // contact for contractor trips.
@@ -848,6 +883,18 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
               ? tripDriverLinked.get(row.tripId) ?? null
               : row.plannedCarrierType === 'OWN' && row.plannedVehiclePlateNumber
                 ? plannedDrivers.get(row.plannedVehiclePlateNumber)?.driverLinked ?? null
+                : null,
+            // DSP-01 — the failing relationship + its repair surface, the
+            // same verdict the issue guard throws (one check everywhere).
+            driverLinkLabel: row.tripId != null
+              ? tripDriverLinkLabel.get(row.tripId) ?? null
+              : row.plannedCarrierType === 'OWN' && row.plannedVehiclePlateNumber
+                ? plannedDrivers.get(row.plannedVehiclePlateNumber)?.driverLinkLabel ?? null
+                : null,
+            driverLinkMessage: row.tripId != null
+              ? tripDriverLinkMessage.get(row.tripId) ?? null
+              : row.plannedCarrierType === 'OWN' && row.plannedVehiclePlateNumber
+                ? plannedDrivers.get(row.plannedVehiclePlateNumber)?.driverLinkMessage ?? null
                 : null,
             // FB-036: same branch as the name — the trip's driver (or external
             // contact) once issued, else the roster driver bound to the

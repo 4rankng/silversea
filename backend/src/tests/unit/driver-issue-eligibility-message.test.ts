@@ -56,14 +56,4 @@ describe('ineligibleDriverIssueMessage — one actionable message per failure sh
     assert.match(message, /không mang vai trò Lái xe — sửa lại vai trò trong Quản trị người dùng/);
     assert.ok(!message.includes('OPS'), 'internal role codes never reach the screen');
   });
-
-  test('a fully eligible driver never reaches this message (type-level null only)', () => {
-    // The gate only calls the helper inside the refusal branch; the helper
-    // has no eligible shape. Last branch = role mismatch, so a complete
-    // driver/driverUser pair still answers the role message, never a pass.
-    assert.match(
-      ineligibleDriverIssueMessage(linked.driver, linked.driverUser),
-      /vai trò Lái xe/,
-    );
-  });
 });

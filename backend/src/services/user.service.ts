@@ -10,6 +10,7 @@
 import bcrypt from 'bcryptjs';
 import { db } from '../db';
 import { foldUsersKpiCounts } from './user-kpi-counts';
+import { driverDeliveryEligibility } from './driver-delivery-eligibility';
 import {
   users,
   drivers,
@@ -70,6 +71,30 @@ const activeTruckAssignmentJoin = () => and(
   isNull(truckDriverAssignments.endsAt),
   eq(truckDriverAssignments.role, 'PRIMARY'),
 );
+
+/** DSP-01 — the SHARED delivery-eligibility verdict on the users wire, so the
+ *  Admin panel and the dispatch plan chip can never disagree again (the QA
+ *  case: Admin said "Đang liên kết" while Dispatch refused the same profile —
+ *  each surface checked a partial tuple). The tuple's userId IS this row's id
+ *  (the join is drivers.userId = users.id). */
+function withDriverLinkVerdict<T extends {
+  id: number;
+  driverStatus?: string | null;
+  status?: string | null;
+  role?: string | null;
+  deletedAt?: Date | string | null;
+}>(row: T): T & { driverLinkLabel: string | null; driverLinkMessage: string | null } {
+  if (row.driverStatus == null) return { ...row, driverLinkLabel: null, driverLinkMessage: null };
+  const verdict = driverDeliveryEligibility(
+    { deletedAt: null, status: row.driverStatus ?? null, userId: row.id },
+    { deletedAt: row.deletedAt ?? null, status: row.status ?? null, role: row.role ?? '' },
+  );
+  return {
+    ...row,
+    driverLinkLabel: verdict.ok ? null : verdict.label,
+    driverLinkMessage: verdict.ok ? null : verdict.message,
+  };
+}
 
 /** Select a user row with its optional driver profile, scoped by an optional extra where clause. */
 function selectUserWithDriver(q: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0], extraWhere?: ReturnType<typeof eq> | ReturnType<typeof and>) {
@@ -461,9 +486,15 @@ export async function authenticate(identifier: string, password: string) {
 
   const { passwordHash, deletedAt, ...userPublic } = user;
   void passwordHash; void deletedAt;
-  const customerIds = await loadCustomerIds(db, user.id, user.customerId);
-  const businessUnitIds = await loadBusinessUnitIds(db, user.id);
-  const shipmentIds = await loadShipmentIds(db, user.id);
+  // ENV-02 — the three scope reads are independent (same parallel shape as
+  // attachCustomerIdsToUsers): a cold-cache login pays max() of the three
+  // instead of their sum, one of the upstream-slow legs the 504 window
+  // exposed. The bcrypt compare above stays sequential — it is CPU, not IO.
+  const [customerIds, businessUnitIds, shipmentIds] = await Promise.all([
+    loadCustomerIds(db, user.id, user.customerId),
+    loadBusinessUnitIds(db, user.id),
+    loadShipmentIds(db, user.id),
+  ]);
   return addScopeIds(userPublic, customerIds, businessUnitIds, shipmentIds);
 }
 
@@ -544,14 +575,14 @@ export async function listUsers(requesterRole?: string, params: ListUsersParams 
     .offset((page - 1) * limit);
 
   const includeAssignmentMetadata = requesterRole === Role.ADMIN || requesterRole === Role.MANAGER;
-  const withLinks = includeAssignmentMetadata
+  const withLinks = (includeAssignmentMetadata
     ? await attachCustomerIdsToUsers(db, items)
     : items.map((row) => ({
       ...row,
       customerIds: [],
       businessUnitIds: [],
       shipmentIds: [],
-    }));
+    }))).map(withDriverLinkVerdict);
 
   const [countRows, [filteredRow]] = await Promise.all([
     db.select({
@@ -765,7 +796,7 @@ export async function createUserWithTx(tx: Tx, data: {
   const customerIdsAfterSave = await loadCustomerIds(tx, created.id, created.customerId);
   const businessUnitIdsAfterSave = await loadBusinessUnitIds(tx, created.id);
   const shipmentIdsAfterSave = await loadShipmentIds(tx, created.id);
-  return addScopeIds(withDriver, customerIdsAfterSave, businessUnitIdsAfterSave, shipmentIdsAfterSave);
+  return withDriverLinkVerdict(addScopeIds(withDriver, customerIdsAfterSave, businessUnitIdsAfterSave, shipmentIdsAfterSave));
 }
 
 /** Create a new user. DRIVER accounts get a default drivers profile (QA 28/11 finding 11). */
@@ -1036,7 +1067,7 @@ export async function updateUserWithTx(id: number, data: {
   const customerIdsAfterSave = await loadCustomerIds(tx, id, withDriver.customerId);
   const businessUnitIdsAfterSave = await loadBusinessUnitIds(tx, id);
   const shipmentIdsAfterSave = await loadShipmentIds(tx, id);
-  return addScopeIds(withDriver, customerIdsAfterSave, businessUnitIdsAfterSave, shipmentIdsAfterSave);
+  return withDriverLinkVerdict(addScopeIds(withDriver, customerIdsAfterSave, businessUnitIdsAfterSave, shipmentIdsAfterSave));
 }
 
 /** Update user fields. Existing driver bindings are updated; an unbound DRIVER account is backfilled (finding 11). */

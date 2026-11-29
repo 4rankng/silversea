@@ -310,7 +310,7 @@ export function EditPanel({
                 <div className="users-driver-link__info">
                   <strong>{user.driverName ?? `Hồ sơ tài xế #${user.driverId}`}</strong>
                   <span className="users-driver-link__meta">
-                    {user.driverStatus === 'INACTIVE' ? 'Hồ sơ ngừng hoạt động' : 'Đang liên kết — tài khoản nhận lệnh qua hồ sơ này'}
+                    {user.driverLinkMessage ?? (user.driverStatus === 'INACTIVE' ? 'Hồ sơ ngừng hoạt động' : 'Đang liên kết — tài khoản nhận lệnh qua hồ sơ này')}
                   </span>
                 </div>
               </div>
@@ -513,7 +513,7 @@ function DriverLinkSection({
           <div className="users-driver-link__info">
             <strong>{linkedDriver.name ?? `Hồ sơ tài xế #${linkedDriver.id}`}</strong>
             <span className="users-driver-link__meta">
-              {linkedDriver.status === 'INACTIVE' ? 'Hồ sơ ngừng hoạt động' : 'Đang liên kết — tài khoản nhận lệnh qua hồ sơ này'}
+              {user.driverLinkMessage ?? (linkedDriver.status === 'INACTIVE' ? 'Hồ sơ ngừng hoạt động' : 'Đang liên kết — tài khoản nhận lệnh qua hồ sơ này')}
             </span>
           </div>
           <Btn
