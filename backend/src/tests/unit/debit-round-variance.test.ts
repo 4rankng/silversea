@@ -254,9 +254,13 @@ describe('FIN-01 wiring — variance read + controlled reconcile (source pins)',
     const assertIdx = reconcileBody.indexOf('assertRoundIssuanceTotals(');
     const writeIdx = reconcileBody.indexOf('await tx.update(s.debitSettlementRounds)');
     assert.ok(assertIdx >= 0 && writeIdx > assertIdx, 'the money law must run BEFORE the recorded total is written');
-    // and the target is the SAME frozen/board basis the preview prints
-    assert.match(reconcileBody, /buildFrozenShipmentDebitLines/);
-    assert.match(reconcileBody, /documentVatTotals/);
+    // SIL-1363 REAL FAIL lần 2 — the target is the recorded closed basis
+    // (the per-lot chốt amount, else the SAME ladder cell the chốt sums),
+    // NEVER the frozen export basis: a legacy freeze that lost a component
+    // (the QA Lần 12 lot's 660.000 ₫ phụ phí dầu) must not be poured into
+    // the record.
+    assert.match(reconcileBody, /isTra \? row\.tra\.tong1 : row\.thu\.tongThu/);
+    assert.equal(reconcileBody.includes('buildFrozenShipmentDebitLines'), false);
   });
 
   it('the hard block stays: the preview still reconciles against the đợt record', () => {

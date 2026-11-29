@@ -904,14 +904,19 @@ export interface ReconciledDebitSettlementRound {
 }
 
 /** Controlled reconciliation: realign the đợt's recorded closed total to Σ the
- *  underlying charges (the SAME basis the preview and the [Lưu] issuance
- *  print), ONLY with a mandatory reason + actor. The write and its audit row
+ *  underlying charges — the per-lot chốt basis when the row recorded it, else
+ *  the SAME board ladder cell the chốt act sums (THU: thu.tongThu, TRA:
+ *  tra.tong1); NEVER the frozen export basis (the QA Lần 12 · 2026-11 case: a
+ *  legacy freeze that lost the 660.000 ₫ phụ phí dầu would otherwise be
+ *  poured INTO the record while the bridge — which closes on the closed
+ *  basis — kept blocking at a negative residual). ONLY with a mandatory
+ *  reason + actor. The write, the per-lot basis backfill and the audit row
  *  (before → after, who/when/why) share ONE transaction. Guards: the đợt
- *  exists; every lot carries its export basis (THU: all locked, freezes
- *  readable — the builder's own 409 surfaces; TRA: every ladder cell summed);
- *  nothing of the đợt has issued into a Debit Note (a corrected record behind
- *  an issued document would desync Công nợ); there IS a variance to reconcile
- *  (the zero-diff control refuses — no silent write, no audit noise); and the
+ *  exists; every lot carries its closed basis (THU: locked, freezes present —
+ *  the preview's guard set; TRA: every ladder cell summed); nothing of the
+ *  đợt has issued into a Debit Note (a corrected record behind an issued
+ *  document would desync Công nợ); there IS a variance to reconcile (the
+ *  zero-diff control refuses — no silent write, no audit noise); and the
  *  post-write record must PASS the money law (assertRoundIssuanceTotals) or
  *  the act is refused — a reconciliation that still could not export would
  *  just move the mismatch. */
@@ -930,7 +935,7 @@ export async function reconcileDebitSettlementRound(input: {
 
     const lotRows = await tx.select({
       shipmentId: s.debitSettlementRoundLots.shipmentId,
-      shipmentCode: s.shipments.shipmentCode,
+      chotAmount: s.debitSettlementRoundLots.amount,
       tradeDirection: s.shipments.tradeDirection,
       blNumber: s.shipments.blNumber,
       bookingRef: s.shipments.bookingRef,
@@ -955,54 +960,59 @@ export async function reconcileDebitSettlementRound(input: {
       throw new ApiError(409, `Đợt đã phát hành Debit Note #${claims[0]!.documentId} — tổng đợt chỉ đối chiếu được trước khi phát hành; hủy chứng từ (có kiểm soát) rồi đối chiếu lại.`);
     }
 
-    // The export basis, computed EXACTLY like getDebitNoteRoundPreview (the
-    // lines [Lưu] issues). A broken freeze or a missing ladder cell throws
-    // the same business 409s the preview would — surfaced, never swallowed.
+    // The target: Σ the per-lot closed basis — ONE law with the variance read
+    // and the bridge plan (the bridge closes exactly at round.amount = Σ
+    // closed basis with every per-lot delta ≥ 0). The recorded per-lot chốt
+    // basis wins when the row has it; otherwise the SAME board ladder cell
+    // the chốt act sums. The FROZEN export basis is the note's print side,
+    // never the reconcile target: pouring it into the record wrote a legacy
+    // freeze's lost component (QA Lần 12: phụ phí dầu 660.000 ₫) out of the
+    // đợt and left the bridge blocked at residual −20.800 forever.
     const beforeRoundAmount = Number(round.amount);
-    let target: number;
-    let targetTax: number;
-    if (isTra) {
-      const board = await getAccountingDebitBoard({ dateFrom: round.dateFrom, dateTo: round.dateTo });
-      const boardByLot = new Map(board.items.map((row) => [row.shipmentId, row]));
-      target = 0;
-      for (const lot of lotRows) {
-        const cell = boardByLot.get(lot.shipmentId)?.tra.tong1;
-        if (cell == null) {
-          throw new ApiError(409, `Lô ${billOrBookNumberFor(lot.tradeDirection, lot.blNumber, lot.bookingRef) ?? `#${lot.shipmentId}`} chưa xác định được số tiền phải trả trên bảng điều động — chưa thể đối chiếu.`);
-        }
-        target += Number(cell);
-      }
-      targetTax = vatForAmount(target, round.vatRate);
-    } else {
-      const lockRows = await tx.select({
-        shipmentId: s.shipmentCostLocks.shipmentId,
-        snapshot: s.shipmentCostLocks.costSnapshot,
-      }).from(s.shipmentCostLocks)
+    const board = await getAccountingDebitBoard({ dateFrom: round.dateFrom, dateTo: round.dateTo });
+    const boardByLot = new Map(board.items.map((row) => [row.shipmentId, row]));
+    if (!isTra) {
+      // The export basis must exist for the bridge to carry the delta, so the
+      // reconcile keeps the preview's locked-guard (the same business 409 the
+      // preview would surface).
+      const lockRows = await tx.select({ shipmentId: s.shipmentCostLocks.shipmentId })
+        .from(s.shipmentCostLocks)
         .where(and(
           inArray(s.shipmentCostLocks.shipmentId, shipmentIds),
           isNull(s.shipmentCostLocks.unlockedAt),
         ));
-      const lockedById = new Map(lockRows.map((row) => [row.shipmentId, row]));
-      const unlocked = lotRows.filter((lot) => !lockedById.has(lot.shipmentId));
+      const lockedIds = new Set(lockRows.map((row) => row.shipmentId));
+      const unlocked = lotRows.filter((lot) => !lockedIds.has(lot.shipmentId));
       if (unlocked.length > 0) {
         const names = unlocked.map((lot) => billOrBookNumberFor(lot.tradeDirection, lot.blNumber, lot.bookingRef) ?? 'chưa có số Bill/Booking').join(', ');
         throw new ApiError(409,
           `Đợt còn ${unlocked.length} lô chưa khóa chi phí: ${names}`
           + ' — hãy khóa chi phí các lô (Khóa lô / Khóa & xem trước) rồi đối chiếu.');
       }
-      const allLines: BillingDocumentLine[] = [];
-      for (const lot of lotRows) {
-        const lockRow = lockedById.get(lot.shipmentId)!;
-        allLines.push(...buildFrozenShipmentDebitLines(
-          (lockRow.snapshot ?? {}) as Record<string, unknown>,
-          lot.shipmentCode ?? String(lot.shipmentId),
-          { vatRatePercent: round.vatRate },
-        ));
-      }
-      const simulated = documentVatTotals(allLines);
-      target = simulated.net;
-      targetTax = simulated.tax;
     }
+    let target = 0;
+    // The per-lot basis the reconcile freezes onto debit_settlement_round_lots
+    // — after the write the variance reads the recorded truth, not a live
+    // ladder that keeps moving (the legacy rows this retarget repairs carried
+    // NULL there and re-derived the closed side on every read).
+    const basisByLot = new Map<number, number>();
+    for (const lot of lotRows) {
+      const row = boardByLot.get(lot.shipmentId);
+      const ladderCell = row == null ? null : (isTra ? row.tra.tong1 : row.thu.tongThu);
+      const stored = lot.chotAmount == null ? null : Number(lot.chotAmount);
+      // THU: the recorded per-lot basis is the closed truth, the ladder its
+      // fallback. TRA: the ladder IS the export basis (the TRA preview asserts
+      // against it), so the realign always adopts it.
+      const lotBasis = isTra
+        ? (ladderCell == null ? null : Number(ladderCell))
+        : (stored ?? (ladderCell == null ? null : Number(ladderCell)));
+      if (lotBasis == null) {
+        throw new ApiError(409, `Lô ${billOrBookNumberFor(lot.tradeDirection, lot.blNumber, lot.bookingRef) ?? `#${lot.shipmentId}`} chưa xác định được số tiền ${isTra ? 'phải trả' : 'phải thu'} trên bảng điều động — chưa thể đối chiếu.`);
+      }
+      basisByLot.set(lot.shipmentId, lotBasis);
+      target += lotBasis;
+    }
+    const targetTax = vatForAmount(target, round.vatRate);
 
     const varianceNet = target - beforeRoundAmount;
     if (varianceNet === 0) {
@@ -1026,6 +1036,18 @@ export async function reconcileDebitSettlementRound(input: {
     await tx.update(s.debitSettlementRounds)
       .set({ amount: String(target), updatedAt: reconciledAt })
       .where(eq(s.debitSettlementRounds.id, input.roundId));
+    // The per-lot basis backfill — the chốt act writes the same column, so
+    // the reconciled record reads the same way a fresh chốt would: the
+    // variance's closed side stops re-deriving from the live board and the
+    // bridge plan closes on recorded money from here on.
+    for (const [lotShipmentId, lotBasis] of basisByLot) {
+      await tx.update(s.debitSettlementRoundLots)
+        .set({ amount: String(lotBasis) })
+        .where(and(
+          eq(s.debitSettlementRoundLots.roundId, input.roundId),
+          eq(s.debitSettlementRoundLots.shipmentId, lotShipmentId),
+        ));
+    }
     await tx.insert(s.auditLogs).values({
       userId: input.actor.userId,
       actorName,
