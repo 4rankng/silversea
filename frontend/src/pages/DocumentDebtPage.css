@@ -279,6 +279,20 @@
     text-transform: uppercase;
   }
 
+  /* Reopen QA 29/11 — the status chip wraps at spaces inside its half-column:
+     a multi-token status ('Không có chuyến đi lấy phơi', 26 chars) is wider
+     than a ~170px card cell and, nowrap, spilled across the card edge on
+     every not-applicable row (29/11 drive: SPAN.doc-debt__status crossed the
+     cell border). A pathological single token breaks at its end instead of
+     being clipped mid-word. Desktop keeps the nowrap chip — the auto layout
+     grows its column instead of clipping. */
+  .doc-debt__table tbody td .doc-debt__status {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
   /* The business key leads the card: full width, its own line, the heaviest
      ink on the card (KB §10.8.1 — the code is ONE token; `anywhere` only
      offers a conditional break when the whole token cannot fit, never a

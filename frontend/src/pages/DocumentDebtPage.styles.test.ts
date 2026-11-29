@@ -186,6 +186,22 @@ describe('DocumentDebtPage board — SIL-1264 mobile card band', () => {
     expect(body).not.toMatch(/white-space:\s*nowrap/);
   });
 
+  it('status chips wrap at spaces inside the card — never spill past the cell edge (reopen QA 29/11)', () => {
+    const body = rule('.doc-debt__table tbody td .doc-debt__status').body;
+    // The nowrap chip 'Không có chuyến đi lấy phơi' crossed the cell border
+    // on every not-applicable row — 26 chars against a ~170px half-column.
+    expect(body).toMatch(/white-space:\s*normal/);
+    expect(body).toMatch(/overflow-wrap:\s*break-word/);
+    expect(body).toMatch(/max-width:\s*100%/);
+  });
+
+  it('chip tokens render unbreakable — lines break at spaces, never at the e-POD hyphen', () => {
+    // Chrome breaks at a literal hyphen even with word-break: keep-all
+    // (measured 29/11), so the token-whole seam lives in the markup.
+    expect(tsx).toContain('keepHyphenTokensWhole(layer.status)');
+    expect(tsx).toMatch(/whiteSpace:\s*['"]nowrap['"]/);
+  });
+
   // SIL-1264 reopen (390px, build d7468bdb) — the shipped card band still
   // measured ~900–1132px: (1) the global `table { min-width: 900px }` rail
   // (Table.css) outlived the swap and kept the TABLE BOX a wide board, and

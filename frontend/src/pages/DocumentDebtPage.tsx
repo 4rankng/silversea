@@ -17,6 +17,7 @@
 // state. CUS actors see their own scope through the server's one visibility
 // law; the writer gate lives on the lot's review page (DocumentSetCard),
 // not here.
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ShipmentDocumentDebtLayer, type ShipmentDocumentDebtLayerItem } from '@tingting/shared';
@@ -54,13 +55,29 @@ function toneClass(layer: ShipmentDocumentDebtLayerItem): string {
   return 'doc-debt__tone-debt';
 }
 
+/** Card-band wrap law (SIL-1264 reopen QA 29/11): a chip line breaks at
+ *  spaces — but Chrome also breaks at a literal hyphen, shredding 'Không có
+ *  chuyến e-POD' to '… e-' / 'POD' inside a half-column. Only a hyphen offers
+ *  that routine mid-token break, so a hyphenated token renders unbreakable
+ *  and every plain token stays raw text (queries read the chip as one string).
+ *  A token too long for the cell is the chip rule's conditional
+ *  `overflow-wrap` escape, never a routine mid-token shred. */
+function keepHyphenTokensWhole(text: string) {
+  return text.split(' ').map((token, index) => (
+    <Fragment key={index}>
+      {index > 0 ? ' ' : null}
+      {token.includes('-') ? <span style={{ whiteSpace: 'nowrap' }}>{token}</span> : token}
+    </Fragment>
+  ));
+}
+
 /** ONE layer cell: the layer's own state chip + the NAMES of the documents it
  *  still owes. The three layers never share a cell — a complete bộ hồ sơ gốc
  *  never hides an open e-POD. */
 function LayerCell({ layer, columnLabel }: { layer: ShipmentDocumentDebtLayerItem; columnLabel: string }) {
   return (
     <td className="doc-debt__layer" data-layer={layer.layer} data-label={columnLabel}>
-      <span className={`doc-debt__status ${toneClass(layer)}`}>{layer.status}</span>
+      <span className={`doc-debt__status ${toneClass(layer)}`}>{keepHyphenTokensWhole(layer.status)}</span>
       {layer.missingDocuments.length > 0 ? (
         <p className="doc-debt__missing">{layer.missingDocuments.join(', ')}</p>
       ) : !layer.applicable ? (
