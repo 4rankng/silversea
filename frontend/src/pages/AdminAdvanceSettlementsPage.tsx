@@ -337,7 +337,11 @@ export function SettlementMobileCard({
           </span>
         </div>
         <span className="as-mcard__status">
-          {settlementStatusLabel(s.status)}
+          {/* SIL-1394 (UX-20) — the SAME warn-triad pill as the desktop row
+              and the advances phone card: one pending treatment everywhere. */}
+          <StatusPill variant={advanceSettlementStatusVariant(s.status)}>
+            {settlementStatusLabel(s.status)}
+          </StatusPill>
         </span>
       </div>
 

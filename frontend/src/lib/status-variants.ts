@@ -19,6 +19,10 @@ export function advanceSettlementStatusVariant(status: AdvanceSettlementStatus):
     case 'RECORDED': return 'success';
     case 'VOIDED': return 'danger';
     case 'REVERSED': return 'info';
+    // SIL-1394 (UX-20, Folio 6.027) — 'Chưa hoàn tất' is an outstanding
+    // settlement: the SAME yellow warning treatment as 'Chờ phê duyệt', one
+    // pending treatment across requests / phiếu hoàn ứng / settlements.
+    case 'DRAFT': return 'warn';
     default: return 'neutral';
   }
 }
