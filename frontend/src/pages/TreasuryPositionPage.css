@@ -122,3 +122,15 @@
   color: var(--fg-2);
   cursor: pointer;
 }
+
+/* SIL-1439 (UX-19) — the KPI strip is a WHITE surface like the record table
+   below it (KB Ch.10 §10.8.3: 'thẻ và bề mặt giữ màu trắng để nổi trên nền'):
+   card chrome replaces the ruled strip painted straight on the sage page
+   background. */
+.treasury-page .summary-rail {
+  margin: 0 0 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 2px 14px;
+}
