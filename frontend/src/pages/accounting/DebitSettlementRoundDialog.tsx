@@ -103,11 +103,14 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   // SIL-1325 (K6.64) + SIL-1401 (DEB-02) — smallest Lần NOT yet used for
   // (tháng, năm, chiều): the duplicate-lần server guard (400) names exactly
   // this pair, so the default reads the same key. No chiều yet → the lần
-  // must be unused in EITHER direction (both are still open). ALL 12 taken
-  // → null: the QA repro (Long Minh 11/2026, 12 đợt đã chốt) showed the old
-  // fallback defaulting the ALREADY-CLOSED Lần 12 and eating the 400 — the
-  // default may never name a closed lần; the exhausted range blocks
-  // pre-submit with the explanation note instead.
+  // must be unused in EITHER direction (both are still open). SIL-1451
+  // (id 1924) — the band is NOT capped at 12: when Lần 1–12 of the key are
+  // all chốt the scan grows to the NEXT Lần (13) — the slot that creates
+  // the new đợt — instead of dead-ending on closed slots (the QA repro:
+  // every Lần «đã đóng», no Lần 13 trong danh sách, [Chốt đợt] disabled).
+  // Only a scan that finds no open Lần at all returns null: the
+  // «— chọn Lần —» explicit-choice backstop (SIL-1401) — a closed Lần is
+  // never the default.
   const closedRoundNos = useMemo(() => {
     const key = `${year}-${String(month).padStart(2, '0')}`;
     const closed = new Set<number>();
@@ -118,6 +121,10 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
     }
     return closed;
   }, [usedRounds, month, year, direction]);
+  // SIL-1451 (id 1924) — the Lần band grows past 12 so an open Lần (the
+  // next one to create) always exists in the selector.
+  const maxUsedRoundNo = closedRoundNos.size > 0 ? Math.max(...closedRoundNos) : 0;
+  const roundBandMax = Math.max(12, maxUsedRoundNo + 1);
   const nextOpenRoundNo = (forMonth: number, forYear: number, forDirection: 'THU' | 'TRA' | null): number | null => {
     const key = `${forYear}-${String(forMonth).padStart(2, '0')}`;
     const used = new Set(
@@ -125,7 +132,9 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
         .filter((round) => round.periodKey === key && (forDirection == null || round.direction === forDirection))
         .map((round) => round.roundNo),
     );
-    for (let candidate = 1; candidate <= 12; candidate++) {
+    const maxUsed = used.size > 0 ? Math.max(...used) : 0;
+    const bandMax = Math.max(12, maxUsed + 1);
+    for (let candidate = 1; candidate <= bandMax; candidate++) {
       if (!used.has(candidate)) return candidate;
     }
     return null;
@@ -188,10 +197,11 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   // SIL-1325 (K6.64) + SIL-1401 — the Lần default follows (tháng, chiều):
   // reopening on a month whose Lần 1 is taken lands on the next OPEN slot,
   // and picking the chiều re-keys the default to that direction — UNTIL the
-  // operator picks a Lần by hand (touched law above). Exhausted range (all
-  // 12 closed) → the default CLEARS: a closed lần is never preselected, the
-  // trigger reads «— chọn Lần —» (explicit choice required) and the
-  // pre-submit block below explains before [Chốt đợt].
+  // operator picks a Lần by hand (touched law above). SIL-1451 — when Lần
+  // 1–12 of the key are all chốt the default moves to the NEXT Lần (13, the
+  // open slot that creates the đợt); only a scan with no open Lần at all
+  // clears the default («— chọn Lần —», explicit choice) and the pre-submit
+  // block explains — a closed lần is never preselected.
   useEffect(() => {
     if (!isOpen || roundNoTouched.current) return;
     const candidate = nextOpenRoundNo(month, year, direction);
@@ -415,14 +425,24 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
               {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) — chọn Lần chưa đóng.
             </p>
           )}
-          {/* SIL-1401 (DEB-02) — an exhausted dải preselects NOTHING (the
-              trigger reads «— chọn Lần —»): a closed Lần is never the
-              default, and the operator reads the explanation BEFORE
-              [Chốt đợt] instead of a server 400 after the act. */}
+          {/* SIL-1451 (id 1924) — the đợt explains the NEXT Lần it creates
+              (Lần 13 when 1–12 are all chốt) BEFORE [Chốt đợt], so the
+              extended slot never reads as a mystery number. */}
+          {direction != null && roundNo != null && roundNo > 12 && (
+            <p role="note" data-testid="dsr-round-next-note" style={{ margin: 0 }}>
+              Các Lần 1–{roundNo - 1} của khách hàng này trong tháng {month}/{year}
+              {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) đã chốt — đợt này tạo Lần {roundNo} mới.
+            </p>
+          )}
+          {/* SIL-1401 (DEB-02) — the no-open-Lần backstop (unreachable while
+              the band grows past 12): nothing is preselected (the trigger
+              reads «— chọn Lần —»), a closed Lần is never the default, and
+              the explanation reads BEFORE [Chốt đợt] instead of a server
+              400 after the act. */}
           {direction != null && roundNo == null && (
             <p role="note" data-testid="dsr-round-exhausted-note" style={{ color: 'var(--err)', margin: 0 }}>
-              Cả 12 lần đã chốt cho khách hàng này trong tháng {month}/{year}
-              {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) — không còn Lần mở để tạo đợt mới. Hãy chọn tháng khác hoặc liên hệ Kế toán.
+              Các Lần của khách hàng này trong tháng {month}/{year}
+              {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) đều đã chốt — không còn Lần mở để tạo đợt mới. Hãy chọn tháng khác hoặc liên hệ Kế toán.
             </p>
           )}
           {errorLine && (
@@ -448,7 +468,9 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
               // (khách, tháng, chiều) renders disabled + labelled «đã đóng»:
               // the selector shows WHY a slot cannot be picked, and the
               // default never lands on a closed lần (nextOpenRoundNo).
-              options={Array.from({ length: 12 }, (_, i) => {
+              // SIL-1451 — the band grows past 12 so the next open Lần (13)
+              // is offered to create the new đợt.
+              options={Array.from({ length: roundBandMax }, (_, i) => {
                 const round = i + 1;
                 const closed = closedRoundNos.has(round);
                 return { value: String(round), label: closed ? `Lần ${round} — đã đóng` : `Lần ${round}`, disabled: closed };

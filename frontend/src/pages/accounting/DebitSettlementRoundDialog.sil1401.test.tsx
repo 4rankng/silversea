@@ -9,10 +9,9 @@
  *    Lần selector disabled + labelled «đã đóng»;
  *  - the default is the SMALLEST OPEN lần of that key (SIL-1325 law,
  *    exhausted-safe): the default never names a closed lần;
- *  - an exhausted range (all 12 closed) preselects NOTHING (the trigger
- *    reads «— chọn Lần —»): a closed Lần is never the default, and the
- *    explanation blocks BEFORE submit — [Chốt đợt] stays disabled, no
- *    doomed request fires;
+ *  - SIL-1451: the band grows past 12 — an exhausted Lần 1–12 range opens
+ *    the NEXT Lần (13) as the default and submits with it (the đợt creates
+ *    it); the no-open-Lần backstop keeps the explicit-choice block;
  *  - a failed act carries the picked chiều + VAT into the NEXT open (the
  *    operator fixes only the Lần); the pages keep the lot selection.
  */
@@ -89,21 +88,27 @@ describe('SIL-1401 — the Chọn Debit round selector never suggests a closed l
     expect(openOption.getAttribute('aria-disabled')).not.toBe('true');
   });
 
-  it('an exhausted range preselects NOTHING and blocks BEFORE submit with a clear explanation', async () => {
+  it('an exhausted Lần 1–12 range opens the NEXT Lần (13) and submits with it — never dead-ends', async () => {
     const { onSubmit } = mountDialog({ usedRounds: Array.from({ length: 12 }, (_, i) => usedThu(i + 1)) });
 
     fireEvent.click(screen.getByLabelText('Phải thu (từ khách hàng)'));
     fireEvent.click(screen.getByLabelText('0%'));
-    // Every slot closed → the default CLEARS (the trigger reads the
-    // explicit-choice placeholder, never a closed Lần), the explanation
-    // note renders, the button never arms, and no doomed request fires.
-    expect(screen.getByRole('combobox', { name: /Lần/ })).toHaveValue('');
+    // SIL-1451 — the band grows past 12: the default is the NEXT Lần (13,
+    // the slot that creates the new đợt), explained BEFORE [Chốt đợt]; the
+    // 12 chốt slots stay disabled + «— đã đóng»; submit carries roundNo 13.
+    const lanTrigger = screen.getByRole('combobox', { name: /Lần/ });
+    await waitFor(() => expect(lanTrigger).toHaveValue('Lần 13'));
+    expect(screen.getByTestId('dsr-round-next-note').textContent).toContain('đợt này tạo Lần 13 mới');
+    expect(screen.queryByTestId('dsr-round-exhausted-note')).toBeNull();
     expect(screen.queryByTestId('dsr-round-closed-note')).toBeNull();
-    expect(screen.getByTestId('dsr-round-exhausted-note').textContent).toContain('Cả 12 lần đã chốt cho khách hàng này trong tháng 11/2026 (chiều phải thu)');
     const chot = screen.getByRole('button', { name: 'Chốt đợt' });
-    expect(chot).toHaveAttribute('disabled');
+    expect(chot).not.toBeDisabled();
     fireEvent.click(chot);
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ roundNo: 13, direction: 'THU', vatRate: 0, month: 11, year: 2026 }));
+
+    fireEvent.click(lanTrigger);
+    expect((await screen.findByRole('option', { name: 'Lần 12 — đã đóng' })).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('option', { name: 'Lần 13' }).getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('a different chiều of an exhausted range re-opens slots (the closed set is direction-keyed)', async () => {
