@@ -409,6 +409,12 @@ export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNo
   };
   if (shipmentIds.length === 0) return { round: roundHeader, items: [], totals: { net: 0, tax: 0, gross: 0 } };
 
+  // SIL-1395 — the same unified pending-fee guard Khóa lô / Chọn Debit /
+  // issuance ride: a lot awaiting Kế toán duyệt 409s here naming its Số
+  // Bill/Booking + the exact pending count, BEFORE the plain not-locked
+  // 409 can answer with the generic khóa message.
+  await assertNoPendingApprovalFees(db, shipmentIds, 'xuất Debit Note');
+
   // SIL-1092 (K6.32) — the TRA pricing class (cost axis), aliased beside the
   // rev join so cả hai trục loại xe ride one query (the billing-export alias
   // convention).
