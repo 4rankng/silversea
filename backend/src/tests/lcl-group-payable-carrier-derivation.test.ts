@@ -123,7 +123,7 @@ describe('FIN-04 — grouped payable keeps the dispatch carrier and rate', () =>
     assert.ok(mergeA && mergeB, 'both group rows on the merge board');
     for (const row of [mergeA, mergeB]) {
       assert.deepEqual(row.carrierKeys, [`CUST:${carrier.id}`]);
-      assert.ok(row.phanXe.includes(carrier.name), `merge phanXe names the dispatch carrier, got ${JSON.stringify(row.phanXe)}`);
+      assert.ok(row.phanXe?.includes(carrier.name), `merge phanXe names the dispatch carrier, got ${JSON.stringify(row.phanXe)}`);
     }
     assert.equal(mergeA.carrierPayable, '90000');
     assert.equal(mergeB.carrierPayable, '0');

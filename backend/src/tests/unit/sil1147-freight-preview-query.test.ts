@@ -111,7 +111,7 @@ describe('PRC-01 (SIL-1362) — thiếu cân là state giá riêng: clear báo g
     const band = (cargoWeightKg: string) => {
       const parsed = parseFreightPreviewQuery({ ...VALID, cargoWeightKg });
       assert.equal(parsed.ok, true, `cargoWeightKg=${cargoWeightKg}`);
-      return parsed.ok ? parsed.input.priceVehicleSizeClassCode : null;
+      return parsed.ok && 'input' in parsed ? parsed.input.priceVehicleSizeClassCode : null;
     };
     assert.equal(band('19999'), 'CONT20.LIGHT');
     assert.equal(band('20000'), 'CONT20.HEAVY');
@@ -122,17 +122,17 @@ describe('PRC-01 (SIL-1362) — thiếu cân là state giá riêng: clear báo g
     const parsedLight = parseFreightPreviewQuery({
       ...VALID, vehicleSizeClassCode: 'CONT40', cargoWeightKg: '15000',
     });
-    assert.equal(parsedLight.ok && parsedLight.input.priceVehicleSizeClassCode, 'CONT40.LIGHT');
+    assert.equal(parsedLight.ok && 'input' in parsedLight && parsedLight.input.priceVehicleSizeClassCode, 'CONT40.LIGHT');
     const parsedHeavy = parseFreightPreviewQuery({
       ...VALID, vehicleSizeClassCode: 'CONT40', cargoWeightKg: '20000',
     });
-    assert.equal(parsedHeavy.ok && parsedHeavy.input.priceVehicleSizeClassCode, 'CONT40.HEAVY');
+    assert.equal(parsedHeavy.ok && 'input' in parsedHeavy && parsedHeavy.input.priceVehicleSizeClassCode, 'CONT40.HEAVY');
   });
 
   test('hạng xe tải thường không có cột cân — thiếu cân không chặn, input giữ nguyên', () => {
     const parsed = parseFreightPreviewQuery({ ...VALID, vehicleSizeClassCode: '5T', cargoWeightKg: undefined });
     assert.equal(parsed.ok, true);
-    if (parsed.ok) {
+    if (parsed.ok && 'input' in parsed) {
       assert.equal(parsed.input.cargoWeightKg, null);
       assert.equal(parsed.input.priceVehicleSizeClassCode, undefined);
     }
