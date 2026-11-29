@@ -315,3 +315,15 @@ describe('Xác nhận giải ngân tạm ứng (SIL-1274 — modal xác nhận t
     );
   });
 });
+
+describe('AdminAdvancesPage — tiêu đề cột thao tác (SIL-1387, id 1772)', () => {
+  it('grid head mang tiêu đề "Thao tác" ở ô cuối cùng — không còn ô trống trên cột nút', async () => {
+    renderPage();
+    await screen.findAllByText('An Nguyễn');
+    const head = document.querySelector('.adv-grid-head') as HTMLElement | null;
+    expect(head).not.toBeNull();
+    // 6 ô: 5 tiêu đề sort (Người yêu cầu → Lý do) + ô "Thao tác" của cột action.
+    expect(head?.children.length).toBe(6);
+    expect(head?.lastElementChild?.textContent).toBe('Thao tác');
+  });
+});

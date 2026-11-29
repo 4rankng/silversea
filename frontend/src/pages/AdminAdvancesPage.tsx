@@ -477,7 +477,11 @@ export default function AdminAdvancesPage({ embedded = false }: { embedded?: boo
               <GridSortHeader label="Ngày tạo" sortKey="createdAt" sort={sort} onSortChange={handleSort} align="center" />
               <GridSortHeader label="Trạng thái" sortKey="status" sort={sort} onSortChange={handleSort} />
               <GridSortHeader label="Lý do" sortKey="reason" sort={sort} onSortChange={handleSort} />
-              <div />
+              {/* SIL-1387 (id 1772) — the action column names itself like the
+                  sibling tabs (Phiếu hoàn ứng / Báo cáo hoàn ứng): a blank
+                  header over the disbursement buttons read as a missing
+                  column title. Right-aligned like the flex-end action cell. */}
+              <div className="col-right">Thao tác</div>
             </div>
 
             <div>
