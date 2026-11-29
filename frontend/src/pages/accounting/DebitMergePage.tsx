@@ -126,7 +126,13 @@ export function DebitMergePage() {
   // every picked lot is LOCKED the toolbar slot becomes [Mở khóa].
   const canUnlock = user?.role === Role.ADMIN || user?.role === Role.MANAGER || user?.role === Role.ACCOUNTANT;
   const { prompt, dialog: reasonDialog } = useReasonPrompt();
-  const settlementDialogRows = useRef<AccountingDebitBoardRow[]>([]);
+  // SIL-1395 (DEB-01) — the settlement form tracks the picked lots LIVE (the
+  // old ref froze a snapshot at open, so a lot-state change mid-form never
+  // reached it and the stale submit was only refused server-side as 409).
+  const [settlementPickIds, setSettlementPickIds] = useState<number[]>([]);
+  // SIL-1395 (DEB-01) — a 409 on Khóa lô/Mở khóa leaves the message + the
+  // [Làm mới] remedy on screen (a toast alone fades before the operator acts).
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null);
   // QA 28/11 finding 03 — the round the last Chọn Debit created, so the
   // export preview's picker can preselect it (continue directly to export).
   const justClosedRound = useRef<number | null>(null);
@@ -175,6 +181,17 @@ export function DebitMergePage() {
     });
   }, [board.data, customerId, routeFilter, search, dateFrom, dateTo]);
 
+  // SIL-1395 (DEB-01) — live dialog rows: the picked lots re-derived from the
+  // current board on every refetch, so the form's availability guard sees the
+  // real lot state instead of the open-time snapshot.
+  const settlementDialogRows = useMemo(
+    () => settlementPickIds
+      .map((id) => rows.find((row) => row.shipmentId === id))
+      .filter((row): row is DebitMergeItem => row != null)
+      .map(toSettlementDialogRow),
+    [settlementPickIds, rows],
+  );
+
   // SIL-974 (K10.54 §10.8.6) — the ngoài-chốt section rides the DISPLAYED
   // rows (post-filter), so the exclusion total always describes the table
   // above it; hidden entirely when no displayed lot carries such a trip.
@@ -219,6 +236,12 @@ export function DebitMergePage() {
     },
     onError: (error: Error) => {
       toast({ kind: 'error', message: error instanceof ApiError ? error.message : 'Không khóa được lô. Vui lòng thử lại.' });
+      // SIL-1395 (DEB-01) — a 409 means the real lot state moved: re-sync the
+      // action availability immediately and keep message + [Làm mới] on screen.
+      if (error instanceof ApiError && error.status === 409) {
+        setConflictNotice(error.message);
+        refreshBoard();
+      }
     },
   });
 
@@ -238,6 +261,11 @@ export function DebitMergePage() {
     },
     onError: (error: Error) => {
       toast({ kind: 'error', message: error instanceof ApiError ? error.message : 'Không mở khóa được lô. Vui lòng thử lại.' });
+      // SIL-1395 (DEB-01) — same conflict law as Khóa lô above.
+      if (error instanceof ApiError && error.status === 409) {
+        setConflictNotice(error.message);
+        refreshBoard();
+      }
     },
   });
 
@@ -263,6 +291,9 @@ export function DebitMergePage() {
       // offline save sentence.
       const message = actionErrorMessage('chốt đợt Chọn Debit', error, 'Không thể chốt đợt. Vui lòng thử lại.');
       if (message) toast({ kind: 'error', message });
+      // SIL-1395 (DEB-01) — the popup keeps the message + [Làm mới]; the board
+      // re-syncs so the form re-derives availability from the real state.
+      if (error instanceof ApiError && error.status === 409) refreshBoard();
     },
   });
 
@@ -462,6 +493,21 @@ export function DebitMergePage() {
         <header className="debit-merge-page__header">
           <h1 className="debit-merge-page__title">Ghép bộ Debit</h1>
         </header>
+        {/* SIL-1395 (DEB-01) — the 409 conflict surface: the server's clear
+            message stays on screen with its [Làm mới] remedy (a toast fades
+            before the operator can act on it). */}
+        {conflictNotice != null && (
+          <div role="alert" className="debit-merge-page__conflict">
+            <span>{conflictNotice}</span>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => { setConflictNotice(null); refreshBoard(); }}
+            >
+              Làm mới
+            </button>
+          </div>
+        )}
         {board.isPending ? (
           <Skeleton height={320} />
         ) : (
@@ -502,7 +548,7 @@ export function DebitMergePage() {
               />
             )}
             onChooseDebit={(picked) => {
-              settlementDialogRows.current = picked.map(toSettlementDialogRow);
+              setSettlementPickIds(picked.map((row) => row.shipmentId));
               setSettlementOpen(true);
             }}
             onExportDebitNote={canExportDebitNote ? () => requestExportDebitNote() : undefined}
@@ -598,11 +644,12 @@ export function DebitMergePage() {
       </section>
       <DebitSettlementRoundDialog
         isOpen={settlementOpen}
-        rows={settlementDialogRows.current}
+        rows={settlementDialogRows}
         defaultDateFrom=""
         defaultDateTo=""
         serverError={settlementMutation.error instanceof Error ? settlementMutation.error.message : null}
         onSubmit={settlementMutation.mutateAsync}
+        onRefresh={() => { settlementMutation.reset(); refreshBoard(); }}
         onClose={() => setSettlementOpen(false)}
         isPending={settlementMutation.isPending}
         usedRounds={settlementUsedRounds}

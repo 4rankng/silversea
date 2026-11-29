@@ -66,6 +66,10 @@ interface DebitSettlementRoundDialogProps {
   onSubmit: (body: CreateSettlementRoundBody) => void | Promise<unknown>;
   onClose: () => void;
   isPending: boolean;
+  /** SIL-1395 (DEB-01) — the [Làm mới] remedy behind every blocked/refused
+   *  submit: refetch the boards so the form re-derives availability from the
+   *  real lot state. Absent → the notes name the close-and-reload path. */
+  onRefresh?: () => void;
   /** SIL-1325 (K6.64) — the (customer-scoped) đợt the pages already know:
    *  the Lần default becomes the SMALLEST UNUSED lần of the (month, chiều)
    *  instead of a blind Lần 1 (QA: Lần 1 đã dùng cho tháng/chiều đó mà hộp
@@ -74,7 +78,7 @@ interface DebitSettlementRoundDialogProps {
   usedRounds?: Array<{ roundNo: number; periodKey: string; direction: 'THU' | 'TRA' }>;
 }
 
-export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defaultDateTo, serverError, onSubmit, onClose, isPending, usedRounds }: DebitSettlementRoundDialogProps) {
+export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defaultDateTo, serverError, onSubmit, onClose, isPending, onRefresh, usedRounds }: DebitSettlementRoundDialogProps) {
   // A server 400/403/409 must be readable INSIDE the popup — the page-level
   // status line sits behind the overlay while the dialog stays open, and a
   // toast alone failed the SIL-970 repro (403 im lặng). The submit promise's
@@ -224,8 +228,16 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   }, [scopedRows, direction]);
 
   const pairValid = scopedRows.length > 0 && customerNames.length === 1 && (direction !== 'TRA' || carrierKeyCount === 1);
+  // SIL-1395 (DEB-01) — availability follows the REAL lot state, live: a picked
+  // lot that lost its cost lock (state changed after the form opened) blocks
+  // the submit outright — 'Chọn Debit cần lô đã khóa' is the same law the
+  // toolbar arms on. The blocked note names the lots; [Làm mới] re-derives.
+  const staleLockedLabels = scopedRows
+    .filter((row) => row.costLockedAt == null)
+    .map((row) => row.billOrBooking ?? row.code ?? `#${row.shipmentId}`);
   const canSubmit = pairValid && direction != null && vatRate != null
-    && dateFrom !== '' && dateTo !== '' && dateFrom <= dateTo;
+    && dateFrom !== '' && dateTo !== '' && dateFrom <= dateTo
+    && staleLockedLabels.length === 0;
   const vatAmount = vatRate == null ? 0 : Math.round(baseAmount * vatRate) / 100;
   const totalAmount = baseAmount + vatAmount;
 
@@ -240,6 +252,11 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   const { visible, handleClose } = useAnimatedOverlay({ overlayRef, contentRef: boxRef, isOpen, onClose, entrance, exit });
   useFocusTrap(boxRef, visible && isOpen);
   if (!portalTarget) return null;
+
+  const handleRefresh = () => {
+    setSubmitError(null);
+    onRefresh?.();
+  };
 
   const submit = async () => {
     if (!canSubmit || direction == null || vatRate == null) return;
@@ -325,8 +342,26 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
           {direction === 'TRA' && carrierKeyCount !== 1 && (
             <p role="note" style={{ color: 'var(--err)', margin: 0 }}>Chốt phải trả yêu cầu các lô cùng một nhà xe.</p>
           )}
+          {/* SIL-1395 (DEB-01) — a state change while the form is open reads as
+              a BLOCKED action: named lots, no submit possible, and the [Làm mới]
+              remedy re-derives availability from the real state. */}
+          {staleLockedLabels.length > 0 && (
+            <div role="alert" style={{ display: 'grid', gap: 6 }}>
+              <p style={{ color: 'var(--err)', margin: 0 }}>
+                {`Chọn Debit cần lô đã hoàn tất chi phí (đã khóa): ${staleLockedLabels.join(', ')} — trạng thái lô đã thay đổi, không thể chốt đợt.${onRefresh ? '' : ' Đóng hộp thoại rồi tải lại bảng.'}`}
+              </p>
+              {onRefresh && (
+                <div><button type="button" className="btn btn--secondary btn--sm" onClick={handleRefresh}>Làm mới</button></div>
+              )}
+            </div>
+          )}
           {errorLine && (
-            <p role="note" style={{ color: 'var(--err)', margin: 0 }}>{errorLine}</p>
+            <div style={{ display: 'grid', gap: 6 }}>
+              <p role="note" style={{ color: 'var(--err)', margin: 0 }}>{errorLine}</p>
+              {onRefresh && (
+                <div><button type="button" className="btn btn--secondary btn--sm" onClick={handleRefresh}>Làm mới</button></div>
+              )}
+            </div>
           )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
             <BufferedUuiDateInput label="Từ ngày" value={dateFrom} onChange={setDateFrom} />

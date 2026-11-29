@@ -118,3 +118,18 @@
 .debit-settlement-band__money--negative {
   color: var(--danger);
 }
+
+/* SIL-1395 (DEB-01) — the 409 conflict notice: the server's refusal message +
+   its [Làm mới] remedy, persistent until acted on (a toast fades first). */
+.shipment-debit-conflict {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--err);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--err);
+}
