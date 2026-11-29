@@ -453,7 +453,7 @@ export async function exportReceivablesAgingXlsx(
 
   // Table header row
   const tableHeaderRow = currentOffset;
-  const headers = ['Khách hàng', 'Loại hình xe', 'Tổng nợ (VND)', 'Trong hạn (VND)', '31-60 ngày (VND)', '61-90 ngày (VND)', 'Trên 90 ngày (VND)', 'Phải trả l.kết (VND)', 'Nợ ròng (VND)', 'Tiền quá hạn (VND)', 'Ngày thanh toán gần nhất'];
+  const headers = ['Khách hàng', 'Loại hình xe', 'Tổng nợ (₫)', 'Trong hạn (₫)', '31-60 ngày (₫)', '61-90 ngày (₫)', 'Trên 90 ngày (₫)', 'Phải trả l.kết (₫)', 'Nợ ròng (₫)', 'Tiền quá hạn (₫)', 'Ngày thanh toán gần nhất'];
   headers.forEach((h, i) => {
     const cell = sheet.getCell(tableHeaderRow, i + 1);
     cell.value = h;

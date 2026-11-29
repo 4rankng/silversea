@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import type { BillingDocument } from '@tingting/shared';
 import type { CustomerStatementData } from './statement.service';
+import { statementReceiptCode } from './statement-export-render.service';
 
 const serviceDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -48,6 +49,17 @@ function heading(doc: PDFKit.PDFDocument, title: string, subtitle: string): void
 
 function ensureSpace(doc: PDFKit.PDFDocument, height = 48): void {
   if (doc.y + height > doc.page.height - doc.page.margins.bottom) doc.addPage();
+}
+
+// SIL-1443 — payment lines carry the accountant-typed receipt code verbatim
+// (Folio §6.2 chứng từ), the same law as the web/print/XLSX outputs. Pure
+// seam so the line composition is unit-testable without PDFKit/fonts.
+export function customerStatementPdfRowLines(row: CustomerStatementData['ledgerRows'][number]): string[] {
+  const lines = [`${viDate(row.timestamp)} · ${row.note || row.tripCode || row.txnType}`];
+  const receiptCode = statementReceiptCode(row);
+  if (receiptCode) lines.push(receiptCode);
+  lines.push(`Ghi nợ: ${money(row.debit)}   Thanh toán: ${money(row.credit)}   Số dư: ${money(row.balance)}`);
+  return lines;
 }
 
 export async function exportDebitNotePdf(docData: BillingDocument): Promise<Buffer> {
@@ -101,11 +113,11 @@ export async function exportCustomerStatementPdf(data: CustomerStatementData): P
 
     for (const row of data.ledgerRows) {
       ensureSpace(doc, 54);
-      const description = row.note || row.tripCode || row.txnType;
-      doc.font('Bold').fontSize(9).fillColor('#14251d')
-        .text(`${viDate(row.timestamp)} · ${description}`);
-      doc.font('Regular').fontSize(8).fillColor('#52635b')
-        .text(`Ghi nợ: ${money(row.debit)}   Thanh toán: ${money(row.credit)}   Số dư: ${money(row.balance)}`);
+      const lines = customerStatementPdfRowLines(row);
+      doc.font('Bold').fontSize(9).fillColor('#14251d').text(lines[0]);
+      for (const line of lines.slice(1)) {
+        doc.font('Regular').fontSize(8).fillColor('#52635b').text(line);
+      }
       doc.moveDown(0.5);
     }
 

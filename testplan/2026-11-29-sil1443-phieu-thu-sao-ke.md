@@ -15,13 +15,17 @@ hàng không đối chiếu được theo phiếu gốc (vi phạm Folio §6.2 c
   `statementNoteHtml` (ô Ghi chú PDF = note + `<span class="ref">mã</span>`)
   đều dẫn từ nó. Kẻ cả phiếu phân bổ đủ và chưa phân bổ; số 0 đầu và dấu "/"
   giữ nguyên (chuỗi raw, không normalize).
+- `pdf-export.service.ts` (PDFKit — đường PDF thật của cổng):
+  `customerStatementPdfRowLines` = seam thuần, dòng mã nằm giữa dòng mô tả và
+  dòng số tiền; `exportCustomerStatementPdf` render qua seam đó.
 - `PortalStatementPage.tsx` ô "Nội dung": note + `<small
   class="portal-table__receipt">{receiptId}</small>` — desktop 1440, mobile
   390 (card collapse), bản in trình duyệt cùng một DOM → 5 đầu ra đủ.
 - Non-payment hàng (điều chỉnh GBN-ADJ, hoàn tiền…) giữ nguyên tham chiếu
   riêng, không mọc dòng mã.
 - Ruling owner 29/11 (SIL-1413 supersession — ₫ là ký hiệu VND duy nhất):
-  headers XLSX `Nợ/Có/Số dư (VND)` → `(₫)` (`STATEMENT_XLSX_HEADERS`).
+  headers XLSX `Nợ/Có/Số dư (VND)` → `(₫)` (`STATEMENT_XLSX_HEADERS`) + sweep
+  headers báo cáo tuổi nợ `Tổng nợ/… (VND)` → `(₫)`.
 
 ## Verification
 - BE unit sil1443-statement-receipt-code: 5/5 (unallocated verbatim leading

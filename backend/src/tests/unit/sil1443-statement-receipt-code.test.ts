@@ -11,6 +11,7 @@ import {
   statementNoteText,
   statementReceiptCode,
 } from '../../services/statement-export-render.service';
+import { customerStatementPdfRowLines } from '../../services/pdf-export.service';
 
 function paymentLine(receiptId: string | null, note: string) {
   return { txnType: TxnType.PAYMENT_RECEIVED, receiptId, note };
@@ -52,6 +53,37 @@ describe('SIL-1443 statement payment lines carry the receipt code', () => {
     const html = statementNoteHtml(paymentLine('QA-PORTAL/000753', '<b>nguy hiểm</b>'));
     assert.ok(!html.includes('<b>'));
     assert.ok(html.includes('QA-PORTAL/000753'));
+  });
+
+  it('portal PDF (pdfkit) carries the same verbatim code line on payment rows', () => {
+    const base = {
+      id: 2,
+      timestamp: new Date('2026-11-29T09:00:00.000Z'),
+      createdAt: new Date('2026-11-29T09:00:00.000Z'),
+      txnType: TxnType.PAYMENT_RECEIVED,
+      txnId: 0,
+      entityType: 'CUSTOMER',
+      entityId: 1,
+      debit: '0',
+      credit: '17453',
+      balance: '-17453',
+      originalDueDate: null,
+      processingDueDate: null,
+      paymentTermDaysApplied: null,
+      paymentDatePolicyApplied: null,
+      financialPostingId: null,
+    };
+    const lines = customerStatementPdfRowLines({
+      ...base,
+      receiptId: 'QA-PORTAL/000753',
+      note: 'Thanh toán thừa — giữ ở trạng thái chưa phân bổ',
+    });
+    assert.equal(lines[1], 'QA-PORTAL/000753');
+    assert.ok(lines[0].includes('Thanh toán thừa — giữ ở trạng thái chưa phân bổ'));
+    assert.ok(lines[2].includes('Số dư: -17.453 ₫'));
+
+    const noCode = customerStatementPdfRowLines({ ...base, receiptId: null, note: 'Thanh toán' });
+    assert.equal(noCode.length, 2);
   });
 
   it('owner ruling 29/11: ₫ is the only VND symbol on the export headers', () => {
