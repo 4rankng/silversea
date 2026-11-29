@@ -207,22 +207,29 @@ const PHOI_BOARD_COLUMNS: readonly LedgerColumn[] = [
  * ô Chọn 24px (checkbox 16px + focus ring trong vùng chữ padding 0), trả
  * bằng 4 donor anywhere-wrap customer-route 78→70 · địa điểm 68→64 ·
  * xe 80→74 · status 82→76 — tổng 14 cột vẫn 1122px, giữ nguyên luật
- * SIL-1173 (không scroll ở 1440). */
+ * SIL-1173 (không scroll ở 1440).
+ * SIL-1440 — biển số '15C-167.31' (75px content) gãy giữa token trong track
+ * Thông tin xe 74px (content 62px < 75px) trên MỌI dòng. Mã nhận diện là
+ * luật tiền/mã (SIL-884: bẻ giữa token là mất số) nên xe 74→88 (content
+ * 76px ≥ 75px — biển hiện trọn 1 dòng), trả bằng donor anywhere-wrap:
+ * Ghi chú ×4 64→62 (lưới anywhere vẫn giữ token 83px trong ô, chỉ cắt sớm
+ * 2px), customer-route 70→67, status 76→73 — tổng 14 cột vẫn 1122px, luật
+ * SIL-1173 (không scroll ở 1440) giữ nguyên. */
 const PCC_COL_WIDTHS: Readonly<Record<string, number>> = {
   chon: 24,
   'lich-trinh': 116,
-  'customer-route': 70,
+  'customer-route': 67,
   thongso: 104,
   diadiem: 64,
-  xe: 74,
+  xe: 88,
   hoadon: 144,
   money: 104,
-  status: 76,
+  status: 73,
   date: 90,
-  ghichu: 64,
-  'ghichu-vantai': 64,
-  'ghichu-ops': 64,
-  'ghichu-lai-xe': 64,
+  ghichu: 62,
+  'ghichu-vantai': 62,
+  'ghichu-ops': 62,
+  'ghichu-lai-xe': 62,
 };
 
 /** SIL-875: the share base — every board column's floor sum (the

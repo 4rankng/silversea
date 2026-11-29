@@ -134,15 +134,15 @@ describe('phôi phiếu board cell discipline (card 20260923_8 group B → SIL-8
     const cols: Array<[string, string, string, number]> = [
       ['chon', '2.13%', '--ppc-w-chon', 24],
       ['lich-trinh', '10.33%', '--ppc-w-lich-trinh', 116],
-      ['customer-route', '6.23%', '--ppc-w-customer-route', 70],
+      ['customer-route', '5.97%', '--ppc-w-customer-route', 67],
       ['thongso', '9.26%', '--ppc-w-thongso', 104],
       ['diadiem', '5.70%', '--ppc-w-diadiem', 64],
-      ['xe', '6.59%', '--ppc-w-xe', 74],
+      ['xe', '7.84%', '--ppc-w-xe', 88],
       ['hoadon', '12.83%', '--ppc-w-hoadon', 144],
       ['money', '9.26%', '--ppc-w-money', 104],
-      ['status', '6.77%', '--ppc-w-status', 76],
+      ['status', '6.51%', '--ppc-w-status', 73],
       ['date', '8.02%', '--ppc-w-date', 90],
-      ['ghichu', '5.70%', '--ppc-w-ghichu', 64],
+      ['ghichu', '5.53%', '--ppc-w-ghichu', 62],
     ];
     let declaredSum = 0;
     let floorSum = 0;
@@ -189,20 +189,21 @@ describe('phôi phiếu board cell discipline (card 20260923_8 group B → SIL-8
     expect(144 - 12 - 2 - 12).toBeGreaterThanOrEqual(104);
   });
 
-  it('SIL-1162 — the Ghi chú body cells wrap fully; SIL-1173 re-base pins the 64px wrap-compliant floor', () => {
+  it('SIL-1162 — the Ghi chú body cells wrap fully; the wrap-compliant floor (62px since SIL-1440) is pinned', () => {
     const noteCell = css.match(/\.ppc-board td\.ppc-col--ghichu\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(noteCell).toContain('white-space: normal');
     expect(noteCell).toContain('word-break: keep-all');
     expect(noteCell).toContain('overflow-wrap: anywhere');
     expect(noteCell).not.toContain('nowrap');
     // SIL-1173 retest R5 (owner acceptance, 1440 default): the floor returns
-    // to the wrap-compliant minimum 64px — the cell keeps the anywhere net,
+    // to the wrap-compliant minimum — the cell keeps the anywhere net,
     // so the measured 83px widest token ('QA-RB-1017-PP 26/11 18:15') breaks
     // INSIDE its own cell: never a clip, never a truncate, never a bleed.
     // The 200px/160px readability grants retired with the no-scroll ruling;
     // the Ẩn/Hiện picker re-widens everything when a station hides note
-    // columns (--ppc-share-scale re-normalizes).
-    expect(css).toMatch(/--ppc-w-ghichu:\s*64px/);
+    // columns (--ppc-share-scale re-normalizes). SIL-1440 funds the plate
+    // grant (xe 74→88) 2px per note column: 64→62, the anywhere net unchanged.
+    expect(css).toMatch(/--ppc-w-ghichu:\s*62px/);
     expect(css).toMatch(/\.ppc-board col\.ppc-col--ghichu\s*\{[^}]*min-width:\s*var\(--ppc-w-ghichu\)/);
   });
 
