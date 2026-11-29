@@ -54,3 +54,26 @@ cho CẢ board lẫn guard chốt; cột Phải trả fallback theo giá nhóm �
   (board + chốt 90.000₫/0₫, chặn theo tên lô — 2/2).
 - FE dialog: `frontend/src/pages/accounting/DebitSettlementRoundDialog.sil1364-issued-payable.test.tsx`
   (R3/R5 ở mặt hộp thoại, số QA thật — 3/3).
+
+## Bounce 29/11 — SSQA5-A / QA-R13 / SSQA6-C đều là build 134baa67 stale
+
+Cả 4 fail sau (#12262 SSQA5-A, #12291 hoapt, #12414 QA-R13, #12457 SSQA6-C)
+đều đo trên **staging build 134baa67** — git topology: `134baa67` (12:22:35
++0800) là TRƯỚC `458c278a` (19:28:58 +0800, commit mang wire
+carrierKeys/phanXe/carrierPayable cho `debit-merge` + adapter 2 surface).
+Phép đo "0 lần xuất hiện carrier trong payload GET /api/accounting/debit-merge"
+là contract ĐÚNG của build trước `458c278a` — không phải thiếu fix trên main.
+
+Re-run trên main (sau các lane song song): BE unit
+debit-lot-carrier-plan-law + debit-merge-live-scope + debit-board-rate-overrides
+38/38 · integration (dev DB) lcl-group-payable-carrier-derivation +
+debit-merge-member-zero-law 5/5 (đúng repro QA: 2 bill LCL cùng nhóm, carrier
+gán bên Dispatch, trips không identity → ô nhà xe điền sẵn, chốt TRA
+90.000 ₫/0 ₫) · FE DebitSettlementRoundDialog (+sil1364/sil1395) +
+DebitMergePage + ShipmentDebitPage + DebitNotePreviewDialog 21 files/123
+tests xanh. Ghi nhận ngoài scope: debit-round-payable-ledger 'THU round … BKS
+báo khách' fail SẴN CÓ (fixture thiếu amount, lane SIL-1363 — đã ghi nhận
+#12364).
+
+Retest cần build chứa `458c278a` trở đi (fix chain trên main:
+`ad8770d1` + `458c278a` + pin `82a99c94`).
