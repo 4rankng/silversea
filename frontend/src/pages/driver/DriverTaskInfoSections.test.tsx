@@ -618,6 +618,38 @@ describe('DriverTaskInfoSections', () => {
     expect(labels()).not.toContain('Trả cont rỗng');
   });
 
+  it('SIL-1399 (DRI-06): IMPORT không chọn cảng hạ — ô Cảng hạ hiện tên điểm trả + địa chỉ đầy đủ như Địa chỉ giao hàng', () => {
+    // QA-R11-RETURN repro (NEWEB): no dropoff port chosen, the drop resolves
+    // to the điểm trả/nhà máy — Folio Ch.4 §4.2.2 pairs that name with the
+    // địa chỉ giao riêng ("tên điểm trả/nhà máy + địa chỉ").
+    render(<DriverDetailSections trip={makeTrip({
+      tradeDirection: 'IMPORT',
+      fulfillment: {
+        factoryFullName: 'CÔNG TY TNHH NEWEB VIỆT NAM',
+        factoryName: 'NEWEB',
+        factoryAddress: 'Lô đất CN01, KCN Đồng Văn III, Phường Đồng Văn, Tỉnh Ninh Bình',
+        dropPortName: null,
+        dropWarehouseName: 'NEWEB',
+        returnDepotName: null,
+      },
+    })} />);
+
+    expect(valueOf('Cảng hạ')).toBe('NEWEB, Lô đất CN01, KCN Đồng Văn III, Phường Đồng Văn, Tỉnh Ninh Bình');
+    expect(valueOf('Địa chỉ giao hàng')).toBe('CÔNG TY TNHH NEWEB VIỆT NAM, Lô đất CN01, KCN Đồng Văn III, Phường Đồng Văn, Tỉnh Ninh Bình');
+    // Every cảng hạ/giao hàng cell carries the full address (verify clause).
+    expect(valueOf('Cảng hạ')).toContain('Lô đất CN01');
+    expect(valueOf('Địa chỉ giao hàng')).toContain('Lô đất CN01');
+  });
+
+  it('SIL-1399: depot dẫn đầu (legacy) giữ tên trần — không ghép địa chỉ của chỗ khác', () => {
+    render(<DriverDetailSections trip={makeTrip({
+      tradeDirection: 'IMPORT',
+      fulfillment: { returnDepotName: 'Bãi JJ LOGISTICS', dropPortName: null, dropWarehouseName: null },
+    })} />);
+
+    expect(valueOf('Cảng hạ')).toBe('Bãi JJ LOGISTICS');
+  });
+
   it('card 091026190530 (FB-082): IMPORT with no distinct depot carries the drop point as Cảng hạ — DRV-R02 superseded by the 2026-09-18 ruling (return-depot stage dead BE-side, factory excluded from the drop chain there)', () => {
     render(<DriverDetailSections trip={makeTrip({
       tradeDirection: 'IMPORT',
@@ -736,11 +768,13 @@ describe('DriverTaskInfoSections', () => {
 
     // FB-105 §3: Nhập khẩu reads Hạ = Nhà máy (điểm trả hàng). The yard the
     // delivery row names must no longer sit alone beside a dead Hạ row.
-    expect(valueOf('Cảng hạ')).toBe('Bãi JJ LOGISTICS');
+    // SIL-1399 (DRI-06, Folio Ch.4 §4.2.2): the same-place Hạ row now pairs
+    // the tên điểm trả/nhà máy with the địa chỉ giao riêng — the old
+    // "Hạ never leaks the address" clause is superseded; every cảng
+    // hạ/giao hàng cell carries the full address.
+    expect(valueOf('Cảng hạ')).toBe('Bãi JJ LOGISTICS, Khu 2, Thuận An, Bình Dương');
     expect(valueOf('Địa chỉ giao hàng')).toBe('Bãi JJ LOGISTICS, Khu 2, Thuận An, Bình Dương');
-    // Same place, two rows — allowed by the FB-020 clause, but the Hạ row
-    // never leaks the address.
-    expect(valueOf('Cảng hạ')).not.toContain('Khu 2');
+    expect(valueOf('Cảng hạ')).toContain('Khu 2');
   });
 
   it('card 191026100010 (C.1): an LCL Xuất lot never borrows the factory for Cảng hạ — only a recorded kho/drop carries', () => {

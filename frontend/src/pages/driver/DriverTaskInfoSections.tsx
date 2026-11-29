@@ -168,7 +168,21 @@ function tripRouteFacts(trip: DriverTaskDetail) {
   // print read as a missing implementation). An undetermined chiều reads
   // "Chưa có thông tin" instead (K4.42, SIL-1069) — a missing port is not
   // the same fact as a direction nobody picked.
-  const cangHa = locations.drop ?? (directionUndetermined ? 'Chưa có thông tin' : 'Chưa có cảng hạ');
+  // SIL-1399 (DRI-06): an IMPORT trip with NO dropoff port chosen names the
+  // điểm trả/nhà máy in this row — Folio Ch.4 §4.2.2 pairs that name with
+  // the địa chỉ giao riêng ("tên điểm trả/nhà máy + địa chỉ"), so the cell
+  // reads the same name + address composite as 'Địa chỉ giao hàng'. A
+  // chosen dropoff port or the legacy return depot keeps its bare name: its
+  // address is not the delivery address (FB-082 — never pair a stage with
+  // another stage's address).
+  const dropPortChosen = Boolean(fulfillment?.dropPortName?.trim());
+  const depotLeadsImport = trip.tradeDirection === 'IMPORT' && Boolean(fulfillment?.returnDepotName?.trim());
+  const deliveryBackedDrop = trip.tradeDirection === 'IMPORT' && !dropPortChosen && !depotLeadsImport && locations.drop != null;
+  const cangHa = locations.drop == null
+    ? (directionUndetermined ? 'Chưa có thông tin' : 'Chưa có cảng hạ')
+    : deliveryBackedDrop
+      ? driverDeliveryDestination({ fullName: locations.drop, address: fulfillment?.factoryAddress })
+      : locations.drop;
   // K4.42 — the supplementary guidance follows the viewer's rights: the
   // driver app has no lot-edit permission, so the line points at dispatch.
   const routeGuidance = directionUndetermined && (pickupResolved == null || locations.drop == null)
