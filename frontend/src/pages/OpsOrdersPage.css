@@ -130,29 +130,39 @@
   .ops-orders .ops-orders__table thead th:first-child { border-top-left-radius: 12px; }
   .ops-orders .ops-orders__table thead th:last-child { border-top-right-radius: 12px; }
 
-  /* SIL-1222 — dòng ghim cũng mở chi tiết lô, nên nó phải có cùng cảm
-     giác hover như dòng thường: accent của nó ĐẬM thêm chứ không đổi sang
-     wash trung tính (wash sẽ xoá dấu ghim). Chỉ trong băng desktop — băng thẻ
-     (≤900px) tự vẽ nền ghim riêng. */
-  @media (hover: hover) and (pointer: fine) {
-    .ops-orders .ops-orders__table tbody tr.is-pinned:hover {
-      background: color-mix(in srgb, var(--warn) 12%, transparent);
-    }
-  }
+  /* SIL-1377 (UX-13, Folio 4.131/8.045) — the row surface is WHITE on the
+     sage canvas through EVERY state; the pinned hover keeps the same white
+     (the pin button's own accent carries the state). */
 }
 
-/* Pinned row uses ONE brand accent on the leading edge; the card surface
-   stays neutral so the highlight never bleeds across the card boundary or
-   paints individual field-groups (card _2 mandate — card liền khối + 1
-   accent duy nhất; replaces the prior warn bg tint that broke the card
-   into "block xám rời rạc" on the mobile container collapse). */
+/* SIL-1377 (UX-13, Folio 4.131/8.045/10.207) — WHITE row surface through
+   normal/hover/focus/selection on the sage canvas. The old warn tints
+   (pinned 7%, pinned hover 12%, hover wash) were row fills; the pin
+   button's pressed state marks a pinned row and the bottom rule keeps the
+   row boundary visible. Card band (≤900px) keeps its own frame + brand
+   strip contract (card _2). */
 .ops-orders__table tbody tr.is-pinned {
-  background: color-mix(in srgb, var(--warn) 7%, transparent);
+  background: var(--surface);
 }
 
 .ops-orders__table tbody tr {
+  background: var(--surface);
   cursor: default;
-  transition: background-color 120ms var(--ease);
+  transition: border-color 120ms var(--ease);
+}
+
+/* Folio 4.128 density: rows 40–52px (the 44px pin + 2×3px padding + the 1px
+   bottom rule lands at 51px; one-line values land at 43px), headers
+   36–40px. The page-root prefix outranks the shared `.tt-table tbody td`
+   (10px 12px) rule that otherwise wins the specificity race (0,1,2) vs
+   (0,1,1). */
+.ops-orders .ops-orders__table tbody td {
+  padding: 3px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ops-orders .ops-orders__table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 /* SIL-1222 — thân dòng mở chi tiết lô, nên con trỏ phải nói vậy. Control
@@ -162,12 +172,18 @@
   cursor: pointer;
 }
 
-/* Quiet scan-aid wash for fine pointers only — never a brand or warn
-   fill, never on touch devices (a sticky hover while scrolling reads as
-   "selected"). Mirrors the shared record-table contract. */
+/* Row keyboard focus stays visible and distinct from hover (white either
+   way — the outline, not a fill, marks focus). */
+.ops-orders__table tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Quiet feedback for fine pointers: the bottom rule deepens on hover —
+   never a fill (SIL-1377 white law). */
 @media (hover: hover) and (pointer: fine) {
-  .ops-orders__table tbody tr:not(.is-pinned):hover {
-    background: color-mix(in srgb, var(--fg-1) 2%, var(--surface));
+  .ops-orders__table tbody tr:hover td {
+    border-color: var(--line-strong);
   }
 }
 
