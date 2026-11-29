@@ -294,6 +294,11 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   // gate (write path) or any probed type is no-invoice (probe path): the
   // panel then BLOCKS (Kiểm tra lại only) instead of offering the override.
   const [duplicateHard, setDuplicateHard] = useState(false);
+  // OPS-03 (SS29, Folio 9.032/10.112) — ONE duplicate finding shows ONE
+  // compact warning row; the prior entry's details (người nhập, số tiền,
+  // ngày, danh sách cont) live behind this disclosure instead of expanding
+  // the panel by default.
+  const [duplicateDetailsOpen, setDuplicateDetailsOpen] = useState(false);
   const savingRef = useRef(false);
   const [progress, setProgress] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -464,6 +469,9 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   const probeKey = `${order.id}|${probeTypeCodes.slice().sort().join(',')}|${probeContainerIds.join(',')}`;
   const [probeDismissed, setProbeDismissed] = useState(false);
   useEffect(() => { setProbeDismissed(false); }, [probeKey]);
+  // A new question (fresh probe answer or a post-409 bounce) starts compact:
+  // the details disclosure never stays open from the previous finding.
+  useEffect(() => { setDuplicateDetailsOpen(false); }, [duplicateHits, probeHits]);
 
   // Ticket 18/11 Task 4.1 + SIL-861 (QA 23/11) — the form refuses a
   // container-less scope BEFORE Lưu instead of bouncing at the write path.
@@ -571,6 +579,13 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
       };
     });
   }, [panelHits, pickedContainerNumbers]);
+  // OPS-03 — the compact row names the colliding fee type(s) first (SIL-1059
+  // law) without listing the prior entries; those live in the details.
+  const duplicateTypeSummary = useMemo(() => {
+    if (panelHits == null) return '';
+    const names = [...new Set(panelHits.map((hit) => hit.expenseTypeName?.trim()).filter(Boolean))];
+    return names.length > 0 ? names.join(', ') : 'phí cùng loại';
+  }, [panelHits]);
   const canSubmit = typesReady && hasAnyRow && invalidKeys.size === 0
     && !scopeBlocked && !createExpense.isPending && !anyPendingFiles && !duplicatePanelOpen;
   // SIL-723 — Lưu must never be disabled in silence: when a non-blank draft
@@ -882,7 +897,11 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
             <p className="ops-modal-hint">Lô chưa có dòng cont để gắn chi phí — khoản ghi theo phạm vi chung lô.</p>
           )}
 
-          {claimantWarningText != null && (
+          {/* OPS-03 (SS29) — one duplicate finding = ONE warning area. When
+              the duplicate panel is open it already names the same prior
+              expense, so the claimant line stands down instead of painting a
+              second yellow region for the same finding. */}
+          {claimantWarningText != null && panelHits == null && (
             <p className="ops-modal__warning" role="alert">{claimantWarningText}</p>
           )}
 
@@ -894,37 +913,59 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
                   fee was already on the scope. It opens from the write path's
                   409 (duplicateHits) AND from the pre-save probe (probeHits,
                   r3: QA filled the form, waited, and had to click [Lưu] into a
-                  409 to see this box). */}
-              <p>CHI PHÍ CÙNG LOẠI ĐÃ ĐƯỢC NHẬP TRƯỚC ĐÓ</p>
-              <ul>
+                  409 to see this box).
+                  OPS-03 — default stays ONE compact row (Folio 10.112); the
+                  prior entry details (người nhập, số tiền, ngày, danh sách
+                  cont) expand only behind [Chi tiết]. */}
+              <div className="ops-modal__duplicate-row">
+                <p>CHI PHÍ CÙNG LOẠI ĐÃ ĐƯỢC NHẬP TRƯỚC ĐÓ</p>
+                <p className="ops-modal__duplicate-scope">
+                  {duplicateTypeSummary}
+                  {panelHard
+                    ? ' — hệ thống không cho phép lưu trùng.'
+                    : ' — kiểm tra lại để tránh nhập trùng; vẫn lưu được nếu đây là lần chi hợp lệ.'}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  disabled={busy}
+                  aria-expanded={duplicateDetailsOpen}
+                  aria-controls="ops-expense-duplicate-details"
+                  onClick={() => setDuplicateDetailsOpen((open) => !open)}
+                >Chi tiết</button>
+                {panelHard ? (
+                  <>
+                    {/* QA 28/11 finding 07 — the no-invoice duplicate is a
+                        REFUSAL (KB §5.4.2): the BE hard-blocks it whatever the
+                        operator answers, so the panel never offers [Tiếp tục
+                        lưu] — it names the overlapping containers and asks for
+                        an edit instead of promising a save the server refuses. */}
+                    <div className="ops-modal__duplicate-actions">
+                      <button type="button" className="btn btn--secondary btn--sm" disabled={busy} onClick={dismissDuplicatePanel}>Kiểm tra lại</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="ops-modal__duplicate-actions">
+                      <button type="button" className="btn btn--secondary btn--sm" disabled={busy} onClick={dismissDuplicatePanel}>Kiểm tra lại</button>
+                      <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => {
+                        if (pendingResume.current != null) void resumeWithDuplicateConfirmed();
+                        else void continueWithConfirmedDuplicates();
+                      }}>Tiếp tục lưu</button>
+                    </div>
+                  </>
+                )}
+              </div>
+              <ul id="ops-expense-duplicate-details" hidden={!duplicateDetailsOpen}>
                 {panelRows.map((row) => (
                   <li key={row.id}>{row.text}</li>
                 ))}
               </ul>
-              {panelHard ? (
-                <>
-                  {/* QA 28/11 finding 07 — the no-invoice duplicate is a
-                      REFUSAL (KB §5.4.2): the BE hard-blocks it whatever the
-                      operator answers, so the panel never offers [Tiếp tục
-                      lưu] — it names the overlapping containers and asks for
-                      an edit instead of promising a save the server refuses. */}
-                  <p className="ops-modal-hint">Phí không hóa đơn này đã được nhập trên cùng phạm vi (các cont nêu trên) — hệ thống không cho phép lưu trùng. Bấm Kiểm tra lại để xóa dòng mới hoặc đổi sang phạm vi khác.</p>
-                  <div className="ops-modal__duplicate-actions">
-                    <button type="button" className="btn btn--secondary btn--sm" disabled={busy} onClick={dismissDuplicatePanel}>Kiểm tra lại</button>
-                  </div>
-                </>
+              {duplicateDetailsOpen && (panelHard ? (
+                <p className="ops-modal-hint">Phí không hóa đơn này đã được nhập trên cùng phạm vi (các cont nêu trên) — hệ thống không cho phép lưu trùng. Bấm Kiểm tra lại để xóa dòng mới hoặc đổi sang phạm vi khác.</p>
               ) : (
-                <>
-                  <p className="ops-modal-hint">Kiểm tra lại để tránh nhập trùng. Nếu đây là lần chi hợp lệ (ví dụ tách thanh toán), bấm Tiếp tục lưu.</p>
-                  <div className="ops-modal__duplicate-actions">
-                    <button type="button" className="btn btn--secondary btn--sm" disabled={busy} onClick={dismissDuplicatePanel}>Kiểm tra lại</button>
-                    <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => {
-                      if (pendingResume.current != null) void resumeWithDuplicateConfirmed();
-                      else void continueWithConfirmedDuplicates();
-                    }}>Tiếp tục lưu</button>
-                  </div>
-                </>
-              )}
+                <p className="ops-modal-hint">Kiểm tra lại để tránh nhập trùng. Nếu đây là lần chi hợp lệ (ví dụ tách thanh toán), bấm Tiếp tục lưu.</p>
+              ))}
             </div>
           )}
 

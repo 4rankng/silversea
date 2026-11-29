@@ -372,6 +372,17 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+/* OPS-03 — the panel's default is ONE compact row: label, fee-type scope
+   sentence, [Chi tiết] and the answering actions share the line; the
+   prior-entry list + hint expand only behind [Chi tiết]. */
+.ops-modal__duplicate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.ops-modal__duplicate-row > p { margin: 0; }
+.ops-modal__duplicate-scope { flex: 1 1 220px; }
 .ops-modal__fieldset {
   border: 0;
   margin: 0;

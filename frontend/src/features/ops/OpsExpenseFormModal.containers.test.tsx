@@ -41,14 +41,14 @@ const entry = { id: 7, shipmentId: 8, shipmentCode: order.shipmentCode, billRef:
  *  driver waits for the blocks to render before touching the form. SIL-760:
  *  the group name now lives on the centered tab button, so the await reads
  *  the tab, not a heading. */
-async function show() {
+async function show(customOrder: OpsOrderItem = order) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const close = vi.fn();
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ToastProvider>
-          <OpsExpenseFormModal order={order} onClose={close} />
+          <OpsExpenseFormModal order={customOrder} onClose={close} />
         </ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -229,8 +229,19 @@ describe('ops expense form — Số Cont multi-select (card 191026160000)', { ti
     // and prints its merged cont scope (role=alert is name-from-author, so
     // the panel is scoped by its text, not an accessible-name matcher).
     expect(await screen.findByText('CHI PHÍ CÙNG LOẠI ĐÃ ĐƯỢC NHẬP TRƯỚC ĐÓ')).toBeInTheDocument();
+    // OPS-03 (SS29) — ONE finding paints ONE warning area: the claimant line
+    // stands down while the panel names the same prior expense.
+    expect(screen.queryByText(/đã có Ops khác nhập Phí soi chiếu trước/)).not.toBeInTheDocument();
+    // …and the panel defaults to ONE compact row: the prior entry (người
+    // nhập, số tiền, ngày, danh sách cont) sits behind [Chi tiết].
+    const detailsButton = screen.getByRole('button', { name: 'Chi tiết' });
+    expect(detailsButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText(/Phí nâng vỏ — đã có Ops khác nhập/)).not.toBeVisible();
+    await act(async () => { fireEvent.click(detailsButton); });
+    expect(detailsButton).toHaveAttribute('aria-expanded', 'true');
     const hitRow = await screen.findByText(/2 cont: TGHU1234567, TGHU7654321/);
     // SIL-1059 — the panel names the FEE TYPE first, then who paid it and when.
+    expect(hitRow).toBeVisible();
     expect(hitRow).toHaveTextContent('Phí nâng vỏ — đã có Ops khác nhập');
     expect(hitRow).toHaveTextContent('ngày 01/10/2026');
     expect(api.createExpense).toHaveBeenCalledTimes(1);
@@ -241,6 +252,46 @@ describe('ops expense form — Số Cont multi-select (card 191026160000)', { ti
     await waitFor(() => expect(api.createExpense).toHaveBeenCalledTimes(2));
     expect(api.createExpense.mock.calls[1][0]).toMatchObject({ duplicateConfirmed: true, amount: '450000' });
     expect(api.createExpense.mock.calls[1][0].shipmentContainerIds).toEqual([33, 44]);
+  });
+
+  it('A5b (OPS-03, SS29): 5-cont overlap with two prior fees = ONE compact row; both entries behind [Chi tiết] with exact cont sets', async () => {
+    // Folio 9.032/10.112 — "Chọn tất cả" 5 cont trùng chỉ hiện 01 dòng
+    // cảnh báo vàng gọn; chi tiết (người nhập, số tiền, ngày, danh sách cont)
+    // nằm sau nút details, không mở sẵn.
+    const fiveContOrder: OpsOrderItem = {
+      ...order,
+      containerCount: 5,
+      containerNumbers: ['TGHU0001', 'TGHU0002', 'TGHU0003', 'TGHU0004', 'TGHU0005'],
+      containerIds: [31, 32, 33, 34, 35],
+    };
+    // Two prior DISJOINT no-invoice subsets on the same fee type.
+    api.checkExpenseDuplicates.mockResolvedValue({ items: [{ expenseTypeCode: 'SUA_TO_KHAI', duplicates: [
+      { id: 51, expenseTypeName: 'Sửa tờ khai', amount: 225000, paidAt: '2026-11-20', containerNumber: null, containerNumbers: ['TGHU0001', 'TGHU0002'], paidById: 2, paidByName: 'Ops khác' },
+      { id: 52, expenseTypeName: 'Sửa tờ khai', amount: 225000, paidAt: '2026-11-21', containerNumber: null, containerNumbers: ['TGHU0004', 'TGHU0005'], paidById: 3, paidByName: 'Ops hai' },
+    ] }] });
+    api.getContainerClaimants.mockResolvedValue([
+      { containerId: 31, containerNumber: 'TGHU0001', paidById: 2, paidByName: 'Ops khác', expenseTypeCode: 'SUA_TO_KHAI', expenseTypeName: 'Sửa tờ khai' },
+    ]);
+    await show(fiveContOrder);
+    await chooseType('Phí không hóa đơn', 'Sửa tờ khai');
+    await fillAmount('Phí không hóa đơn', '450000');
+    await waitFor(() => expect(api.checkExpenseDuplicates).toHaveBeenCalled());
+    // ONE warning region for the finding: the claimant line stands down.
+    expect(await screen.findByText('CHI PHÍ CÙNG LOẠI ĐÃ ĐƯỢC NHẬP TRƯỚC ĐÓ')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText(/đã có Ops khác nhập Sửa tờ khai trước/)).not.toBeInTheDocument();
+    // Default = one compact row; BOTH prior entries stay behind [Chi tiết].
+    const detailsButton = screen.getByRole('button', { name: 'Chi tiết' });
+    expect(detailsButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText(/Sửa tờ khai — đã có Ops khác nhập/)).not.toBeVisible();
+    // Hard family (no-invoice): the refusal sentence is on the compact row
+    // itself and no override is offered.
+    expect(screen.getByText(/hệ thống không cho phép lưu trùng/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Tiếp tục lưu' })).toBeNull();
+    await act(async () => { fireEvent.click(detailsButton); });
+    // The exact identifier sets survive in detail — never merged away.
+    expect(await screen.findByText(/2 cont: TGHU0001, TGHU0002/)).toBeVisible();
+    expect(screen.getByText(/2 cont: TGHU0004, TGHU0005/)).toBeVisible();
   });
 
   it('A6 (QA 28/11 F-B): the duplicate panel names ONLY the overlap between the picks and the saved row', async () => {
