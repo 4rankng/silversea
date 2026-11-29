@@ -1,24 +1,46 @@
 /**
- * Card B 18/10 (B.1) — the FB-095 badge menu gains "Đổi nhà xe/BKS": a merged
- * Ghép-trả-ĐV cost group's BKS edits in place, PRE-FILLED from the group's
- * stored BKS thực, saving through the FB-093 `updateLclTruck` endpoint —
- * the one write that keeps the whole group (members' BKS + planned plates)
- * coherent. GP-03 (spec 23/10 §1): no "BKS báo khách" field on the ĐV side —
- * the payload never carries billingTruckNo (that is the CUS-side identity).
+ * SIL-1397 (DSP-06) — the FB-095 badge menu's "Đổi nhà xe/BKS" form is PER LOT
+ * (QA-R11-LCL-B: a 2-member group offered ONE shared 'BKS thực (cả nhóm ghép)'
+ * field — no KHÁCH TỰ VC, no per-lot options). The form now renders one
+ * member block per lot — nhà xe select (catalog incl. KHÁCH TỰ VC) + that
+ * lot's own BKS thực — and saves only the lots that changed: the plate
+ * through the FB-093 `updateLclTruck` PER-LOT mode (`applyToGroup: false`),
+ * the carrier through the per-lot `assignDispatchDetailCarrier` channel.
+ * Verify (ticket): 2 lô đổi được riêng, không ép 1 biển số chung. GP-03
+ * (spec 23/10 §1): no "BKS báo khách" field on the ĐV side.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { MonthProvider } from '../../../hooks/useMonth';
 import type { DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient';
 
-const updateLclTruckMock = vi.hoisted(() => vi.fn(async () => ({ updatedShipmentIds: [31, 32] })));
+const updateLclTruckMock = vi.hoisted(() => vi.fn(async () => ({ updatedShipmentIds: [32] })));
+const assignCarrierMock = vi.hoisted(() => vi.fn(async () => ({
+  fulfillmentId: 202,
+  fulfillmentVersion: 2,
+  carrierType: 'EXTERNAL' as const,
+  externalCarrierId: 7,
+  carrierName: 'KHÁCH TỰ VC',
+  externalCarrierVehicleId: null,
+  assignedPlate: null,
+  lotFullyPlated: false,
+})));
+const listFleetResourcesMock = vi.hoisted(() => vi.fn(async () => ({
+  items: [
+    { id: 7, name: 'KHÁCH TỰ VC', legalName: null },
+    { id: 8, name: 'Nhà xe Thanh Phong', legalName: null },
+  ],
+  nextCursor: null,
+})));
 const toastMock = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../api/dispatchPlanningClient', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   updateLclTruck: updateLclTruckMock,
+  assignDispatchDetailCarrier: assignCarrierMock,
+  listDispatchFleetResources: listFleetResourcesMock,
 }));
 vi.mock('../../../components/shared/Toast', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -28,7 +50,18 @@ vi.mock('../../../components/shared/Toast', async (importOriginal) => ({
 import { DetailedPlanGrid } from './DetailedPlanGrid';
 import { EMPTY_DETAILED_PLAN_FILTERS } from './useDispatchDetailPlan';
 
-const groupedRow = {
+const groupFacts = {
+  groupId: 'grp-1',
+  memberCount: 2,
+  actualTruckNo: '29C-123.45',
+  billingTruckNo: null,
+  vehicleClassCode: 'CONT20',
+  vehicleClassName: 'Container 20 feet',
+};
+
+const memberRow = (
+  over: Partial<DispatchDetailPlanRow>,
+): DispatchDetailPlanRow => ({
   fulfillmentId: 201,
   version: 1,
   shipmentId: 31,
@@ -45,15 +78,7 @@ const groupedRow = {
     packageCount: 5,
     packageType: 'PALLET',
     cargoVolumeCbm: '4.000',
-    group: {
-      groupId: 'grp-1',
-      order: 1,
-      memberCount: 2,
-      actualTruckNo: '29C-123.45',
-      billingTruckNo: '29C-123.45',
-      vehicleClassCode: 'CONT20',
-      vehicleClassName: 'Container 20 feet',
-    },
+    group: { ...groupFacts, order: 1 },
   },
   notes: { vehicleNote: null, customerNote: null },
   dispatch: { carrierType: null, carrierName: null, externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: null },
@@ -62,7 +87,20 @@ const groupedRow = {
   classification: 'LCL',
   lotFullyPlated: false,
   estimates: { plannedRevenue: null, plannedCarrierCost: null },
-} as unknown as DispatchDetailPlanRow;
+  ...over,
+} as unknown as DispatchDetailPlanRow);
+
+/** The QA-R11-LCL-B shape: two members of one cost group. */
+const groupRows = () => [
+  memberRow({ shipmentId: 31, fulfillmentId: 201, docs: { billNumber: 'BL-LCL-1', tradeDirection: 'IMPORT', declarationNumbers: [] }, lcl: { packageCount: 5, packageType: 'PALLET', cargoVolumeCbm: '4.000', group: { ...groupFacts, order: 1 } } } as Partial<DispatchDetailPlanRow>),
+  memberRow({
+    shipmentId: 32,
+    fulfillmentId: 202,
+    docs: { billNumber: 'BL-LCL-2', tradeDirection: 'IMPORT', declarationNumbers: [] },
+    lcl: { packageCount: 3, packageType: 'PALLET', cargoVolumeCbm: '2.500', group: { ...groupFacts, order: 2 } },
+    dispatch: { carrierType: 'EXTERNAL', carrierName: 'Nhà xe Thanh Phong', externalCarrierId: 8, externalCarrierVehicleId: null, assignedPlate: '51K-888.88' },
+  } as Partial<DispatchDetailPlanRow>),
+];
 
 function renderGrid(onLclTruckUpdated: () => void) {
   return render(
@@ -75,7 +113,7 @@ function renderGrid(onLclTruckUpdated: () => void) {
             loadDeliveryPointFacets={vi.fn()}
             loadPickupPortFacets={vi.fn()}
             loadDropoffPortFacets={vi.fn()}
-            items={[groupedRow]}
+            items={groupRows()}
             loading={false}
             error={null}
             onRetry={vi.fn()}
@@ -99,43 +137,98 @@ function renderGrid(onLclTruckUpdated: () => void) {
   );
 }
 
-describe('FB-095 badge menu — Đổi nhà xe/BKS (card B 18/10, B.1)', () => {
-  it('the badge menu offers Đổi nhà xe/BKS and saves the changed BKS through updateLclTruck', async () => {
+async function openPerLotForm() {
+  // The badge opens the group menu; 'Đổi nhà xe/BKS' lands in the per-lot form.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Ghép (1/2)' })[0]!);
+  fireEvent.click(screen.getByRole('button', { name: 'Đổi nhà xe/BKS' }));
+  await screen.findByRole('button', { name: 'Lưu xe/BKS' });
+}
+
+describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
+  it('renders one BKS thực per member — never the shared (cả nhóm ghép) field', async () => {
+    renderGrid(vi.fn());
+    await openPerLotForm();
+
+    expect(screen.queryByLabelText('BKS thực (cả nhóm ghép)')).toBeNull();
+    const plates = screen.getAllByLabelText('BKS thực') as HTMLInputElement[];
+    expect(plates).toHaveLength(2);
+    // Seeded from each lot's OWN identity: lot 1 falls back to the group
+    // plate, lot 2 keeps its own.
+    expect(plates[0]!.value).toBe('29C-123.45');
+    expect(plates[1]!.value).toBe('51K-888.88');
+    expect(screen.getByText('Lô 1 · BL-LCL-1')).toBeTruthy();
+    expect(screen.getByText('Lô 2 · BL-LCL-2')).toBeTruthy();
+    // GP-03 — the CUS-side plate never renders on the ĐV form.
+    expect(screen.queryByLabelText(/BKS báo khách/)).toBeNull();
+  });
+
+  it('2 lô đổi được riêng: changing lot 2 alone writes ONLY lot 2 (applyToGroup: false)', async () => {
     updateLclTruckMock.mockClear();
     toastMock.mockClear();
     const onLclTruckUpdated = vi.fn();
     renderGrid(onLclTruckUpdated);
+    await openPerLotForm();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ghép (1/2)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Đổi nhà xe/BKS' }));
+    const plates = screen.getAllByLabelText('BKS thực') as HTMLInputElement[];
+    fireEvent.change(plates[1]!, { target: { value: '51K-999.99' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
 
-    // Pre-filled from the group's stored BKS — GP-03: the "BKS báo khách"
-    // field is gone from the ĐV-side edit (CUS-side output only).
-    const actualInput = screen.getByLabelText('BKS thực (cả nhóm ghép)') as HTMLInputElement;
-    expect(actualInput.value).toBe('29C-123.45');
-    expect(screen.queryByLabelText(/BKS báo khách/)).toBeNull();
-
-    // The dispatcher changes the group's truck only.
-    fireEvent.change(actualInput, { target: { value: '29C-999.99' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe nhóm' }));
-
-    await vi.waitFor(() => expect(updateLclTruckMock).toHaveBeenCalledTimes(1));
-    expect(updateLclTruckMock).toHaveBeenCalledWith({ shipmentId: 31, actualTruckNo: '29C-999.99' });
-    await vi.waitFor(() => expect(onLclTruckUpdated).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(updateLclTruckMock).toHaveBeenCalledTimes(1));
+    expect(updateLclTruckMock).toHaveBeenCalledWith({ shipmentId: 32, actualTruckNo: '51K-999.99', applyToGroup: false });
+    // Lot 1 untouched — the shared-plate rewrite is gone.
+    expect(assignCarrierMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(onLclTruckUpdated).toHaveBeenCalledTimes(1));
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
-    // The dialog closes after the save.
-    expect(screen.queryByRole('button', { name: 'Lưu xe nhóm' })).toBeNull();
+  });
+
+  it('offers KHÁCH TỰ VC and saves a per-lot nhà xe change through the carrier channel', async () => {
+    assignCarrierMock.mockClear();
+    updateLclTruckMock.mockClear();
+    renderGrid(vi.fn());
+    await openPerLotForm();
+
+    // The shared carrier catalog includes KHÁCH TỰ VC (customers.isCarrier).
+    fireEvent.click(screen.getByRole('button', { name: 'Nhà xe — Lô 2 · BL-LCL-2' }));
+    fireEvent.click(await screen.findByRole('option', { name: /KHÁCH TỰ VC/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
+    await waitFor(() => expect(assignCarrierMock).toHaveBeenCalledTimes(1));
+    expect(assignCarrierMock).toHaveBeenCalledWith(202, {
+      expectedVersion: 1,
+      carrierType: 'EXTERNAL',
+      externalCarrierId: 7,
+    });
+    // Only the carrier moved — the plate was not rewritten.
+    expect(updateLclTruckMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a carrier clear — the "chưa chọn" entry is a seed state, never a saveable clear', async () => {
+    assignCarrierMock.mockClear();
+    updateLclTruckMock.mockClear();
+    renderGrid(vi.fn());
+    await openPerLotForm();
+
+    // Lot 2 seeds 'Nhà xe Thanh Phong'; switching back to the empty entry
+    // must refuse instead of posting a NaN carrier id.
+    fireEvent.click(screen.getByRole('button', { name: 'Nhà xe — Lô 2 · BL-LCL-2' }));
+    fireEvent.click(await screen.findByRole('option', { name: /chưa chọn nhà xe/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chọn nhà xe cho Lô 2 · BL-LCL-2');
+    expect(assignCarrierMock).not.toHaveBeenCalled();
+    expect(updateLclTruckMock).not.toHaveBeenCalled();
   });
 
   it('a save with nothing changed refuses locally with the actionable message', async () => {
     updateLclTruckMock.mockClear();
+    assignCarrierMock.mockClear();
     renderGrid(vi.fn());
+    await openPerLotForm();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ghép (1/2)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Đổi nhà xe/BKS' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe nhóm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa có gì thay đổi');
     expect(updateLclTruckMock).not.toHaveBeenCalled();
+    expect(assignCarrierMock).not.toHaveBeenCalled();
   });
 });

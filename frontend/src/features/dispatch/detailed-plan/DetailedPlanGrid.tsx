@@ -8,7 +8,7 @@ import { useToastOptional } from '../../../components/shared/Toast';
 import { DISPATCH_CLASSIFICATION_LABELS } from '@tingting/shared';
 import type { DispatchClassification } from '@tingting/shared';
 import type { DispatchDetailPlanAssignmentCounts, DispatchDetailPlanRow, ZoneTruckPresenceItem } from '../../../api/dispatchPlanningClient';
-import { costGroupOf, updateLclTruck } from '../../../api/dispatchPlanningClient';
+import { costGroupOf, assignDispatchDetailCarrier, listDispatchFleetResources, updateLclTruck } from '../../../api/dispatchPlanningClient';
 import { Modal } from '../../../components/UI';
 import {
   DispatchPlanEditorCell,
@@ -39,10 +39,29 @@ import { DispatchContainerNumberCell } from './DispatchContainerNumberCell';
 import { LclSelectCheckbox } from '../LclSelectCheckbox';
 import '../LclSelectCheckbox.css';
 
-// FB-092 helpers moved to the shared cell-vocabulary module (owner redesign
-// 23/10: the mobile card list reads the same derivation). Re-exported here so
-// the existing import surface (tests, siblings) keeps working.
+/** FB-092 helpers moved to the shared cell-vocabulary module (owner redesign
+ * 23/10: the mobile card list reads the same derivation). Re-exported here so
+ * the existing import surface (tests, siblings) keeps working. */
 export { lclCargoLine, lclMeasureLine } from './DispatchPlanCellValues';
+
+/** SIL-1397 (DSP-06) — the badge-menu 'Đổi nhà xe/BKS' form is PER LOT: one
+ *  draft row per member with its own nhà xe (catalog incl. KHÁCH TỰ VC) and
+ *  its own BKS thực. `initial*` snapshots the open-time values so a save only
+ *  writes what actually changed. */
+interface GroupTruckMemberDraft {
+  shipmentId: number;
+  fulfillmentId: number | null;
+  fulfillmentVersion: number | null;
+  label: string;
+  initialActual: string;
+  initialCarrierValue: string;
+  actual: string;
+  carrierValue: string;
+}
+
+/** Same carrier-option vocabulary as 'Gán xe nhóm' / quick-assign. */
+const OWN_CARRIER_VALUE = 'OWN';
+const EXTERNAL_CARRIER_PREFIX = 'EXT:';
 
 import '../../../styles/operational-table-typography.css';
 import '../dispatch-row-menu.css';
@@ -324,26 +343,63 @@ export function DetailedPlanGrid({
   }, [items, selectedLclRowKeys]);
   // FB-095 — the grouped row whose badge menu (Xem nhóm / Hủy ghép) is open.
   const [groupMenuRow, setGroupMenuRow] = useState<DispatchDetailPlanRow | null>(null);
-  // Card B 18/10 (B.1) — the badge menu's "Đổi nhà xe/BKS" edit state: the
-  // BKS thực pre-filled from the group, saved through the FB-093 endpoint
-  // (`updateLclTruck` — actual rewrites every group member). GP-03: no
-  // billing field — billingTruckNo is the CUS-side identity and never rides
-  // this ĐV write — with the page refetching via `onLclTruckUpdated`.
-  const [groupTruckDraft, setGroupTruckDraft] = useState<{ actual: string } | null>(null);
+  // Card B 18/10 (B.1) + SIL-1397 (DSP-06) — the badge menu's "Đổi nhà xe/BKS"
+  // edit state, PER LOT: every on-page member carries its own nhà xe (catalog
+  // incl. KHÁCH TỰ VC) and its own BKS thực — a 2-lot group changes its lots
+  // separately (no forced shared plate). Saved per changed lot through the
+  // FB-093 `updateLclTruck` per-lot mode + the per-lot carrier channel
+  // (`assignDispatchDetailCarrier`). GP-03: no billing field — billingTruckNo
+  // is the CUS-side identity and never rides this ĐV write — with the page
+  // refetching via `onLclTruckUpdated`.
+  const [groupTruckDrafts, setGroupTruckDrafts] = useState<GroupTruckMemberDraft[] | null>(null);
+  const [groupTruckCarrierOptions, setGroupTruckCarrierOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [savingGroupTruck, setSavingGroupTruck] = useState(false);
   const [groupTruckError, setGroupTruckError] = useState<string | null>(null);
   // DIS-09 (card 211026130015) — the row menu's "Đổi nhà xe/BKS" lands in the
   // SAME edit state the badge menu's button drives: modal open + pre-filled
-  // BKS, one click from the row without opening the badge first.
+  // drafts, one click from the row without opening the badge first.
   const openGroupTruckEdit = (row: DispatchDetailPlanRow) => {
     // SIL-1166 — cost-side verb only (rev groups are display-only).
     const group = costGroupOf(row.lcl?.group);
     if (!group) return;
     setGroupMenuRow(row);
-    setGroupTruckDraft({
-      actual: group.actualTruckNo ?? '',
-    });
+    // SIL-1397 — one draft per on-page member (the badge menu says how many
+    // live on other pages; those are out of this form's scope).
+    setGroupTruckDrafts(items
+      .filter((member) => member.lcl?.group?.groupId === group.groupId)
+      .sort((a, b) => (a.lcl?.group?.order ?? 0) - (b.lcl?.group?.order ?? 0))
+      .map((member) => {
+        const initialCarrierValue = member.dispatch.carrierType === 'OWN'
+          ? OWN_CARRIER_VALUE
+          : member.dispatch.externalCarrierId != null
+            ? `${EXTERNAL_CARRIER_PREFIX}${member.dispatch.externalCarrierId}`
+            : '';
+        const initialActual = member.dispatch.assignedPlate ?? group.actualTruckNo ?? '';
+        return {
+          shipmentId: member.shipmentId,
+          fulfillmentId: member.fulfillmentId ?? null,
+          fulfillmentVersion: member.version ?? null,
+          label: `Lô ${member.lcl?.group?.order ?? '?'} · ${billBookingReference(member.docs.billNumber)}`,
+          initialActual,
+          initialCarrierValue,
+          actual: initialActual,
+          carrierValue: initialCarrierValue,
+        };
+      }));
     setGroupTruckError(null);
+    // The shared carrier catalog ('Gán xe nhóm' / quick-assign vocabulary) —
+    // own fleet + external carriers incl. KHÁCH TỰ VC. A quiet failure still
+    // leaves the own-fleet option so the form stays usable.
+    void listDispatchFleetResources('EXTERNAL_CARRIER', { limit: 100 })
+      .then((response) => {
+        setGroupTruckCarrierOptions([
+          { value: OWN_CARRIER_VALUE, label: 'SilverSea (Xe nhà)' },
+          ...response.items.map((carrier) => ({ value: `${EXTERNAL_CARRIER_PREFIX}${carrier.id}`, label: carrier.name })),
+        ]);
+      })
+      .catch(() => {
+        setGroupTruckCarrierOptions([{ value: OWN_CARRIER_VALUE, label: 'SilverSea (Xe nhà)' }]);
+      });
   };
   // Owner redesign 23/10 — the row ⋯ menu replaces every inline trigger. Its
   // "Sửa điều phối" opens the row's plan editor through this signal: the
@@ -1443,23 +1499,18 @@ export function DetailedPlanGrid({
       <Modal
         isOpen={groupMenuRow != null}
         title={`Nhóm ghép trả ĐV · Lẻ (${groupMenuRow?.lcl?.group?.order ?? '?'}/${groupMenuRow?.lcl?.group?.memberCount ?? '?'})`}
-        onClose={() => { setGroupMenuRow(null); setGroupTruckDraft(null); setGroupTruckError(null); }}
+        onClose={() => { setGroupMenuRow(null); setGroupTruckDrafts(null); setGroupTruckError(null); }}
         maxWidth={420}
         footer={(
           <>
-            <button type="button" className="btn btn--secondary btn--sm" onClick={() => { setGroupMenuRow(null); setGroupTruckDraft(null); setGroupTruckError(null); }}>Đóng</button>
-            {groupTruckDraft == null && (
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => { setGroupMenuRow(null); setGroupTruckDrafts(null); setGroupTruckError(null); }}>Đóng</button>
+            {groupTruckDrafts == null && (
               <>
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
                 onClick={() => {
-                    const group = groupMenuRow?.lcl?.group;
-                    if (!groupMenuRow || !group) return;
-                    setGroupTruckDraft({
-                      actual: group.actualTruckNo ?? '',
-                    });
-                    setGroupTruckError(null);
+                    if (groupMenuRow) openGroupTruckEdit(groupMenuRow);
                   }}
                 >
                   Đổi nhà xe/BKS
@@ -1478,55 +1529,89 @@ export function DetailedPlanGrid({
                 )}
               </>
             )}
-            {groupTruckDraft != null && (
+            {groupTruckDrafts != null && (
               <DisabledActionTip
                 id="lcl-group-truck-save"
-                reason={savingGroupTruck ? 'Đang lưu xe nhóm…' : null}
+                reason={savingGroupTruck ? 'Đang lưu xe/BKS…' : null}
               >
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
                   aria-disabled={savingGroupTruck || undefined}
                   onClick={() => {
-                    if (!groupMenuRow || savingGroupTruck) return;
-                    const group = groupMenuRow.lcl?.group;
-                    if (!group) return;
-                    const actual = groupTruckDraft.actual.trim();
-                    if (!actual) {
-                      setGroupTruckError('Nhập BKS thực');
+                    if (savingGroupTruck || groupTruckDrafts == null) return;
+                    // SIL-1397 (DSP-06) — only the lots that actually changed
+                    // are written, each on its own: carrier through the per-lot
+                    // channel, BKS thực through the FB-093 per-lot mode. Two
+                    // lots change independently — never one shared plate.
+                    const changed = groupTruckDrafts.filter((draft) =>
+                      draft.actual.trim() !== draft.initialActual.trim() || draft.carrierValue !== draft.initialCarrierValue);
+                    if (changed.length === 0) {
+                      setGroupTruckError('Chưa có gì thay đổi — sửa nhà xe hoặc BKS thực của lô trước khi lưu.');
                       return;
                     }
-                    if (actual === (group.actualTruckNo ?? '')) {
-                      setGroupTruckError('Chưa có gì thay đổi — sửa BKS thực trước khi lưu.');
+                    const emptyPlate = changed.find((draft) => draft.actual.trim() === '');
+                    if (emptyPlate) {
+                      setGroupTruckError(`Nhập BKS thực — ${emptyPlate.label}`);
+                      return;
+                    }
+                    // The '— chưa chọn nhà xe —' entry is a seed state, never a
+                    // saveable clear: a carrier change must pick a real nhà xe
+                    // (own fleet or a catalog row like KHÁCH TỰ VC).
+                    const carrierCleared = changed.find((draft) =>
+                      draft.carrierValue !== draft.initialCarrierValue && draft.carrierValue === '');
+                    if (carrierCleared) {
+                      setGroupTruckError(`Chọn nhà xe cho ${carrierCleared.label} — hoặc giữ nguyên lựa chọn hiện tại.`);
+                      return;
+                    }
+                    const carrierChange = changed.find((draft) =>
+                      draft.carrierValue !== draft.initialCarrierValue
+                      && (draft.fulfillmentId == null || draft.fulfillmentVersion == null));
+                    if (carrierChange) {
+                      setGroupTruckError(`${carrierChange.label} chưa có phân xe — không đổi nhà xe được.`);
                       return;
                     }
                     setSavingGroupTruck(true);
                     setGroupTruckError(null);
-                    // GP-03 — only BKS thực rides the ĐV write.
-                    void updateLclTruck({
-                      shipmentId: groupMenuRow.shipmentId,
-                      actualTruckNo: actual,
-                    })
-                      .then((result) => {
+                    void (async () => {
+                      try {
+                        for (const draft of changed) {
+                          if (draft.carrierValue !== draft.initialCarrierValue && draft.fulfillmentId != null) {
+                            const isOwn = draft.carrierValue === OWN_CARRIER_VALUE;
+                            await assignDispatchDetailCarrier(draft.fulfillmentId, {
+                              expectedVersion: draft.fulfillmentVersion ?? 0,
+                              carrierType: isOwn ? 'OWN' : 'EXTERNAL',
+                              externalCarrierId: isOwn ? null : Number(draft.carrierValue.slice(EXTERNAL_CARRIER_PREFIX.length)),
+                            });
+                          }
+                          if (draft.actual.trim() !== draft.initialActual.trim()) {
+                            await updateLclTruck({
+                              shipmentId: draft.shipmentId,
+                              actualTruckNo: draft.actual.trim(),
+                              applyToGroup: false,
+                            });
+                          }
+                        }
                         toastCtx?.toast({
                           kind: 'success',
-                          message: `Đã đổi xe nhóm — ${result.updatedShipmentIds.length} lô cập nhật BKS.`,
+                          message: `Đã đổi nhà xe/BKS — ${changed.length} lô cập nhật.`,
                         });
                         setGroupMenuRow(null);
-                        setGroupTruckDraft(null);
+                        setGroupTruckDrafts(null);
                         onLclTruckUpdated?.();
-                      })
-                      .catch((err: unknown) => {
-                        setGroupTruckError(err instanceof Error ? err.message : 'Đổi xe nhóm thất bại');
-                      })
-                      .finally(() => setSavingGroupTruck(false));
+                      } catch (err) {
+                        setGroupTruckError(err instanceof Error ? err.message : 'Đổi nhà xe/BKS thất bại');
+                      } finally {
+                        setSavingGroupTruck(false);
+                      }
+                    })();
                   }}
                 >
-                  {savingGroupTruck ? 'Đang lưu…' : 'Lưu xe nhóm'}
+                  {savingGroupTruck ? 'Đang lưu…' : 'Lưu xe/BKS'}
                 </button>
               </DisabledActionTip>
             )}
-            {groupTruckDraft == null && (
+            {groupTruckDrafts == null && (
               <button
                 type="button"
                 className="btn btn--primary btn--sm"
@@ -1549,7 +1634,7 @@ export function DetailedPlanGrid({
       >
         {groupMenuRow?.lcl?.group && (
           <div className="detailed-plan-grid__lcl-group-menu">
-            {groupTruckDraft == null && (
+            {groupTruckDrafts == null && (
               <>
                 <p className="detailed-plan-grid__line detailed-plan-grid__line--strong">
                   {lclGroupTagTitle(groupMenuRow.lcl.group)}
@@ -1561,24 +1646,47 @@ export function DetailedPlanGrid({
                 )}
               </>
             )}
-            {groupTruckDraft != null && (
+            {groupTruckDrafts != null && (
               <div>
-                {/* GP-03 (spec 23/10 §1) — only BKS thực: the whole group
-                    follows this plate; "BKS báo khách" is a CUS-side output
-                    and no longer renders in any ĐV edit. */}
-                <TextField
-                  id="lcl-group-truck-actual"
-                  label="BKS thực (cả nhóm ghép)"
-                  autoComplete="off"
-                  value={groupTruckDraft.actual}
-                  onChange={(event) => setGroupTruckDraft((current) => (current == null ? current : { ...current, actual: event.target.value }))}
-                />
+                {/* SIL-1397 (DSP-06) — PER LOT: each on-page member carries its
+                    own nhà xe (catalog incl. KHÁCH TỰ VC) and its own BKS thực
+                    — 2 lô đổi được riêng, không ép 1 biển số chung. GP-03
+                    (spec 23/10 §1): "BKS báo khách" stays a CUS-side output and
+                    never renders in any ĐV edit. */}
+                {groupTruckDrafts.map((draft, index) => (
+                  <div key={draft.shipmentId} className="detailed-plan-grid__lcl-group-menu-member">
+                    <p className="detailed-plan-grid__line detailed-plan-grid__line--strong">{draft.label}</p>
+                    <UuiSelectField
+                      label="Nhà xe"
+                      ariaLabel={`Nhà xe — ${draft.label}`}
+                      size="sm"
+                      value={draft.carrierValue}
+                      onChange={(event) => setGroupTruckDrafts((current) => (current == null ? current : current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, carrierValue: event.target.value } : entry))))}
+                      options={[
+                        { value: '', label: '— chưa chọn nhà xe —' },
+                        ...groupTruckCarrierOptions,
+                      ]}
+                    />
+                    <TextField
+                      id={`lcl-group-truck-actual-${draft.shipmentId}`}
+                      label="BKS thực"
+                      autoComplete="off"
+                      value={draft.actual}
+                      onChange={(event) => setGroupTruckDrafts((current) => (current == null ? current : current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, actual: event.target.value } : entry))))}
+                    />
+                  </div>
+                ))}
+                {groupMenuMissing > 0 && (
+                  <p className="detailed-plan-grid__line detailed-plan-grid__line--muted">
+                    {`Còn ${groupMenuMissing} thành viên ở trang khác — không chỉnh trong form này`}
+                  </p>
+                )}
               </div>
             )}
             {groupTruckError && (
               <p className="detailed-plan-grid__line detailed-plan-grid__line--warning" role="alert">{groupTruckError}</p>
             )}
-            {groupTruckDraft == null && (
+            {groupTruckDrafts == null && (
               <>
                 <p className="detailed-plan-grid__line detailed-plan-grid__line--muted">Thành viên nhóm:</p>
                 <ul className="detailed-plan-grid__lcl-group-menu-list">

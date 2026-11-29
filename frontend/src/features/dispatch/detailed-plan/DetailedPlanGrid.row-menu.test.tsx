@@ -139,17 +139,19 @@ describe('DIS-09 — row menu Đổi nhà xe/BKS (card 211026130015)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Thao tác dòng/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Đổi nhà xe/BKS' }));
 
-    // The edit form is already open and pre-filled from the group's BKS —
-    // GP-03: no "BKS báo khách" field on the ĐV-side edit.
-    const actualInput = screen.getByLabelText('BKS thực (cả nhóm ghép)') as HTMLInputElement;
+    // The edit form is already open and pre-filled, PER LOT (SIL-1397) —
+    // GP-03: no "BKS báo khách" field on the ĐV-side edit; the shared
+    // '(cả nhóm ghép)' field is gone.
+    const actualInput = screen.getAllByLabelText('BKS thực')[0] as HTMLInputElement;
     expect(actualInput.value).toBe('29X-QA482D');
     expect(screen.queryByLabelText(/BKS báo khách/)).toBeNull();
+    expect(screen.queryByLabelText('BKS thực (cả nhóm ghép)')).toBeNull();
 
     fireEvent.change(actualInput, { target: { value: '29X-QA9999' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe nhóm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
 
     await vi.waitFor(() => expect(updateLclTruckMock).toHaveBeenCalledTimes(1));
-    expect(updateLclTruckMock).toHaveBeenCalledWith({ shipmentId: 109225, actualTruckNo: '29X-QA9999' });
+    expect(updateLclTruckMock).toHaveBeenCalledWith({ shipmentId: 109225, actualTruckNo: '29X-QA9999', applyToGroup: false });
     await vi.waitFor(() => expect(onLclTruckUpdated).toHaveBeenCalledTimes(1));
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
   });

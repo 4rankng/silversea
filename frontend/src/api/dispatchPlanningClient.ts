@@ -302,8 +302,10 @@ export async function mergeLclRevGroup(input: {
 
 /** FB-093 — quick-edit a lot's (or its cost group's) BKS pair.
  * FB-141: `billingTruckNo: null` (hoặc '') clears the CUS output — the lot
- * falls back to reporting the ĐV-assigned BKS thực. */
-export async function updateLclTruck(input: { shipmentId: number; actualTruckNo?: string; billingTruckNo?: string | null }) {
+ * falls back to reporting the ĐV-assigned BKS thực.
+ * SIL-1397 (DSP-06): `applyToGroup: false` = per-lot mode — only this lot's
+ * BKS thực changes even inside a cost group; omitted = the group-wide rewrite. */
+export async function updateLclTruck(input: { shipmentId: number; actualTruckNo?: string; billingTruckNo?: string | null; applyToGroup?: boolean }) {
   return api.post<{ updatedShipmentIds: number[] }>(SHIPMENTS.LCL_TRUCK, input);
 }
 

@@ -258,6 +258,13 @@ export const updateLclTruckSchema = z.object({
    *  the ĐV-assigned BKS thực (spec 23/10 fallback). Omitted ⇒ untouched.
    *  FB-141: để trống = hợp lệ, không còn 400 "BKS không được để trống". */
   billingTruckNo: billingTruckNo.optional(),
+  /** SIL-1397 (DSP-06) — per-lot mode ('đổi từng lô'): rewrite ONLY the named
+   *  lot's BKS thực (and its own 'phân bổ xe' stamp) even inside a cost group
+   *  — the badge-menu 'Đổi nhà xe/BKS' form may set different plates per lot
+   *  (2 lô đổi được riêng, không ép 1 biển số chung). Omitted/true keeps the
+   *  FB-093 group-wide rewrite (card 181026145000) every existing caller
+   *  ('Đổi BKS nhóm', 'Phân bổ xe') runs. */
+  applyToGroup: z.boolean().optional(),
 });
 export type UpdateLclTruckInput = z.infer<typeof updateLclTruckSchema>;
 

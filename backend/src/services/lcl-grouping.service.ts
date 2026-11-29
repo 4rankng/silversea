@@ -2422,7 +2422,10 @@ export async function updateLclGroupTruck(
     await assertShipmentCostUnlocked(tx, row.id);
 
     // The cost group shares one physical truck; ungrouped edits touch the lot.
-    const groupTargets = input.actualTruckNo != null && row.costGroupId != null
+    // SIL-1397 (DSP-06) — `applyToGroup: false` is the per-lot mode: the
+    // badge-menu 'Đổi nhà xe/BKS' form changes ONE lot's BKS thực without
+    // rewriting siblings (2 lô đổi được riêng, không ép 1 biển số chung).
+    const groupTargets = input.actualTruckNo != null && row.costGroupId != null && input.applyToGroup !== false
       ? await tx.select().from(s.shipments)
         .where(and(eq(s.shipments.costGroupId, row.costGroupId), isNull(s.shipments.deletedAt)))
         .orderBy(asc(s.shipments.id))

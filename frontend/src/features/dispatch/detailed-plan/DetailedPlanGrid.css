@@ -1730,3 +1730,12 @@ button.detailed-plan-grid__classification:focus-visible {
   word-break: normal;
   overflow-wrap: break-word;
 }
+
+/* SIL-1397 (DSP-06) — per-lot vehicle identity block inside the badge-menu
+   'Đổi nhà xe/BKS' form: one member = nhà xe select + BKS thực stacked. */
+.detailed-plan-grid__lcl-group-menu-member {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-1);
+}
