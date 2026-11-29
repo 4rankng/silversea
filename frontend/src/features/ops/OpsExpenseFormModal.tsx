@@ -151,17 +151,20 @@ interface FeeDraft {
 
 function blankFeeDraft(key: number): FeeDraft {
   // K5.34 (KB Ch.5 §5.4.5, SIL-1240): "Số tiền mặc định là 1,000,000 cho tất
-  // cả trường số tiền" — the Số tiền cell opens at the default instead of the
-  // "0" placeholder QA saw (28/11). SIL-1370: the untouched default is NOT
-  // data — it never saves and never opens Lưu (amountTouched below).
+  // cả trường số tiền" — SIL-1370: the default lives in the field's gray HINT
+  // ('VD: 1.000.000'), never as a value; the untouched row keeps amount at the
+  // default marker with amountTouched false, so it cannot save or move total.
   return {
     key, typeCode: '', amount: DEFAULT_FEE_AMOUNT, amountTouched: false, charge: '', invoiceNumber: '',
     note: '', recoveryNote: '', photos: [], pendingFiles: [],
   };
 }
 
-/** K5.34 default every Số tiền cell opens with (SIL-1240). */
+/** K5.34 default every Số tiền cell opens with (SIL-1240) — display-only.
+ *  SIL-1370: the untouched state renders as this gray HINT (published example,
+ *  grouped like real money), never as the field's value. */
 const DEFAULT_FEE_AMOUNT = 1_000_000;
+const DEFAULT_FEE_HINT = 'VD: 1.000.000';
 
 /** Card 211026213838 — POSITIVE integer VND only (PRD OpsVanHanh "Số tiền":
  *  số nguyên dương; số âm không phải dữ liệu nhập của ô chi). Supersedes the
@@ -1208,13 +1211,16 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
           )}
         </div>
         <div className="ops-fee-row__field ops-fee-row__cell--amount">
-          <NumberField controlSize="sm" label="Số tiền (₫)" grouped value={draft.amount}
+          <NumberField controlSize="sm" label="Số tiền (₫)" grouped
             onChange={(amount) => patchDraft(block, draft.key, { amount, amountTouched: true })}
             min={0} max={AMOUNT_MAX} step={1} required
-            /* SIL-1059 — spec §10.6.3: the amount field never carries a 0
-               VALUE, it only shows the 0 as a hint. The empty draft keeps
-               '' here, so the box opens empty with '0' as its placeholder. */
-            placeholder="0"
+            /* SIL-1370 (OPS-02) — the untouched K5.34 default is a HINT, not a
+               committed value: until the operator types, the box shows the
+               published example as gray placeholder money and holds no value,
+               so the display can never be mistaken for an entered amount (the
+               total and Lưu only ever count entered values). */
+            value={draft.amountTouched ? draft.amount : ''}
+            placeholder={draft.amountTouched ? undefined : DEFAULT_FEE_HINT}
             error={draft.amount === '' || amountValidOf(draft.amount) ? undefined
               : draft.amount === 0 ? 'Số tiền không được bằng 0'
               : draft.amount < 0 ? 'Số tiền không được âm'

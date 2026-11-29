@@ -7,11 +7,12 @@ export const OPS_SHIPMENT_STATUS: Record<string, { label: string; color: string 
   PENDING_DATE: { label: 'Chờ ngày giao', color: 'var(--fg-3, #6b7280)' },
   READY_FOR_DISPATCH: { label: 'Sẵn sàng phát lệnh', color: 'var(--info, #2563eb)' },
   DISPATCHED: { label: 'Đã phát lệnh', color: 'var(--warn, #d97706)' },
-  // SIL-1377 (UX-13) — Folio 10.207 reserves the success green (the dark
-  // #00361B accent the label used) for TERMINAL states only; in-progress
-  // ("đang mở") rides the teal/blue in-progress token, the same one READY
-  // uses. Labels distinguish the states (Folio 4.134), never color alone.
-  IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--info, #2563eb)' },
+  // SIL-1377 (UX-13, retest 29/11) — QA re-pinned the in-transit status to
+  // the reserved dark accent (#00361B family): 'Đang vận chuyển' money is
+  // committed and rolling, so it rides the reserved token — distinct from
+  // READY ('Sẵn sàng phát lệnh', not yet dispatched). Labels distinguish the
+  // states (Folio 4.134), never color alone.
+  IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--accent-ink, #00361B)' },
   COMPLETED: { label: 'Hoàn thành', color: 'var(--ok, #16a34a)' },
   CANCELED: { label: 'Đã hủy', color: 'var(--err, #dc2626)' },
 };

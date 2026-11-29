@@ -80,9 +80,7 @@ async function show(catalog: { items: typeof wideTypes.items } = wideTypes) {
   return { client, close };
 }
 
-function block(name: string): HTMLElement {
-  return screen.getByRole('region', { name });
-}
+
 
 /** The Loại phí control flips shape when the catalog lands (a 1-option list
  *  becomes a type-to-search combobox), so every wait re-queries the LIVE
@@ -108,10 +106,10 @@ function fillAmount(row: HTMLElement, value: string): void {
   fireEvent.change(within(row).getByLabelText(/Số tiền \(₫\)/), { target: { value } });
 }
 
-async function addRow(blockName: string): Promise<HTMLElement> {
+async function addRow(_blockName: string): Promise<HTMLElement> {
   const before = screen.queryAllByRole('region', { name: /^Khoản \d+$/ }).length;
   // QA 28/11 P2 — the single '+ Thêm chi phí' entry rides the tab band
-  // (outside the block region); switch tab first so it adds to `blockName`.
+  // (outside the block region); switch tab first so it adds to the block.
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '＋ Thêm chi phí' })); });
   await waitFor(() => expect(screen.queryAllByRole('region', { name: /^Khoản \d+$/ })).toHaveLength(before + 1));
   return screen.queryAllByRole('region', { name: /^Khoản \d+$/ })[before]!;
@@ -195,15 +193,15 @@ describe('SIL-1059 — duplicate panel locks [Lưu] and names the fee type', { t
   });
 });
 
-describe('SIL-1059 — spec §10.6.3: the amount box shows a 0 hint, the Loại phí box keeps its text', { timeout: 20_000 }, () => {
-  it('the amount box opens with the SIL-1240 default and the 0 hint placeholder', async () => {
+describe('SIL-1059 — spec §10.6.3: the amount box shows a hint, the Loại phí box keeps its text', { timeout: 20_000 }, () => {
+  it('the untouched amount box opens EMPTY with the default as hint money, not a value (SIL-1370)', async () => {
     await show();
     const amount = within(screen.getByRole('region', { name: 'Khoản 1' })).getByLabelText(/Số tiền \(₫\)/) as HTMLInputElement;
-    // SIL-1059's "opens empty" law is superseded by SIL-1240 (K5.34, 36aa1466):
-    // the box opens pre-filled 1.000.000, while an untouched row still saves
-    // as placeholder money (isEmptyDraft) — so the placeholder '0' hint stays.
-    expect(amount.value).toBe('1.000.000');
-    expect(amount.placeholder).toBe('0');
+    // SIL-1370 (OPS-02): SIL-1240's default 1.000.000 is display-only — the
+    // box holds no value until the operator types; the untouched state shows
+    // the published example as gray hint text, visually distinct from data.
+    expect(amount.value).toBe('');
+    expect(amount.placeholder).toBe('VD: 1.000.000');
   });
 
   it('the Loại phí box keeps the chosen text while the control is disabled during a save (combobox shape)', async () => {

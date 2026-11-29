@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 // rows; in-transit printed the reserved #00361B success green). Folio
 // 4.131/8.045: sage is the canvas, content surfaces WHITE — preserved
 // through normal/hover/focus/selection. Folio 10.207: status is TEXT with a
-// calibrated palette — success green ONLY for terminal states; in-progress
-// uses the teal/blue token. Folio 4.128: rows 40–52px, headers 36–40px.
+// calibrated palette — in-transit rides the reserved #00361B accent, success
+// green marks the terminal state; ready stays on the in-progress token. Folio
+// 4.128: rows 40–52px, headers 36–40px.
 const css = readFileSync(resolve(process.cwd(), 'src/pages/OpsOrdersPage.css'), 'utf8');
 const statusTs = readFileSync(resolve(process.cwd(), 'src/features/ops/opsStatus.ts'), 'utf8');
 
@@ -58,9 +59,9 @@ describe('SIL-1377 (UX-13) — Folio 4.128 row density', () => {
 });
 
 describe('SIL-1377 (UX-13) — calibrated status text palette (Folio 10.207)', () => {
-  it('in-progress states ride the teal/blue token — never the reserved success green', () => {
-    expect(statusTs).toContain("IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--info, #2563eb)' }");
-    expect(statusTs).not.toContain('var(--accent-ink');
+  it('in-transit rides the reserved #00361B accent; ready stays on the in-progress token', () => {
+    expect(statusTs).toContain("IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--accent-ink, #00361B)' }");
+    expect(statusTs).toContain("READY_FOR_DISPATCH: { label: 'Sẵn sàng phát lệnh', color: 'var(--info");
   });
 
   it('the terminal state keeps the success green; labels always name the state', () => {

@@ -1,10 +1,13 @@
-// SIL-1240 (K5.34 — KB Ch.5 §5.4.5) — the Ops "Khai báo chi phí" popup opens
-// its Số tiền cell at the 1.000.000 default. QA 28/11 saw 0 right after
-// picking a fee type; the law says the default is 1,000,000. SIL-1370
+// SIL-1240 (K5.34 — KB Ch.5 §5.4.5) — the Ops "Khai báo chi phí" popup shows
+// the 1.000.000 default in its Số tiền cell as a HINT. QA 28/11 saw 0 right
+// after picking a fee type; the law says the default is 1,000,000 — displayed
+// as the published example. SIL-1370
 // (OPS-02, owner ruling 29/11) supersedes the earlier "a picked type turns
 // the default into the real record" limb: the untouched default is NOT data
 // — it never moves the total, never opens Lưu and never saves; only an
-// entered/edited amount does (typing the default value counts).
+// entered/edited amount does (typing the default value counts). SIL-1370
+// also bars the default from rendering as the field's VALUE: until the
+// operator types, the box is empty and shows 'VD: 1.000.000' as hint text.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -67,9 +70,11 @@ beforeEach(() => {
 });
 
 describe('ops expense form — K5.34 default amount (SIL-1240)', { timeout: 20_000 }, () => {
-  it('the fresh Số tiền cell opens at 1.000.000, not the "0" placeholder', async () => {
+  it('the fresh Số tiền cell opens EMPTY with the default as a hint, not a committed value (SIL-1370)', async () => {
     await show();
-    expect(screen.getByLabelText(/Số tiền \(₫\)/)).toHaveValue('1.000.000');
+    const amount = screen.getByLabelText(/Số tiền \(₫\)/) as HTMLInputElement;
+    expect(amount.value).toBe('');
+    expect(amount.placeholder).toBe('VD: 1.000.000');
   });
 
   it('the untouched default row stays a placeholder — no premature error, footer still names the empty state', async () => {
