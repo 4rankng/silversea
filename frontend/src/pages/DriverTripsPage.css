@@ -453,18 +453,29 @@
   color: var(--ink-4);
 }
 
+/* SIL-1203 (footer pin home): the bottom pin lives on the GROUP (gate hint +
+   CTA together), never on the button alone. The CTA is the group's bottom
+   edge, so every 'Xem chi tiết' of a row stays on ONE line even when the
+   accept-gate hint rides along — a tail below the button pushed row-8
+   buttons 62px apart (QA fail 29/11). One auto margin only: a second one on
+   the button would split the slack and lift the CTA off the bottom line. */
+.driver-journey-card__footer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
 .driver-journey-card__footer {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   /* The current user-approved ceiling supersedes the older driver opt-up.
-     SIL-1203 (QA wave a8f059c0): margin-top: auto pins the footer to the
-     card's bottom edge, so the footers of a row share ONE line — the card
-     column above it stretches to the row's height (SIL-1204: the row fills,
-     no hole under a short card). */
+     SIL-1203 (QA wave a8f059c0): the card column stretches to the row's
+     height (SIL-1204: the row fills, no hole under a short card) and the
+     footer group's bottom auto margin pins this button to the bottom edge. */
   min-height: var(--control-h);
-  margin-top: auto;
   border: 1px solid var(--brand);
   border-radius: var(--r-sm);
   background: var(--brand);
@@ -484,7 +495,7 @@
 }
 
 /* SIL-1346: a gated accept CTA (missing chiều/nhà máy) is a dead control —
-   muted ink, no pointer, and the muted reason line under it names the gap. */
+   muted ink, no pointer, and the muted reason line ABOVE it names the gap. */
 .driver-journey-card__footer:disabled {
   border-color: var(--line-2);
   background: var(--surface-3, var(--surface-2));
@@ -493,7 +504,6 @@
 }
 
 .driver-journey-card__footer-hint {
-  margin-top: 6px;
   font-size: var(--text-caption-size);
   line-height: 1.45;
   color: var(--ink-3);

@@ -468,6 +468,9 @@ describe('DriverTripsPage', () => {
     expect(hint.textContent).toContain('chưa xác định chiều chuyến (nhập/xuất)');
     expect(hint.textContent).toContain('chưa có tên nhà máy');
     expect(hint.textContent).toContain('liên hệ điều phối viên');
+    // The gate hint rides ABOVE the CTA (footer group pin): a tail below the
+    // button un-pins it and drifted row-8 buttons 62px apart (fail 29/11).
+    expect(hint.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // A gated CTA cannot navigate: the click stays a no-op.
     fireEvent.click(footer);
     expect(navigateMock).not.toHaveBeenCalled();
@@ -913,9 +916,10 @@ describe('SIL-797 — task pill owns its line', () => {
 //
 // The DOM preconditions the layout law rests on (the geometry itself lives in
 // DriverTripsPage.css — see DriverTripsPage.grid-pack.styles.test.ts):
-//   - the action footer is the card's LAST child, so the card's margin-top:
-//     auto pin lands on the card's bottom edge and the footers of a row share
-//     ONE line;
+//   - the footer GROUP (gate hint + CTA) is the card's LAST child and the CTA
+//     is the group's last child, so the group's margin-top: auto pin lands on
+//     the card's bottom edge, the footers of a row share ONE line, and the
+//     gate hint never renders below the CTA (62px drift, fail 29/11);
 //   - every card hangs off a group of the journey list, so the row-fill
 //     (the list stretches its items, the group stretches its card) reaches the
 //     card instead of stopping at the group;
@@ -942,7 +946,9 @@ describe('SIL-1203 / SIL-1204 — the journey grid rows are equal and packed', (
     expect(cards.length).toBe(3);
     for (const journeyCard of cards) {
       const last = journeyCard.lastElementChild!;
-      expect(last.classList.contains('driver-journey-card__footer')).toBe(true);
+      expect(last.classList.contains('driver-journey-card__footer-group')).toBe(true);
+      const cta = last.lastElementChild!;
+      expect(cta.classList.contains('driver-journey-card__footer')).toBe(true);
     }
   });
 

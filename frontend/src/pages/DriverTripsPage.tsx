@@ -372,7 +372,16 @@ function JourneyCard({ view, tagLabels, pairSize }: { view: CardView; tagLabels:
           SIL-1346: the accept CTA gates on missing direction/factory data — disabled with a
           muted reason instead of a click that can only strand the driver mid-flow. */}
       {!card.pairLocked && (
-        <>
+        /* SIL-1203 row-8 fail (29/11): the gate hint rides ABOVE the CTA —
+           a tail rendered below the button un-pins it from the card's bottom
+           edge and the row's buttons drift apart (62px measured). The group
+           carries the bottom pin so hint + CTA land as one unit. */
+        <div className="driver-journey-card__footer-group">
+          {acceptGateHint ? (
+            <p className="driver-journey-card__footer-hint" data-testid="driver-journey-accept-gate">
+              {acceptGateHint}
+            </p>
+          ) : null}
           <button
             type="button"
             className={`driver-journey-card__footer${isNew ? '' : ' driver-journey-card__footer--quiet'}`}
@@ -382,12 +391,7 @@ function JourneyCard({ view, tagLabels, pairSize }: { view: CardView; tagLabels:
             <span>{footerLabel}</span>
             <ArrowRight size={16} aria-hidden="true" />
           </button>
-          {acceptGateHint ? (
-            <p className="driver-journey-card__footer-hint" data-testid="driver-journey-accept-gate">
-              {acceptGateHint}
-            </p>
-          ) : null}
-        </>
+        </div>
       )}
     </article>
   );

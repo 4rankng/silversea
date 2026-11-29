@@ -18,8 +18,10 @@ import { describe, expect, it } from 'vitest';
 //      return);
 //   2. the card is a COLUMN of blocks with NO percentage height (the old
 //      fixed-height model overflowed the row and overlapped the next one);
-//   3. the footer keeps the margin-top: auto pin — it is what puts every
-//      'Xem chi tiết' of a row on ONE line under stretch;
+//   3. the footer GROUP (gate hint + CTA) keeps the margin-top: auto pin — it
+//      is what puts every 'Xem chi tiết' of a row on ONE line under stretch,
+//      with the hint riding ABOVE the button (a tail below the CTA un-pins
+//      the button and drifts the row's buttons apart — 62px, fail 29/11);
 //   4. the mobile band (<1024px) stays a single column.
 const css = readFileSync(resolve(process.cwd(), 'src/pages/DriverTripsPage.css'), 'utf8');
 
@@ -75,12 +77,16 @@ describe('DriverTripsPage — the journey card grid stretches row siblings (SIL-
     expect(css).not.toMatch(/^\s*\.driver-journey-card\s*\{[^}]*height\s*:/m);
   });
 
-  it('makes the card a column so the footer stays pinned to the card bottom edge', () => {
+  it('makes the card a column so the footer group stays pinned to the card bottom edge', () => {
     const card = ruleBody('.driver-journey-card');
     expect(card).toMatch(/display:\s*flex/);
     expect(card).toMatch(/flex-direction:\s*column/);
-    // Inert at natural height, but the pin survives any future stretch.
-    expect(ruleBody('.driver-journey-card__footer')).toMatch(/margin-top:\s*auto/);
+    // The pin lives on the footer group (hint + CTA as one unit): the CTA is
+    // the group's bottom edge, so the row's buttons share ONE line even when
+    // the accept-gate hint rides along. The button must NOT re-declare its
+    // own auto margin — two auto margins split the slack and lift the CTA.
+    expect(ruleBody('.driver-journey-card__footer-group')).toMatch(/margin-top:\s*auto/);
+    expect(ruleBody('.driver-journey-card__footer')).not.toMatch(/margin-top:\s*auto/);
   });
 
   it('keeps the mobile band a single column', () => {
