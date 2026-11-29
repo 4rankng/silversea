@@ -130,6 +130,24 @@ describe('Danh sách lái xe hiện mã nhân viên phân biệt người trùng
 });
 
 describe('Hộp ghi thanh toán lương gắn mã nhân viên vào lựa chọn', () => {
+  it('QA #12882 — trường "Lái xe" sau khi CHỌN hiển thị tên + mã (không chỉ tên)', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 120, y: 200, width: 280, height: 34 }),
+    );
+    renderWithClient(
+      <DriverPayoutModal isOpen onClose={vi.fn()} initialDriverId={null} drivers={drivers} periodLabel="11/2026" />,
+    );
+    const input = screen.getByRole('combobox', { name: /Lái xe/ }) as HTMLElement;
+    await act(async () => { input.focus(); fireEvent.click(input); });
+    await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByText('QA UI paydriver 1128 · B-002'));
+    // QA fail #12882: field 'Lái xe *' trước fix chỉ hiện tên — hai bản ghi
+    // trùng tên không phân biệt được. Sau chọn: tên + mã.
+    const shown = 'value' in input ? String((input as HTMLInputElement).value) : (input.textContent ?? '');
+    expect(shown).toContain('QA UI paydriver 1128 · B-002');
+    vi.restoreAllMocks();
+  });
+
   it('mỗi lựa chọn mang tên + mã; hai dòng cùng người cùng mã, khác người khác mã', async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
       DOMRect.fromRect({ x: 120, y: 200, width: 280, height: 34 }),
