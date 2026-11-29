@@ -54,11 +54,11 @@
 
 /* SIL-1238 (K2.74) — the per-lot settlement band (lớp tổng) above the Ghép bộ
    Debit grid: money cells right-align tabular like the grid's money cells;
-   unknown sides read '—' on the same surface tone. QA 28/11 T13: the band is
-   the scroll-hint HOST now (styles/scroll-hint.css) — presentation-only, no
-   overflow of its own; the lane div below is the one scroll container, so the
-   'Tổng phải…' headers and the right money columns scroll into reach and the
-   shared fade + 'Kéo ngang' chip announce the cut edge. */
+   unknown sides read '—' on the same surface tone. The band carries no
+   overflow of its own; the lane div below is the one scroll container, so
+   the 'Tổng phải…' headers and the right money columns scroll into reach —
+   owner ruling 29/11 (SIL-1438) retired the shared fade + 'Kéo ngang' chip
+   overlay app-wide; the lane's own scroll law is unchanged. */
 .debit-settlement-band {
   border: 1px solid var(--border-1);
   border-radius: 8px;

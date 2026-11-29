@@ -110,13 +110,12 @@ export function DebitLotSettlementSummary({ entries, hideCost, showLotLabels }: 
     {/* QA 28/11 T13 — the band wrapped its own overflow, and the packed grid
         track could hand it a width past the visible area (or the macOS overlay
         scrollbar simply never showed), so 'Tổng phải…' headers and the right
-        money columns clipped with no scrollbar and no affordance. Adopt the
-        shared scroll-hint lane (styles/scroll-hint.css — the anatomy used by
-        AccountingDebitClosePage): the section is the presentation-only host,
-        the lane div is the ONE scroll container (overflow + the 240px cap
-        moved there in ShipmentDebitPage.css), and the inline scroll timeline
-        drives the fade + 'Kéo ngang' chip only while the lane overflows. */}
-    <section className="debit-settlement-band scroll-hint" aria-label="Quyết toán — lớp tổng" data-component="debit-settlement-band">
+        money columns clipped with no scrollbar and no affordance. The lane
+        div below is the ONE scroll container (overflow + the 240px cap moved
+        there in ShipmentDebitPage.css) — owner ruling 29/11 (SIL-1438) retired
+        the shared fade + 'Kéo ngang' chip overlay app-wide; the lane's own
+        scroll behavior is unchanged. */}
+    <section className="debit-settlement-band" aria-label="Quyết toán — lớp tổng" data-component="debit-settlement-band">
       <div className="debit-settlement-band__head">
         <button
           type="button"
@@ -129,7 +128,7 @@ export function DebitLotSettlementSummary({ entries, hideCost, showLotLabels }: 
           {rowsOpen ? 'Thu gọn danh sách lô' : `Xem danh sách lô (${rows.length} lô)`}
         </button>
       </div>
-      <div className="debit-settlement-band__lane scroll-hint__lane" id={laneId} hidden={!rowsOpen}>
+      <div className="debit-settlement-band__lane" id={laneId} hidden={!rowsOpen}>
         <table>
           <thead>
             <tr>

@@ -373,8 +373,7 @@ export default function TimesheetGridPage() {
             )}
           </p>
 
-          <div className="scroll-hint">
-            <div className="record-table-wrap scroll-hint__lane">
+          <div className="record-table-wrap">
               <table className="record-table ops-table ts-grid">
                 <caption className="sr-only">Lưới chấm công tháng {month}/{year}</caption>
                 <thead>
@@ -424,7 +423,6 @@ export default function TimesheetGridPage() {
                 </tbody>
               </table>
             </div>
-          </div>
 
           {/* SIL-1428 — hai dải tách rõ nguồn, cùng tính LIVE: KPI 3 ô
               (variant="kpi" SIL-1412) và rail 6 ký hiệu. Cả hai vẫn giữ

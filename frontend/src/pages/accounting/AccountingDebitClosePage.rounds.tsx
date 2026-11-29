@@ -24,8 +24,8 @@ export function DebitRoundBoard({ rounds }: { rounds: readonly DebitSettlementRo
           description="Mỗi đợt chốt debit sẽ hiện ở đây theo kỳ theo dõi."
         />
       ) : (
-        <div className="scroll-hint">
-          <div className="debit-board__wrap scroll-hint__lane" role="region" aria-label="Bảng tổng hợp công nợ khách hàng" tabIndex={0} onKeyDown={handleDebitBoardArrowKeys}>
+        <div className="debit-board__hint-host">
+          <div className="debit-board__wrap" role="region" aria-label="Bảng tổng hợp công nợ khách hàng" tabIndex={0} onKeyDown={handleDebitBoardArrowKeys}>
             <table className="debit-board">
               <caption className="sr-only">Tổng hợp công nợ khách hàng theo đợt chốt</caption>
               <thead>

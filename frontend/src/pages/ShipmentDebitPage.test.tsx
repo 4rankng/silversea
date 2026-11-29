@@ -295,12 +295,11 @@ describe('SIL-1238 — the per-lot settlement band (lớp tổng: thu / trả / 
     expect(within(band).getByText('900.000')).toBeTruthy();
     // Chênh lệch is FE-derived: thu − trả, computed only from both sides.
     expect(within(band).getByText('300.000')).toBeTruthy();
-    // QA 28/11 T13 — the band adopts the shared scroll-hint lane: the section
-    // is the presentation-only host and the lane div is the ONE scroll
-    // container, so the right-hand 'TỔNG PHẢI…' columns scroll into reach and
-    // the 'Kéo ngang' affordance rides the cut edge.
-    expect(band.classList.contains('scroll-hint')).toBe(true);
-    expect(band.querySelector('.debit-settlement-band__lane.scroll-hint__lane')).toBeTruthy();
+    // SIL-1438 (owner ruling 29/11) — the shared 'Kéo ngang' overlay is
+    // retired app-wide; the band keeps its own scroll lane under the table.
+    expect(band.classList.contains('scroll-hint')).toBe(false);
+    expect(band.querySelector('.debit-settlement-band__lane')).toBeTruthy();
+    expect(band.querySelector('.scroll-hint__lane')).toBeNull();
   });
 
   it('an unknown side renders BLANK (—), never a fabricated 0 — and Chênh lệch stays blank', async () => {

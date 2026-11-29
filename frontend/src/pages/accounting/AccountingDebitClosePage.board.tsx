@@ -41,8 +41,8 @@ export function DebitBoardTable({ rows, columns, context, selection, cargoView =
   caption: string;
 }) {
   return (
-    <div className="scroll-hint">
-      <div className="debit-board__wrap ledger-desktop scroll-hint__lane" role="region" aria-label={ariaLabel} tabIndex={0} onKeyDown={handleDebitBoardArrowKeys}>
+    <div className="debit-board__hint-host">
+      <div className="debit-board__wrap ledger-desktop" role="region" aria-label={ariaLabel} tabIndex={0} onKeyDown={handleDebitBoardArrowKeys}>
         <table className={cargoView === 'LCL' ? 'debit-board debit-board--lcl' : 'debit-board debit-board--fcl'}>
           <caption className="sr-only">{caption}</caption>
           <thead>

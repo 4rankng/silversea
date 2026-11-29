@@ -82,7 +82,7 @@ describe('chot-debit sticky rail — bar, header offset, untrapped scrollport', 
     // regime must key on the lane's TRUE width: the wrap's parent container,
     // 1088px = the 1136px table floor minus the 2×24px bleed gutters.
     expect(css).toMatch(
-      /\.debit-page \.scroll-hint\s*\{[^}]*container-name:\s*debit-board;[^}]*container-type:\s*inline-size/,
+      /\.debit-page \.debit-board__hint-host\s*\{[^}]*container-name:\s*debit-board;[^}]*container-type:\s*inline-size/,
     );
     const cq = css.match(/@container debit-board \(max-width:\s*1087\.98px\)\s*\{([\s\S]*?)\n\}/)?.[1];
     expect(cq, 'no container-query override block').toBeTruthy();
