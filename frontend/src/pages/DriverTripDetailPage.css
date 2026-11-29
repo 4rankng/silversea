@@ -617,6 +617,13 @@
   color: var(--accent-ink);
   text-decoration: none;
   overflow-wrap: anywhere;
+  /* SIL-1372 (UX-09) — touch-target floor (design-guidelines §5: 44×44 sizes
+     the hit box, not the text): the open-trips link measured ~128×15px under
+     the 12-trip reminder — thumb-hostile. The link rides its own line at the
+     banner's end, so the ≥44px band overlaps no other control. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-touch-h, 44px);
 }
 
 /* Cards 20260926_12/_13: the warehouse-phone row — number + a ≥44px Gọi
