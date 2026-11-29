@@ -149,6 +149,16 @@
   /* SIL-1377 (UX-13, Folio 4.131/8.045) — the row surface is WHITE on the
      sage canvas through EVERY state; the pinned hover keeps the same white
      (the pin button's own accent carries the state). */
+  /* Hover must DECLARE the white surface: the shared Table.css washes
+     (tbody tr:hover td 2% → #FAFAFA, .tt-table tbody tr:hover 2.5% →
+     #F9F9F9) outrank a white law that declares no hover background (QA
+     measured exactly those values on hover at 7f3c8512). (0,3,3) beats
+     every wash variant incl. the sticky-cell rules. Scoped to the desktop
+     container so the ≤900px card band keeps its own pinned wash contract. */
+  .ops-orders .ops-orders__table tbody tr:hover,
+  .ops-orders .ops-orders__table tbody tr:hover td {
+    background: var(--surface);
+  }
 }
 
 /* SIL-1377 (UX-13, Folio 4.131/8.045/10.207) — WHITE row surface through

@@ -28,10 +28,24 @@ describe('SIL-1377 (UX-13) — white row surface through every state', () => {
     expect(pinned).toMatch(/background:\s*var\(--surface\)/);
   });
 
-  it('no state may repaint the row: no warn tint, no hover fill', () => {
-    // The pinned warn tint (7% / 12%) and the hover wash were row fills.
+  it('no state may repaint the row with a tint; hover keeps white by declaring the surface', () => {
+    // The pinned warn tint (7% / 12%) stays gone.
     expect(css).not.toMatch(/tr\.is-pinned[^{]*\{[^}]*background:[^;}]*var\(--warn/);
-    expect(css).not.toMatch(/tbody tr[^{]*:hover[^{]*\{[^}]*background:/);
+    // Hover must DECLARE the white surface: the shared Table.css washes
+    // (tbody tr:hover td 2% → #FAFAFA, .tt-table tbody tr:hover 2.5% →
+    // #F9F9F9) outrank a white law that declares no hover background — QA
+    // measured exactly those values on hover at 7f3c8512. The declaration
+    // lives in the desktop container block so the ≤900px card band keeps
+    // its own pinned wash contract (OpsOrdersPage.test.tsx).
+    expect(css).toMatch(
+      /\.ops-orders \.ops-orders__table tbody tr:hover,\s*\.ops-orders \.ops-orders__table tbody tr:hover td\s*\{[^}]*background:\s*var\(--surface\);/s,
+    );
+    // No row-surface hover rule may declare a tinted fill (the card band's
+    // own pinned wash is the one documented exception).
+    for (const rule of css.match(/[^{}]*(?:tbody tr|ops-orders__row)[^{]*:hover[^{]*\{[^}]*\}/g) ?? []) {
+      if (rule.includes(':not(.is-pinned)')) continue;
+      if (/background:/.test(rule)) expect(rule).toMatch(/background:\s*var\(--surface\)/);
+    }
   });
 
   it('keeps a visible bottom rule and a distinct keyboard focus outline', () => {
