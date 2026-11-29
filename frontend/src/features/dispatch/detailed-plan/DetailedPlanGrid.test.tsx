@@ -540,7 +540,7 @@ describe('DetailedPlanGrid', () => {
     expect(within(dialog).getByLabelText('Phân loại')).toBeTruthy();
     expect(within(dialog).getByLabelText('Cước thu dự kiến')).toBeTruthy();
     expect(within(dialog).getByLabelText('Cước trả dự kiến')).toBeTruthy();
-    expect(within(dialog).getAllByText('đ')).toHaveLength(2);
+    expect(within(dialog).getAllByText('₫')).toHaveLength(2);
     // The lot-level Đóng kết hợp checkbox is gone for good — redundant with
     // the Kết hợp classification; the flag stays CUS-owned.
     expect(within(dialog).queryByLabelText('Đóng kết hợp (kẹp chuyến)')).toBeNull();

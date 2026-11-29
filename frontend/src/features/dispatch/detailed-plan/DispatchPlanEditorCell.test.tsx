@@ -923,6 +923,27 @@ describe('DispatchPlanEditorCell — phát lệnh issue section', () => {
     expect(screen.getByText(/Chỉnh sửa điều phối/)).toBeTruthy();
   });
 
+  it('SIL-1244: a mid-edit acceptance refusal shows the driver+plate notice and keeps the typed content — never the generic line', async () => {
+    // The backend answers the reception race BEFORE the generic version
+    // guards (the accept itself bumps the lot version) with a distinct code;
+    // the dialog must render THAT notice verbatim, keep what the dispatcher
+    // typed for đối chiếu, and never collapse the refusal into the generic
+    // save-failure line.
+    const acceptanceNotice = 'Lái xe Tài Xế Một (biển 29A-123.01) vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.';
+    const onAtomicSave = vi.fn().mockRejectedValue({ status: 409, message: acceptanceNotice, raw: { code: 'DRIVER_ACCEPTED_RACE' } });
+    const dispatchBase = { carrierType: 'OWN' as const, carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '15H-052.82' };
+    renderCell(row({ dispatch: { ...dispatchBase, driverAccepted: false } }), { onAtomicSave });
+    await openDialog();
+    fireEvent.change(screen.getByLabelText('Ghi chú thêm'), { target: { value: 'QA38-RACE-EDIT' } });
+    fireEvent.click([...screen.getAllByRole('button')].find((b) => b.textContent?.includes('Lưu thay đổi'))!);
+    await waitFor(() => expect(screen.getByText(/Lái xe Tài Xế Một \(biển 29A-123\.01\) vừa nhận lệnh công việc này trong lúc bạn đang sửa/)).toBeTruthy());
+    expect(screen.queryByText(/Lô hàng đã thay đổi/)).toBeNull();
+    expect(screen.queryByText(/Không thể lưu kế hoạch/)).toBeNull();
+    // the typed content stays in the dialog for đối chiếu
+    expect((screen.getByLabelText('Ghi chú thêm') as HTMLTextAreaElement).value).toBe('QA38-RACE-EDIT');
+    expect(screen.getByText(/Chỉnh sửa điều phối/)).toBeTruthy();
+  });
+
   it('SIL-1244: the save carries the dialog-load acceptance snapshot — unaccepted row arms the reception race, accepted row omits it', async () => {
     const result = {
       fulfillmentVersion: 4, shipmentVersion: 6, classification: 'SINGLE', isCombined: false,

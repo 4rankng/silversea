@@ -19,7 +19,7 @@ import { loadLiveTripForFulfillment } from './dispatch-planning-commands.service
 // law (the trip-side owners, reused verbatim so one law cannot drift).
 // SIL-1244 round 2 — the fulfillment-wide acceptance probe + the race
 // message the editor's conflict path names.
-import { driverChangesAfterAcknowledgement, tripHasDriverAcknowledgement, loadFulfillmentAcceptance, driverAcceptedRaceMessage } from './trip-lifecycle-ops.service';
+import { driverChangesAfterAcknowledgement, tripHasDriverAcknowledgement, loadFulfillmentAcceptance, driverAcceptedRaceMessage, DRIVER_ACCEPTED_RACE_CODE } from './trip-lifecycle-ops.service';
 import { upsertTripCarrierInfo } from './trip-composite.service';
 // SIL-666 round-2 — the trip-conflict scan obeys the trip-visibility law
 // owned beside the trip-claim SQL (dispatch-resource-availability.service).
@@ -1314,6 +1314,29 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
   if (planSaveStatus === 'COMPLETED' || planSaveStatus === 'CANCELED') {
     throw new ApiError(409, 'Lô hàng đã kết thúc, không thể lưu kế hoạch.');
   }
+  // SIL-1244 (KB §2.3.5) — mid-edit reception race: the editor's snapshot
+  // says the driver had NOT acknowledged the order, yet the live trip now
+  // carries the ORDER_RECEIVED milestone — "lái xe nhận lệnh trong lúc
+  // Điều vận đang sửa". The stale edit must not save AND the editor must
+  // learn the work was just received (the dialog keeps the typed content
+  // for đối chiếu) — never a generic conflict. The probe runs BEFORE the
+  // generic version guards on purpose (QA 29/11, build 134baa67): the
+  // acceptance itself bumps the lot version (the accept's
+  // recomputeShipmentCompletion transitions the lot DISPATCHED → IN_TRANSIT),
+  // so the probe that sat behind the version check never fired for the
+  // CREATED → IN_TRANSIT repro and the editor heard the generic 'Lô hàng đã
+  // thay đổi' instead. The reason lives on the trip-side acceptance-law owner
+  // and names the driver/plate; a save without the snapshot (old client) still
+  // answers the acceptance once the trip reached its terminal state.
+  const liveTrip = await loadLiveTripForFulfillment(tx, input.fulfillmentId);
+  const raceProbeArmed = input.expectedDriverAccepted === false
+    || liveTrip?.status === TripStatus.COMPLETED;
+  if (raceProbeArmed) {
+    const acceptance = await loadFulfillmentAcceptance(tx, input.fulfillmentId);
+    if (acceptance != null) {
+      throw new ApiError(409, driverAcceptedRaceMessage(acceptance), undefined, { code: DRIVER_ACCEPTED_RACE_CODE });
+    }
+  }
   if (shipment.version !== input.expectedShipmentVersion) {
     throw new ApiError(409, 'Lô hàng đã thay đổi. Vui lòng tải lại.');
   }
@@ -1350,32 +1373,11 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
   // and clearing the assignment on an issued row is the governed Hủy phân xe
   // flow's job (SIL-708), never a plan save. Acceptance-scoped limits
   // (vehicle-only after ORDER_RECEIVED) are enforced further down, once the
-  // incoming vehicle block is resolved.
-  const liveTrip = await loadLiveTripForFulfillment(tx, fulfillment.id);
+  // incoming vehicle block is resolved. The mid-edit reception race (SIL-1244)
+  // already answered above — ahead of the generic version guards, so an
+  // acceptance that landed inside the edit window always names the driver.
   if (liveTrip != null) {
-    // SIL-1244 (KB §2.3.5) — mid-edit reception race: the editor's snapshot
-    // says the driver had NOT acknowledged the order, yet the live trip now
-    // carries the ORDER_RECEIVED milestone — "lái xe nhận lệnh trong lúc
-    // Điều vận đang sửa". The stale edit must not save AND the editor must
-    // learn the work was just received (the dialog keeps the typed content
-    // for đối chiếu) — never a generic post-issuance refusal.
-    // SIL-1244 round 2 (owner FAIL REAL build 9ebba0a5, lô 1560) — the
-    // probe + reason live on the trip-side owner and name the driver/plate
-    // when known; the COMPLETED branch probes the same signal so a save
-    // without the snapshot (old client, or the FE row refetched mid-edit)
-    // still answers the acceptance, never the generic refusal.
-    const raceProbeArmed = input.expectedDriverAccepted === false
-      || liveTrip.status === TripStatus.COMPLETED;
-    const acceptance = raceProbeArmed
-      ? await loadFulfillmentAcceptance(tx, fulfillment.id)
-      : null;
-    if (acceptance != null && input.expectedDriverAccepted === false) {
-      throw new ApiError(409, driverAcceptedRaceMessage(acceptance));
-    }
     if (liveTrip.status === TripStatus.COMPLETED) {
-      if (acceptance != null) {
-        throw new ApiError(409, driverAcceptedRaceMessage(acceptance));
-      }
       throw new ApiError(409, 'Không thể sửa kế hoạch sau khi đã phát hành lệnh điều xe.');
     }
     if (input.carrierType == null) {

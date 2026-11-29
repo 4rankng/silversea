@@ -57,6 +57,13 @@ let ff6Id: number;
 // state (accepted mid-edit, then completed): the acceptance reason, never the
 // generic issued-order refusal
 let ff7Id: number;
+// lot S8: the QA 29/11 repro end state — trip IN_TRANSIT (the driver accepted
+// mid-edit) AND the accept's recomputeShipmentCompletion bumped the lot
+// version, so the dialog's open-time expectedShipmentVersion is stale
+let ff8Id: number;
+// lot S9: non-acceptance lot-version churn (another editor's save) on an
+// unaccepted row — the generic version conflict must stay
+let ff9Id: number;
 
 let idemSeq = 0;
 function patchPlan(fulfillmentId: number, body: Record<string, unknown>, expectedVersions: { fulfillment: number; shipment: number }) {
@@ -198,6 +205,35 @@ before(async () => {
   await sql`insert into trip_carrier_info (trip_id, carrier_type) values (${trip7.id}, 'OWN')`;
   await sql`insert into driver_progress_events (trip_id, driver_id, event_type, occurred_at) values (${trip7.id}, ${driverD1Id}, 'ORDER_RECEIVED', now())`;
 
+  // S8 — the QA 29/11 repro (build 134baa67) end state: the dialog opened on
+  // the issued row BEFORE the driver accepted; the accept then flipped the
+  // trip CREATED → IN_TRANSIT (ORDER_RECEIVED) and the accept's
+  // recomputeShipmentCompletion transitioned the lot DISPATCHED → IN_TRANSIT,
+  // bumping the lot version out from under the dialog's open-time snapshot.
+  // Own-fleet identity: roster driver 'Tài Xế Một' + tractor '29A-123.01'.
+  const s8 = await lot('S1236-H', 'DISPATCHED');
+  ff8Id = s8.ffId;
+  await sql`update shipment_fulfillments set planned_carrier_type = 'OWN', planned_vehicle_plate_number = '29A-123.01' where id = ${ff8Id}`;
+  const [trip8] = await sql`
+    insert into trips (customer_id, route_id, departure_date, shipment_id, fulfillment_id, truck_id, driver_id, trailer_id, status)
+    values (${customer.id}, ${route.id}, '2026-11-28', ${s8.lotId}, ${ff8Id}, ${truckA.id}, ${driverD1Id}, ${trailerAId}, 'IN_TRANSIT')
+    returning id`;
+  await sql`insert into trip_carrier_info (trip_id, carrier_type) values (${trip8.id}, 'OWN')`;
+  await sql`insert into driver_progress_events (trip_id, driver_id, event_type, occurred_at) values (${trip8.id}, ${driverD1Id}, 'ORDER_RECEIVED', now())`;
+  await sql`update shipments set status = 'IN_TRANSIT', version = version + 1 where id = ${s8.lotId}`;
+
+  // S9 — same stale-version shape WITHOUT any acceptance: the generic lot
+  // version conflict must stay for ordinary mid-edit churn.
+  const s9 = await lot('S1236-J', 'DISPATCHED');
+  ff9Id = s9.ffId;
+  await sql`update shipment_fulfillments set planned_carrier_type = 'OWN', planned_vehicle_plate_number = '29A-123.01' where id = ${ff9Id}`;
+  const [trip9] = await sql`
+    insert into trips (customer_id, route_id, departure_date, shipment_id, fulfillment_id, truck_id, driver_id, trailer_id, status)
+    values (${customer.id}, ${route.id}, '2026-11-28', ${s9.lotId}, ${ff9Id}, ${truckA.id}, ${driverD1Id}, ${trailerAId}, 'CREATED')
+    returning id`;
+  await sql`insert into trip_carrier_info (trip_id, carrier_type) values (${trip9.id}, 'OWN')`;
+  await sql`update shipments set version = version + 1 where id = ${s9.lotId}`;
+
   // Dynamic import is REQUIRED here: the router transitively imports db,
   // whose drizzle client binds DATABASE_URL at module init.
   const { dispatchPlanningRoutes } = await import('../routes/shipments/dispatch-planning.routes');
@@ -217,7 +253,11 @@ before(async () => {
   app.use('/api/shipments', dispatchPlanningRoutes);
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     const statusCode = err instanceof ApiError ? err.statusCode : 500;
-    res.status(statusCode).json({ error: err instanceof Error ? err.message : 'Lỗi máy chủ' });
+    const body: Record<string, unknown> = { error: err instanceof Error ? err.message : 'Lỗi máy chủ' };
+    // Mirror middleware/errorHandler.ts: a structured payload (e.g. the
+    // DRIVER_ACCEPTED_RACE code) rides the body beside the message.
+    if (err instanceof ApiError && err.payload) Object.assign(body, err.payload);
+    res.status(statusCode).json(body);
   });
 
   server = app.listen(0);
@@ -380,5 +420,54 @@ describe('SIL-1236 — plan save on an issued row (KB §2.3.5)', () => {
     assert.equal(res.status, 409);
     const body = await res.json() as { error: string };
     assert.equal(body.error, 'Không thể sửa kế hoạch sau khi đã phát hành lệnh điều xe.');
+  });
+
+  test('SIL-1244 QA repro (IN_TRANSIT acceptance mid-edit): the reception notice wins over the stale lot version the acceptance itself bumped', async () => {
+    // The dialog opened BEFORE the driver accepted (expectedDriverAccepted:
+    // false) at lot version 1; the accept then flipped the trip
+    // CREATED → IN_TRANSIT and the accept's recomputeShipmentCompletion
+    // bumped the lot version. Before this fix the generic 'Lô hàng đã thay
+    // đổi. Vui lòng tải lại.' version guard answered first and the editor
+    // never heard who received the work.
+    const res = await patchPlan(ff8Id, {
+      carrierType: 'OWN', truckId: truckAId, expectedDriverAccepted: false,
+    }, { fulfillment: 1, shipment: 1 });
+    assert.equal(res.status, 409);
+    const body = await res.json() as { error: string; code?: string };
+    assert.equal(body.error, 'Lái xe Tài Xế Một (biển 29A-123.01) vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.');
+    assert.equal(body.code, 'DRIVER_ACCEPTED_RACE');
+    assert.ok(!body.error.includes('Lô hàng đã thay đổi'), 'never collapsed into the generic version conflict');
+    // the refusal saves nothing — the trip and the row keep their stored state
+    const [trip] = await sql`select status, version from trips where fulfillment_id = ${ff8Id}`;
+    assert.equal(trip.status, 'IN_TRANSIT');
+    assert.equal(trip.version, 1);
+    const [ff] = await sql`select version, planned_vehicle_plate_number from shipment_fulfillments where id = ${ff8Id}`;
+    assert.equal(ff.version, 1);
+    assert.equal(ff.planned_vehicle_plate_number, '29A-123.01');
+  });
+
+  test('the COMPLETED acceptance arm also wins over a stale lot version — old client, no snapshot', async () => {
+    // Same preemption for the terminal-trip arm: the acceptance bumped the lot
+    // version too, and a save without expectedDriverAccepted (old client) must
+    // still hear the reception, not the generic version conflict.
+    await sql`update shipments set version = version + 1 where id = (select shipment_id from shipment_fulfillments where id = ${ff7Id})`;
+    const res = await patchPlan(ff7Id, { carrierType: 'OWN', truckId: truckAId }, { fulfillment: 1, shipment: 1 });
+    assert.equal(res.status, 409);
+    const body = await res.json() as { error: string; code?: string };
+    assert.equal(body.error, 'Lái xe Tài Xế Một (biển 29A-123.01) vừa nhận lệnh công việc này trong lúc bạn đang sửa — bản sửa không được lưu. Nội dung được giữ để đối chiếu.');
+    assert.equal(body.code, 'DRIVER_ACCEPTED_RACE');
+  });
+
+  test('a stale lot version WITHOUT a mid-edit acceptance still answers the generic version conflict', async () => {
+    // The generic path stays for non-acceptance changes: another editor's save
+    // bumped the lot version under the open dialog — the reload message is the
+    // right answer there, never the reception notice.
+    const res = await patchPlan(ff9Id, {
+      carrierType: 'OWN', truckId: truckAId, expectedDriverAccepted: false,
+    }, { fulfillment: 1, shipment: 1 });
+    assert.equal(res.status, 409);
+    const body = await res.json() as { error: string; code?: string };
+    assert.equal(body.error, 'Lô hàng đã thay đổi. Vui lòng tải lại.');
+    assert.equal(body.code, undefined);
   });
 });

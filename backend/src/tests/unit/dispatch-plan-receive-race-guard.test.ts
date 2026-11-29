@@ -37,7 +37,7 @@ describe('SIL-1244 — mid-edit reception race', () => {
   test('the plan-save guard arms on the unaccepted snapshot OR a terminal trip and names the reception', () => {
     assert.ok(serviceSource.includes('input.expectedDriverAccepted === false'),
       'the race check must key on the editor\'s unaccepted snapshot');
-    assert.ok(serviceSource.includes('loadFulfillmentAcceptance(tx, fulfillment.id)'),
+    assert.ok(serviceSource.includes('loadFulfillmentAcceptance(tx, input.fulfillmentId)'),
       'the probe must scope the acceptance to the fulfillment, not one trip row');
     assert.ok(acceptanceLawSource.includes('vừa nhận lệnh công việc này trong lúc bạn đang sửa'),
       'the refusal must tell the editor the work was just received');
@@ -47,10 +47,19 @@ describe('SIL-1244 — mid-edit reception race', () => {
       'the plan save must speak the shared acceptance reason');
     assert.ok(acceptanceLawSource.includes('driverName') && acceptanceLawSource.includes('plateNumber'),
       'the reason names the driver/plate identity when known (SIL-1244 round 2)');
+    assert.ok(serviceSource.includes('DRIVER_ACCEPTED_RACE_CODE'),
+      'the race refusal carries a distinct error code, never prose alone');
     // The race refusal must sit in front of the terminal-state refusals so the
     // editor never reads a generic post-issuance message for a mid-edit race.
     const raceGate = serviceSource.indexOf('input.expectedDriverAccepted === false');
     const terminalGate = serviceSource.indexOf("throw new ApiError(409, 'Không thể sửa kế hoạch sau khi đã phát hành lệnh điều xe.')");
     assert.ok(raceGate > -1 && terminalGate > raceGate, 'the reception race must refuse before the generic issued-order message');
+    // AND ahead of the generic lot-version guard: the acceptance itself bumps
+    // the lot version (the accept's recomputeShipmentCompletion transitions
+    // the lot DISPATCHED → IN_TRANSIT), so a probe behind the version check
+    // never fired for the CREATED → IN_TRANSIT repro (QA 29/11) and the editor
+    // heard 'Lô hàng đã thay đổi' instead of who received the work.
+    const versionGate = serviceSource.indexOf("throw new ApiError(409, 'Lô hàng đã thay đổi. Vui lòng tải lại.')");
+    assert.ok(versionGate > raceGate, 'the reception race must refuse before the generic lot-version message');
   });
 });

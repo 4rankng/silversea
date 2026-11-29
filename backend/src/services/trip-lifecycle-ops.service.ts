@@ -159,6 +159,12 @@ export async function loadFulfillmentAcceptance(tx: Tx, fulfillmentId: number): 
   };
 }
 
+/** Structured payload code for the mid-edit acceptance race refusal (SIL-1244).
+ *  Rides the 409 payload beside the reason so clients can route on the cause
+ *  instead of parsing prose — the notice must never collapse into a generic
+ *  conflict line. */
+export const DRIVER_ACCEPTED_RACE_CODE = 'DRIVER_ACCEPTED_RACE';
+
 /** The editor-facing conflict reason for a mid-edit acceptance (SIL-1244, KB
  *  §2.3.5): names the event and, when known, WHO received the work (driver
  *  name, plate) — never the generic post-issuance refusal. */

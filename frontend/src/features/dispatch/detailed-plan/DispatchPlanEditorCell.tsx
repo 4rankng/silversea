@@ -1498,7 +1498,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
                  (FCL 4.462.000₫, a seeded AUTO total) renders unchanged. */
               value={draft.plannedRevenue === 0 ? '' : draft.plannedRevenue}
               placeholder="—"
-              suffix="đ"
+              suffix="₫"
               onChange={(n) => { setDraft((current) => ({ ...current, plannedRevenue: n })); setError(null); }}
               disabled={saving}
               helpText={freightPreview.data && !('readiness' in freightPreview.data)
@@ -1513,7 +1513,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
               label="Cước trả dự kiến"
               grouped
               controlSize="sm"
-              suffix="đ"
+              suffix="₫"
               /* SIL-796 FAIL 5079 (r21) — a stored 0 is "chưa định giá",
                  never a price (house law 04/11). The seed law clears it when
                  the nhà-xe board ask ANSWERS a miss, but when the ask cannot
