@@ -83,6 +83,7 @@ export function useHiddenColumns({
   columns,
   hasData,
   defaultVisible = 'auto',
+  strictEmptyHide = false,
 }: {
   storageKey: string;
   columns: readonly LedgerColumn[];
@@ -94,11 +95,20 @@ export function useHiddenColumns({
    * default — the CUS ledgers must not change behavior.
    */
   defaultVisible?: 'auto' | 'essential';
+  /**
+   * SIL-1413 (id 1813) D3 ("ẩn cột all-empty", the register's named routes):
+   * the empty-column hide is DATA-governed — an all-empty `autoHideWhenEmpty`
+   * column hides even against a stored SHOW choice (see
+   * `resolveHiddenColumns`). Omitted, the card 20260928_193 choice-wins law
+   * stands (the CUS lots table's empty-notes cell hosts the 'Thêm ghi chú'
+   * action and must stay reachable by choice — SIL-1150).
+   */
+  strictEmptyHide?: boolean;
 }): HiddenColumnsApi {
   // `null` = the operator never chose, so the auto default applies. Lazy init
   // reads storage once per mount; the key is stable for a surface's lifetime.
   const [choice, setChoice] = useState<string[] | null>(() => readChoice(storageKey, columns));
-  const hidden = resolveHiddenColumns({ columns, choice, hasData, defaultVisible });
+  const hidden = resolveHiddenColumns({ columns, choice, hasData, defaultVisible, strictEmptyHide });
 
   const toggle = useCallback((key: string) => {
     // The EFFECTIVE set becomes the explicit choice, which is what keeps an

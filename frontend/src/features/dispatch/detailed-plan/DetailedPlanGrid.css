@@ -379,7 +379,7 @@
    (KB §10.3.3 "không chi tiết nào bị ẩn/cắt"). Share 11% (grown 10%→11%
    from CONTAINER, 8.5%→7.5% at its SIL-848 pinned floor) — the sums still
    close at 100. */
-.detailed-plan-grid__col--declaration { width: 11%; }
+.detailed-plan-grid__col--declaration { width: max(11%, 130px); }
 /* DEF-03 / UI-06 belt-and-braces (QA 27/11): the Điều phối column carries an
    explicit 180px floor so a future share cut can never re-open the clipped
    plate/driver/phone stack. No layout change at either table floor —

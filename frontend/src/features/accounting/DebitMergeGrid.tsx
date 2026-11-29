@@ -234,32 +234,32 @@ const BASE_COLUMNS: GridColumnDef[] = [
   // `lclParams` the column is a run of empty faces and stays OUT of the board
   // (see `hasData` below for why no other leaf joins it).
   { key: 'thongSo', label: 'Thông số', group: 2, autoHideWhenEmpty: true },
-  { key: 'cuoc', label: 'Cước', group: 3 },
-  { key: 'lachHuyen', label: 'Lạch Huyện', group: 3 },
-  { key: 'phuPhi', label: 'Phụ phí', group: 3 },
-  { key: 'phatSinh', label: 'Phát sinh', group: 3 },
+  { key: 'cuoc', label: 'Cước', group: 3, autoHideWhenEmpty: true },
+  { key: 'lachHuyen', label: 'Lạch Huyện', group: 3, autoHideWhenEmpty: true },
+  { key: 'phuPhi', label: 'Phụ phí', group: 3, autoHideWhenEmpty: true },
+  { key: 'phatSinh', label: 'Phát sinh', group: 3, autoHideWhenEmpty: true },
   { key: 'tong', label: 'Tổng', group: 3 },
-  { key: 'cshtHd', label: 'Số HĐ', group: 4, sub: 'Phí CSHT', short: 'CSHT' },
-  { key: 'cshtTien', label: 'Tiền', group: 4, sub: 'Phí CSHT', short: 'CSHT' },
-  { key: 'liftHd', label: 'Số HĐ', group: 4, sub: 'Phí nâng-cont / Lưu kho hàng lẻ', short: 'Nâng/Lưu kho' },
-  { key: 'liftTien', label: 'Tiền', group: 4, sub: 'Phí nâng-cont / Lưu kho hàng lẻ', short: 'Nâng/Lưu kho' },
-  { key: 'liftThucChi', label: 'Thực chi', group: 4, sub: 'Phí nâng-cont / Lưu kho hàng lẻ', short: 'Nâng/Lưu kho' },
-  { key: 'dropHd', label: 'Số HĐ', group: 4, sub: 'Phí hạ-cont / Phí bốc xếp', short: 'Hạ/Bốc xếp' },
-  { key: 'dropTien', label: 'Tiền', group: 4, sub: 'Phí hạ-cont / Phí bốc xếp', short: 'Hạ/Bốc xếp' },
-  { key: 'dropThucChi', label: 'Thực chi', group: 4, sub: 'Phí hạ-cont / Phí bốc xếp', short: 'Hạ/Bốc xếp' },
-  { key: 'khacHd', label: 'Số HĐ', group: 4, sub: 'Phí khác', short: 'Phí khác' },
-  { key: 'khacSoTien', label: 'Số tiền', group: 4, sub: 'Phí khác', short: 'Phí khác' },
-  { key: 'khacTenPhi', label: 'Tên phí', group: 4, sub: 'Phí khác', short: 'Phí khác' },
+  { key: 'cshtHd', label: 'Số HĐ', group: 4, sub: 'Phí CSHT', short: 'CSHT', autoHideWhenEmpty: true },
+  { key: 'cshtTien', label: 'Tiền', group: 4, sub: 'Phí CSHT', short: 'CSHT', autoHideWhenEmpty: true },
+  { key: 'liftHd', label: 'Số HĐ', group: 4, sub: 'Phí nâng-cont / Lưu kho hàng lẻ', short: 'Nâng/Lưu kho', autoHideWhenEmpty: true },
+  { key: 'liftTien', label: 'Tiền', group: 4, sub: 'Phí nâng-cont / Lưu kho hàng lẻ', short: 'Nâng/Lưu kho', autoHideWhenEmpty: true },
+  { key: 'liftThucChi', label: 'Thực chi', group: 4, sub: 'Phí nâng-cont / Lưu kho hàng lẻ', short: 'Nâng/Lưu kho', autoHideWhenEmpty: true },
+  { key: 'dropHd', label: 'Số HĐ', group: 4, sub: 'Phí hạ-cont / Phí bốc xếp', short: 'Hạ/Bốc xếp', autoHideWhenEmpty: true },
+  { key: 'dropTien', label: 'Tiền', group: 4, sub: 'Phí hạ-cont / Phí bốc xếp', short: 'Hạ/Bốc xếp', autoHideWhenEmpty: true },
+  { key: 'dropThucChi', label: 'Thực chi', group: 4, sub: 'Phí hạ-cont / Phí bốc xếp', short: 'Hạ/Bốc xếp', autoHideWhenEmpty: true },
+  { key: 'khacHd', label: 'Số HĐ', group: 4, sub: 'Phí khác', short: 'Phí khác', autoHideWhenEmpty: true },
+  { key: 'khacSoTien', label: 'Số tiền', group: 4, sub: 'Phí khác', short: 'Phí khác', autoHideWhenEmpty: true },
+  { key: 'khacTenPhi', label: 'Tên phí', group: 4, sub: 'Phí khác', short: 'Phí khác', autoHideWhenEmpty: true },
   // SIL-876 — PHÍ KHÔNG HÓA ĐƠN tách đủ 5 cột (Wiki §8.1.3/§9.9): hai bên
   // Phí/Thực thu cho từng họ Ops, rồi Tên phí. AUI-04 (audit 2026-11-27):
   // the two bare 'Thực thu' twins name their Ops side — the picker listed
   // two identical labels and the grid header read ambiguous beside the
   // 'Phí GN/PS OP TC' siblings.
-  { key: 'gnFee', label: 'Phí GN OP TC', group: 5 },
-  { key: 'gnPaid', label: 'Thực thu (GN OP TC)', group: 5 },
-  { key: 'psFee', label: 'Phí PS OP TC', group: 5 },
-  { key: 'psPaid', label: 'Thực thu (PS OP TC)', group: 5 },
-  { key: 'noInvTenPhi', label: 'Tên phí', group: 5 },
+  { key: 'gnFee', label: 'Phí GN OP TC', group: 5, autoHideWhenEmpty: true },
+  { key: 'gnPaid', label: 'Thực thu (GN OP TC)', group: 5, autoHideWhenEmpty: true },
+  { key: 'psFee', label: 'Phí PS OP TC', group: 5, autoHideWhenEmpty: true },
+  { key: 'psPaid', label: 'Thực thu (PS OP TC)', group: 5, autoHideWhenEmpty: true },
+  { key: 'noInvTenPhi', label: 'Tên phí', group: 5, autoHideWhenEmpty: true },
   { key: 'tongTc', label: 'Tổng TC', group: 6 },
   { key: 'trangThai', label: 'Trạng thái', group: 6, pinned: true },
 ];
@@ -454,19 +454,26 @@ export function DebitMergeGrid({
   const columnsApi = useHiddenColumns({
     storageKey,
     columns,
+    // SIL-1413 (id 1813) D3 ("ẩn cột all-empty", the register's named routes —
+    // /accounting/ghep-bo-debit is one): the empty-column hide is DATA-governed
+    // and beats a stored SHOW choice (a picker/preset click on the QA
+    // workstation used to resurrect whole runs of empty faces).
+    strictEmptyHide: true,
     // SIL-1411 6a (design law 2026-09-29 "a column with no value is not a
     // column — absence is not data", card 20260928_193): an empty column
     // stays OUT of the board and returns by itself the moment one lot carries
-    // its value; an explicit Cột-picker choice always wins over this default
-    // (resolveHiddenColumns's contract).
+    // its value.
     // SIL-1413 (id 1813) supersession 2026-11-29 — hasData is REAL: it now
     // answers per leaf from the rendered rows instead of "true but Thông
     // số". Participants: the pure-absence leaves (Thông số + the name family
-    // flagged above). Scope kept from the SIL-1411 law: totals (Tổng/Tổng
-    // TC), identity codes (Ngày/Số cont/Loại cont) and action (Chọn/Trạng
-    // thái) leaves never take part, and the money/fee leaves keep their
-    // SIL-1081 '—' missing-data face and the SIL-896 empty-cell face (u14
-    // AC-4 pins both as rendered states, not missing columns).
+    // flagged above). D3 retest 29/11 (#12678) — the money/fee leaves join
+    // the register's hide rule ("ẩn cột all-empty"): a leaf whose every lot
+    // is null (or whose fee family carries no line) hides with the empty
+    // column law and returns with the first real value. The SIL-1081 '—'
+    // missing-data face and the SIL-896 empty-cell face stay the RENDERED
+    // faces of a VISIBLE money column (u14 AC-4 pins both as rendered
+    // states); totals (Tổng/Tổng TC), identity codes (Ngày/Số cont/Loại
+    // cont) and action (Chọn/Trạng thái) leaves never take part.
     hasData: (column) => {
       switch (column.key) {
         case 'thongSo': return rows.some((lot) => lot.lclParams != null);
@@ -474,6 +481,26 @@ export function DebitMergeGrid({
         case 'factory': return rows.some((lot) => Boolean((lot.factoryName ?? '').trim()));
         case 'route': return rows.some((lot) => Boolean((lot.routeName ?? '').trim()));
         case 'creator': return rows.some((lot) => Boolean((lot.creatorName ?? '').trim()));
+        case 'cuoc': return rows.some((lot) => lot.revenue.cuoc != null);
+        case 'lachHuyen': return rows.some((lot) => lot.revenue.lachHuyen != null);
+        case 'phuPhi': return rows.some((lot) => lot.revenue.phuPhi != null);
+        case 'phatSinh': return rows.some((lot) => lot.revenue.phatSinh != null);
+        case 'cshtHd':
+        case 'cshtTien': return rows.some((lot) => lot.chiHo.csht.length > 0);
+        case 'liftHd':
+        case 'liftTien':
+        case 'liftThucChi': return rows.some((lot) => lot.chiHo.lift.length > 0);
+        case 'dropHd':
+        case 'dropTien':
+        case 'dropThucChi': return rows.some((lot) => lot.chiHo.drop.length > 0);
+        case 'khacHd':
+        case 'khacSoTien':
+        case 'khacTenPhi': return rows.some((lot) => lot.chiHo.other.length > 0);
+        case 'gnFee': return rows.some((lot) => lot.noInvoice.fees.some((fee) => fee.side === 'gn'));
+        case 'psFee': return rows.some((lot) => lot.noInvoice.fees.some((fee) => fee.side === 'ps'));
+        case 'gnPaid': return rows.some((lot) => lot.noInvoice.gnPaid != null);
+        case 'psPaid': return rows.some((lot) => lot.noInvoice.psPaid != null);
+        case 'noInvTenPhi': return rows.some((lot) => lot.noInvoice.fees.length > 0);
         default: return true;
       }
     },

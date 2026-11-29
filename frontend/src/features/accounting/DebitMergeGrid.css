@@ -293,7 +293,10 @@
 .debit-merge__table td {
   border-bottom: 1px solid var(--border-1);
   border-right: 1px solid var(--border-1);
-  padding: 5px 8px;
+  /* SIL-1413 D3 retest 29/11 (#12678) — px-3 là mật độ ô của register (8px
+     ngang đo được dưới sàn); dọc giữ 5px cho bảng dày đặc theo luật mật
+     độ KB §4.4.3. */
+  padding: 5px 12px;
   text-align: left;
   vertical-align: top;
   white-space: nowrap;

@@ -52,7 +52,13 @@ describe('SIL-1192 — the SỐ TỜ KHAI editor stays inside its own column', (
     const selectableFloor = Number(css.match(/\.detailed-plan-grid--selectable\s*\{[^}]*min-width:\s*(\d+)px/)?.[1] ?? 0);
     const actionRail = Number(css.match(/\.detailed-plan-grid__col--actions\s*\{[^}]*width:\s*(\d+)px/)?.[1] ?? 0);
     const selectRail = Number(css.match(/\.detailed-plan-grid__col--select\s*\{[^}]*width:\s*(\d+)px/)?.[1] ?? 0);
-    const trackShare = Number(css.match(/\.detailed-plan-grid__col--declaration\s*\{[^}]*width:\s*([\d.]+)%/)?.[1] ?? 0) / 100;
+    // D3 (SIL-1413 register — SO TO KHAI 130px): the identifier floor rides
+    // the width rule itself (`max(share, floor)`) — `table-layout: fixed`
+    // ignores min-width, so a bare share could size the track below the
+    // budget. The share is the FIRST number in the max().
+    const declarationWidth = css.match(/\.detailed-plan-grid__col--declaration\s*\{[^}]*width:\s*([^;]+);/)?.[1] ?? '';
+    expect(declarationWidth).toMatch(/max\(11%, 130px\)/);
+    const trackShare = Number(declarationWidth.match(/(?:max\()?([\d.]+)%/)?.[1] ?? 0) / 100;
     const cellPadding = Number(tokens.match(/--space-sm:\s*(\d+)px/)?.[1] ?? 0);
     const band = Number(css.match(/\.detailed-plan-grid__decl-editor--declaration\s*\{[^}]*max-width:\s*(\d+)px/)?.[1] ?? 0);
 

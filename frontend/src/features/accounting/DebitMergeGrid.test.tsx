@@ -65,6 +65,27 @@ function renderGrid(props: Partial<DebitMergeGridProps> = {}, rows: DebitMergeIt
   );
 }
 
+/** SIL-1413 D3 retest 29/11 (#12678) — "ẩn cột all-empty": a money/fee leaf
+ *  whose every lot is empty is not a column any more, so the pins that read
+ *  HEADERS or FACES of those leaves ride a board where each leaf CARRIES a
+ *  value. The face/label laws themselves are unchanged. */
+const FULL_BOARD_OVER: Partial<DebitMergeItem> = {
+  revenue: { cuoc: '500000', lachHuyen: '1000', phuPhi: '2000', phatSinh: '3000', tong: '506000' },
+  chiHo: {
+    csht: [{ invoiceNumber: 'HD-CS1', amount: '50000' }],
+    lift: [{ invoiceNumber: 'HD-L1', amount: '1200000', actualAmount: '1150000' }],
+    drop: [{ invoiceNumber: 'HD-D1', amount: '980000', actualAmount: '980000' }],
+    other: [{ invoiceNumber: 'HD-K1', amount: '300000', feeName: 'Phí vệ sinh' }],
+  },
+  noInvoice: {
+    gnFee: '650000', gnPaid: '450000', psFee: '100000', psPaid: '50000',
+    fees: [
+      { name: 'Làm hàng luồng xanh', amount: '450000', side: 'gn' },
+      { name: 'Đóng hàng', amount: '50000', side: 'ps' },
+    ],
+  },
+};
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -102,7 +123,7 @@ describe('DebitMergeGrid — 6 nhóm cột với tiêu đề CHÍNH XÁC', () =>
   });
 
   it('renders all six group headers verbatim', () => {
-    renderGrid();
+    renderGrid({}, [mergeRow(FULL_BOARD_OVER)]);
     for (const header of [
       'Thông tin Lô hàng', 'Container', 'Cước phải thu',
       'PHÍ CHI HỘ (Có hóa đơn)', 'PHÍ KHÔNG HÓA ĐƠN', 'KIỂM SOÁT',
@@ -112,7 +133,7 @@ describe('DebitMergeGrid — 6 nhóm cột với tiêu đề CHÍNH XÁC', () =>
   });
 
   it('renders the four chi-hộ fee qualifiers on the leaf headers + the group-5 FIVE leaf labels (SIL-876, AUI-04 retest)', () => {
-    renderGrid();
+    renderGrid({}, [mergeRow(FULL_BOARD_OVER)]);
     const table = document.querySelector('table.debit-merge__table') as HTMLElement;
     // AUI-04 retest (28/11): the chi-hộ fee families ride their LEAF headers
     // as stacked qualifiers — the middle subs row is gone (it read as an
@@ -165,25 +186,36 @@ describe('DebitMergeGrid — money laws', () => {
   // EVERY leaf (never an empty face, never a fabricated 0); a REAL 0 keeps
   // the muted '0 ₫'.
   it('SIL-1081: mọi ô tiền null (thu/tổng/Tổng TC) ghost —, không ô rỗng, không 0 bịa', () => {
-    renderGrid();
+    // D3 (SIL-1413 retest 29/11): an all-empty money leaf is not a column any
+    // more — the face law pins where every leaf CARRIES a value (lô 101) and
+    // the null cells of a sibling lot ghost '—'.
+    renderGrid({}, [
+      mergeRow({ shipmentId: 101, revenue: { cuoc: '1000', lachHuyen: '1', phuPhi: '2', phatSinh: '3', tong: '1006' }, control: { tongTc: '9', lockStatus: 'OPEN', lockedAt: null } }),
+      mergeRow({ shipmentId: 102, billOrBookNumber: 'BL-2' }),
+    ]);
     for (const col of ['cuoc', 'lachHuyen', 'phuPhi', 'phatSinh', 'tong', 'tongTc']) {
-      const cell = document.querySelector(`td[data-col="${col}"]`) as HTMLElement;
+      const cell = document.querySelector(`tr[data-shipment-id="102"] td[data-col="${col}"]`) as HTMLElement;
       expect(cell.textContent!.trim(), col).toBe('—');
       expect(cell.querySelector('.debit-merge-money__zero'), col).toBeNull();
     }
   });
 
   it('SIL-1081: cell map lô 1210 — CƯỚC 7.904.000 / LẠCH HUYỆN · PHỤ PHÍ · PHÁT SINH — / TỔNG 7.904.000', () => {
-    renderGrid({}, [mergeRow({
-      revenue: { cuoc: '7904000', lachHuyen: null, phuPhi: null, phatSinh: null, tong: '7904000' },
-    })]);
+    renderGrid({}, [
+      mergeRow({ revenue: { cuoc: '7904000', lachHuyen: null, phuPhi: null, phatSinh: null, tong: '7904000' } }),
+      // Carrier lot: one real value per money leaf so the leaf SHOWS and the
+      // 1210 cells keep ghosting '—' (D3 — an all-empty leaf is not a column;
+      // the '—' face is the missing-data face of a VISIBLE leaf).
+      mergeRow({ shipmentId: 102, billOrBookNumber: 'BL-2', revenue: { cuoc: '1', lachHuyen: '1', phuPhi: '1', phatSinh: '1', tong: '4' } }),
+    ]);
+    const row = document.querySelector('tr[data-shipment-id="101"]')!;
     // SIL-1390 (id 1777, cùng loại SIL-1285): the money face is the house
     // money law — grouped digits + ' ₫' (formatCurrency, empty '—').
-    expect(document.querySelector('td[data-col="cuoc"]')!.textContent).toBe('7.904.000 ₫');
+    expect(row.querySelector('td[data-col="cuoc"]')!.textContent).toBe('7.904.000 ₫');
     for (const col of ['lachHuyen', 'phuPhi', 'phatSinh']) {
-      expect(document.querySelector(`td[data-col="${col}"]`)!.textContent!.trim(), col).toBe('—');
+      expect(row.querySelector(`td[data-col="${col}"]`)!.textContent!.trim(), col).toBe('—');
     }
-    expect(document.querySelector('td[data-col="tong"]')!.textContent).toBe('7.904.000 ₫');
+    expect(row.querySelector('td[data-col="tong"]')!.textContent).toBe('7.904.000 ₫');
   });
 
   it('SIL-1081: 0 thật vẫn định dạng 0 muted (computed zero is a value, không nhầm —)', () => {
@@ -342,17 +374,18 @@ describe('DebitMergeGrid — containers (SIL-912: mỗi container một dòng ri
     expect(document.querySelector('tr[data-shipment-id="102"] td[data-col="thongSo"]')!.textContent).toContain('Lẻ · Thu: 5T');
   });
 
-  it('Thông số: an explicit Cột-picker choice always wins over the auto default', () => {
-    // Picking the column ON makes it visible even on an FCL-only board (the
-    // empty track the operator asked for), stored as the explicit choice.
+  it('Thông số: an all-empty column hides even against a stored SHOW choice (D3 — absence is not data)', () => {
+    // Picking the column ON no longer resurrects an empty track: the SIL-1413
+    // register law ("ẩn cột all-empty") governs emptiness DATA-first, and the
+    // choice rules again the moment one lot carries the field.
     const view = renderGrid({}, [mergeRow({ cargoMode: 'FCL' })]);
     expect(document.querySelector('thead th[data-col="thongSo"]')).toBeNull();
     fireEvent.click(document.querySelector('button.column-picker__trigger')!);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Thông số' }));
-    expect(document.querySelector('thead th[data-col="thongSo"]')).toBeTruthy();
+    expect(document.querySelector('thead th[data-col="thongSo"]')).toBeNull();
     view.unmount();
     // …and a choice that HIDES it stays hidden even when a lot carries the
-    // field (the stored choice outlives the mount and beats the default).
+    // field (the stored hide outlives the mount and beats the data return).
     localStorage.setItem('debit-merge-test-cols', JSON.stringify(['thongSo']));
     renderGrid({}, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
     expect(document.querySelector('thead th[data-col="thongSo"]')).toBeNull();
@@ -442,27 +475,42 @@ describe('DebitMergeGrid — containers (SIL-912: mỗi container một dòng ri
   });
 
   it('group-5 money law: Phí GN/PS OP TC render ONE line per fee of the family (SIL-896 r11), Thực thu stays the summed cell', () => {
-    renderGrid({}, [mergeRow({
-      noInvoice: {
-        gnFee: '650000', gnPaid: '450000', psFee: null, psPaid: null,
-        fees: [
-          { name: 'Làm hàng luồng xanh', amount: '450000', side: 'gn' },
-          { name: 'Chọn vỏ', amount: '200000', side: 'gn' },
-        ],
-      },
-    })]);
-    const gnCell = document.querySelector('td[data-col="gnFee"]')!;
+    // D3 (SIL-1413 retest 29/11): the PS family's faces pin on the lot that
+    // carries NO ps fee while a sibling lot carries the family (an all-empty
+    // leaf is not a column — the empty/ghost faces are the faces of a VISIBLE
+    // leaf).
+    renderGrid({}, [
+      mergeRow({
+        shipmentId: 101,
+        noInvoice: {
+          gnFee: '650000', gnPaid: '450000', psFee: null, psPaid: null,
+          fees: [
+            { name: 'Làm hàng luồng xanh', amount: '450000', side: 'gn' },
+            { name: 'Chọn vỏ', amount: '200000', side: 'gn' },
+          ],
+        },
+      }),
+      mergeRow({
+        shipmentId: 102, billOrBookNumber: 'BL-2',
+        noInvoice: {
+          gnFee: null, gnPaid: null, psFee: '100000', psPaid: '50000',
+          fees: [{ name: 'Đóng hàng', amount: '50000', side: 'ps' }],
+        },
+      }),
+    ]);
+    const row = document.querySelector('tr[data-shipment-id="101"]')!;
+    const gnCell = row.querySelector('td[data-col="gnFee"]')!;
     const gnLines = gnCell.querySelectorAll('.debit-merge-cell__line');
     expect(gnLines).toHaveLength(2);
     expect(gnLines[0]).toHaveTextContent('450.000');
     expect(gnLines[1]).toHaveTextContent('200.000');
-    expect(document.querySelector('td[data-col="gnPaid"]')!.textContent).toContain('450.000');
+    expect(row.querySelector('td[data-col="gnPaid"]')!.textContent).toContain('450.000');
     // SIL-1081 — wire-null Ps Thực-thu (MoneyCell) ghosts '—'; the Ps FEE
-    // column is a fee stack (SIL-896 r11): no fees of the family → the empty
-    // cell face stays (no line to name, not a money value).
-    expect(document.querySelector('td[data-col="psFee"]')!.textContent!.trim()).toBe('');
-    expect(document.querySelector('td[data-col="psPaid"]')!.textContent!.trim()).toBe('—');
-    expect(document.querySelector('td[data-col="noInvTenPhi"]')!).toHaveTextContent('Làm hàng luồng xanh');
+    // column is a fee stack (SIL-896 r11): no fees of the family on THIS lot
+    // → the empty cell face stays (no line to name, not a money value).
+    expect(row.querySelector('td[data-col="psFee"]')!.textContent!.trim()).toBe('');
+    expect(row.querySelector('td[data-col="psPaid"]')!.textContent!.trim()).toBe('—');
+    expect(row.querySelector('td[data-col="noInvTenPhi"]')!).toHaveTextContent('Làm hàng luồng xanh');
   });
 
   it('SIL-896 round 11: the two pending fees render as SEPARATE red money lines 450.000₫ / 50.000₫ — no 500.000₫ aggregate — with their catalog names', () => {
@@ -608,13 +656,28 @@ describe('DebitMergeGrid — toolbar: pagination, column picker, actions', () =>
   });
 
   it('the totals foot EQUALS the rendered page money cells; a column with no known value reads — (redesign 23/10 + u14 AC-4)', () => {
+    // D3 (SIL-1413 retest 29/11): a visible leaf with no known value ON THE
+    // PAGE still foots '—' (never 0) — the pin rides a 21-row board whose
+    // Lạch Huyện carrier sits on page 2, so the leaf is visible while page 1
+    // sums nothing behind it.
+    const carriers = Array.from({ length: 18 }, (_, index) => mergeRow({
+      shipmentId: 10 + index,
+      billOrBookNumber: `BL-P${index}`,
+    }));
+    const pageTwoCarrier = mergeRow({
+      shipmentId: 99,
+      billOrBookNumber: 'BL-P18',
+      revenue: { cuoc: null, lachHuyen: '1', phuPhi: null, phatSinh: null, tong: null },
+    });
     const first = renderGrid({}, [
       mergeRow({ shipmentId: 1, revenue: { cuoc: '1000', lachHuyen: null, phuPhi: null, phatSinh: null, tong: '1000' }, control: { tongTc: '250000', lockStatus: 'OPEN', lockedAt: null } }),
       mergeRow({ shipmentId: 2, billOrBookNumber: 'BL-2', revenue: { cuoc: '250000', lachHuyen: null, phuPhi: null, phatSinh: null, tong: null }, control: { tongTc: null, lockStatus: 'OPEN', lockedAt: null } }),
+      ...carriers,
+      pageTwoCarrier,
     ]);
     const foot = (key: string) => document.querySelector(`tfoot td[data-col="${key}"]`)!;
     expect(foot('cuoc').textContent).toBe('251.000 ₫');
-    // No known value behind Lạch Huyện → '—', never 0.
+    // No known value behind Lạch Huyện on page 1 → '—', never 0.
     expect(foot('lachHuyen').textContent).toBe('—');
     // Tổng ignores the null (knowns-sum) and still shows 1.000 from row 1.
     expect(foot('tong').textContent).toBe('1.000 ₫');
@@ -622,10 +685,15 @@ describe('DebitMergeGrid — toolbar: pagination, column picker, actions', () =>
     // Amber on the known non-zero Tổng TC sum only.
     expect(foot('tongTc').classList.contains('debit-merge__totals-cell--warn')).toBe(true);
     first.unmount();
-    // The all-pending foot: every money cell reads '—'.
+    // The all-empty board: the participating money leaves are not columns any
+    // more (D3 "ẩn cột all-empty") and the foot never grows '—' cells for
+    // them; the exempt totals foots '—'.
     renderGrid({}, [mergeRow({ shipmentId: 3 })]);
-    for (const key of ['cuoc', 'lachHuyen', 'phuPhi', 'phatSinh', 'tong', 'tongTc']) {
+    for (const key of ['tong', 'tongTc']) {
       expect(document.querySelector(`tfoot td[data-col="${key}"]`)!.textContent).toBe('—');
+    }
+    for (const key of ['cuoc', 'lachHuyen', 'phuPhi', 'phatSinh']) {
+      expect(document.querySelector(`tfoot td[data-col="${key}"]`), key).toBeNull();
     }
   });
 });
@@ -652,13 +720,20 @@ describe('SIL-883 — chi phí đỏ/đen tức thời + hard-block', () => {
   });
 
   it('paints pending no-invoice fee lines red with the duyệt tooltip; a family with no fee lines renders the empty money cell', () => {
-    renderGrid({}, [mergeRow({ noInvoice: { gnFee: '200000', gnPaid: null, psFee: null, psPaid: null, gnFeePending: true, fees: [{ name: 'Cước bốc xe', amount: '200000', side: 'gn', pending: true }] } })]);
-    const line = document.querySelector('td[data-col="gnFee"] .debit-merge-cell__line');
+    // D3 (SIL-1413 retest 29/11): the empty-family face pins on a board where
+    // the PS family SHOWS (a sibling lot carries a ps fee) — an all-empty
+    // family leaf is not a column any more.
+    renderGrid({}, [
+      mergeRow({ shipmentId: 101, noInvoice: { gnFee: '200000', gnPaid: null, psFee: null, psPaid: null, gnFeePending: true, fees: [{ name: 'Cước bốc xe', amount: '200000', side: 'gn', pending: true }] } }),
+      mergeRow({ shipmentId: 102, billOrBookNumber: 'BL-2', noInvoice: { gnFee: null, gnPaid: null, psFee: '50000', psPaid: null, fees: [{ name: 'Đóng hàng', amount: '50000', side: 'ps' }] } }),
+    ]);
+    const row = document.querySelector('tr[data-shipment-id="101"]')!;
+    const line = row.querySelector('td[data-col="gnFee"] .debit-merge-cell__line');
     expect(line).toBeTruthy();
     expect(line!.className).toContain('debit-merge-cell__line--pending');
     expect(line!.getAttribute('title')).toBe(PENDING_TIP);
     expect(line!.textContent).toBe('200.000 ₫');
-    const psCell = document.querySelector('td[data-col="psFee"]')!;
+    const psCell = row.querySelector('td[data-col="psFee"]')!;
     expect(psCell.querySelector('.debit-merge-cell__line')).toBeNull();
     expect(psCell.querySelector('.debit-merge-money')).toBeTruthy();
   });
@@ -807,7 +882,7 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
   });
 
   it('AUI-04 (audit 2026-11-27): picker labels disambiguate the repeated Số HĐ/Tiền leaves and the Thực thu twins', () => {
-    renderGrid();
+    renderGrid({}, [mergeRow(FULL_BOARD_OVER)]);
     fireEvent.click(document.querySelector('button.column-picker__trigger')!);
     // Group 4 leaves carry their fee-family qualifier; group 5's Thực thu
     // twins name their Ops side instead of two identical bare labels.
@@ -1264,8 +1339,12 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
     stubGeometry(1000); // budget 680 cannot admit the 1800px full zone → required band
     // lclParams + creatorName on the fixture so 'Thông số' and NV phụ trách
     // render (SIL-1411 6a / SIL-1413 auto-hide) — the dock pins below measure
-    // the dock, not the column set.
-    renderGrid({ showCreator: true }, [mergeRow({ creatorName: 'Lê Văn Tài', cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
+    // the dock, not the column set. D3 (retest 29/11): the Cước leaf needs a
+    // value too (an all-empty money leaf is not a column any more).
+    renderGrid({ showCreator: true }, [mergeRow({
+      creatorName: 'Lê Văn Tài', cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null },
+      revenue: { cuoc: '500000', lachHuyen: null, phuPhi: null, phatSinh: null, tong: '500000' },
+    })]);
     // Docked: the contiguous REQUIRED prefix through the last present key —
     // creator rides REQUIRED_STICKY_KEYS, and factory/route stay docked on
     // this band (they only drop out when HIDDEN, see the next test). The
@@ -1330,7 +1409,8 @@ describe('DebitMergeGrid — saved column views (Slice C, AstraQA2 28/11)', () =
   });
 
   it('Đối chiếu cước hides identity-extra and container columns, keeps group-3 leaves', () => {
-    renderGrid();
+    // D3 (retest 29/11): the kept leaves need data to be columns at all.
+    renderGrid({}, [mergeRow({ revenue: { cuoc: '1', lachHuyen: null, phuPhi: null, phatSinh: null, tong: '1' } })]);
     const group = screen.getByRole('group', { name: 'Chế độ xem cột' });
     fireEvent.click(within(group).getByText('Đối chiếu cước'));
     const table = document.querySelector('table.debit-merge__table') as HTMLTableElement;
@@ -1342,7 +1422,10 @@ describe('DebitMergeGrid — saved column views (Slice C, AstraQA2 28/11)', () =
   });
 
   it('Chứng từ keeps the container leaves + group-4 Số HĐ contracts + status, hides fee money', () => {
-    renderGrid();
+    // D3 (retest 29/11): cshtHd needs one chi-hộ line to be a column at all;
+    // cshtTien stays hidden by the CHOICE (the preset keeps only the Số HĐ
+    // contracts) even though the family carries data.
+    renderGrid({}, [mergeRow({ chiHo: { csht: [{ invoiceNumber: 'HD-CS1', amount: '50000' }], lift: [], drop: [], other: [] } })]);
     const group = screen.getByRole('group', { name: 'Chế độ xem cột' });
     fireEvent.click(within(group).getByText('Chứng từ'));
     const table = document.querySelector('table.debit-merge__table') as HTMLTableElement;
@@ -1364,7 +1447,10 @@ describe('DebitMergeGrid — saved column views (Slice C, AstraQA2 28/11)', () =
   });
 
   it("'Tất cả' restores the full column set after a preset", () => {
-    renderGrid();
+    // D3 (retest 29/11): "the full set" = every DATA-CARRYING column — an
+    // all-empty leaf stays out whatever the preset says (absence is not
+    // data).
+    renderGrid({}, [mergeRow(FULL_BOARD_OVER)]);
     const group = screen.getByRole('group', { name: 'Chế độ xem cột' });
     fireEvent.click(within(group).getByText('Đối chiếu cước'));
     fireEvent.click(within(group).getByText('Tất cả'));
@@ -1372,6 +1458,16 @@ describe('DebitMergeGrid — saved column views (Slice C, AstraQA2 28/11)', () =
     expect(table.querySelector('thead th[data-col="factory"]')).not.toBeNull();
     expect(table.querySelector('thead th[data-col="cont"]')).not.toBeNull();
     expect(table.querySelector('thead th[data-col="gnFee"]')).not.toBeNull();
+  });
+
+  it("'Tất cả' never resurrects an all-empty leaf (D3 — absence is not data)", () => {
+    renderGrid({}, [mergeRow({ revenue: { cuoc: null, lachHuyen: null, phuPhi: null, phatSinh: null, tong: null } })]);
+    const group = screen.getByRole('group', { name: 'Chế độ xem cột' });
+    fireEvent.click(within(group).getByText('Đối chiếu cước'));
+    fireEvent.click(within(group).getByText('Tất cả'));
+    const table = document.querySelector('table.debit-merge__table') as HTMLTableElement;
+    expect(table.querySelector('thead th[data-col="cuoc"]')).toBeNull();
+    expect(table.querySelector('thead th[data-col="gnFee"]')).toBeNull();
   });
 
   it('the segmented preset row is tokened and same-height with the picker trigger (styles pin)', () => {
@@ -1462,9 +1558,10 @@ describe('DebitMergeGrid — SIL-1413 (id 1813) all-empty name leaves + free-tex
     const first = renderGrid({}, [mergeRow({ factoryName: null, routeName: null })]);
     expect(document.querySelector('th[data-col="factory"]')).toBeNull();
     expect(document.querySelector('th[data-col="route"]')).toBeNull();
-    // A name carrier stays; the designed money '—' faces never take part.
+    // A name carrier stays; the all-empty money leaf is not a column either
+    // (D3 retest 29/11 — its '—' face law pins in the money-laws suite above).
     expect(document.querySelector('th[data-col="customer"]')).not.toBeNull();
-    expect(document.querySelector('td[data-col="cuoc"]')?.textContent).toBe('—');
+    expect(document.querySelector('th[data-col="cuoc"]')).toBeNull();
     first.unmount();
 
     renderGrid({}, [mergeRow({ factoryName: 'NM A', routeName: 'Hải Phòng → Bắc Ninh' })]);
@@ -1472,11 +1569,11 @@ describe('DebitMergeGrid — SIL-1413 (id 1813) all-empty name leaves + free-tex
     expect(document.querySelector('thead th[data-col="route"]')).not.toBeNull();
   });
 
-  it('an explicit Cột-picker choice still wins over the auto default', () => {
+  it('an all-empty leaf hides even against a stored SHOW choice (D3 — absence is not data)', () => {
     localStorage.setItem('debit-merge-test-cols', JSON.stringify([]));
     renderGrid({}, [mergeRow({ factoryName: null, routeName: null })]);
-    expect(document.querySelector('th[data-col="factory"]')).not.toBeNull();
-    expect(document.querySelector('th[data-col="route"]')).not.toBeNull();
+    expect(document.querySelector('th[data-col="factory"]')).toBeNull();
+    expect(document.querySelector('th[data-col="route"]')).toBeNull();
   });
 
   it('the free-text name cells carry the FULL value in their title tooltip', () => {
@@ -1489,5 +1586,21 @@ describe('DebitMergeGrid — SIL-1413 (id 1813) all-empty name leaves + free-tex
     ] as const) {
       expect(document.querySelector(`tbody td[data-col="${col}"]`)?.getAttribute('title'), col).toBe(value);
     }
+  });
+
+  it('the money/fee leaves join the hide rule — an all-empty leaf is not a column (D3 retest 29/11, QA 12 empty leaves)', () => {
+    renderGrid({}, [mergeRow({ factoryName: null, routeName: null })]);
+    for (const col of ['lachHuyen', 'phatSinh', 'cshtHd', 'cshtTien', 'liftHd', 'psFee', 'psPaid']) {
+      expect(document.querySelector(`th[data-col="${col}"]`), col).toBeNull();
+    }
+    // Totals and identity leaves never take part (the designed faces).
+    expect(document.querySelector('th[data-col="tong"]')).not.toBeNull();
+    expect(document.querySelector('th[data-col="tongTc"]')).not.toBeNull();
+    expect(document.querySelector('th[data-col="cont"]')).not.toBeNull();
+  });
+
+  it('cells run px-3 (12px horizontal) — the register density floor (D3 retest 29/11)', () => {
+    const css = readFileSync(resolve(__dirname, 'DebitMergeGrid.css'), 'utf8');
+    expect(css).toMatch(/\.debit-merge__table th,\s*\n\s*\.debit-merge__table td \{[^}]*padding: 5px 12px/);
   });
 });

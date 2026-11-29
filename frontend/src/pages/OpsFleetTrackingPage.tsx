@@ -170,7 +170,12 @@ export default function OpsFleetTrackingPage() {
                   <td className={`ops-fleet__col--trailer${trailerCls}`} data-label="Rơ-moóc">{truck.trailerPlate ?? <span className="ops-fleet__missing">Chưa có rơ-moóc</span>}</td>
                   <td className={`ops-fleet__wide ops-fleet__col--order${orderCls}`} data-label="Lệnh đang gán">
                     {truck.tripId != null
-                      ? opsBillReference(truck.billRef)
+                      // SIL-1413 D3 retest 29/11 (#12678) — the free-text law
+                      // (max-w 200px truncate + tooltip giữ đủ giá trị) mở
+                      // rộng cho ô tham chiếu lệnh: trước đây giá trị dài
+                      // ('QA-R13-RETURN-…') bị cắt cứng bởi fixed layout,
+                      // không ellipsis, không đường đọc đầy đủ.
+                      ? <span className="ops-fleet__cut" title={opsBillReference(truck.billRef)}>{opsBillReference(truck.billRef)}</span>
                       : <span className="ops-fleet__missing">Chưa gán lệnh</span>}
                   </td>
                   <td className={`ops-fleet__col--driver${driverCls}`} data-label="Tài xế">

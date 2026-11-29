@@ -74,10 +74,14 @@ describe('OpsFleetTrackingPage — SIL-1413 (id 1813) column budgets', () => {
       expect(pair).toMatch(/white-space:\s*nowrap/);
       expect(pair).not.toMatch(/text-overflow:\s*ellipsis/);
     }
-    // Widths ride the th (fixed layout sizes columns from the first row).
-    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--plate \{\s*width:\s*10%;\s*\}/);
-    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--trailer \{\s*width:\s*10%;\s*\}/);
-    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--order \{\s*width:\s*11%;\s*\}/);
+    // Widths ride the th (fixed layout sizes columns from the first row) and
+    // carry the px FLOOR inline (`max(share, floor)`) — D3 retest 29/11
+    // (#12678): `table-layout: fixed` IGNORES min-width, so a bare % share
+    // measured Lệnh đang gán 126px (11%) and Rơ-moóc 114px (10%) below their
+    // floors.
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--plate \{\s*width:\s*max\(10%, 110px\);\s*\}/);
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--trailer \{\s*width:\s*max\(10%, 115px\);\s*\}/);
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--order \{\s*width:\s*max\(11%, 145px\);\s*\}/);
   });
 
   it('the driver name cuts ONE line at 200px with the full name in the title tooltip (supersession 2026-11-29)', () => {

@@ -120,6 +120,14 @@ describe('column visibility — the essential-set default', () => {
       .toEqual([]);
   });
 
+  it('strictEmptyHide (D3 "ẩn cột all-empty"): an all-empty autoHide leaf hides whatever the choice', () => {
+    expect(resolveHiddenColumns({ columns: MATRIX, choice: [], hasData: () => false, defaultVisible: 'essential', strictEmptyHide: true }))
+      .toEqual(['cuocThu', 'notes']);
+    // The choice rules again the moment the leaf carries data.
+    expect(resolveHiddenColumns({ columns: MATRIX, choice: [], hasData: () => true, defaultVisible: 'essential', strictEmptyHide: true }))
+      .toEqual([]);
+  });
+
   it('a surface that has not opted in keeps the auto-hide default byte-for-byte', () => {
     expect(resolveHiddenColumns({ columns: MATRIX, choice: null, hasData: () => false }))
       .toEqual(['cuocThu', 'notes']);

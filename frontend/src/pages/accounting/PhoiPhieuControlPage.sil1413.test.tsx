@@ -86,13 +86,17 @@ describe('PhoiPhieuControlPage — SIL-1413 (id 1813) all-empty value columns hi
     for (const label of ['Thông số container', 'Địa điểm nâng / hạ', 'Ghi chú vận tải', 'Ghi chú lái xe', 'Ghi chú']) {
       expect(boardHeaders, label).not.toContain(label);
     }
+    // D3 retest 29/11 (#12678): the chi-hộ fee column hides with the same law
+    // while no rendered row carries a fee line (QA measured its 186px empty
+    // face still on the board).
+    expect(boardHeaders).not.toContain('Chi phí phát sinh / Số HĐ');
     // The pinned OPS-note slot and the label-face columns keep their slots.
     expect(boardHeaders).toContain('Ghi chú chi phí OPS');
     expect(boardHeaders).toContain('Ngày hẹn');
     expect(boardHeaders).toContain('Thông tin xe');
   });
 
-  it('brings a column back by itself the moment one row carries its value', async () => {
+  it("brings a column back by itself the moment one row carries its value", async () => {
     const { container } = renderRows([{
       ...emptyNoteRow,
       containerNumber: 'CONT1413',
@@ -102,12 +106,22 @@ describe('PhoiPhieuControlPage — SIL-1413 (id 1813) all-empty value columns hi
       dropSite: 'Cảng B',
       cusDispatchNotes: ['Giao giờ hành chính'],
       driverNote: 'Chạy ca đêm',
+      chiHoRows: [{ entryId: 1, sourceId: 1, version: 1, sourceKind: 'OPS', feeName: 'Phí nâng', invoiceNumber: 'HD-1413', confirmed: true }],
     }]);
     await screen.findByText(/BILL-1413/);
     const boardHeaders = [...container.querySelectorAll('.ppc-board thead th')].map((th) => th.textContent?.trim());
-    for (const label of ['Thông số container', 'Địa điểm nâng / hạ', 'Ghi chú vận tải', 'Ghi chú lái xe']) {
+    for (const label of ['Thông số container', 'Địa điểm nâng / hạ', 'Ghi chú vận tải', 'Ghi chú lái xe', 'Chi phí phát sinh / Số HĐ']) {
       expect(boardHeaders, label).toContain(label);
     }
+  });
+
+  it('the empty fee column hides even against a stored SHOW choice (D3 strict — the register route)', async () => {
+    localStorage.setItem('phoi-phieu-hidden-cols', '[]');
+    const { container } = renderRows([emptyNoteRow]);
+    await screen.findByText(/BILL-1413/);
+    const boardHeaders = [...container.querySelectorAll('.ppc-board thead th')].map((th) => th.textContent?.trim());
+    expect(boardHeaders).not.toContain('Chi phí phát sinh / Số HĐ');
+    localStorage.removeItem('phoi-phieu-hidden-cols');
   });
 });
 

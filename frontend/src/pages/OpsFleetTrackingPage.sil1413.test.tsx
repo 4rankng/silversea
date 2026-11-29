@@ -78,6 +78,15 @@ describe('OpsFleetTrackingPage — SIL-1413 (id 1813) free-text driver cut', () 
     expect(cut?.getAttribute('title')).toBe('Nguyễn Văn A');
   });
 
+  it('the order reference cuts ONE line with its full value in the title tooltip (D3 retest 29/11 — no hard-cut codes)', () => {
+    renderPage([truck({ tripId: 7, billRef: 'QA-R13-RETURN-SITACHON' })]);
+    const cut = document.querySelector('tbody td.ops-fleet__col--order .ops-fleet__cut');
+    // Before the fix the long reference was CLIPPED hard by the fixed-layout
+    // column — no ellipsis, no way to the full value (uiux trigger #9).
+    expect(cut?.textContent!.length).toBeGreaterThan(0);
+    expect(cut?.getAttribute('title')).toBe(cut?.textContent);
+  });
+
   it('missing values keep their explicit labels (never a bare dash)', () => {
     renderPage([truck()]);
     expect(screen.getByText('Chưa có rơ-moóc')).toBeInTheDocument();

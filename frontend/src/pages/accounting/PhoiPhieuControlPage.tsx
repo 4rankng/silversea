@@ -132,7 +132,7 @@ const PHOI_BOARD_COLUMNS: readonly LedgerColumn[] = [
   { key: 'thongso', label: 'Thông số container', autoHideWhenEmpty: true },
   { key: 'diadiem', label: 'Địa điểm nâng / hạ', autoHideWhenEmpty: true },
   { key: 'xe', label: 'Thông tin xe' },
-  { key: 'hoadon', label: 'Chi phí phát sinh / Số HĐ' },
+  { key: 'hoadon', label: 'Chi phí phát sinh / Số HĐ', autoHideWhenEmpty: true },
   { key: 'money', label: 'Tiền đường' },
   { key: 'status', label: 'Trạng thái' },
   { key: 'ghichu', label: 'Ghi chú', autoHideWhenEmpty: true },
@@ -338,9 +338,17 @@ export default function PhoiPhieuControlPage() {
   const boardColumns = useHiddenColumns({
     storageKey: 'phoi-phieu-hidden-cols',
     columns: PHOI_BOARD_COLUMNS,
+    // SIL-1413 (id 1813) D3 ("ẩn cột all-empty" — /accounting/phoi-phieu is one
+    // of the register's routes): the empty-column hide beats a stored SHOW
+    // choice; the choice rules again once the column carries data.
+    strictEmptyHide: true,
     hasData: (column) => {
       switch (column.key) {
         case 'ghichu': return visibleRows.some((row) => Boolean((row.ghiChu ?? '').trim()));
+        // SIL-1413 D3 retest 29/11 (#12678) — "ẩn cột all-empty": the fee
+        // column hides itself while no rendered row carries a chi-hộ line
+        // (its '—' face is the missing-data face, not data).
+        case 'hoadon': return visibleRows.some((row) => (row.chiHoRows ?? []).length > 0);
         case 'thongso': return visibleRows.some((row) => Boolean((row.containerNumber ?? '').trim())
           || Boolean((row.containerTypeLabel ?? '').trim()) || row.containerPayloadKg != null);
         case 'diadiem': return visibleRows.some((row) => Boolean((row.liftSite ?? '').trim())

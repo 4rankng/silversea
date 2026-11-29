@@ -154,20 +154,40 @@ export function hiddenByDefault(
  * chose to hide STAYS hidden when it later gains data (the override wins) —
  * except a required column: `sanitizeHiddenColumns` drops its key from every
  * choice, old or new (FB-093 lan 3).
+ *
+ * `strictEmptyHide` (SIL-1413 (id 1813) D3 retest 29/11, #12678 — the
+ * register's "ẩn cột all-empty" for its named routes) makes the empty-column
+ * hide DATA-governed: an `autoHideWhenEmpty` column whose every rendered cell
+ * is empty carries nothing to show ("absence is not data" — a column with no
+ * value is not a column), so it stays hidden even against a stored SHOW
+ * choice — the QA workstations' own picker/preset clicks (a stored `[]`
+ * "show all" choice) used to resurrect whole runs of empty faces and the
+ * measured board re-grew its empty columns. The choice governs again the
+ * moment the column carries data, and a stored HIDE still outlives data
+ * arrival. Surfaces outside the register (the CUS lots table's empty-notes
+ * cell hosts the 'Thêm ghi chú' action — SIL-1150) keep the choice-wins law.
  */
 export function resolveHiddenColumns({
   columns,
   choice,
   hasData,
   defaultVisible = 'auto',
+  strictEmptyHide = false,
 }: {
   columns: readonly LedgerColumn[];
   choice: readonly string[] | null;
   hasData: (column: LedgerColumn) => boolean;
   defaultVisible?: 'auto' | 'essential';
+  strictEmptyHide?: boolean;
 }): string[] {
-  if (choice === null) return hiddenByDefault(columns, hasData, defaultVisible);
-  return sanitizeHiddenColumns(columns, choice);
+  const settled = choice === null
+    ? hiddenByDefault(columns, hasData, defaultVisible)
+    : sanitizeHiddenColumns(columns, choice);
+  if (!strictEmptyHide) return settled;
+  const emptyAutoHidden = columns
+    .filter((column) => !column.pinned && column.autoHideWhenEmpty === true && !hasData(column))
+    .map((column) => column.key);
+  return [...new Set([...settled, ...emptyAutoHidden])];
 }
 
 /**
