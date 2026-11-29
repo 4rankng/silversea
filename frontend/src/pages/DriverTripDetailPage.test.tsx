@@ -1450,16 +1450,19 @@ describe('DriverTripDetailPage', () => {
       renderPage();
 
       const bar = await screen.findByTestId('complete-sticky-bar');
-      // "hai thông báo hiển thị riêng biệt" — two distinct elements, both
-      // carrying their K2.174 wording in EVERY state.
+      // SIL-1381: each notice's label derives from ITS OWN state — an
+      // incomplete evidence set never reads "Đã đủ chứng từ", and the
+      // readiness row never reads "Sẵn sàng" beside a disabled button.
       const docNotice = within(bar).getByTestId('doc-ready-notice');
       const tripNotice = within(bar).getByTestId('trip-ready-notice');
-      expect(docNotice.textContent).toContain('Đã đủ chứng từ');
-      expect(docNotice.textContent).toContain('Thiếu 2 file e-POD.');
-      expect(tripNotice.textContent).toContain('Sẵn sàng hoàn thành chuyến');
+      expect(docNotice.textContent).toContain('Chưa đủ chứng từ');
+      expect(docNotice.textContent).toContain('Còn thiếu 2 file e-POD.');
+      expect(docNotice.textContent).not.toContain('Đã đủ chứng từ');
+      expect(tripNotice.textContent).toContain('Chưa đủ mốc hành trình');
       // The missing-milestone list sits NEXT TO the locked Hoàn tất button —
       // the driver sees the next step without hovering.
       expect(tripNotice.textContent).toContain('Còn thiếu: Lấy vỏ / Lấy hàng, Đóng / Trả hàng, Hạ bãi / Giao hàng.');
+      expect(tripNotice.textContent).not.toContain('Sẵn sàng hoàn thành chuyến');
       expect(within(bar).getByRole('button', { name: 'Hoàn tất' })).toBeDisabled();
     });
 
@@ -1484,6 +1487,8 @@ describe('DriverTripDetailPage', () => {
       expect(docNotice.textContent).not.toContain('Thiếu');
       expect(within(bar).getByTestId('trip-ready-notice').textContent)
         .toContain('Còn thiếu: Lấy vỏ / Lấy hàng, Đóng / Trả hàng, Hạ bãi / Giao hàng.');
+      expect(within(bar).getByTestId('trip-ready-notice').textContent)
+        .toContain('Chưa đủ mốc hành trình');
       expect(within(bar).getByRole('button', { name: 'Hoàn tất' })).toBeDisabled();
     });
 
@@ -1520,8 +1525,9 @@ describe('DriverTripDetailPage', () => {
 
       const bar = await screen.findByTestId('complete-sticky-bar');
       const tripNotice = within(bar).getByTestId('trip-ready-notice');
-      expect(tripNotice.textContent).toContain('Sẵn sàng hoàn thành chuyến');
-      expect(tripNotice.textContent).toContain('Chưa đủ chứng từ để hoàn thành chuyến.');
+      expect(tripNotice.textContent).toContain('Chờ đủ chứng từ');
+      expect(tripNotice.textContent).toContain('Hoàn thành mở sau khi đủ chứng từ.');
+      expect(tripNotice.textContent).not.toContain('Sẵn sàng hoàn thành chuyến');
       expect(within(bar).getByRole('button', { name: 'Hoàn tất' })).toBeDisabled();
     });
   });

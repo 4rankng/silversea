@@ -501,13 +501,24 @@ function DriverTripDetailContent() {
     && !milestoneGatedComplete
     && podReady
     && !trip.accountingLock;
-  const tripBlockedDetail = milestoneGatedComplete
-    ? `Còn thiếu: ${milestoneGate.missing.join(', ')}.`
-    : !podReady
-      ? 'Chưa đủ chứng từ để hoàn thành chuyến.'
-      : Boolean(trip.accountingLock)
-        ? 'Lô đã khóa kế toán, chưa thể hoàn thành chuyến.'
-        : trip.status === 'IN_TRANSIT' ? null : 'Chưa thể hoàn thành chuyến.';
+  // SIL-1381 (UX-11) — heading, icon and detail of each notice derive from
+  // the SAME predicate as its tone: an affirmative label may only ride a
+  // green row. The readiness row names the FIRST unmet gate (lock → journey
+  // milestones → evidence → status) instead of painting "Sẵn sàng" beside a
+  // disabled button, and the evidence row never claims "Đã đủ" while e-POD
+  // files are still missing.
+  const docNotice = podReady
+    ? { ok: true, label: 'Đã đủ chứng từ', detail: null as string | null }
+    : { ok: false, label: 'Chưa đủ chứng từ', detail: `Còn thiếu ${podMissingCount} file e-POD.` };
+  const readyNotice = trip.accountingLock
+    ? { ok: false, label: 'Lô đã khóa kế toán', detail: 'Lô đã khóa kế toán, chưa thể hoàn thành chuyến.' }
+    : milestoneGatedComplete
+      ? { ok: false, label: 'Chưa đủ mốc hành trình', detail: `Còn thiếu: ${milestoneGate.missing.join(', ')}.` }
+      : !podReady
+        ? { ok: false, label: 'Chờ đủ chứng từ', detail: 'Hoàn thành mở sau khi đủ chứng từ.' }
+        : trip.status !== 'IN_TRANSIT'
+          ? { ok: false, label: 'Chưa thể hoàn thành chuyến', detail: 'Chưa thể hoàn thành chuyến.' }
+          : { ok: true, label: 'Sẵn sàng hoàn thành chuyến', detail: null };
   // SIL-817 (id 946, PROD 13/11): the completion command renders by TRIP
   // STATUS, never by whether the dispatch handoff found a handler. An
   // IN_TRANSIT trip is physically running — its Hoàn tất CTA must be
@@ -884,23 +895,23 @@ function DriverTripDetailContent() {
               next step without hovering). */}
           <div className="driver-task-complete-sticky__status" data-testid="complete-sticky-status">
             <p
-              className={`driver-task-complete-sticky__notice${podReady ? ' driver-task-complete-sticky__notice--ok' : ' driver-task-complete-sticky__notice--warn'}`}
+              className={`driver-task-complete-sticky__notice${docNotice.ok ? ' driver-task-complete-sticky__notice--ok' : ' driver-task-complete-sticky__notice--warn'}`}
               data-testid="doc-ready-notice"
             >
-              {podReady ? <CheckCircle2 size={13} aria-hidden /> : <AlertTriangle size={13} aria-hidden />}
-              <span className="driver-task-complete-sticky__notice-label">Đã đủ chứng từ</span>
-              {!podReady && (
-                <span className="driver-task-complete-sticky__notice-detail">Thiếu {podMissingCount} file e-POD.</span>
+              {docNotice.ok ? <CheckCircle2 size={13} aria-hidden /> : <AlertTriangle size={13} aria-hidden />}
+              <span className="driver-task-complete-sticky__notice-label">{docNotice.label}</span>
+              {docNotice.detail && (
+                <span className="driver-task-complete-sticky__notice-detail">{docNotice.detail}</span>
               )}
             </p>
             <p
-              className={`driver-task-complete-sticky__notice${tripReady ? ' driver-task-complete-sticky__notice--ok' : ' driver-task-complete-sticky__notice--warn'}`}
+              className={`driver-task-complete-sticky__notice${readyNotice.ok ? ' driver-task-complete-sticky__notice--ok' : ' driver-task-complete-sticky__notice--warn'}`}
               data-testid="trip-ready-notice"
             >
-              {tripReady ? <CheckCircle2 size={13} aria-hidden /> : <AlertTriangle size={13} aria-hidden />}
-              <span className="driver-task-complete-sticky__notice-label">Sẵn sàng hoàn thành chuyến</span>
-              {!tripReady && tripBlockedDetail != null && (
-                <span className="driver-task-complete-sticky__notice-detail">{tripBlockedDetail}</span>
+              {readyNotice.ok ? <CheckCircle2 size={13} aria-hidden /> : <AlertTriangle size={13} aria-hidden />}
+              <span className="driver-task-complete-sticky__notice-label">{readyNotice.label}</span>
+              {readyNotice.detail && (
+                <span className="driver-task-complete-sticky__notice-detail">{readyNotice.detail}</span>
               )}
             </p>
           </div>
