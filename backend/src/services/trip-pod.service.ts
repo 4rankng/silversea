@@ -131,6 +131,8 @@ export interface OwnedFulfillmentTrip {
   tripVersion: number;
   paperOrderCollectedAt: Date | null;
   paperOrderCollectedBy: number | null;
+  /** Dispatch-frozen factory label (MDN-13) — the trip-surface name authority. */
+  factorySiteName: string | null;
   fulfillmentId: number;
   shipmentId: number;
   driverId: number;
@@ -309,6 +311,7 @@ export async function loadOwnedFulfillmentTrip(
     tripVersion: s.trips.version,
     paperOrderCollectedAt: s.trips.paperOrderCollectedAt,
     paperOrderCollectedBy: s.trips.paperOrderCollectedBy,
+    factorySiteName: s.trips.factorySiteName,
     fulfillmentId: s.shipmentFulfillments.id,
     shipmentId: s.shipmentFulfillments.shipmentId,
     fulfillmentCanceledAt: s.shipmentFulfillments.canceledAt,

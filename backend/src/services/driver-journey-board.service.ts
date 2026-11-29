@@ -173,6 +173,7 @@ export async function getDriverJourneyBoard(
   const pickupPort = aliasedTable(s.ports, 'journey_pickup_port');
   const dropoffPort = aliasedTable(s.ports, 'journey_dropoff_port');
   const containerFactory = aliasedTable(s.operationalSites, 'journey_container_factory');
+  const lotFactory = aliasedTable(s.operationalSites, 'journey_lot_factory');
 
   // SIL-1346 — the month key the scope compares on, pinned to Vietnam local
   // time with the house `at time zone 'UTC' at time zone 'Asia/Ho_Chi_Minh'`
@@ -282,6 +283,15 @@ export async function getDriverJourneyBoard(
     // Blank-safe site label: operational_sites.short_name is notNull with ''
     // default, so a raw ?? fallback would never fire on unfilled rows.
     containerFactoryShortName: operationalName(containerFactory.shortName, containerFactory.name),
+    // SIL-1319 — the lot-level live factory site and the trip's dispatch-frozen
+    // label (MDN-13) close the last gaps of the name chain: the same live
+    // catalog fallback resolveEffectiveFactoryName carries (Long Minh case
+    // 2026-09-07: the site assigned while the frozen label columns stayed
+    // empty). Frozen label leads the live join — a master-data rename never
+    // leaks into a running trip.
+    tripFactorySiteName: s.trips.factorySiteName,
+    lotFactoryName: lotFactory.name,
+    lotFactoryShortName: operationalName(lotFactory.shortName, lotFactory.name),
   }).from(s.trips)
     .innerJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
     .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
@@ -293,6 +303,7 @@ export async function getDriverJourneyBoard(
     .leftJoin(pickupPort, eq(pickupPort.id, s.shipmentContainers.pickupPortId))
     .leftJoin(dropoffPort, eq(dropoffPort.id, s.shipmentContainers.dropoffPortId))
     .leftJoin(containerFactory, eq(containerFactory.id, s.shipmentContainers.operationalSiteId))
+    .leftJoin(lotFactory, eq(lotFactory.id, s.shipments.operationalSiteId))
     .where(and(
       eq(s.trips.driverId, driverId),
       isNull(s.trips.deletedAt),
@@ -453,8 +464,8 @@ export async function getDriverJourneyBoard(
       // chain (delivery-stage.ts readers) — a factory or pickup known only
       // through the CUS site snapshot must not read as a name-less card while
       // the detail screen names it (wire parity law, SIL-815 lineage).
-      factoryName: row.factoryName ?? (row.factoryNameSnapshot?.trim() || null) ?? deliverySiteName ?? row.containerFactoryName,
-      factoryShortName: (row.containerFactoryNameSnapshot?.trim() || null) ?? row.containerFactoryShortName ?? row.factoryName ?? (row.factoryNameSnapshot?.trim() || null) ?? deliverySiteName,
+      factoryName: row.factoryName ?? (row.factoryNameSnapshot?.trim() || null) ?? deliverySiteName ?? row.containerFactoryName ?? row.tripFactorySiteName ?? row.lotFactoryName,
+      factoryShortName: (row.containerFactoryNameSnapshot?.trim() || null) ?? row.containerFactoryShortName ?? row.factoryName ?? (row.factoryNameSnapshot?.trim() || null) ?? deliverySiteName ?? row.tripFactorySiteName ?? row.lotFactoryShortName,
       factoryAddress: row.containerFactoryAddress,
       loadingPortName: row.pickupLocation ?? pickupWarehouseName ?? row.containerPickupPortName,
       routeName: row.routeName,

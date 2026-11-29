@@ -37,10 +37,33 @@ test('SIL-946 — card and trip detail resolve the route label from the same hel
 // detail's site-snapshot fallbacks. Card and detail must resolve factory and
 // pickup names through the SAME chain (delivery-stage.ts readers own the
 // snapshot reads).
+//
+// Retest (29/11): the chain also mirrors the canonical effectiveFactoryName
+// tail — the lot-level live site (shipments.operational_site_id → catalog)
+// and the trip's dispatch-frozen label (trips.factory_site_name, MDN-13).
+// Staging probe of R4B-688-T4 proved the earlier claim unverifiable: the
+// bill carries NO factory in any source (effectiveFactoryName null on the
+// CUS/detail authority too), so the name limb is data-dependent — the chains
+// must show the name whenever ANY canonical source holds one.
 test('SIL-1319 — the card factory/pickup chains carry the trip detail\'s site-snapshot fallbacks', () => {
-  assert.match(board, /factoryName: row\.factoryName \?\? \(row\.factoryNameSnapshot\?\.trim\(\) \|\| null\) \?\? deliverySiteName \?\? row\.containerFactoryName,/);
-  assert.match(board, /factoryShortName: .* \?\? deliverySiteName,/);
+  assert.match(board, /factoryName: row\.factoryName \?\? \(row\.factoryNameSnapshot\?\.trim\(\) \|\| null\) \?\? deliverySiteName \?\? row\.containerFactoryName \?\? row\.tripFactorySiteName \?\? row\.lotFactoryName,/);
+  assert.match(board, /factoryShortName: .* \?\? deliverySiteName \?\? row\.tripFactorySiteName \?\? row\.lotFactoryShortName,/);
   assert.match(board, /loadingPortName: row\.pickupLocation \?\? pickupWarehouseName \?\? row\.containerPickupPortName,/);
-  assert.match(detail, /factoryName: shipmentRow\.factoryName \?\? shipmentFactorySnapshot \?\? deliverySiteName \?\? shipmentRow\.containerFactoryName,/);
+  assert.match(detail, /factoryName: shipmentRow\.factoryName \?\? shipmentFactorySnapshot \?\? deliverySiteName \?\? shipmentRow\.containerFactoryName \?\? ownedTrip\.factorySiteName \?\? shipmentRow\.lotFactoryName,/);
   assert.match(detail, /pickupLocation: shipmentRow\.pickupLocation \?\? pickupWarehouseName \?\? shipmentRow\.containerPickupPortName,/);
+});
+
+test('SIL-1319 — both surfaces read the lot live site and the trip-frozen label (effectiveFactoryName parity)', () => {
+  assert.match(board, /tripFactorySiteName: s\.trips\.factorySiteName,/);
+  assert.match(board, /lotFactoryName: lotFactory\.name,/);
+  assert.match(board, /lotFactoryShortName: operationalName\(lotFactory\.shortName, lotFactory\.name\),/);
+  assert.match(board, /\.leftJoin\(lotFactory, eq\(lotFactory\.id, s\.shipments\.operationalSiteId\)\)/);
+  assert.match(detail, /lotFactoryName: lotFactory\.name,/);
+  assert.match(detail, /\.leftJoin\(lotFactory, eq\(lotFactory\.id, s\.shipments\.operationalSiteId\)\)/);
+  // The detail's 'Tên nhà máy' row renders factoryFullName — it must carry
+  // the same tails, and the trip-frozen label must reach it through the
+  // owned-trip loader.
+  assert.match(detail, /factoryFullName: .* \?\? ownedTrip\.factorySiteName \?\? shipmentRow\.lotFactoryName/);
+  const tripPod = readFileSync(join(here, '../../services/trip-pod.service.ts'), 'utf8');
+  assert.match(tripPod, /factorySiteName: s\.trips\.factorySiteName,/);
 });

@@ -781,6 +781,7 @@ export async function getDriverFulfillmentDetail(
   const pickupPort = aliasedTable(s.ports, 'driver_pickup_port');
   const dropoffPort = aliasedTable(s.ports, 'driver_dropoff_port');
   const containerFactory = aliasedTable(s.operationalSites, 'driver_container_factory');
+  const lotFactory = aliasedTable(s.operationalSites, 'driver_lot_factory');
   const [shipmentRow] = await db.select({
     shipmentId: s.shipments.id,
     shipmentCode: s.shipments.shipmentCode,
@@ -819,6 +820,12 @@ export async function getDriverFulfillmentDetail(
     // display label in SQL (short → full) instead of an in-code ?? that
     // never fires on unfilled rows.
     containerFactoryShortName: operationalName(containerFactory.shortName, containerFactory.name),
+    // SIL-1319 — the lot-level live factory site fills the last gap of the
+    // name chain (same live-catalog fallback as resolveEffectiveFactoryName —
+    // the Long Minh 2026-09-07 case); the trip-frozen label (MDN-13) rides
+    // ownedTrip.factorySiteName and leads this join (frozen-first law).
+    lotFactoryName: lotFactory.name,
+    lotFactoryShortName: operationalName(lotFactory.shortName, lotFactory.name),
     liftFeeInvoiceName: containerFactory.liftFeeInvoiceName,
     liftFeeInvoiceAddress: containerFactory.liftFeeInvoiceAddress,
     liftFeeTaxCode: containerFactory.liftFeeTaxCode,
@@ -840,6 +847,7 @@ export async function getDriverFulfillmentDetail(
     .leftJoin(pickupPort, eq(pickupPort.id, s.shipmentContainers.pickupPortId))
     .leftJoin(dropoffPort, eq(dropoffPort.id, s.shipmentContainers.dropoffPortId))
     .leftJoin(containerFactory, eq(containerFactory.id, s.shipmentContainers.operationalSiteId))
+    .leftJoin(lotFactory, eq(lotFactory.id, s.shipments.operationalSiteId))
     .where(eq(s.shipmentFulfillments.id, fulfillmentId))
     .limit(1);
 
@@ -974,12 +982,12 @@ export async function getDriverFulfillmentDetail(
     fulfillmentType: shipmentRow.fulfillmentType,
     tripId: ownedTrip.tripId,
     tripVersion: ownedTrip.tripVersion,
-    factoryName: shipmentRow.factoryName ?? shipmentFactorySnapshot ?? deliverySiteName ?? shipmentRow.containerFactoryName,
-    factoryShortName: containerFactorySnapshot ?? shipmentRow.containerFactoryShortName ?? shipmentRow.factoryName ?? shipmentFactorySnapshot ?? deliverySiteName,
+    factoryName: shipmentRow.factoryName ?? shipmentFactorySnapshot ?? deliverySiteName ?? shipmentRow.containerFactoryName ?? ownedTrip.factorySiteName ?? shipmentRow.lotFactoryName,
+    factoryShortName: containerFactorySnapshot ?? shipmentRow.containerFactoryShortName ?? shipmentRow.factoryName ?? shipmentFactorySnapshot ?? deliverySiteName ?? ownedTrip.factorySiteName ?? shipmentRow.lotFactoryShortName,
     // Canonical site name first: the shipment free-text factoryName can be a
     // stale or abbreviated value, so the full-name row reads the container
     // factory join before falling back to the free-text/snapshot names.
-    factoryFullName: containerFactorySnapshot ?? shipmentRow.containerFactoryName ?? shipmentRow.factoryName ?? shipmentFactorySnapshot ?? deliverySiteName ?? null,
+    factoryFullName: containerFactorySnapshot ?? shipmentRow.containerFactoryName ?? shipmentRow.factoryName ?? shipmentFactorySnapshot ?? deliverySiteName ?? ownedTrip.factorySiteName ?? shipmentRow.lotFactoryName,
     // TC-DA-002: street address of the container's factory/kho site (Tuyến row
     // on the driver screen). Null-safe: the site join is left.
     factoryAddress: shipmentRow.containerFactoryAddress ?? null,
