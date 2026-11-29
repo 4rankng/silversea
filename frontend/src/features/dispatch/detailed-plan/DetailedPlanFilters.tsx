@@ -136,14 +136,15 @@ const DATE_SCOPE_TABS: TabItem[] = [
  * band's dialog body. This is the same shape the strip already used on coarse
  * pointers; desktop now folds the range with everything else.
  *
- * `desktopMaxRows={1}` is FB-056 (06/11): this surface's toolbar is ruled to
- * ONE line at 1440/1920, so the band folds its criteria (and, one rung deeper,
- * the quick ranges) until a single row holds. The page declares NO filter
- * layout of its own: one wrapping line, the search the only grower, every
- * other control as wide as the value it holds, and the fold measured by the
- * band's own engine. Behaviour is frozen — same state and URL params, same
- * Vietnamese labels and placeholders, same accessible names, same reset
- * semantics.
+ * `desktopMaxRows={2}` (owner ruling 29/11, reversing FB-056's one-line law
+ * and with it SIL-1292's sideways-scroll fallback): the strip NEVER scrolls
+ * horizontally — it wraps like every other surface under the shared two-row
+ * band law, folding its criteria (and, one rung deeper, the quick ranges)
+ * until two rows hold. The page declares NO filter layout of its own: a
+ * wrapping line, the search the only grower, every other control as wide as
+ * the value it holds, and the fold measured by the band's own engine.
+ * Behaviour is frozen — same state and URL params, same Vietnamese labels and
+ * placeholders, same accessible names, same reset semantics.
  */
 export function DetailedPlanFilters({
   filters,
@@ -297,12 +298,11 @@ export function DetailedPlanFilters({
         <h1 className="detailed-plan-header__title">Kế hoạch Chi tiết Xe</h1>
       </header>
 
-      <div className="detailed-plan-filters-bar scroll-hint">
-      {/* SIL-1292 — the lane is the horizontal scroller the one-line law falls
-          back to (the ticket's "cho cuộn ngang"): at ≥1280 the strip never
-          wraps (DetailedPlanGrid.css) and a row wider than the card scrolls
-          sideways under the shared scroll-hint fade + 'Kéo ngang' chip. */}
-      <div className="detailed-plan-filters-bar__lane scroll-hint__lane">
+      <div className="detailed-plan-filters-bar">
+      {/* Owner ruling 29/11 — the strip never scrolls sideways: no ≥1280
+          nowrap lane, no fade/'Kéo ngang' chip overlay (both deleted with
+          SIL-1292's one-line law). The band wraps to at most two rows and
+          folds criteria deeper instead (desktopMaxRows={2} below). */}
       <FilterBar
         search={{
           value: filters.q,
@@ -565,9 +565,8 @@ export function DetailedPlanFilters({
           onReset: clearSecondaryFilters,
           neverInline: true,
         }}
-        desktopMaxRows={1}
+        desktopMaxRows={2}
       />
-      </div>
       </div>
     </>
   );

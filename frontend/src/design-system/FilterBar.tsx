@@ -136,12 +136,13 @@ export interface FilterBarProps {
   /** Right-side actions (reset, export) — pinned to the right end. */
   actions?: ReactNode;
   /**
-   * Desktop (≥1280px) row-budget override. FB-056 (06/11): the dispatch
-   * toolbars (/dispatch, /dispatch-detail) are ruled to ONE line at 1440 and
-   * 1920 — the band folds its criteria (and, one rung deeper, the quick
-   * ranges) until a single row holds, exactly like the sub-1280 ladder does.
-   * The default stays the 2026-10-02 decision (3 inline rows from 1280, 2
-   * below); only surfaces with an explicit owner ruling pass this.
+   * Desktop (≥1280px) row-budget override. FB-056 (06/11) ruled /dispatch to
+   * ONE line at 1440 and 1920 — the band folds its criteria (and, one rung
+   * deeper, the quick ranges) until a single row holds. The default stays the
+   * 2026-10-02 decision (3 inline rows from 1280, 2 below). Owner ruling
+   * 29/11 reversed the ruling for /dispatch-detail back to the two-row wrap
+   * law (desktopMaxRows={2} there; its scrolling lane died with it) — only
+   * surfaces with an explicit owner ruling pass a lower budget.
    */
   desktopMaxRows?: number;
 }

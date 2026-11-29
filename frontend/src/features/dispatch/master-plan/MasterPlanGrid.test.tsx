@@ -1049,15 +1049,14 @@ describe('MasterPlanFilters', () => {
   });
 });
 
-describe('MasterPlanGrid — affordance cuộn ngang cho rail (SIL-1300)', () => {
-  it('bảng mode bọc host scroll-hint + lane trên wrapper (scrollport)', () => {
+describe('MasterPlanGrid — rail chip overlay reversed (owner ruling 29/11)', () => {
+  it('bảng mode không còn host scroll-hint/lane — rail giữ scrollport riêng, chỉ bỏ overlay', () => {
     render(<MasterPlanGrid items={[item()]} onAllocate={vi.fn()} />);
-    const lane = document.querySelector('.master-plan-grid__wrapper.scroll-hint__lane');
-    expect(lane).toBeTruthy();
-    // host là div trơ mang class hint (không phải scroller) — cùng idiom chot-debit.
-    const host = lane!.parentElement!;
-    expect(host.className).toContain('scroll-hint');
-    expect(host.className).toContain('master-plan-grid__hint');
+    expect(document.querySelector('.scroll-hint')).toBeNull();
+    expect(document.querySelector('.master-plan-grid__hint')).toBeNull();
+    const wrapper = document.querySelector('.master-plan-grid__wrapper');
+    expect(wrapper).toBeTruthy();
+    expect(wrapper!.className).not.toContain('scroll-hint');
   });
 });
 
