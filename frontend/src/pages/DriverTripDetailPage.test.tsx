@@ -1023,11 +1023,15 @@ describe('DriverTripDetailPage', () => {
       expect(screen.queryByTestId('driver-pair-tag')).toBeNull();
     });
 
-    // QA round-3b: a DOUBLE-classified trip with no ACTIVE pair row shows KẸP
-    // on the journey list (tagLabelFor classification fallback) but showed
-    // nothing on the detail screen — the detail read the wire pairKind only.
-    // The detail now resolves through the same shared tagLabelFor.
-    it('QA round-3b: DOUBLE-classified board card without pairKind keeps [KẸP] on detail', async () => {
+    // QA round-3b: a DOUBLE-classified trip with no ACTIVE pair row showed
+    // KẸP on the journey list (tagLabelFor classification fallback) and
+    // nothing on the detail screen — the detail now resolves through the
+    // same shared tagLabelFor.
+    // SIL-1382 (DRI-03): the resolution is the explicit awaiting state —
+    // 'KẸP chờ ghép' in the header, and NO [KẸP] hero tag: a bare [KẸP]
+    // beside the container number claimed a pair the trip_pairs table did
+    // not have (QA's unlinked legs 812/813).
+    it('SIL-1382: DOUBLE-classified board card without pairKind reads KẸP chờ ghép and no hero tag', async () => {
       boardItems = [
         {
           tripId: TRIP_ID,
@@ -1048,9 +1052,8 @@ describe('DriverTripDetailPage', () => {
       renderPage();
 
       await screen.findByText(/Số cont & seal/);
-      const tag = screen.getByTestId('driver-pair-tag');
-      expect(tag.textContent).toBe('[KẸP]');
-      expect(tag.closest('.dcc-bento__plate-row')?.textContent).toContain('MSCU1234561');
+      expect(screen.getByTestId('classification-tag').textContent).toBe('KẸP chờ ghép');
+      expect(screen.queryByTestId('driver-pair-tag')).toBeNull();
     });
 
     it('QA round-3b: COMBINED-classified board card without pairKind renders [KẾT HỢP]', async () => {

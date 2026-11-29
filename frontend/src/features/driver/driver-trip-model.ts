@@ -84,37 +84,54 @@ export function isTripPairLocked(card?: { pairLocked?: boolean } | null): boolea
 }
 
 /**
- * Spec tag taxonomy: ĐƠN/KẸP/KẾT HỢP (+ LCL's LẺ). DOUBLE and COMBINED carry
- * their own label; a SINGLE-classified fulfillment riding a linked sibling
- * pair (the isCombined "kẹp" case — see driver-journey-board.service.ts)
- * reads as KẸP; a trip carrying 2 own containers (the 2×20' ghép-kẹp clamp —
- * SIL-847, R3P-677-R) reads as KẸP too; an unlinked SINGLE is ĐƠN.
+ * Spec tag taxonomy: ĐƠN/KẸP/KẾT HỢP (+ LCL's LẺ/LẤY LẺ). Resolution order:
+ * an ACTIVE pair (pairKind) first, then the explicit classification labels
+ * (COMBINED/LCL keep the SIL-815 label contract), then the trip's own
+ * 2-container clamp (SIL-847 — the one shape that reads KẸP with no pair
+ * row), then the awaiting state: a Kẹp-classified leg WITHOUT an ACTIVE
+ * pair reads 'KẸP chờ ghép' — never a plain KẸP. SIL-1382 (QA 29/11, trips
+ * 812/813) showed classification-only KẸP badges promising a pair the
+ * trip_pairs table did not have, and pairing is dispatcher-manual since
+ * SIL-668 (no auto-pair at issue).
  *
  * Shared by the journey LIST (DriverTripsPage) and the trip DETAIL screen
  * (DriverTripDetailPage, SIL-636 QA round-3b): both surfaces must resolve the
- * ghép-chuyến tag from the same source — an ACTIVE pair (pairKind) first, the
- * dispatch classification only as the fallback — so a card tagged KẸP/KẾT HỢP
- * on the list never loses its tag when the driver opens the detail.
+ * ghép-chuyến tag from the same source — so a card tagged KẸP/KẾT HỢP on the
+ * list never loses its tag when the driver opens the detail.
  */
 export function tagLabelFor(card?: Pick<DriverJourneyCard, 'pairKind' | 'classification' | 'linked' | 'containers'> | null): string {
   // An ACTIVE trip pair is the authoritative source for the tag (PRD §3.2:
-  // tags are derived from the pair, not entered by hand); the shipment
-  // classification only fills in when no pair stands.
+  // tags are derived from the pair, not entered by hand).
   if (card?.pairKind === 'KEP') return 'KẸP';
   if (card?.pairKind === 'KET_HOP') return 'KẾT HỢP';
-  if (card?.classification === 'DOUBLE') return 'KẸP';
+  // KẾT HỢP keeps the classification-label contract (SIL-815): KET_HOP
+  // pairing is not issue-gated, so a COMBINED leg without a pair row is a
+  // legitimate persistent arrangement and its label stays the declaration.
   if (card?.classification === 'COMBINED') return 'KẾT HỢP';
   if (card?.classification === 'LCL') return 'LẺ';
-  // Lấy Lẻ must beat the `linked` fallback below: an LCL row is never a kẹp
-  // member, so without its own branch it would read as KẸP on the driver app.
+  // Lấy Lẻ must beat the kẹp-shape and `linked` branches below: an LCL row
+  // is never a kẹp member, so without its own branch it would read as KẸP
+  // on the driver app.
   if (card?.classification === 'LCL_PICKUP') return 'LẤY LẺ';
   // SIL-847 (QA 15/11, R3P-677-R): a trip carrying 2 own containers is the
   // 2×20' ghép-kẹp clamp — one truck, two boxes, the only 2-cont rig in the
-  // domain — and its badge reads KẸP even when the fulfillment label is still
-  // 'SINGLE' and no ACTIVE pair row exists. Resolved HERE, in the one shared
-  // classification-label resolution the card badge and the trip-detail header
-  // both read (SIL-815 100%-match law), so the two can never diverge.
+  // domain — and its badge reads KẸP even when the fulfillment label is
+  // still 'SINGLE' and no ACTIVE pair row exists (the physical truth beats
+  // the classification, but never the explicit LCL labels above). Resolved
+  // HERE, in the one shared classification-label resolution the card badge
+  // and the trip-detail header both read (SIL-815 100%-match law), so the
+  // two can never diverge.
   if ((card?.containers?.length ?? 0) >= 2) return 'KẸP';
+  // SIL-1382 (DRI-03): the classification declares Kẹp but no ACTIVE pair
+  // row stands (QA's unlinked legs 812/813; post-SIL-668 pairing is the
+  // dispatcher's manual POST /trips/pairs, and the SIL-1382 issue gate
+  // refuses unlinked DOUBLE legs going out). The awaiting label keeps the
+  // declared kẹp visible WITHOUT claiming a live pair: it never matches the
+  // exact 'KẸP' the partner-action laws key on, so an unlinked half can no
+  // longer render pair affordances it does not have. Below the clamp branch:
+  // a DOUBLE trip that physically carries both boxes is a clamp, not a
+  // waiting half.
+  if (card?.classification === 'DOUBLE') return 'KẸP chờ ghép';
   return card?.linked ? 'KẸP' : 'ĐƠN';
 }
 
