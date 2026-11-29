@@ -9,8 +9,10 @@
  *    Lần selector disabled + labelled «đã đóng»;
  *  - the default is the SMALLEST OPEN lần of that key (SIL-1325 law,
  *    exhausted-safe): the default never names a closed lần;
- *  - an exhausted range (all 12 closed) blocks BEFORE submit with a clear
- *    explanation — [Chốt đợt] stays disabled, no doomed request fires;
+ *  - an exhausted range (all 12 closed) preselects NOTHING (the trigger
+ *    reads «— chọn Lần —»): a closed Lần is never the default, and the
+ *    explanation blocks BEFORE submit — [Chốt đợt] stays disabled, no
+ *    doomed request fires;
  *  - a failed act carries the picked chiều + VAT into the NEXT open (the
  *    operator fixes only the Lần); the pages keep the lot selection.
  */
@@ -87,14 +89,16 @@ describe('SIL-1401 — the Chọn Debit round selector never suggests a closed l
     expect(openOption.getAttribute('aria-disabled')).not.toBe('true');
   });
 
-  it('an exhausted range blocks BEFORE submit with a clear explanation', async () => {
+  it('an exhausted range preselects NOTHING and blocks BEFORE submit with a clear explanation', async () => {
     const { onSubmit } = mountDialog({ usedRounds: Array.from({ length: 12 }, (_, i) => usedThu(i + 1)) });
 
     fireEvent.click(screen.getByLabelText('Phải thu (từ khách hàng)'));
     fireEvent.click(screen.getByLabelText('0%'));
-    // Every slot closed → both notes explain, the button never arms, and
-    // no doomed request fires.
-    expect(screen.getByTestId('dsr-round-closed-note').textContent).toContain('Lần 1 đã chốt cho khách hàng này trong tháng 11/2026');
+    // Every slot closed → the default CLEARS (the trigger reads the
+    // explicit-choice placeholder, never a closed Lần), the explanation
+    // note renders, the button never arms, and no doomed request fires.
+    expect(screen.getByRole('combobox', { name: /Lần/ })).toHaveValue('');
+    expect(screen.queryByTestId('dsr-round-closed-note')).toBeNull();
     expect(screen.getByTestId('dsr-round-exhausted-note').textContent).toContain('Cả 12 lần đã chốt cho khách hàng này trong tháng 11/2026 (chiều phải thu)');
     const chot = screen.getByRole('button', { name: 'Chốt đợt' });
     expect(chot).toHaveAttribute('disabled');

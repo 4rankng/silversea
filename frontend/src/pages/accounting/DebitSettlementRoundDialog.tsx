@@ -90,7 +90,7 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   const boxRef = useRef<HTMLDivElement>(null);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [roundNo, setRoundNo] = useState(1);
+  const [roundNo, setRoundNo] = useState<number | null>(1);
   // SIL-1325 — a manual Lần pick must stand (never re-defaulted under the
   // operator); reset per open with the rest of the seed.
   const roundNoTouched = useRef(false);
@@ -189,12 +189,13 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   // reopening on a month whose Lần 1 is taken lands on the next OPEN slot,
   // and picking the chiều re-keys the default to that direction — UNTIL the
   // operator picks a Lần by hand (touched law above). Exhausted range (all
-  // 12 closed) → the roundNo stays where it is and the pre-submit block
-  // below explains; the default never names a closed lần.
+  // 12 closed) → the default CLEARS: a closed lần is never preselected, the
+  // trigger reads «— chọn Lần —» (explicit choice required) and the
+  // pre-submit block below explains before [Chốt đợt].
   useEffect(() => {
     if (!isOpen || roundNoTouched.current) return;
     const candidate = nextOpenRoundNo(month, year, direction);
-    if (candidate != null) setRoundNo(candidate);
+    setRoundNo(candidate);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nextOpenRoundNo closes over usedRounds only; month/year/direction are the re-keys
   }, [isOpen, direction, month, year, usedRounds]);
 
@@ -276,9 +277,8 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   // blocks BEFORE submit: the Chốt đợt button disables and the note names
   // the exact closed slot (the server's duplicate-lần 400 stays the
   // backstop, but the dialog never sends a doomed request).
-  const roundClosed = closedRoundNos.has(roundNo);
-  const roundsExhausted = direction != null && closedRoundNos.size >= 12;
-  const canSubmit = pairValid && direction != null && vatRate != null
+  const roundClosed = roundNo != null && closedRoundNos.has(roundNo);
+  const canSubmit = pairValid && direction != null && vatRate != null && roundNo != null
     && dateFrom !== '' && dateTo !== '' && dateFrom <= dateTo
     && staleLockedLabels.length === 0
     && !roundClosed;
@@ -303,7 +303,7 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
   };
 
   const submit = async () => {
-    if (!canSubmit || direction == null || vatRate == null) return;
+    if (!canSubmit || direction == null || vatRate == null || roundNo == null) return;
     setSubmitError(null);
     try {
       await onSubmit({
@@ -415,7 +415,11 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
               {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) — chọn Lần chưa đóng.
             </p>
           )}
-          {roundsExhausted && (
+          {/* SIL-1401 (DEB-02) — an exhausted dải preselects NOTHING (the
+              trigger reads «— chọn Lần —»): a closed Lần is never the
+              default, and the operator reads the explanation BEFORE
+              [Chốt đợt] instead of a server 400 after the act. */}
+          {direction != null && roundNo == null && (
             <p role="note" data-testid="dsr-round-exhausted-note" style={{ color: 'var(--err)', margin: 0 }}>
               Cả 12 lần đã chốt cho khách hàng này trong tháng {month}/{year}
               {' '}(chiều {direction === 'TRA' ? 'phải trả' : 'phải thu'}) — không còn Lần mở để tạo đợt mới. Hãy chọn tháng khác hoặc liên hệ Kế toán.
@@ -437,7 +441,8 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
             <UuiSelectField
               label="Lần"
               size="md"
-              value={String(roundNo)}
+              placeholder="— chọn Lần —"
+              value={roundNo == null ? '' : String(roundNo)}
               onChange={(event) => { roundNoTouched.current = true; setRoundNo(Number(event.target.value)); }}
               // SIL-1401 — a lần already closed for the current
               // (khách, tháng, chiều) renders disabled + labelled «đã đóng»:
