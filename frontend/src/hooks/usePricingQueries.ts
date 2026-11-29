@@ -32,12 +32,18 @@ export function useFreightRateTerms() {
  */
 export function useFreightPreview(input: FreightPreviewInput | null) {
   return useQuery({
+    // SIL-1362 (PRC-01) — cargoWeightKg belongs to the key: it picks the
+    // LIGHT/HEAVY price band (and turns the missing-weight gap on/off), so a
+    // weight change MUST be a new query. Without the slot the blank-weight
+    // MISSING_INPUT answer stuck forever — the form fetched exactly once per
+    // session and valid kg never got re-priced (QA fail 29/11).
     queryKey: [
       'freight-preview',
       input?.customerId,
       input?.routeId,
       input?.vehicleSizeClassCode,
       input?.transportDate,
+      input?.cargoWeightKg ?? null,
     ] as const,
     queryFn: () => pricingClient.previewFreight(input as FreightPreviewInput),
     enabled: input !== null,
