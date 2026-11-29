@@ -64,6 +64,19 @@ export function readSnapshotDeliverySiteName(snapshot: Record<string, unknown> |
   return typeof name === 'string' && name.trim() ? name.trim() : null;
 }
 
+/** SIL-1399 (DRI-06) — read the site-snapshot's deliverySite street address
+ *  (object-shape rule identical to the name reader). This is the stored
+ *  return point's address frozen at decompose ('NEWEB' → 'KCN ĐỒNG VĂN, HÀ
+ *  NAM' in QA's repro); the driver's Cảng hạ row renders it with the name
+ *  when the snapshot closes the drop chain. */
+export function readSnapshotDeliverySiteAddress(snapshot: Record<string, unknown> | null | undefined): string | null {
+  if (typeof snapshot !== 'object' || snapshot === null) return null;
+  const site = snapshot.deliverySite;
+  if (typeof site !== 'object' || site === null || !('address' in site)) return null;
+  const address: unknown = site.address;
+  return typeof address === 'string' && address.trim() ? address.trim() : null;
+}
+
 /** Read the site-snapshot's pickupWarehouse display name — same object-shape
  *  rule as the deliverySite reader, one owner for both site names (SIL-1319:
  *  the journey card and the trip detail must resolve the same chain). */
@@ -86,13 +99,23 @@ export function assertOrderAcceptDirection(tradeDirection: string | null | undef
   }
 }
 
-/** Resolve the delivery-stage labels from the three raw sources. The chain
- *  order is the contract — callers must NOT re-chain locally. */
+/** Resolve the delivery-stage labels from the raw sources. The chain
+ *  order is the contract — callers must NOT re-chain locally.
+ *
+ *  SIL-1399 (DRI-06): when the SNAPSHOT closes the chain (no port, no
+ *  dispatcher override — stage 3) and the stored return point carries a
+ *  street address, the label is 'name, address' (QA repro: 'NEWEB' alone
+ *  hid the stored 'KCN ĐỒNG VĂN, HÀ NAM' the delivery row showed in full).
+ *  The address never outranks a recorded port/override — those winners keep
+ *  their exact recorded value — and the EXPORT branch stays port-only,
+ *  never borrowing the snapshot or its address (documented export rule).
+ */
 export function resolveDeliveryStage(
   snapshotSiteName: string | null,
   freeText: string | null,
   portName: string | null,
   tradeDirection?: string | null,
+  snapshotSiteAddress?: string | null,
 ): DeliveryStage {
   if (tradeDirection === 'EXPORT') {
     // cites the original export rule; unchanged
@@ -108,7 +131,18 @@ export function resolveDeliveryStage(
   // discharge point — "khi hai điểm là cùng một nơi thì hai hàng cùng tên"
   // (PRD ManHinhLaiXe §2.3) — so it closes the chain instead of leaving the
   // Hạ row empty beside a delivery row naming the same place.
-  const deliveryName = portName?.trim() || freeText?.trim() || snapshotSiteName?.trim() || null;
+  const portTrimmed = portName?.trim() || null;
+  const freeTextTrimmed = freeText?.trim() || null;
+  const snapshotNameTrimmed = snapshotSiteName?.trim() || null;
+  const baseName = portTrimmed || freeTextTrimmed || snapshotNameTrimmed || null;
+  // Stage 3 alone takes the stored address: same link of the chain, rendered
+  // with the full stored location the snapshot froze (name, address).
+  const stageThreeClosed = baseName != null && portTrimmed == null && freeTextTrimmed == null
+    && baseName === snapshotNameTrimmed;
+  const snapshotAddressTrimmed = snapshotSiteAddress?.trim() || null;
+  const deliveryName = stageThreeClosed && snapshotAddressTrimmed != null
+    ? `${baseName}, ${snapshotAddressTrimmed}`
+    : baseName;
   const returnDepotName = portName != null && portName !== deliveryName ? portName : null;
   return { deliveryName, returnDepotName };
 }

@@ -16,7 +16,7 @@ import { getActiveTruckIdForDriver } from './truck-driver-assignment.service';
 import { getShipmentAccountingLockSummary } from './shipment-accounting-lock.service';
 import { listDispatchTaskTags } from './dispatch-task-tags.service';
 import { buildTripBreakdown } from './trip-completion-economics.service';
-import { readSnapshotDeliverySiteName, readSnapshotPickupWarehouseName, resolveDeliveryStage } from './delivery-stage';
+import { readSnapshotDeliverySiteAddress, readSnapshotDeliverySiteName, readSnapshotPickupWarehouseName, resolveDeliveryStage } from './delivery-stage';
 import type { Tx } from './trip-shared';
 import {
   assertTripOwnedByDriver,
@@ -961,11 +961,15 @@ export async function getDriverFulfillmentDetail(
   // One delivery-stage chain shared with the journey-board card and the CUS
   // ledger cell (delivery-stage.ts) — the FE renders this output as-is, and
   // stage 2 surfaces the empty-container return depot when it differs.
+  // SIL-1399: the snapshot's stored return-point address rides along so a
+  // snapshot-closed Cảng hạ renders 'name, address' instead of the bare
+  // short name (NEWEB without its 'KCN ĐỒNG VĂN, HÀ NAM').
   const deliveryStage = resolveDeliveryStage(
     deliverySiteName,
     shipmentRow.deliveryLocation,
     shipmentRow.containerDropoffPortName,
     shipmentRow.tradeDirection,
+    readSnapshotDeliverySiteAddress(siteSnapshot),
   );
   // SIL-1091 (K3.103): the frozen factory labels lead their live join — a
   // master-data rename never leaks into a running trip's factory facts.
