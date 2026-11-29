@@ -188,6 +188,7 @@ describe('CostReconciliationPage (SIL-779)', () => {
       items: [
         row({ confirmedAt: '2026-11-10T00:00:00.000Z', progress: 'DA_XAC_NHAN', noInvoice: true }),
         row({ id: 2, sourceId: 2, feeName: 'Phí hạ', amount: 400000, confirmedAt: '2026-11-10T00:00:00.000Z', progress: 'DA_XAC_NHAN', noInvoice: false }),
+        row({ id: 3, sourceId: 3, feeName: 'Phí vệ sinh', amount: 100000 }),
       ],
     });
     page();
@@ -197,6 +198,11 @@ describe('CostReconciliationPage (SIL-779)', () => {
     // '—' mix was the complaint, so the fee class no longer forks the marker.
     const invoicedFeeRow = screen.getByText('Phí hạ').closest('tr');
     expect(within(invoicedFeeRow!).getByText('Chưa có')).toBeInTheDocument();
+    // QA retest fail 29/11: the editable (Chưa xác nhận) row is the same
+    // marker — the blank input wears 'Chưa có' as placeholder, so the column
+    // reads one way across confirmed and unconfirmed rows alike.
+    const editableRow = screen.getByText('Phí vệ sinh').closest('tr');
+    expect(within(editableRow!).getByPlaceholderText('Chưa có')).toBeInTheDocument();
   });
 
   it('ticket 18/11 3.3: Trạng thái shows the phiếu quyết toán number when issued', async () => {

@@ -16,4 +16,11 @@ describe('SIL-1288 — the lot code is an atomic token', () => {
   it('pins the nowrap + overflow-wrap:normal atomic pair on the lot cell', () => {
     expect(css).toMatch(/\.cost-reconciliation-page__lot\s*\{\s*white-space:\s*nowrap;\s*overflow-wrap:\s*normal;/);
   });
+
+  it('pins the absence-marker placeholder ink on the editable invoice input', () => {
+    // QA retest fail 29/11: the blank input was the second spelling of
+    // "chưa có số". The marker word is pinned by the behavior test; this pin
+    // holds its ink at the house muted token (never a raw near-invisible grey).
+    expect(css).toMatch(/\.cost-reconciliation-page__invoice input::placeholder\s*\{\s*color:\s*var\(--ink-3\);/);
+  });
 });

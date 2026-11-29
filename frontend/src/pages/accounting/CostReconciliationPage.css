@@ -37,6 +37,13 @@
   width: 12ch;
 }
 
+/* The absence marker wears the same word in the empty input as in the
+   read-only cell; --ink-3 keeps the placeholder distinguishable from typed
+   data while clearing the ≥4.5:1 placeholder law (design-guidelines §2). */
+.cost-reconciliation-page__invoice input::placeholder {
+  color: var(--ink-3);
+}
+
 .cost-reconciliation-page__funds {
   padding-block-start: var(--space-4);
 }

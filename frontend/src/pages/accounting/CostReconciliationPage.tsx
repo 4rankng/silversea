@@ -481,10 +481,14 @@ function CostRow({ row, typeNameByCode, selected, onToggle, onConfirm, onReject,
       <td data-label="Số HĐ">
         {editable ? (
           <span className="cost-reconciliation-page__invoice">
+            {/* SIL-1288 retest — the empty input speaks the SAME marker as the
+                read-only cell ('Chưa có'), so 'chưa có số' reads one way in the
+                column whether or not the row is confirmed. */}
             <input
               type="text"
               aria-label={`Số hóa đơn ${costFeeLabel(row, typeNameByCode)}`}
               value={invoiceValue}
+              placeholder="Chưa có"
               maxLength={100}
               onChange={(event) => setInvoiceDraft(event.target.value)}
             />
