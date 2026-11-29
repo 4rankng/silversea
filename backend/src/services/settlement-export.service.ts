@@ -248,6 +248,8 @@ ${requests.length > 0 ? `
 
 ${data.note ? `<div class="note"><strong>Ghi chú:</strong> ${escapeHtml(data.note)}</div>` : ''}
 
+<div class="note"><strong>Không phát sinh tiền quỹ — phiếu hoàn ứng cấn trừ tạm ứng;</strong> tiền thật chỉ đi qua Phiếu thu / Phiếu chi riêng.</div>
+
 <div class="signatures">
   <div class="sig-block"><div class="sig-label">Người lập</div><div class="sig-line">(Ký, họ tên)</div></div>
   <div class="sig-block"><div class="sig-label">Kế toán</div><div class="sig-line">(Ký, họ tên)</div></div>
@@ -555,6 +557,15 @@ export function renderSettlementXlsx(data: SettlementExportData, writable: impor
       sheet.getRow(row).height = 30;
       row += 2;
     }
+
+    // ── 7b. Fund-movement statement (phiếu hoàn ứng = cấn trừ) ──
+    row++;
+    sheet.mergeCells(`A${row}:F${row}`);
+    sheet.getCell(`A${row}`).value = 'Không phát sinh tiền quỹ — phiếu hoàn ứng cấn trừ tạm ứng; tiền thật chỉ đi qua Phiếu thu / Phiếu chi riêng.';
+    sheet.getCell(`A${row}`).font = { name: F, size: 9, italic: true, color: { argb: CLR.ink } };
+    sheet.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'middle' };
+    sheet.getRow(row).height = 30;
+    row += 2;
 
     // ── 8. Signatures ──
     row++;

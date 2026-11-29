@@ -8,7 +8,7 @@ import { acquireAdvisoryLocks, lockKeys } from './advisory-lock.service';
 import { runInTx } from '../lib/tx';
 import * as s from '../db/schema';
 import { operationalName } from '../db/master-data-name';
-import { eq, and, desc, inArray, isNull, notInArray, ne, sql, count, sum } from 'drizzle-orm';
+import { eq, and, asc, desc, inArray, isNull, notInArray, ne, sql, count, sum } from 'drizzle-orm';
 import { NotificationType, TxnType, round2dp, sumExcludingNegative, AdvanceSettlementStatus } from '@tingting/shared';
 import { ApiError } from '../errors';
 import { LedgerService } from './ledger.service';
@@ -700,6 +700,96 @@ export async function listAdvanceSettlementsPaginated(filters: {
   };
 }
 
+/** Pure mapping of raw trace rows into the wire shape. One settlement's own
+ *  FORWARDER-ledger postings are exactly: the single OPS_SETTLEMENT row
+ *  (unique-index anchored) plus ADJUSTMENT counter rows the reversal / auto-
+ *  offset release post against the same txnId. */
+export function buildSettlementTrace(
+  ledgerRows: Array<{
+    id: number;
+    txnType: string;
+    debit: string | null;
+    credit: string | null;
+    note: string | null;
+    timestamp: Date;
+  }>,
+  auditRows: Array<{
+    id: number;
+    userId: number | null;
+    actorName: string | null;
+    payload: Record<string, unknown> | null;
+    timestamp: Date;
+  }>,
+) {
+  const events = auditRows
+    .filter((row) => {
+      const kind = row.payload?.actionKind;
+      return typeof kind === 'string' && kind.startsWith('ADVANCE_SETTLEMENT');
+    })
+    .map((row) => {
+      const payload = row.payload ?? {};
+      const delta = (payload.deltaSnapshot ?? {}) as Record<string, unknown>;
+      return {
+        actionKind: String(payload.actionKind),
+        actorName: row.actorName,
+        actorId: row.userId,
+        reason: typeof payload.reason === 'string' ? payload.reason : null,
+        at: typeof payload.appliedAt === 'string' ? payload.appliedAt : row.timestamp.toISOString(),
+        ledgerEntryId: typeof payload.ledgerEntryId === 'number' ? payload.ledgerEntryId : null,
+        reversalAmount: typeof delta.reversalAmount === 'string' ? delta.reversalAmount : null,
+      };
+    });
+  return {
+    events,
+    ledgerEntries: ledgerRows.map((row) => ({
+      id: row.id,
+      txnType: row.txnType,
+      debit: row.debit,
+      credit: row.credit,
+      note: row.note,
+      timestamp: row.timestamp.toISOString(),
+    })),
+  };
+}
+
+/** Ledger + governed-action history of one settlement (§6.2 dấu vết). */
+export async function getAdvanceSettlementTrace(
+  settlementId: number,
+  forwarderId: number,
+  executor: DbLike = db,
+) {
+  const [ledgerRows, auditRows] = await Promise.all([
+    executor.select({
+      id: s.ledger.id,
+      txnType: s.ledger.txnType,
+      debit: s.ledger.debit,
+      credit: s.ledger.credit,
+      note: s.ledger.note,
+      timestamp: s.ledger.timestamp,
+    }).from(s.ledger)
+      .where(and(
+        inArray(s.ledger.txnType, ['OPS_SETTLEMENT', 'ADJUSTMENT']),
+        eq(s.ledger.txnId, settlementId),
+        eq(s.ledger.entityType, 'FORWARDER'),
+        eq(s.ledger.entityId, forwarderId),
+      ))
+      .orderBy(asc(s.ledger.id)),
+    executor.select({
+      id: s.auditLogs.id,
+      userId: s.auditLogs.userId,
+      actorName: s.auditLogs.actorName,
+      payload: s.auditLogs.payload,
+      timestamp: s.auditLogs.timestamp,
+    }).from(s.auditLogs)
+      .where(and(
+        eq(s.auditLogs.entityType, 'financial-action'),
+        eq(s.auditLogs.entityId, settlementId),
+      ))
+      .orderBy(asc(s.auditLogs.id)),
+  ]);
+  return buildSettlementTrace(ledgerRows, auditRows);
+}
+
 export async function getAdvanceSettlement(id: number, executor: DbLike = db) {
   if (id >= OPS_SETTLEMENT_ID_OFFSET) {
     const opsSettlementId = id - OPS_SETTLEMENT_ID_OFFSET;
@@ -765,8 +855,10 @@ export async function getAdvanceSettlement(id: number, executor: DbLike = db) {
   ]);
   const eligibleAdvanceRequests = await filterWholeSettlementAdvances(executor, requestCandidates, id);
   const blockedExpenseIds = new Set(blockedExpenses.map(item => item.id));
+  const trace = await getAdvanceSettlementTrace(id, row.forwarderId, executor);
   return {
     ...detail,
+    trace,
     eligibleAdvanceRequests,
     eligibleExpenses: expenseCandidates.filter(item =>
       !blockedExpenseIds.has(item.id) && item.completionStatus === 'COMPLETED',

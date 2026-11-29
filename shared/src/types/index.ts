@@ -1029,10 +1029,41 @@ export interface AdvanceSettlement {
   createdAt: string;
 }
 
+/** Trace of one settlement's own money postings and governed edits — the
+ *  §6.2 "Hủy hoặc đảo phiếu cần quyền và lý do, giữ lại dấu vết" record:
+ *  the FORWARDER-ledger entries this phiếu posted (ghi quyết toán / bút toán
+ *  đảo) plus the applied financial actions (hoàn tác, điều chỉnh) with
+ *  reason, actor and time. */
+export interface SettlementTraceLedgerRow {
+  id: number;
+  txnType: string;
+  debit: string | null;
+  credit: string | null;
+  note: string | null;
+  timestamp: string;
+}
+
+export interface SettlementTraceEvent {
+  actionKind: string;
+  actorName: string | null;
+  actorId: number | null;
+  reason: string | null;
+  at: string;
+  ledgerEntryId: number | null;
+  reversalAmount: string | null;
+}
+
+export interface SettlementTrace {
+  events: SettlementTraceEvent[];
+  ledgerEntries: SettlementTraceLedgerRow[];
+}
+
 export interface AdvanceSettlementWithRefs extends AdvanceSettlement {
   forwarderName?: string | null;
   checkerName?: string | null;
   approverName?: string | null;
+  /** Ledger + governance history of this phiếu (absent on OS- proxy phiếu). */
+  trace?: SettlementTrace;
   opsCompletion?: {
     tripCount: number;
     completedGroupCount: number;

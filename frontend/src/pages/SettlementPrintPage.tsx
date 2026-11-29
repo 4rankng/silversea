@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer, Loader2, FileSpreadsheet, X, Pencil, Save, CheckCircle2, RotateCcw } from 'lucide-react';
 import { formatCurrency } from '../lib/format';
 import { groupExpensesForSettlementSlip, rowContainerLabel } from '../lib/expense-breakdown';
-import { ADVANCE_SETTLEMENT_STATUS_LABELS, type AdvanceSettlementStatus } from '@tingting/shared';
+import { ADVANCE_SETTLEMENT_STATUS_LABELS, type AdvanceSettlementStatus, type SettlementTrace } from '@tingting/shared';
 import {
   useForwarderSettlementDetail,
   useAdminSettlementDetail,
@@ -29,6 +29,17 @@ const EXPENSE_TYPE_LABELS: Record<string, string> = {
   WEIGHING: 'Cân hàng',
   INSPECTION: 'Kiểm tra',
   OTHER: 'Khác',
+};
+
+// ─── Lịch sử quyết toán / đảo phiếu (dấu vết §6.2) ───
+const TRACE_ACTION_LABELS: Record<string, string> = {
+  ADVANCE_SETTLEMENT_REVERSAL: 'Hoàn tác phiếu',
+  ADVANCE_SETTLEMENT_CORRECTION: 'Điều chỉnh chi phí trên phiếu',
+};
+
+const TRACE_LEDGER_LABELS: Record<string, string> = {
+  OPS_SETTLEMENT: 'Ghi quyết toán tạm ứng',
+  ADJUSTMENT: 'Bút toán đảo / điều chỉnh',
 };
 
 function settlementStatusVariant(status: AdvanceSettlementStatus): 'neutral' | 'info' | 'warn' | 'success' | 'danger' {
@@ -72,6 +83,8 @@ interface SettlementData {
   linkedExpenses?: LinkedExpense[];
   eligibleAdvanceRequests?: LinkedRequest[];
   eligibleExpenses?: LinkedExpense[];
+  /** Ledger + governed-action history (§6.2 dấu vết). */
+  trace?: SettlementTrace;
 }
 
 export function settlementActionPermissions(input: {
@@ -493,6 +506,19 @@ export default function SettlementPrintPage() {
           </div>
         )}
 
+        {/* ── Phiếu hoàn ứng = cấn trừ: không phát sinh tiền quỹ. Sổ quỹ chỉ
+            chứa dòng Phiếu thu / Phiếu chi, nên thiếu dòng sổ quỹ tại phiếu
+            này KHÔNG phải là mất tiền. ── */}
+        {!s.grouping && (
+          <div className="settlement-detail__note" role="note" data-field-id="settlement-fund-statement">
+            <strong>Không phát sinh tiền quỹ — phiếu hoàn ứng cấn trừ tạm ứng.</strong>{' '}
+            Phiếu chỉ quyết toán trên sổ tạm ứng (chi phí đã duyệt so với tiền đã ứng), không tạo
+            dòng thu/chi quỹ — vì thế phiếu không có trong Sổ quỹ / Ngân hàng và bản xuất Excel
+            của sổ; thiếu dòng sổ quỹ tại đây không phải là mất tiền. Tiền thật chỉ đi qua
+            Phiếu thu / Phiếu chi riêng (giải ngân tạm ứng, chi bù, nộp lại) gắn đúng nguồn quỹ.
+          </div>
+        )}
+
         {/* ── Note ── */}
         {s.note && (
           <div className="settlement-detail__note">
@@ -531,6 +557,41 @@ export default function SettlementPrintPage() {
               Đã duyệt (KT): <strong>{s.checkerName ?? `#${s.checkedBy}`}</strong>
               {s.checkedAt ? ` · ${new Date(s.checkedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}
             </span>
+          </div>
+        )}
+
+        {/* ── Lịch sử quyết toán / đảo phiếu: sự kiện hoàn tác, điều chỉnh
+            (ai / lý do / thời điểm) kèm bút toán sổ tạm ứng đối ứng mà phiếu
+            này đã ghi — §6.2 "Hủy hoặc đảo phiếu cần quyền và lý do, giữ lại
+            dấu vết". ── */}
+        {!s.grouping && (
+          (s.trace?.events.length ?? 0) > 0 || (s.trace?.ledgerEntries.length ?? 0) > 0
+        ) && (
+          <div className="settlement-detail__section" data-field-id="settlement-trace">
+            <h2 className="settlement-detail__section-title">Lịch sử quyết toán / đảo phiếu</h2>
+            {(s.trace?.events ?? []).map((event, idx) => (
+              <div key={`trace-event-${idx}`} className="settlement-detail__confirm" data-trace-kind={event.actionKind}>
+                <CheckCircle2 size={14} />
+                <span>
+                  <strong>{TRACE_ACTION_LABELS[event.actionKind] ?? event.actionKind}</strong>
+                  {event.reason ? ` — ${event.reason}` : ''}
+                  {event.actorName ? ` · ${event.actorName}` : ''}
+                  {` · ${new Date(event.at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
+                  {event.reversalAmount ? ` · ${formatCurrency(event.reversalAmount)}` : ''}
+                </span>
+              </div>
+            ))}
+            {(s.trace?.ledgerEntries ?? []).map((row) => (
+              <div key={`trace-ledger-${row.id}`} className="settlement-detail__confirm" data-trace-ledger={row.txnType}>
+                <CheckCircle2 size={14} />
+                <span>
+                  <strong>{TRACE_LEDGER_LABELS[row.txnType] ?? row.txnType}</strong>
+                  {row.note ? ` — ${row.note}` : ''}
+                  {` · ${new Date(row.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}
+                  {` · ${Number(row.debit ?? 0) > 0 ? 'Nợ' : 'Có'} ${formatCurrency(Number(row.debit ?? 0) || Number(row.credit ?? 0))}`}
+                </span>
+              </div>
+            ))}
           </div>
         )}
 

@@ -99,6 +99,7 @@ export type {
   BillingLineRenderData, DebitNoteColumnVariable, DebitNoteTemplateColumn,
   DebitNoteTemplate, DebitNoteTemplateSnapshot,
   DispatchCarrierKey, DispatchSummary, DispatchPortOption, TruckSuggestion,
+  SettlementTrace, SettlementTraceEvent, SettlementTraceLedgerRow,
 } from './types';
 
 export { parseThreshold } from './types';
