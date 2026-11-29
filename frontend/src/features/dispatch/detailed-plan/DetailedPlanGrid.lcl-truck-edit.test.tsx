@@ -9,7 +9,7 @@
  * Verify (ticket): 2 lô đổi được riêng, không ép 1 biển số chung. GP-03
  * (spec 23/10 §1): no "BKS báo khách" field on the ĐV side.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -144,6 +144,36 @@ async function openPerLotForm() {
   await screen.findByRole('button', { name: 'Lưu xe/BKS' });
 }
 
+// The suggestion panel mounts only with overlay geometry resolved (the same
+// stubs LclGroupTruckEditDialog.test owns) — jsdom has no layout.
+function stubSuggestionGeometry() {
+  vi.stubGlobal('innerWidth', 1440);
+  vi.stubGlobal('innerHeight', 900);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    DOMRect.fromRect({ x: 200, y: 470, width: 260, height: 36 }),
+  );
+}
+
+/** Focus-open the searchable nhà xe picker (the real-user flow), catalog
+ *  settled — the same recipe as LclGroupTruckEditDialog.test. */
+async function openCarrierPicker(name: string) {
+  await act(async () => {
+    const { promise: settle, resolve } = Promise.withResolvers<void>();
+    setTimeout(resolve, 0);
+    await settle;
+  });
+  const input = screen.getByRole('combobox', { name });
+  await act(async () => {
+    input.focus();
+    fireEvent.focusIn(input);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    setTimeout(resolve, 0);
+    await promise;
+  });
+  expect(input).toHaveAttribute('aria-expanded', 'true');
+  return input;
+}
+
 describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
   it('renders one BKS thực per member — never the shared (cả nhóm ghép) field', async () => {
     renderGrid(vi.fn());
@@ -160,6 +190,9 @@ describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
     expect(screen.getByText('Lô 2 · BL-LCL-2')).toBeTruthy();
     // GP-03 — the CUS-side plate never renders on the ĐV form.
     expect(screen.queryByLabelText(/BKS báo khách/)).toBeNull();
+    // One searchable nhà xe picker per member, uniquely named.
+    expect(screen.getByRole('combobox', { name: 'Nhà xe — Lô 1 · BL-LCL-1' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Nhà xe — Lô 2 · BL-LCL-2' })).toBeTruthy();
   });
 
   it('2 lô đổi được riêng: changing lot 2 alone writes ONLY lot 2 (applyToGroup: false)', async () => {
@@ -187,8 +220,12 @@ describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
     renderGrid(vi.fn());
     await openPerLotForm();
 
-    // The shared carrier catalog includes KHÁCH TỰ VC (customers.isCarrier).
-    fireEvent.click(screen.getByRole('button', { name: 'Nhà xe — Lô 2 · BL-LCL-2' }));
+    // The shared carrier catalog includes KHÁCH TỰ VC (customers.isCarrier);
+    // TYPE-AHEAD filters the dropdown (QA retest #12019 — 'gõ KHÁCH TỰ VC
+    // phải hiện lựa chọn'; the plain select showed nothing while typing).
+    stubSuggestionGeometry();
+    const carrier2 = await openCarrierPicker('Nhà xe — Lô 2 · BL-LCL-2');
+    fireEvent.change(carrier2, { target: { value: 'KHÁCH' } });
     fireEvent.click(await screen.findByRole('option', { name: /KHÁCH TỰ VC/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
@@ -210,12 +247,35 @@ describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
 
     // Lot 2 seeds 'Nhà xe Thanh Phong'; switching back to the empty entry
     // must refuse instead of posting a NaN carrier id.
-    fireEvent.click(screen.getByRole('button', { name: 'Nhà xe — Lô 2 · BL-LCL-2' }));
+    stubSuggestionGeometry();
+    const carrier2 = await openCarrierPicker('Nhà xe — Lô 2 · BL-LCL-2');
+    fireEvent.change(carrier2, { target: { value: 'chưa chọn' } });
     fireEvent.click(await screen.findByRole('option', { name: /chưa chọn nhà xe/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Chọn nhà xe cho Lô 2 · BL-LCL-2');
     expect(assignCarrierMock).not.toHaveBeenCalled();
+    expect(updateLclTruckMock).not.toHaveBeenCalled();
+  });
+
+  it('persists BOTH members when both change — one carrier write per lot (QA retest: verify persist cả 2)', async () => {
+    assignCarrierMock.mockClear();
+    updateLclTruckMock.mockClear();
+    renderGrid(vi.fn());
+    await openPerLotForm();
+
+    stubSuggestionGeometry();
+    const carrier1 = await openCarrierPicker('Nhà xe — Lô 1 · BL-LCL-1');
+    fireEvent.change(carrier1, { target: { value: 'Thanh Phong' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Nhà xe Thanh Phong/ }));
+    const carrier2 = await openCarrierPicker('Nhà xe — Lô 2 · BL-LCL-2');
+    fireEvent.change(carrier2, { target: { value: 'KHÁCH' } });
+    fireEvent.click(await screen.findByRole('option', { name: /KHÁCH TỰ VC/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
+    await waitFor(() => expect(assignCarrierMock).toHaveBeenCalledTimes(2));
+    expect(assignCarrierMock).toHaveBeenCalledWith(201, expect.objectContaining({ carrierType: 'EXTERNAL', externalCarrierId: 8 }));
+    expect(assignCarrierMock).toHaveBeenCalledWith(202, expect.objectContaining({ carrierType: 'EXTERNAL', externalCarrierId: 7 }));
     expect(updateLclTruckMock).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { EmptyState, TextField, UuiSelectField } from '../../../design-system';
+import { USearchableField } from '../../shipments/create/uui-searchable-field';
 import { SkeletonTable } from '../../../components/shared/Skeleton';
 import { DisabledActionTip } from '../../../components/shared/DisabledActionTip';
 import { NameCell } from '../../../components/shared/NameCell';
@@ -1656,16 +1657,29 @@ export function DetailedPlanGrid({
                 {groupTruckDrafts.map((draft, index) => (
                   <div key={draft.shipmentId} className="detailed-plan-grid__lcl-group-menu-member">
                     <p className="detailed-plan-grid__line detailed-plan-grid__line--strong">{draft.label}</p>
-                    <UuiSelectField
-                      label="Nhà xe"
-                      ariaLabel={`Nhà xe — ${draft.label}`}
+                    {/* SIL-1397 (DSP-06) round 2 — the per-lot nhà xe picker is
+                        SEARCHABLE (QA retest #12019: typing 'KHÁCH TỰ VC' must
+                        surface the option — the plain select showed nothing
+                        while typing): type-to-search over the ONE contractor
+                        catalog (SIL-1057: EXTERNAL_CARRIER incl. KHÁCH TỰ VC +
+                        suppliers mới tạo + SilverSea), never free text — a pick
+                        commits a catalog id, unmatched typing commits nothing.
+                        Unique accessible name per member; drop-up so the panel
+                        never paints over [Lưu xe/BKS] (SIL-1127). */}
+                    <span className="detailed-plan-grid__line detailed-plan-grid__line--muted">Nhà xe</span>
+                    <USearchableField
+                      label={`Nhà xe — ${draft.label}`}
+                      hideLabel
                       size="sm"
                       value={draft.carrierValue}
-                      onChange={(event) => setGroupTruckDrafts((current) => (current == null ? current : current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, carrierValue: event.target.value } : entry))))}
+                      onChange={(value) => setGroupTruckDrafts((current) => (current == null ? current : current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, carrierValue: value } : entry))))}
                       options={[
                         { value: '', label: '— chưa chọn nhà xe —' },
                         ...groupTruckCarrierOptions,
                       ]}
+                      placeholder="Chọn nhà xe hoặc gõ để tìm"
+                      searchable
+                      popoverPlacement="top"
                     />
                     <TextField
                       id={`lcl-group-truck-actual-${draft.shipmentId}`}
