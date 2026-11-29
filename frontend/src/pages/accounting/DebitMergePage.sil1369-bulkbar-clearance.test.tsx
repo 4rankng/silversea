@@ -4,8 +4,9 @@
  * the scroll (`.debit-merge-page--bulkbar-clearance`) so the last card's
  * 'Phí chi tiết' button scrolls fully clear of the panel at 320/390px, and
  * clearing the selection drops the reserve (no permanent dead space).
- * Behavior pins the selection-driven class; style pins hold the reserve
- * arithmetic and the deterministic two-row bar face it is sized against.
+ * Behavior pins the selection-driven class and the measured-height wiring;
+ * style pins hold the reserve arithmetic (offset + MEASURED bar height +
+ * clearance + safe-area) and the deterministic bar face fragments.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -139,6 +140,27 @@ describe('DebitMergePage — SIL-1369 bulk bar clearance (behavior)', () => {
     fireEvent.click(within(list).getByLabelText('Chọn lô BL-A'));
     expect(root.className).toContain('debit-merge-page--bulkbar-clearance');
   });
+
+  it('the reserve follows the bar MEASURED height (the QA 197px face) and drops with the selection', async () => {
+    stubPhoneBand(true);
+    renderPage();
+    const list = await screen.findByTestId('debit-merge-mobile-list');
+    const root = document.querySelector('.debit-merge-page') as HTMLElement;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const height = this.classList.contains('debit-merge__bulkbar') ? 197 : 0;
+      return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: height, width: 0, height, toJSON: () => ({}) } as DOMRect;
+    });
+
+    try {
+      fireEvent.click(await within(list).findByLabelText('Chọn lô BL-A'));
+      expect(root.style.getPropertyValue('--debit-merge-bulkbar-h')).toBe('197px');
+
+      fireEvent.click(within(list).getByLabelText('Chọn lô BL-A'));
+      expect(root.style.getPropertyValue('--debit-merge-bulkbar-h')).toBe('');
+    } finally {
+      rectSpy.mockRestore();
+    }
+  });
 });
 
 describe('DebitMergePage — SIL-1369 bulk bar clearance (styles)', () => {
@@ -151,11 +173,12 @@ describe('DebitMergePage — SIL-1369 bulk bar clearance (styles)', () => {
     );
   });
 
-  it('the reserve token equals offset + two-row bar + clearance with the safe-area, and grows for the three-row face below 380px', () => {
-    expect(pageCss).toMatch(/--debit-merge-bulkbar-reserve:\s*calc\(16px \+ 82px \+ 8px \+ env\(safe-area-inset-bottom/);
-    expect(pageCss).toMatch(
-      /@media \(max-width: 379px\)[\s\S]*?--debit-merge-bulkbar-reserve:\s*calc\(16px \+ 124px \+ 8px \+ env\(safe-area-inset-bottom/,
-    );
+  it('the reserve token is offset + the MEASURED bar height + clearance with the safe-area — no hardcoded face height', () => {
+    expect(pageCss).toMatch(/--debit-merge-bulkbar-reserve:\s*calc\(16px \+ var\(--debit-merge-bulkbar-h, 82px\) \+ 8px \+ env\(safe-area-inset-bottom/);
+    // The 82px/124px face-height assumption lost the QA retest (197px / 4
+    // rows at 390px, covered button unreachable) — no hardcoded height may
+    // come back.
+    expect(pageCss).not.toMatch(/max-width: 379px\)[\s\S]*?--debit-merge-bulkbar-reserve/);
   });
 
   it('the mobile bar face stays deterministic — count on its own line, action labels unsplit', () => {

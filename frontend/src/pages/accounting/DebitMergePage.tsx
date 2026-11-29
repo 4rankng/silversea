@@ -2,7 +2,7 @@
 // surface of the ONE 6-group reconciliation grid. All lots, unscoped; Khóa lô
 // runs the existing cost-lock channel; Chọn Debit reuses the settlement-round
 // flow the chot-debit board runs (same dialog, same createSettlementRound).
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DebitMergeItem } from '@tingting/shared';
 import { listDebitMergeBoard, debitMergeKeys, lockShipmentCost, unlockShipmentCost, createDebitNoteBatch } from '../../api/shipmentDebit';
@@ -482,8 +482,39 @@ export function DebitMergePage() {
     label: customer.fullName ? `${customer.name} - ${customer.fullName}` : customer.name,
   }));
 
+  // SIL-1369 (UX-07) — the reserve band follows the bulk bar's MEASURED
+  // height (border-box, via ResizeObserver): QA retest hit a 197px/4-row face
+  // at 390px while the CSS math assumed 82px/2 rows, and the covered 'Phí chi
+  // tiết' button stayed unreachable (the page could not scroll clear). The
+  // page publishes --debit-merge-bulkbar-h; the CSS reserve = offset 16px +
+  // measured height + 8px clearance + safe-area — exactly enough scroll room
+  // for every card control to clear the bar at full scroll, whatever the face
+  // wraps to. jsdom (and engines without ResizeObserver) measure once per
+  // commit, same fallback as DebitMergeGrid's pane observer.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (root == null) return;
+    const bar = root.querySelector<HTMLElement>('.debit-merge__bulkbar');
+    if (bar == null) {
+      root.style.removeProperty('--debit-merge-bulkbar-h');
+      return;
+    }
+    const measure = () => {
+      root.style.setProperty('--debit-merge-bulkbar-h', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure());
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--debit-merge-bulkbar-h');
+    };
+  }, [selectedIds.size]);
+
   return (
     <div
+      ref={rootRef}
       className={`debit-merge-page data-workspace${selectedIds.size > 0 ? ' debit-merge-page--bulkbar-clearance' : ''}`}
       data-selection={selectedIds.size > 0 ? 'on' : 'off'}
     >

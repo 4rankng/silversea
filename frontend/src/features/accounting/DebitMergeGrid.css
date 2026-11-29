@@ -133,10 +133,11 @@
   flex-wrap: wrap;
 }
 
-/* SIL-1369 (UX-07) — deterministic mobile face: the count takes its own line
-   and action labels never split, so the bar is exactly two rows (three below
-   380px where the actions wrap) and DebitMergePage can reserve that exact
-   band (--debit-merge-bulkbar-reserve) instead of guessing a wrap height. */
+/* SIL-1369 (UX-07) — deterministic mobile face FRAGMENTS: the count takes its
+   own line and action labels never split mid-word. How many action rows the
+   wrap produces is width-dependent (QA measured 4 rows / 197px at 390px), so
+   DebitMergePage reserves the bar's MEASURED height
+   (--debit-merge-bulkbar-h), never a row-count assumption. */
 @media (max-width: 767px) {
   .debit-merge__bulkbar .debit-merge__picked-count {
     flex: 1 0 100%;
