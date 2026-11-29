@@ -28,3 +28,7 @@ Feature: app lái xe — chi tiết lệnh, khối LỘ TRÌNH ('Cảng hạ') +
 - Cảng hạ là CẢNG THẬT (dropPortName chọn) — wire không mang địa chỉ cảng/bãi (master data không có cột address cho ports) → giữ tên; nếu owner muốn địa chỉ cảng → thêm address vào danh mục cảng + wire, ticket riêng.
 - 'Địa chỉ giao hàng' hàng XUẤT (= điểm hạ cảng) — không có địa chỉ cảng để ghép (cùng lý do trên).
 - Card phone: chip tên trần (không có ô địa chỉ trên card).
+
+## Bounce analysis + re-run (29/11 QA-R13/R14)
+- Evidence QA-R13 (hermes-ops 20:25 +08 "trip 853 Cảng hạ vẫn hiện NEWEB thiếu địa chỉ KCN ĐỒNG VĂN, HÀ NAM") + QA fail #12448 (SSQA6-E 21:00 +08, cùng fixture 006): cả hai trên build 134baa67 (cut 12:22 +08) CHƯA chứa 1eb81376/7ec6cf3c (#12448 tự ghi nhận). Bounce = stale build, KHÔNG phải thiếu fix trên main.
+- Re-run trên main: FE DriverTaskInfoSections + driver-display = 64/64 xanh ('Cảng hạ' = 'NEWEB, KCN ĐỒNG VĂN, HÀ NAM' shape, degrade tên trần, port/override thắng, EXPORT port-only) + BE delivery-stage + driver-journey-board 5 suite = 27/27 xanh (persist sau reload, SIL-1319 parity). Đúng verify ticket: mọi ô cảng hạ/giao hàng đều có địa chỉ đầy đủ.
