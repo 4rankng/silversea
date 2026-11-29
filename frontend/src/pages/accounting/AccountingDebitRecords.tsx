@@ -4,6 +4,7 @@ import type { RowSelection } from '../../hooks/useTableRowSelection';
 import { formatDate } from '../../lib/format';
 import { billBookingReference } from '../../lib/business-reference';
 import type { CellContext, DebitColumn } from './AccountingDebitClosePage.columns';
+import { DebitCarrierWarning } from './DebitCarrierWarning';
 import { DebitReadinessPopover } from './DebitReadinessPopover';
 
 // 161026204709: `cucPhaiThu` is primary — the F-2 lane price (per-lot cước
@@ -48,10 +49,24 @@ export function AccountingDebitRecords({ rows, columns, context, selection }: {
           value: <DebitReadinessPopover row={row} />,
           primary: false,
         },
+        // SIL-1435 (SS29-007) — the carrier payment-term warning (hạn thanh
+        // toán chưa xác định) reads ON THE CARD FACE, not inside the folded
+        // 'Chi tiết': the reason + its recovery disclosure ride a full-width
+        // fact, the same DebitCarrierWarning pill the desktop board shows.
+        // Silent when there is nothing to warn about.
+        ...(row.paymentTermWarning
+          ? [{
+            key: 'paymentTermWarning',
+            label: 'Hạn thanh toán',
+            value: <DebitCarrierWarning warning={row.paymentTermWarning} />,
+            primary: true,
+            layout: 'full-width' as const,
+          }]
+          : []),
         ...factColumns.map(column => ({
           key: column.key,
           label: column.label,
-          value: column.cell(row, context),
+          value: column.cell(row, { ...context, hidePaymentTermWarning: true }),
           primary: PRIMARY_FACTS[column.key] === true,
           layout: (column.key === 'cucPhaiThu' || column.key === 'cucPhaiTra' || column.key === 'tongTraChiPhiNgoai'
             || (column.key === 'ghiChuDoiSoat' && row.adjustment.status === 'PENDING'))

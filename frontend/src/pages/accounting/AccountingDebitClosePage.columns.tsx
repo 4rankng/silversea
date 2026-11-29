@@ -8,6 +8,7 @@ import { Skeleton } from '../../components/shared/Skeleton';
 import type { AccountingDebitBoardRow, DebitRateField } from '../../api/accountingDebitClient';
 import { ExternalCostCell } from './AccountingDebitClosePage.external-cost';
 import { DebitReadinessPopover } from './DebitReadinessPopover';
+import { DebitCarrierWarning } from './DebitCarrierWarning';
 import { RateCell } from './AccountingDebitClosePage.rate-cell';
 import type { LedgerColumn } from '../../lib/column-visibility';
 
@@ -51,6 +52,10 @@ export interface CellContext {
   editBillingPlate: (shipmentId: number) => void;
   editingBillingShipmentId: number | null;
   rowSelect?: { selected: boolean; toggle: () => void } | null;
+  /** SIL-1435 — the phone card carries the payment-term warning as its own
+   *  face fact; the shared cell must not paint it a second time inside the
+   *  folded Phương tiện fact. */
+  hidePaymentTermWarning?: boolean;
 }
 
 export interface DebitColumn extends LedgerColumn {
@@ -284,20 +289,10 @@ export const BOARD_COLUMNS: readonly DebitColumn[] = [
       // the recovery guidance rides a disclosure so the narrow board column
       // keeps one readable warning line. null keeps the cell silent. Rides
       // the Phương tiện cell — the column that names the carrier the warning
-      // is about.
-      const termWarningNode = row.paymentTermWarning
-        ? (
-          <span className="debit-carrier-warning">
-            <span role="status">{row.paymentTermWarning}</span>
-            <details className="debit-carrier-warning__recovery">
-              <summary>Hướng dẫn khôi phục</summary>
-              <p>
-                Để khôi phục: tạo lại hoặc khôi phục nhà cung cấp liên kết tại danh mục Nhà cung cấp,
-                rồi gắn lại liên kết NCC cho nhà xe — hạn thanh toán sẽ tự xác định lại.
-              </p>
-            </details>
-          </span>
-        )
+      // is about. SIL-1435: the phone card renders the SAME pill as a face
+      // fact, so the folded cell copy is suppressed there (no double paint).
+      const termWarningNode = row.paymentTermWarning && !context?.hidePaymentTermWarning
+        ? <DebitCarrierWarning warning={row.paymentTermWarning} />
         : null;
       const phanXeNames = (labels: string[]) => labels.map((label, index) => (
         <Fragment key={`${label}-${index}`}>
