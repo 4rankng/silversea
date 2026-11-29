@@ -907,7 +907,14 @@ export async function listPhoiPhieuRows(query: {
       // SIL-1068 (K2.108) — thiếu định mức (zero computed allowance, no
       // override) is an UNKNOWN money, never a fabricated 0: the cell reads
       // 'Chưa xác định'. Confirmed driver road rows stay the first source.
-      tienDuong: confirmedRoadByTrip.has(row.tripId)
+      // SIL-1380 (FIN-03) — a trip holding PENDING road rows has a KNOWN
+      // approved total (its confirmed sum, 0 when nothing approved survives):
+      // the cell reads that number instead of the speculative allowance
+      // fallback that rendered 'Chưa xác định' beside a live 'Chờ duyệt'
+      // line the detail dialog already contradicted with 'Đã duyệt 0 ₫'.
+      // The fallback remains for trips with no road rows at all (SIL-1068)
+      // and for confirmed-only all-negative trips (Card 20260928_197).
+      tienDuong: (confirmedRoadByTrip.has(row.tripId) || pendingRoadByTrip.has(row.tripId))
         ? confirmedRoadByTrip.get(row.tripId) ?? 0
         : phoiPhieuRoadMoney({
           carrierType: row.carrierType,

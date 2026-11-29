@@ -47,10 +47,19 @@ test('carrierType null (legacy không có dòng trip_carrier_info) đọc như X
 });
 
 test('ô cột và hộp thoại cùng gọi helper — không surface nào tự tính lại', () => {
-  const cellUses = controlService.match(/tienDuong: confirmedRoadByTrip\.has\(row\.tripId\)\s*\? confirmedRoadByTrip\.get\(row\.tripId\) \?\? 0\s*: phoiPhieuRoadMoney\(/);
+  const cellUses = controlService.match(/tienDuong: \(confirmedRoadByTrip\.has\(row\.tripId\) \|\| pendingRoadByTrip\.has\(row\.tripId\)\)\s*\? confirmedRoadByTrip\.get\(row\.tripId\) \?\? 0\s*: phoiPhieuRoadMoney\(/);
   assert.ok(cellUses, 'ô TIỀN ĐƯỜNG phải đọc phoiPhieuRoadMoney');
   const dialogNormUses = controlService.match(/normAllowance: hasCountedConfirmedRows \? null : phoiPhieuRoadMoney\(/);
   assert.ok(dialogNormUses, 'normAllowance của hộp thoại phải đọc phoiPhieuRoadMoney');
   const select = controlService.match(/tienDuong: s\.tripFinancialState\.totalRoadAllowance,\s*roadAllowanceOverride: s\.tripFinancialState\.roadAllowanceOverride,\s*carrierType: s\.tripCarrierInfo\.carrierType,/);
   assert.ok(select, 'select của bảng phải đủ totalRoadAllowance + roadAllowanceOverride + carrierType');
 });
+
+// SIL-1380 (FIN-03) — chuyến CHỈ có dòng chờ duyệt: tổng đã duyệt là known
+// 0, ô cột không được rơi vào fallback 'Chưa xác định' trong khi dòng
+// 'Chờ duyệt' vẫn treo dưới đó và chi tiết đọc 'Đã duyệt 0 ₫'.
+test('SIL-1380 — pending rows đặt tổng đã duyệt known (0), fallback không chạm', () => {
+  const cell = controlService.match(/tienDuong: \(confirmedRoadByTrip\.has\(row\.tripId\) \|\| pendingRoadByTrip\.has\(row\.tripId\)\)\s*\? confirmedRoadByTrip\.get\(row\.tripId\) \?\? 0\s*:\s*phoiPhieuRoadMoney\(/);
+  assert.ok(cell, 'điều kiện known phải gồm pendingRoadByTrip.has trước khi đọc fallback');
+});
+
