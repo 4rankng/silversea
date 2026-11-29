@@ -286,6 +286,22 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
               {' — '}{COMPONENT_LABELS[variance.firstMismatch.component]} ({formatCurrency(variance.firstMismatch.diff)}).
             </p>
           )}
+          {/* SIL-1363 (FIN-01) — "nếu chặn thì nêu rõ dòng thiếu": the named
+              refusal, verbatim. When the bridge CAN carry the gap its named
+              "bill trước" rows explain the delta at line level (the reason
+              the historical comparison used to read unexplained). */}
+          {variance.reconciliation?.block && (
+            <p className="debit-round-variance__first" role="alert">
+              {variance.reconciliation.block.message}
+            </p>
+          )}
+          {variance.reconciliation && variance.reconciliation.lines.length > 0 && (
+            <p className="debit-round-variance__first">
+              Đối chiếu vào Debit Note: {variance.reconciliation.lines
+                .map((line) => `${line.label} — ${formatCurrency(line.amount)}`)
+                .join(' · ')}.
+            </p>
+          )}
           {varianceComponentTable(variance)}
           {reconcileError && (
             <p className="debit-note" role="alert" style={{ margin: '8px 0 0', color: 'var(--err)' }}>{reconcileError}</p>
@@ -308,6 +324,13 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
           <p className="debit-round-variance__ok">
             Đối soát từng dòng — khớp: Debit Note sẽ xuất ≡ đợt đã chốt ({variance.items.length} lô · 4 thành phần).
           </p>
+          {variance.reconciliation && variance.reconciliation.lines.length > 0 && (
+            <p className="debit-round-variance__first">
+              Đối chiếu đủ phát sinh đợt chốt (kể cả bill trước): {variance.reconciliation.lines
+                .map((line) => `${line.label} — ${formatCurrency(line.amount)}`)
+                .join(' · ')}.
+            </p>
+          )}
           {varianceComponentTable(variance)}
         </div>
       )}
@@ -387,6 +410,15 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
                     </>
                   )}
                   <td className="debit-note-preview__money">{formatCurrency(item.net)}</td>
+                </tr>
+              ))}
+              {/* SIL-1363 (FIN-01) — the bridge rows the note prints ("phát
+                  sinh đợt chốt … bill trước") so the table sums to the four
+                  closing totals exactly. */}
+              {(preview.reconciliationLines ?? []).map((line) => (
+                <tr key={`recon-${line.shipmentId ?? 'round'}-${line.amount}`}>
+                  <td colSpan={4}>{line.label}</td>
+                  <td className="debit-note-preview__money">{formatCurrency(line.amount)}</td>
                 </tr>
               ))}
             </tbody>

@@ -230,8 +230,15 @@ export interface DebitRoundVarianceReport {
   mismatchCount: number;
   /** true ⇔ the export gate would pass: every line prints a basis and the
    *  sum equals the recorded total. The dialog keys its Save/XLSX unlock to
-   *  the preview 409 clearing, which is this same law server-side. */
+   *  the preview 409 clearing, which is this same law server-side. With a
+   *  reconciliation plan supplied (FIN-01) the gate instead demands the
+   *  bridge be complete: the note carries the plan's lines and totals the
+   *  chốt exactly. */
   reconciled: boolean;
+  /** FIN-01 — the bridge lines that carry the delta into the Debit Note
+   *  ("đối chiếu đủ mọi phát sinh trong đợt chốt, kể cả bill trước") plus
+   *  the named refusal when the gap cannot be carried. */
+  reconciliation?: RoundReconciliationPlan;
   /** Where the per-lot closed money came from: the chốt-time column when the
    *  round recorded it, else the live board ladder (legacy rows) — labeled so
    *  a fallback line is never mistaken for a recorded figure. */
@@ -273,6 +280,10 @@ export function buildDebitRoundVarianceReport(input: {
   /** The caller knows which source fed the per-lot closed money (stored
    *  chốt column vs live-board fallback) — declared, not guessed. */
   closedBasis: 'CHOT_RECORDED' | 'BOARD_FALLBACK';
+  /** FIN-01 — the bridge plan (when the caller computes one): its presence
+   *  re-keys `reconciled` to "the bridge completes" and explains the
+   *  variance at line level. */
+  reconciliation?: RoundReconciliationPlan;
 }): DebitRoundVarianceReport {
   const closedTotal = Number(input.round.amount);
   const items: DebitRoundVarianceLine[] = input.lines.map((line) => {
@@ -337,7 +348,111 @@ export function buildDebitRoundVarianceReport(input: {
     componentTotals,
     firstMismatch,
     mismatchCount: items.filter((item) => item.mismatch).length,
-    reconciled: varianceNet != null && varianceNet === 0 && items.every((item) => item.exportNet != null),
+    reconciled: input.reconciliation != null
+      ? input.reconciliation.block == null && items.every((item) => item.exportNet != null)
+      : varianceNet != null && varianceNet === 0 && items.every((item) => item.exportNet != null),
+    ...(input.reconciliation != null ? { reconciliation: input.reconciliation } : null),
     closedBasis: input.closedBasis,
   };
+}
+
+// ─── FIN-01 (QA 29/11, đợt Lần 12 · 2026-11): đối chiếu đủ mọi phát sinh ────
+// ─── trong đợt chốt (kể cả bill trước) vào Debit Note ──────────────────────
+// The money law of a đợt-scoped note is "Tổng Debit Note = Tổng đợt chốt":
+// what the accountant chốt'd is what the customer is billed. The export
+// basis (frozen lock snapshots) can fall SHORT of the chốt record — a
+// phát sinh recorded at chốt time whose charge lives on an earlier bill
+// ("bill trước"; the 639.200₫ QA case is a legacy round whose per-lot
+// columns predate the chốt, so the gap sits at round level). Instead of
+// letting the aggregate 409 sit unexplained, the delta becomes an EXPLICIT
+// reconciliation line on the note ("phát sinh đợt chốt … bill trước") — the
+// export proceeds at the chốt total and the line names the money. A gap
+// that cannot be carried honestly (a line missing its basis, an export
+// EXCEEDING the chốt, a residual below zero) still blocks — and the block
+// names the exact dòng thiếu ("nếu chặn thì nêu rõ dòng thiếu").
+
+/** One bridge line: money the note carries beyond the frozen export basis. */
+export interface RoundReconciliationLine {
+  /** The lot the delta belongs to; null = round-level residual (a legacy
+   *  round whose gap no lot basis can attribute — "khoản từ bill trước"). */
+  shipmentId: number | null;
+  billOrBooking: string | null;
+  /** Whole-VND positive amount. */
+  amount: number;
+  /** The line's own explanation, printed as the note row's description. */
+  label: string;
+}
+
+export interface RoundReconciliationPlan {
+  lines: RoundReconciliationLine[];
+  /** Named refusal — the dòng thiếu that cannot be bridged. */
+  block: { message: string } | null;
+}
+
+export function buildRoundReconciliationPlan(input: {
+  round: { id: number; roundNo: number; periodKey: string; amount: number };
+  items: ReadonlyArray<{
+    shipmentId: number;
+    billOrBooking: string | null;
+    exportNet: number | null;
+    closedNet: number | null;
+    basisError?: string | null;
+  }>;
+}): RoundReconciliationPlan {
+  const roundTag = `Lần ${input.round.roundNo} · ${input.round.periodKey}`;
+  const lines: RoundReconciliationLine[] = [];
+  let closedSum = 0;
+  for (const item of input.items) {
+    const lotName = item.billOrBooking ?? `lô #${item.shipmentId}`;
+    if (item.exportNet == null || item.closedNet == null) {
+      return {
+        lines: [],
+        block: {
+          message: `Không đối chiếu được dòng ${lotName} của đợt chốt ${roundTag}: `
+            + `${item.basisError?.trim() || 'một trong hai nền số liệu (khóa lô / số chốt) chưa có'}`
+            + ' — Debit Note chưa thể xuất, hãy bổ sung nền số liệu của dòng này.',
+        },
+      };
+    }
+    const delta = item.closedNet - item.exportNet;
+    if (delta < 0) {
+      return {
+        lines: [],
+        block: {
+          message: `Dòng ${lotName} của đợt chốt ${roundTag} in thừa ${(-delta).toLocaleString('vi-VN')} ₫ so với số đợt đã chốt `
+            + `(khóa lô cho ${item.exportNet.toLocaleString('vi-VN')} ₫, đợt chốt ${item.closedNet.toLocaleString('vi-VN')} ₫)`
+            + ' — không thể ghi thiếu số tiền đợt chốt; nêu rõ dòng này để xử lý thủ công.',
+        },
+      };
+    }
+    closedSum += item.closedNet;
+    if (delta > 0) {
+      lines.push({
+        shipmentId: item.shipmentId,
+        billOrBooking: item.billOrBooking,
+        amount: delta,
+        label: `Phát sinh đợt chốt ${roundTag} — bổ sung từ bill trước (${lotName})`,
+      });
+    }
+  }
+  const residual = input.round.amount - closedSum;
+  if (residual < 0) {
+    return {
+      lines: [],
+      block: {
+        message: `Tổng số chốt các dòng của đợt ${roundTag} vượt số tiền đợt ghi nhận `
+          + `(${closedSum.toLocaleString('vi-VN')} ₫ > ${input.round.amount.toLocaleString('vi-VN')} ₫)`
+          + ' — không thể ghi thiếu số tiền đợt chốt; nêu rõ chênh lệch để xử lý thủ công.',
+      },
+    };
+  }
+  if (residual > 0) {
+    lines.push({
+      shipmentId: null,
+      billOrBooking: null,
+      amount: residual,
+      label: `Phát sinh đợt chốt ${roundTag} — khoản từ bill trước chưa gắn lô`,
+    });
+  }
+  return { lines, block: null };
 }

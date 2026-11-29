@@ -264,11 +264,13 @@ describe('FIN-01 wiring — variance read + controlled reconcile (source pins)',
   });
 
   it('the variance read mirrors the preview basis and labels the legacy fallback', () => {
-    const varianceBody = roundsSource.slice(roundsSource.indexOf('export async function getDebitSettlementRoundVariance'));
+    // SIL-1363 refactor: the basis loading lives in loadRoundVarianceCore (shared
+    // by the variance read, the preview bridge and the issuance bridge).
+    const varianceBody = roundsSource.slice(roundsSource.indexOf('async function loadRoundVarianceCore'));
     assert.match(varianceBody, /buildFrozenShipmentDebitLines/);
     assert.match(varianceBody, /documentVatTotals/);
     assert.match(varianceBody, /closedBasis: lotRows\.every\(\(lot\) => lot\.chotAmount != null\) \? 'CHOT_RECORDED' : 'BOARD_FALLBACK'/);
-    assert.match(varianceBody, /DEBIT_SETTLEMENT_ROUND_RECONCILED/);
+    assert.match(roundsSource, /DEBIT_SETTLEMENT_ROUND_RECONCILED/);
   });
 
   it('the chốt freezes each lot contribution (the per-lot closed money) — schema + write', () => {

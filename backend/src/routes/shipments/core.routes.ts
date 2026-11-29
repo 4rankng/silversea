@@ -23,6 +23,7 @@ import {
   operationalSiteUpdateSchema,
   shipmentRecoveryRecordSchema,
   shipmentDebitSummaryQuerySchema,
+  type BillingDocumentLine,
 } from '@tingting/shared';
 import type { Request, Response } from 'express';
 import {
@@ -49,6 +50,7 @@ import { getShipmentDebitSummary } from '../../services/shipment-debit-summary.s
 import * as billingDocService from '../../services/billing-document.service';
 import { buildLegacyXlsx, renderTemplatedXlsx } from '../../services/billing-export.service';
 import { adjustShipmentCost, createConsolidatedDebitNote, createDebitNoteFromCostLock, listShipmentCostAdjustments, listShipmentCostLockHistory, lockShipmentCost, unlockShipmentCost } from '../../services/shipment-cost-lock.service';
+import { buildRoundExportReconciliation } from '../../services/debit-settlement-rounds.service';
 import { issueFulfillmentDispatchOrder } from '../../services/dispatch-planning.service';
 import { resolveShipmentPricingProjection } from '../../services/pricing.service';
 import { recordShipmentRecovery } from '../../services/shipment-recovery.service';
@@ -756,10 +758,21 @@ coreRoutes.post(
     // V22's pending-rate-adjustment 409 retired 24/11 (mục 12): historical
     // PENDING rows no longer block Xuất Debit. V33 (pending Ops fees) is the
     // only hard block, enforced inside the service.
+    // SIL-1363 (FIN-01) — "đối chiếu đủ mọi phát sinh trong đợt chốt (kể cả
+    // bill trước) vào Debit Note": the note carries the đợt's bridge lines
+    // and totals the chốt exactly; an unbridgeable gap refuses HERE with its
+    // dòng thiếu named ("nếu chặn thì nêu rõ dòng thiếu").
+    let reconciliationLines: BillingDocumentLine[] | undefined;
+    if (parsed.data.settlementRoundId != null) {
+      const reconciliation = await buildRoundExportReconciliation(parsed.data.settlementRoundId);
+      if (reconciliation.plan.block) throw new ApiError(409, reconciliation.plan.block.message);
+      reconciliationLines = reconciliation.billLines;
+    }
     const doc = await createConsolidatedDebitNote({
       shipmentIds: parsed.data.shipmentIds,
       actor: getUser(req),
       settlementRoundId: parsed.data.settlementRoundId ?? null,
+      reconciliationLines,
     });
     res.status(201).json(doc);
   }),

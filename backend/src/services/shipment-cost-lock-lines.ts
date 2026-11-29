@@ -177,3 +177,35 @@ export function buildFrozenShipmentDebitLines(
   add('SERVICE_FEE', 'Phí và phát sinh thu khách (đã khóa)', receivable - billedFreight);
   return lines;
 }
+
+/** SIL-1363 (FIN-01) — the note rows of a reconciliation plan ("đối chiếu đủ
+ *  mọi phát sinh trong đợt chốt, kể cả bill trước"): one ADHOC line per
+ *  bridge amount, the plan label as the printed explanation, the đợt's VAT
+ *  spread via the same roundVatSpread the frozen lines use — so the issued
+ *  totals equal the chốt record byte-for-byte and assertRoundIssuanceTotals
+ *  passes by construction. The caller must refuse `plan.block` BEFORE
+ *  issuing; a blocked plan has no lines to print. */
+export function buildRoundReconciliationBillLines(
+  plan: { lines: ReadonlyArray<{ amount: number; label: string }> },
+  lot: FrozenDebitLotRenderInfo,
+): BillingDocumentLine[] {
+  return plan.lines.map((line, index) => {
+    const vat = roundVatSpread(line.amount, lot.vatRatePercent) ?? calculateVatSnapshot(line.amount, 0, 'EXEMPT');
+    return {
+      sourceType: 'ADHOC' as const,
+      sourceId: null,
+      lineType: 'ADHOC' as const,
+      typeLabel: 'Phát sinh đợt chốt (bill trước)',
+      unit: 'lần',
+      description: line.label,
+      renderData: {
+        truckPlate: lot.billingTruckNo?.trim() || null,
+        vehicleType: lot.vehicleType ?? null,
+        note: lot.note?.trim() || null,
+      },
+      baseAmount: vat.netAmount,
+      ...vat,
+      sortOrder: index,
+    };
+  });
+}

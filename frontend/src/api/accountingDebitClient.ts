@@ -239,6 +239,15 @@ export interface DebitNoteRoundPreviewItem {
   costLockedAt: string | null;
 }
 
+export interface DebitRoundReconciliationLine {
+  /** The lot the delta belongs to; null = round-level residual ("khoản từ
+   *  bill trước chưa gắn lô"). */
+  shipmentId: number | null;
+  billOrBooking: string | null;
+  amount: number;
+  label: string;
+}
+
 export interface DebitNoteRoundPreview {
   round: {
     id: number;
@@ -250,6 +259,10 @@ export interface DebitNoteRoundPreview {
   };
   items: DebitNoteRoundPreviewItem[];
   totals: { net: number; tax: number; gross: number };
+  /** FIN-01 (SIL-1363) — the bridge rows the note prints beyond the frozen
+   *  per-lot lines ("phát sinh đợt chốt … bill trước"); the preview table
+   *  sums to `totals` with them. Optional on a rolling deploy. */
+  reconciliationLines?: DebitRoundReconciliationLine[];
 }
 
 export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNoteRoundPreview> {
@@ -326,6 +339,10 @@ export interface DebitRoundVarianceReport {
   firstMismatch?: DebitRoundFirstMismatch | null;
   mismatchCount: number;
   reconciled: boolean;
+  /** FIN-01 (SIL-1363) — the bridge that carries the delta into the Debit
+   *  Note ("đối chiếu đủ mọi phát sinh trong đợt chốt, kể cả bill trước")
+   *  plus the named refusal (dòng thiếu) when the gap cannot be carried. */
+  reconciliation?: { lines: DebitRoundReconciliationLine[]; block: { message: string } | null };
   closedBasis: 'CHOT_RECORDED' | 'BOARD_FALLBACK';
   /** The reconciliation audit trail (who/why/when, old→new), newest first —
    *  rendered beside the table so a corrected total shows its grounds. */

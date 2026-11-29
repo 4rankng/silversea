@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { createHash } from 'node:crypto';
-import { effectiveBillingPlate } from '@tingting/shared';
+import { effectiveBillingPlate, type BillingDocumentLine } from '@tingting/shared';
 import * as s from '../db/schema';
 import { db } from '../db';
 import { ApiError } from '../errors';
@@ -715,7 +715,17 @@ export interface CreateConsolidatedDebitNoteInput {
  *  totals so the caller can reconcile the preview against what actually
  *  landed in Công nợ. */
 export async function createConsolidatedDebitNote(
-  input: { shipmentIds: number[]; actor: AuthUser; settlementRoundId?: number | null },
+  input: {
+    shipmentIds: number[];
+    actor: AuthUser;
+    settlementRoundId?: number | null;
+    /** SIL-1363 (FIN-01) — the bridge rows of the attached đợt ("đối chiếu
+     *  đủ mọi phát sinh trong đợt chốt, kể cả bill trước"), computed by the
+     *  settlement-rounds service (the board access lives there — no import
+     *  cycle). The money law below re-asserts the totals either way: the
+     *  note may only issue at the đợt's recorded money. */
+    reconciliationLines?: BillingDocumentLine[];
+  },
 ): Promise<{ id: number; totalNet: number; totalTax: number; totalGross: number }> {
   const shipmentIds = [...new Set(input.shipmentIds)].sort((a, b) => a - b);
   if (shipmentIds.length === 0) {
@@ -814,7 +824,14 @@ export async function createConsolidatedDebitNote(
           },
         );
       });
-      const totals = documentVatTotals(lineRows);
+      // SIL-1363 (FIN-01) — the bridge rows ("phát sinh đợt chốt … bill
+      // trước") are PERSISTED document lines like the frozen ones: the row
+      // set, the VAT fold and the money law all read ONE list.
+      const issuedLines = [
+        ...lineRows,
+        ...(input.reconciliationLines ?? []),
+      ];
+      const totals = documentVatTotals(issuedLines);
       // SIL-855 money law — the [Lưu] gate the QA repro sailed through: the
       // note's frozen-line totals must equal the đợt's recorded money BEFORE
       // any document, line, or claim row exists. A freeze that lost a lot's
@@ -838,8 +855,8 @@ export async function createConsolidatedDebitNote(
         settlementRoundId,
         vatTreatmentVersion: VAT_TREATMENT_VERSION, createdBy: input.actor.userId,
       }).returning({ id: s.billingDocuments.id });
-      if (lineRows.length > 0) {
-        await tx.insert(s.billingDocumentLines).values(lineRows.map((line, index) => ({
+      if (issuedLines.length > 0) {
+        await tx.insert(s.billingDocumentLines).values(issuedLines.map((line, index) => ({
           documentId: doc.id,
           sourceType: 'ADHOC' as const,
           sourceId: null,

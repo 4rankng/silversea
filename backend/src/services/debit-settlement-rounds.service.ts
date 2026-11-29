@@ -20,10 +20,10 @@ import { operationalName } from '../db/master-data-name';
 import { ApiError } from '../errors';
 import { getAccountingDebitBoard } from './accounting-debit-close.service';
 import { lockApplicationOwnedUniquenessSet } from './application-owned-uniqueness.service';
-import { lotCarrierKeys, assertRoundIssuanceTotals, buildDebitRoundVarianceReport, type CarrierDerivationEntry, type PlannedCarrierIdentity, type DebitRoundVarianceLineInput, type DebitRoundVarianceComponents, type DebitRoundVarianceReport } from './debit-settlement-shared';
+import { lotCarrierKeys, assertRoundIssuanceTotals, buildDebitRoundVarianceReport, buildRoundReconciliationPlan, type CarrierDerivationEntry, type PlannedCarrierIdentity, type DebitRoundVarianceLineInput, type DebitRoundVarianceComponents, type DebitRoundVarianceReport, type RoundReconciliationLine, type RoundReconciliationPlan } from './debit-settlement-shared';
 import { billOrBookNumberFor } from './cus-workspace-mapping.service';
 import { assertNoPendingApprovalFees } from './shipment-pending-fees.service';
-import { buildFrozenShipmentDebitLines } from './shipment-cost-lock-lines';
+import { buildFrozenShipmentDebitLines, buildRoundReconciliationBillLines } from './shipment-cost-lock-lines';
 import { loadRevGroupMergeContext, revGroupMergeNote } from './rev-group-merge-note.service';
 import { documentVatTotals } from './billing-document-shared.service';
 import type { AuthUser } from '../middleware/auth';
@@ -374,6 +374,10 @@ export interface DebitNoteRoundPreview {
   };
   items: DebitNoteRoundPreviewItem[];
   totals: { net: number; tax: number; gross: number };
+  /** FIN-01 — the bridge rows the note prints beyond the frozen per-lot
+   *  lines ("phát sinh đợt chốt … bill trước"), so the preview table sums
+   *  to `totals` and the Debit Note equals the chốt record. */
+  reconciliationLines?: RoundReconciliationLine[];
 }
 
 /** Bảng xem trước Xuất Debit Note for ONE đợt (Lần · Tháng · Năm) — the rows
@@ -579,6 +583,25 @@ export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNo
       net: lotTotals.net,
     });
   }
+  // SIL-1363 (FIN-01) — bridge the đợt's every phát sinh into the note
+  // ("kể cả bill trước") BEFORE the money law runs: the plan's named lines
+  // carry the delta between the frozen export basis and the chốt record, so
+  // the note totals the đợt exactly ("xuất được Debit Note = tổng đợt
+  // chốt"). A plan the bridge cannot carry refuses HERE with its dòng thiếu
+  // named — never a silent half-post. The per-lot preview rows show the
+  // bridged money (the row = what the note prints for that lot).
+  let reconciliationLines: RoundReconciliationLine[] | undefined;
+  if (!isTra) {
+    const reconciliation = await buildRoundExportReconciliation(roundId);
+    if (reconciliation.plan.block) throw new ApiError(409, reconciliation.plan.block.message);
+    allLines.push(...reconciliation.billLines);
+    for (const line of reconciliation.plan.lines) {
+      if (line.shipmentId == null) continue;
+      const item = items.find((candidate) => candidate.shipmentId === line.shipmentId);
+      if (item) item.net += line.amount;
+    }
+    reconciliationLines = reconciliation.plan.lines;
+  }
   // SIL-855 money law — the preview must equal the round record before it is
   // allowed to exist at all: a freeze that lost a lot's money 409s here so
   // the accountant sees the block INSTEAD of a half-money table (R3P-677-C
@@ -594,7 +617,12 @@ export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNo
   assertRoundIssuanceTotals(totals, round, isTra
     ? 'Chiều TRA đối chiếu bảng điều động (Tổng 1) với đợt chốt — bảng đã đổi tiền sau khi chốt thì xem lại đợt trước khi xuất bản kê.'
     : undefined);
-  return { round: roundHeader, items, totals };
+  return {
+    round: roundHeader,
+    items,
+    totals,
+    ...(reconciliationLines != null ? { reconciliationLines } : null),
+  };
 }
 
 // ─── FIN-01 (QA 28/11, đợt Lần 12 · 2026-11): line-level variance + controlled ─
@@ -708,7 +736,7 @@ function buildDebitRoundVarianceLineComponents(input: {
  *  closed-per-lot money is the chốt-time column (amount) when the round
  *  recorded it; legacy rounds predate the column → the live board ladder
  *  fallback, labeled BOARD_FALLBACK on the report. */
-export async function getDebitSettlementRoundVariance(roundId: number): Promise<DebitRoundVarianceReport & { history: DebitRoundVarianceAuditEvent[] }> {
+async function loadRoundVarianceCore(roundId: number) {
   const [round] = await db.select().from(s.debitSettlementRounds).where(eq(s.debitSettlementRounds.id, roundId)).limit(1);
   if (!round) throw new ApiError(404, 'Không tìm thấy đợt chốt (Lần/Tháng/Năm).');
   const isTra = round.direction === 'TRA';
@@ -822,6 +850,22 @@ export async function getDebitSettlementRoundVariance(roundId: number): Promise<
     };
   });
 
+  // FIN-01 — the bridge plan ("đối chiếu đủ mọi phát sinh trong đợt chốt,
+  // kể cả bill trước"): THU rounds carry it into the Debit Note, the
+  // variance report then explains the gap at LINE level (the named "bill
+  // trước" rows) and keys `reconciled` to the bridge completing. TRA rounds
+  // have no Debit Note — legacy semantics.
+  const reconciliation = isTra ? undefined : buildRoundReconciliationPlan({
+    round: { id: round.id, roundNo: round.roundNo, periodKey: round.periodKey, amount: Number(round.amount) },
+    items: lines.map((line) => ({
+      shipmentId: line.shipmentId,
+      billOrBooking: line.billOrBooking,
+      exportNet: line.exportNet,
+      closedNet: line.closedNet,
+      basisError: line.basisError ?? null,
+    })),
+  });
+
   const report = buildDebitRoundVarianceReport({
     round: {
       id: round.id,
@@ -833,7 +877,14 @@ export async function getDebitSettlementRoundVariance(roundId: number): Promise<
     },
     lines,
     closedBasis: lotRows.every((lot) => lot.chotAmount != null) ? 'CHOT_RECORDED' : 'BOARD_FALLBACK',
+    ...(reconciliation != null ? { reconciliation } : null),
   });
+
+  return { round, isTra, reconciliation, report };
+}
+
+export async function getDebitSettlementRoundVariance(roundId: number): Promise<DebitRoundVarianceReport & { history: DebitRoundVarianceAuditEvent[] }> {
+  const { report } = await loadRoundVarianceCore(roundId);
 
   // The reconciliation trail: the round's own audit rows, newest first — the
   // dialog renders them so a corrected total shows who/why/old→new beside it.
@@ -868,6 +919,26 @@ export async function getDebitSettlementRoundVariance(roundId: number): Promise<
   });
 
   return { ...report, history };
+}
+
+/** FIN-01 — the ONE bridge of a đợt into its Debit Note: the plan (named
+ *  "bill trước" lines + the dòng-thiếu refusal) and the note rows that carry
+ *  it, VAT-spread under the đợt's rate. Preview and [Lưu] issuance share
+ *  this one call, so "xuất được Debit Note = tổng đợt chốt" holds by
+ *  construction; a refused plan has no lines and the caller keeps the
+ *  export block, naming the missing line. */
+export async function buildRoundExportReconciliation(roundId: number): Promise<{
+  plan: RoundReconciliationPlan;
+  billLines: BillingDocumentLine[];
+}> {
+  const { round, isTra, reconciliation } = await loadRoundVarianceCore(roundId);
+  if (isTra || reconciliation == null) {
+    return { plan: { lines: [], block: null }, billLines: [] };
+  }
+  const billLines = reconciliation.block == null
+    ? buildRoundReconciliationBillLines(reconciliation, { vatRatePercent: round.vatRate })
+    : [];
+  return { plan: reconciliation, billLines };
 }
 
 export interface ReconciledDebitSettlementRound {
