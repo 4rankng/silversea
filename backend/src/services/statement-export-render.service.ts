@@ -2,7 +2,7 @@
 // leaves: one export-config shape drives both the Segoe-UI-styled workbook and
 // the printable HTML letterhead. Extracted from statement.service.ts verbatim
 // (pure code movement).
-import { TxnType } from '@tingting/shared';
+import { TxnType, statementClosingBalance } from '@tingting/shared';
 import { escapeHtml } from '../lib/format';
 import { getCompanyInfo } from './company-info.service';
 import { stampCompanyHeaderXlsx, companyHeaderHtml, loadLogoDataUrl } from './lib/export-company';
@@ -50,7 +50,7 @@ export function statementPeriodLabel(period?: { dateFrom: string | null; dateTo:
   return 'Kỳ sao kê: Toàn bộ lịch sử';
 }
 
-interface StatementExportConfig {
+export interface StatementExportConfig {
   heading: string;
   sheetName?: string;
   entityLabel: string;
@@ -182,7 +182,11 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
     sheet.getCell(`A${closingRow}`).value = `${STATEMENT_RECONCILIATION.toLocaleUpperCase('vi-VN')}:`;
     sheet.getCell(`A${closingRow}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF00702F' } };
     sheet.mergeCells(`A${closingRow}:D${closingRow}`);
-    sheet.getCell(`E${closingRow}`).value = config.closingBalance ?? (config.totalOutstanding - config.unappliedCash);
+    // SIL-1444 — one computation for "Số dư cuối kỳ" (computePeriodSummary's
+    // closingBalance via the customer export config); statementClosingBalance
+    // keeps the absent-value fallback the same statement row metric the web
+    // band and PDF use — never a second metric.
+    sheet.getCell(`E${closingRow}`).value = statementClosingBalance(config);
     sheet.getCell(`E${closingRow}`).font = { name: 'Segoe UI', size: 12, bold: true, color: { argb: 'FF00702F' } };
     sheet.getCell(`E${closingRow}`).numFmt = '#,##0" ₫"';
     sheet.mergeCells(`E${closingRow}:H${closingRow}`);
@@ -453,7 +457,7 @@ ${header}
   ${config.period !== undefined ? `${escapeHtml(statementPeriodLabel(config.period))}<br>` : ''}Ngày xuất: ${dateStr}
 </div>
 <div class="total">Tổng nợ (dư nợ phải thu): ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
-${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${(config.closingBalance ?? (config.totalOutstanding - config.unappliedCash)).toLocaleString('vi-VN')} ₫</div>` : ''}
+${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${statementClosingBalance(config).toLocaleString('vi-VN')} ₫</div>` : ''}
 <table class="aging">${agingRows}</table>
 ${dueDateTable}
 <table>

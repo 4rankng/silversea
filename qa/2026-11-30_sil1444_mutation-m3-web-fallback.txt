@@ -1,0 +1,142 @@
+=== SIL-1444 mutation M3 — web band closing = totalOutstanding (pre-fix fallback, never commit); expect RED on FE pins a/b/c/f/g ===
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx (7 tests | 7 failed) 231ms
+     × a — one closing metric: the band equals the table's final running balance (−35.316), never the 0 debt 101ms
+     × b — "Phát sinh trong kỳ" counts BOTH receipts (35.316, credit-is-negative) and the band equation reconciles 18ms
+     × a — monthly mode: closing band equals the table's final running balance too 63ms
+     × c — distinct labels + reconciliation band with all three numbers; aria reads the equation 14ms
+     × f — before/after ALLOCATION: the receipt moves between the labelled metrics, equation holds both times 12ms
+     × g — web closing derives from the period summary (one computation), not from debt − unapplied 12ms
+     × g — absent period summary: the web falls back to the reconciliation identity, the same law as the exports 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > a — one closing metric: the band equals the table's final running balance (−35.316), never the 0 debt
+AssertionError: expected '0 ₫' to be '-35.316 ₫' // Object.is equality
+
+Expected: "-35.316 ₫"
+Received: "0 ₫"
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:145:41
+    143|     expect(rowBalanceCells()).toEqual([`${formatMoney(-35316)} ₫`, `${…
+    144|     // The closing metric is the table's final running balance…
+    145|     expect(closingBandValue(container)).toBe(`${formatMoney(-35316)} ₫…
+       |                                         ^
+    146|     expect(closingBandValue(container)).toBe(rowBalanceCells()[0]);
+    147|     // …and the debt headline is a different, correctly labelled metri…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > b — "Phát sinh trong kỳ" counts BOTH receipts (35.316, credit-is-negative) and the band equation reconciles
+AssertionError: expected +0 to be -35316 // Object.is equality
+
+- Expected
++ Received
+
+- -35316
++ 0
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:165:42
+    163|     expect(parseMoney(equation.opening)).toBe(0);
+    164|     expect(parseMoney(equation.activity)).toBe(17453 + 17863);
+    165|     expect(parseMoney(equation.closing)).toBe(-35316);
+       |                                          ^
+    166|     expect(equation.operator).toBe('−');
+    167|     expect(equationHolds(equation)).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > a — monthly mode: closing band equals the table's final running balance too
+AssertionError: expected '0 ₫' to be '-35.316 ₫' // Object.is equality
+
+Expected: "-35.316 ₫"
+Received: "0 ₫"
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:190:41
+    188|     await screen.findByText('Kỳ đã áp dụng: Từ 01/11/2026 đến 30/11/20…
+    189|     expect(apiMock.get).toHaveBeenCalledWith('/portal/statement?dateFr…
+    190|     expect(closingBandValue(container)).toBe(`${formatMoney(-35316)} ₫…
+       |                                         ^
+    191|     expect(closingBandValue(container)).toBe(rowBalanceCells()[0]);
+    192|     const band = container.querySelector('.portal-balance-equation:not…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > c — distinct labels + reconciliation band with all three numbers; aria reads the equation
+AssertionError: expected +0 to be -35316 // Object.is equality
+
+- Expected
++ Received
+
+- -35316
++ 0
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:211:42
+    209|     expect(parseMoney(equation.opening)).toBe(0);
+    210|     expect(parseMoney(equation.activity)).toBe(35316);
+    211|     expect(parseMoney(equation.closing)).toBe(-35316);
+       |                                          ^
+    212|     expect(equationHolds(equation)).toBe(true);
+    213|     expect(recon?.getAttribute('aria-label')).toBe(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > f — before/after ALLOCATION: the receipt moves between the labelled metrics, equation holds both times
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:225:40
+    223|     const beforeRecon = bandEquation(before.container.querySelector('.…
+    224|     expect(parseMoney(beforeRecon.activity)).toBe(35316); // tiền thu …
+    225|     expect(equationHolds(beforeRecon)).toBe(true);
+       |                                        ^
+    226|     expect(closingBandValue(before.container)).toBe(rowBalanceCells()[…
+    227|     before.unmount();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > g — web closing derives from the period summary (one computation), not from debt − unapplied
+AssertionError: expected '0 ₫' to be '-35.316 ₫' // Object.is equality
+
+Expected: "-35.316 ₫"
+Received: "0 ₫"
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:277:41
+    275|     const { container } = render(<PortalStatementPage />);
+    276|     await screen.findAllByText('Thanh toán đối soát — giữ ở trạng thái…
+    277|     expect(closingBandValue(container)).toBe(`${formatMoney(-35316)} ₫…
+       |                                         ^
+    278|     expect(closingBandValue(container)).toBe(rowBalanceCells()[0]);
+    279|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > g — absent period summary: the web falls back to the reconciliation identity, the same law as the exports
+AssertionError: expected '0 ₫' to be '-35.316 ₫' // Object.is equality
+
+Expected: "-35.316 ₫"
+Received: "0 ₫"
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:289:41
+    287|
+    288|     // số dư cuối kỳ = dư nợ phải thu − tiền thu chưa phân bổ = 0 − 35…
+    289|     expect(closingBandValue(container)).toBe(`${formatMoney(-35316)} ₫…
+       |                                         ^
+    290|     expect(closingBandValue(container)).toBe(rowBalanceCells()[0]);
+    291|     const band = container.querySelector('.portal-balance-equation:not…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  03:04:29
+   Duration  2.97s (transform 694ms, setup 183ms, import 1.84s, tests 231ms, environment 629ms)
+

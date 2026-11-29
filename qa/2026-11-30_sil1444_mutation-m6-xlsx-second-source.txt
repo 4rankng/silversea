@@ -1,0 +1,38 @@
+=== SIL-1444 mutation M6 — XLSX closing row always recomputed from the snapshot (totalOutstanding − unappliedCash, ignores computePeriodSummary); expect RED on g-drift — the 'not a second source' proof ===
+▶ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫)
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (2.036208ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.54825ms)
+  ✔ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (11.955ms)
+  ✔ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (35.526792ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.3425ms)
+  ✔ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.107667ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (10.801916ms)
+  ✔ g — absent period summary: PDF and XLSX fall back to the SAME reconciliation identity, never a second metric (10.502584ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (72.595208ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 888.98825
+
+✖ failing tests:
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:9976
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (10.801916ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  -40000 !== -35316
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:333:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: -40000,
+    expected: -35316,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

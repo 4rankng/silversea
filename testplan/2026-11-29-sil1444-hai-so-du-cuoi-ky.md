@@ -46,6 +46,62 @@ Hai chỉ tiêu khác nhau dùng chung một nhãn "Số dư":
   chưa phân bổ 17.453 ₫" đứng riêng; phép đối chiếu hiện đủ. Lặp trước/sau
   phân bổ.
 
+## Vòng 2 — QA #12869 (build 7f3c8512) với ĐÚNG kịch bản hai phiếu thu
+
+QA retest trên build 7f3c8512 — build này TRƯỚC 272267ea (23:34 29/11) →
+stale-build, hành vi lặp lại là hành vi pre-fix. Kịch bản QA (customer QA
+Silversea UI 1128, Toàn bộ lịch sử): số dư đầu kỳ 0; hai phiếu thu chưa phân
+bổ trong kỳ: 17.453 ₫ (QA-PORTAL/000753, 29/11) + 17.863 ₫ (QA-AUD/00862,
+30/11). QA thấy band "đầu kỳ 0 + phát sinh 0 = cuối kỳ 0" cạnh dòng chạy
+−17.453 ₫ và −35.316 ₫; PDF "Số dư: 0 ₫" cạnh "Số dư: -35.316 ₫"; XLSX
+"TỔNG CỘNG NỢ HIỆN TẠI: 0" cạnh số dư dòng −35.316/−17.453. Món sắc nhất:
+"Phát sinh trong kỳ 0 ₫" dù 35.316 ₫ phiếu thu trong kỳ — phép cộng không
+đối chiếu được gì.
+
+### Quy ước dấu (nguồn duy nhất — pin theo code, không đoán)
+`statement-shared.service.ts`: số dư phải thu = Σ(ghi nợ − thực thu);
+thực thu (credit) ĐẨY số dư xuống âm (QA quan sát −17.453/−35.316 khớp).
+`computePeriodSummary` CUSTOMER: `periodActivity = debitTotal − creditTotal`;
+cùng luật với `withReceivableProjectionBalances` (`balance += debit − credit`)
+và `LedgerService.postEntry` (docstring của computePeriodSummary). Một phép
+duy nhất cho "Số dư cuối kỳ": `computePeriodSummary(...).closingBalance`
+— band web, PDF, XLSX, HTML letter cùng đọc số này (fallback vắng summary =
+metric số dư dòng — số dư dòng cuối bảng, không bao giờ là số snapshot —
+một luật duy nhất qua `statementClosingBalance`).
+
+### Pin vòng 2 (chạy TRƯỚC sửa — failing-first; nếu xanh thì mutation-proof)
+Kịch bản gốc: 2 dòng phiếu thu (17.453 ₫ ngày 29/11, 17.863 ₫ ngày 30/11,
+đều chưa phân bổ), full history. Số kỳ vọng: đầu kỳ 0; phát sinh −35.316 ₫;
+cuối kỳ −35.316 ₫; dư nợ phải thu 0 ₫; tiền thu chưa phân bổ 35.316 ₫; số dư
+dòng chạy −17.453 ₫ (sau phiếu 1) và −35.316 ₫ (sau phiếu 2).
+
+- a. Metric cuối kỳ (band + giá trị kết thúc) == số dư dòng cuối cùng của bảng
+  (−35.316) ở Toàn bộ lịch sử VÀ chế độ lọc tháng (11/2026); band tự thân
+  đúng phép cộng: đầu kỳ + phát sinh = cuối kỳ.
+- b. "Phát sinh trong kỳ" ĐẾM CẢ hai phiếu thu, đúng dấu (−35.316 = 0 −
+  35.316, không phải 0, không phải −17.453 lẻ) — phép đối chiếu của band
+  khớp số dòng cuối bảng.
+- c. Nhãn riêng "Dư nợ phải thu" (0 ₫) + "Tiền thu chưa phân bổ" (35.316 ₫);
+  band đối chiếu đủ 3 số (0, 35.316, −35.316); aria-label đọc đúng phép đối
+  chiếu; hết "Số dư hiện tại".
+- d. PDF: 3 dòng có nhãn + dòng phép đối chiếu; không dòng tóm tắt nào mang
+  nhãn mơ hồ "Số dư: "; số bằng số web (0 / 35.316 / −35.316); số dư dòng
+  −35.316/−17.453 bằng bảng.
+- e. XLSX: hàng "TIỀN THU CHƯA PHÂN BỔ" + hàng kết "SỐ DƯ CUỐI KỲ = DƯ NỢ
+  PHẢI THU − TIỀN THU CHƯA PHÂN BỔ" == metric cuối kỳ duy nhất (−35.316 ==
+  số dư dòng cuối bảng); nhãn "TỔNG CỘNG NỢ HIỆN TẠI" luôn mang hậu tố
+  "(DƯ NỢ PHẢI THU)" — không bao giờ "TỔNG CỘNG NỢ HIỆN TẠI: 0" trần cạnh
+  −35.316; header ₫ only.
+- f. Trước/sau PHÂN BỔ: phiếu 17.863 phân bổ cho một giấy báo nợ 50.000 →
+  "Tiền thu chưa phân bổ" 35.316 → 17.453 (đúng bằng mức phiếu còn lại),
+  "Dư nợ phải thu" 50.000 → 32.137; phương trình đối chiếu đúng CẢ hai trạng
+  thái (0 − 35.316 = −35.316; 32.137 − 17.453 = 14.684 == số dư dòng cuối).
+- g. Nguồn duy nhất: closing đến từ computePeriodSummary kể cả khi hai metric
+  snapshot lệch (đối chiếu TỰ LỘ khi lệch — doctrine round 1); khi summary
+  vắng, mọi bề mặt fallback CÙNG một luật (`statementClosingBalance` = metric
+  số dư dòng cuối bảng — không bao giờ trưng số snapshot làm tổng cuối kỳ),
+  không bề mặt nào fallback sang metric khác.
+
 ## Quy tắc hiển thị (shipmate-uiux doctrine)
 - "Misleads the user" là HIGH trigger — một từ "Số dư" hai nghĩa đã là bug
   nhãn; fix = nhãn riêng + phép đối chiếu, không dùng màu/hint vá.

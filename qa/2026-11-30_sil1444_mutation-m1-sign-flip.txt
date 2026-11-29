@@ -1,0 +1,176 @@
+=== SIL-1444 mutation M1 — computePeriodSummary CUSTOMER sign flipped (periodActivity = creditTotal − debitTotal); expect RED on pins a/b/f ===
+▶ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫)
+  ✖ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (2.375708ms)
+  ✖ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.219625ms)
+  ✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (15.350667ms)
+  ✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (62.993875ms)
+  ✖ e — HTML letter carries the same labelled totals as the web band (1.19125ms)
+  ✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.310125ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.415084ms)
+  ✔ g — absent period summary: PDF and XLSX fall back to the SAME reconciliation identity, never a second metric (16.470833ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (100.355ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 1
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1041.4555
+
+✖ failing tests:
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:3230
+✖ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (2.375708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  35316 !== -35316
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:160:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.start (node:internal/test_runner/test:1096:17)
+      at node:internal/test_runner/test:1617:71
+      at node:internal/per_context/primordials:466:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:435:3)
+      at node:internal/per_context/primordials:466:9
+      at Array.map (<anonymous>)
+      at arrayToSafePromiseIterable (node:internal/per_context/primordials:463:5)
+      at node:internal/per_context/primordials:480:21
+      at new Promise (<anonymous>)
+      at node:internal/per_context/primordials:479:3
+      at Suite.run (node:internal/test_runner/test:1617:23)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 35316,
+    expected: -35316,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:3913
+✖ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.219625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  35316 !== -35316
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:172:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1619:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 35316,
+    expected: -35316,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:4794
+✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (15.350667ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'Dư nợ phải thu: 0 ₫',
+      'Tiền thu chưa phân bổ: 35.316 ₫',
+  +   'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: 35.316 ₫'
+  -   'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫'
+    ]
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:196:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'Dư nợ phải thu: 0 ₫', 'Tiền thu chưa phân bổ: 35.316 ₫', 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: 35.316 ₫' ],
+    expected: [ 'Dư nợ phải thu: 0 ₫', 'Tiền thu chưa phân bổ: 35.316 ₫', 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:5727
+✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (62.993875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  35316 !== -35316
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:235:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 35316,
+    expected: -35316,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:7484
+✖ e — HTML letter carries the same labelled totals as the web band (1.19125ms)
+  AssertionError [ERR_ASSERTION]: closing metric on the letter
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:265:12)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:8346
+✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.310125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  -35316 !== 35316
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:274:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: -35316,
+    expected: 35316,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:9976
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.415084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: 35.316 ₫'
+  - 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:329:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: 35.316 ₫',
+    expected: 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

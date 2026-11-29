@@ -1,0 +1,31 @@
+=== SIL-1444 round-2 FINAL pin runs (exact final tree) ===
+--- BE pins: sil1444-two-receipts-statement (8) ---
+▶ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫)
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (1.023583ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.178ms)
+  ✔ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (10.715959ms)
+  ✔ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (46.003834ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.361708ms)
+  ✔ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.111917ms)
+  ✔ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (9.544667ms)
+  ✔ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (8.797917ms)
+✔ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (77.415916ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1241.704458
+
+--- FE pins: PortalStatementPage.sil1444-two-receipts (7) ---
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  03:19:00
+   Duration  2.95s (transform 658ms, setup 181ms, import 1.78s, tests 282ms, environment 610ms)
+

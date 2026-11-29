@@ -1,0 +1,78 @@
+=== SIL-1444 round-2 FAILING-FIRST run (pre-change, main @ edb88ec6 working tree; pins a-f GREEN = fix 272267ea covers QA's exact scenario on current code, QA #12869 tested stale build 7f3c8512; pin g RED = real convergence gap) ===
+
+--- BE pins: sil1444-two-receipts-statement ---
+▶ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫)
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (1.029917ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.186ms)
+  ✔ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (9.768ms)
+  ✔ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (49.866833ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.341333ms)
+  ✔ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.096458ms)
+  ✔ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (9.604292ms)
+  ✖ g — absent period summary: PDF and XLSX fall back to the SAME reconciliation identity, never a second metric (1.353917ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (72.776334ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1194.4145
+
+✖ failing tests:
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:10762
+✖ g — absent period summary: PDF and XLSX fall back to the SAME reconciliation identity, never a second metric (1.353917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: 0 ₫'
+  - 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:349:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: 0 ₫',
+    expected: 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+--- FE pins: PortalStatementPage.sil1444-two-receipts ---
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx (7 tests | 1 failed) 236ms
+     × g — absent period summary: the web falls back to the reconciliation identity, the same law as the exports 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx > PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫) > g — absent period summary: the web falls back to the reconciliation identity, the same law as the exports
+AssertionError: expected '0 ₫' to be '-35.316 ₫' // Object.is equality
+
+Expected: "-35.316 ₫"
+Received: "0 ₫"
+
+ ❯ src/pages/portal/PortalStatementPage.sil1444-two-receipts.test.tsx:289:41
+    287|
+    288|     // số dư cuối kỳ = dư nợ phải thu − tiền thu chưa phân bổ = 0 − 35…
+    289|     expect(closingBandValue(container)).toBe(`${formatMoney(-35316)} ₫…
+       |                                         ^
+    290|     expect(closingBandValue(container)).toBe(rowBalanceCells()[0]);
+    291|     const band = container.querySelector('.portal-balance-equation:not…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  03:00:09
+   Duration  3.02s (transform 665ms, setup 208ms, import 1.82s, tests 236ms, environment 662ms)
+

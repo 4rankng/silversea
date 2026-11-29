@@ -420,6 +420,7 @@ export type {
 
 export { round2dp, roundInt, roundHalfAwayFromZero } from './calculations/round';
 export { sumExcludingNegative } from './calculations/expenseTotals';
+export { statementClosingBalance } from './calculations/statement-closing-balance';
 export { vatForAmount, debitRoundVatTotals } from './calculations/vat';
 export type { DebitRoundVatInput, DebitPeriodVatTotals } from './calculations/vat';
 export { computeFuelSurcharge, computeFreightRate } from './calculations/fuelSurcharge';

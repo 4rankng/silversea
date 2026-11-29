@@ -24,6 +24,7 @@ describe('SIL-1444 statement balance metrics are labelled apart', () => {
       totalOutstanding: 0,
       unappliedCash: 17453,
       periodSummary: summary(-17453),
+      ledgerRows: [],
     });
     assert.deepEqual(lines, [
       `Dư nợ phải thu: ${n(0)}`,
@@ -39,6 +40,7 @@ describe('SIL-1444 statement balance metrics are labelled apart', () => {
       totalOutstanding: 60,
       unappliedCash: 0,
       periodSummary: summary(60),
+      ledgerRows: [],
     });
     assert.deepEqual(lines, [
       `Dư nợ phải thu: ${n(60)}`,

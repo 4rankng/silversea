@@ -1,0 +1,16 @@
+=== SIL-1444 round-2 tsc ===
+--- frontend: npx tsc -b ---
+frontend tsc exit: 0
+--- backend: npx tsc --noEmit ---
+src/tests/lcl-group-payable-carrier-derivation.test.ts(126,17): error TS18048: 'row.phanXe' is possibly 'undefined'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(114,33): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(125,48): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(129,48): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(136,27): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+src/tests/unit/sil1147-freight-preview-query.test.ts(137,27): error TS2339: Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; } | { ok: true; mode: "KEYS"; input: FreightPreviewQueryInput; }'.
+  Property 'input' does not exist on type '{ ok: true; mode: "SHIPMENT"; shipmentId: number; }'.
+backend tsc exit: 2

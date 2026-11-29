@@ -1,0 +1,117 @@
+=== SIL-1444 mutation proofs RE-VERIFIED against the final (row-law) tree — each: apply → scoped run (expect RED) → restore byte-identical ===
+
+--- M1 computePeriodSummary CUSTOMER sign flip — expect RED a/b/f ---
+  ✖ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (3.547959ms)
+  ✖ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.274042ms)
+  ✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (13.955667ms)
+  ✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (69.002208ms)
+  ✖ e — HTML letter carries the same labelled totals as the web band (0.488917ms)
+  ✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.126583ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.156583ms)
+  ✔ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (17.408833ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (106.093166ms)
+ℹ tests 8
+ℹ pass 1
+ℹ fail 7
+✖ failing tests:
+✖ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (3.547959ms)
+✖ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.274042ms)
+✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (13.955667ms)
+✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (69.002208ms)
+✖ e — HTML letter carries the same labelled totals as the web band (0.488917ms)
+✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.126583ms)
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.156583ms)
+
+--- M2 unbounded 0/0/0 (QA item-5 symptom) — expect RED full-history pins a/b/f ---
+  ✖ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (2.101709ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.193875ms)
+  ✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (8.565ms)
+  ✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (48.754833ms)
+  ✖ e — HTML letter carries the same labelled totals as the web band (0.435958ms)
+  ✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.114875ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.14425ms)
+  ✔ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (9.821ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (70.676875ms)
+ℹ tests 8
+ℹ pass 2
+ℹ fail 6
+✖ failing tests:
+✖ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (2.101709ms)
+✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (8.565ms)
+✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (48.754833ms)
+✖ e — HTML letter carries the same labelled totals as the web band (0.435958ms)
+✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.114875ms)
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.14425ms)
+
+--- M3 web band closing = totalOutstanding (pre-fix fallback) — expect RED all FE pins ---
+     × a — one closing metric: the band equals the table's final running balance (−35.316), never the 0 debt 93ms
+     × b — "Phát sinh trong kỳ" counts BOTH receipts (35.316, credit-is-negative) and the band equation reconciles 18ms
+     × a — monthly mode: closing band equals the table's final running balance too 60ms
+     × c — distinct labels + reconciliation band with all three numbers; aria reads the equation 14ms
+     × f — before/after ALLOCATION: the receipt moves between the labelled metrics, equation holds both times 12ms
+     × g — web closing derives from the period summary (one computation), not from debt − unapplied 11ms
+     × g — absent period summary: the web falls back to the statement row metric, the same law as the exports 11ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  7 failed (7)
+
+--- M4 PDF summary = pre-fix bare 'Số dư:' — expect RED pin d (+f/g PDF lines) ---
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (1.520333ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.174666ms)
+  ✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (13.275334ms)
+  ✔ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (75.135458ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.367167ms)
+  ✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.263292ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.132916ms)
+  ✖ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (0.10225ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (91.643334ms)
+ℹ tests 8
+ℹ pass 4
+ℹ fail 4
+✖ failing tests:
+✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (13.275334ms)
+✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.263292ms)
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.132916ms)
+✖ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (0.10225ms)
+
+--- M5 XLSX ending total = totalOutstanding (QA 'TỔNG CỘNG NỢ HIỆN TẠI: 0' beside −35316 rows) — expect RED pin e ---
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (1.629167ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.16375ms)
+  ✔ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (10.819042ms)
+  ✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (67.362084ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.579417ms)
+  ✔ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.120917ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (10.229834ms)
+  ✖ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (16.055ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (107.789458ms)
+ℹ tests 8
+ℹ pass 5
+ℹ fail 3
+✖ failing tests:
+✖ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (67.362084ms)
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (10.229834ms)
+✖ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (16.055ms)
+
+--- M6 XLSX closing always = totalOutstanding − unappliedCash (second source) — expect RED g-drift ('not a second source' proof) ---
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (1.490333ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.173792ms)
+  ✔ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (10.611333ms)
+  ✔ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (63.409ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.362333ms)
+  ✔ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.113625ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (12.837917ms)
+  ✔ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (11.486958ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (101.062ms)
+ℹ tests 8
+ℹ pass 7
+ℹ fail 1
+✖ failing tests:
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (12.837917ms)
+    actual: -40000,
+    expected: -35316,
+
+--- all mutations restored ---
+backend/src/services/statement-shared.service.ts: OK
+backend/src/services/pdf-export.service.ts: OK
+backend/src/services/statement-export-render.service.ts: OK
+frontend/src/pages/portal/PortalStatementPage.tsx: OK
+restore status: 0

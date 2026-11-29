@@ -1,0 +1,117 @@
+=== SIL-1444 mutation M4 — PDF summary reverts to the bare pre-fix 'Số dư:' label (never commit); expect RED on pin d (and f's PDF lines) ===
+▶ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫)
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (0.996875ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.177333ms)
+  ✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (10.168375ms)
+  ✔ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (54.354708ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.418166ms)
+  ✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.25775ms)
+  ✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.13025ms)
+  ✖ g — absent period summary: PDF and XLSX fall back to the SAME reconciliation identity, never a second metric (0.091917ms)
+✖ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (67.180375ms)
+ℹ tests 8
+ℹ suites 1
+ℹ pass 4
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1142.564584
+
+✖ failing tests:
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:4794
+✖ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (10.168375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'Số dư: 0 ₫'
+  -   'Dư nợ phải thu: 0 ₫',
+  -   'Tiền thu chưa phân bổ: 35.316 ₫',
+  -   'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫'
+    ]
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:196:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'Số dư: 0 ₫' ],
+    expected: [ 'Dư nợ phải thu: 0 ₫', 'Tiền thu chưa phân bổ: 35.316 ₫', 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:8346
+✖ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.25775ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:281:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:9976
+✖ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (0.13025ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:329:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src/tests/unit/sil1444-two-receipts-statement.test.ts:1:10762
+✖ g — absent period summary: PDF and XLSX fall back to the SAME reconciliation identity, never a second metric (0.091917ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫'
+  
+      at TestContext.<anonymous> (/Volumes/LexarSSD/projects/silversea/backend/src/tests/unit/sil1444-two-receipts-statement.test.ts:349:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ: -35.316 ₫',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

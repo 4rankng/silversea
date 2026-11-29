@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import type { BillingDocument } from '@tingting/shared';
+import { statementClosingBalance } from '@tingting/shared';
 import type { CustomerStatementData } from './statement.service';
 import { statementReceiptCode, STATEMENT_RECONCILIATION, statementPeriodLabel } from './statement-export-render.service';
 
@@ -65,11 +66,18 @@ export function customerStatementPdfRowLines(row: CustomerStatementData['ledgerR
 // SIL-1444 — the statement head labels "dư nợ phải thu" and "tiền thu chưa
 // phân bổ" separately and ends on the reconciliation (phép đối chiếu), so
 // the PDF can never show two unlabelled "Số dư" meanings again.
-export function customerStatementPdfHeaderLines(data: Pick<CustomerStatementData, 'totalOutstanding' | 'unappliedCash' | 'periodSummary'>): string[] {
+export function customerStatementPdfHeaderLines(data: Pick<CustomerStatementData, 'totalOutstanding' | 'unappliedCash' | 'periodSummary' | 'ledgerRows'>): string[] {
+  // SIL-1444 — one computation for "Số dư cuối kỳ" (computePeriodSummary's
+  // closingBalance); statementClosingBalance keeps the absent-summary
+  // fallback identical on web, PDF and XLSX — the statement's own row metric.
+  const closing = statementClosingBalance({
+    closingBalance: data.periodSummary?.closingBalance,
+    ledgerRows: data.ledgerRows,
+  });
   return [
     `Dư nợ phải thu: ${money(data.totalOutstanding)}`,
     `Tiền thu chưa phân bổ: ${money(data.unappliedCash ?? 0)}`,
-    `${STATEMENT_RECONCILIATION}: ${money(data.periodSummary?.closingBalance ?? 0)}`,
+    `${STATEMENT_RECONCILIATION}: ${money(closing)}`,
   ];
 }
 

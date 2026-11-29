@@ -1,0 +1,78 @@
+=== SIL-1444 round-2 FINAL GREEN (row-law convergence; mutations restored byte-identical) ===
+
+--- BE: sil1444 (round1+round2) + statement family (period-summary, sil1443, sil1446) ---
+▶ computePeriodSummary
+  ✔ whole history when no date bounds are provided (SIL-1444) (4.157375ms)
+  ✔ opening balance = 0 when no rows precede dateFrom (0.227917ms)
+  ✔ opening balance is the net activity of all pre-period rows (0.092625ms)
+  ✔ backdated AP payment contributes to opening by business date, not insertion balance (0.075708ms)
+  ✔ AR sign convention: periodActivity = debitTotal − creditTotal (0.067042ms)
+  ✔ AP sign convention: periodActivity = creditTotal − debitTotal (0.0625ms)
+  ✔ range with only dateFrom filters lower bound, opening computed normally (0.052916ms)
+  ✔ range with only dateTo filters upper bound, opening = 0 (no lower bound) (0.060167ms)
+  ✔ empty in-period range yields zero activity and opening === closing (0.06775ms)
+  ✔ preserves dateFrom/dateTo verbatim (or null when absent) (0.096875ms)
+✔ computePeriodSummary (5.678041ms)
+▶ normalizeDateParam
+  ✔ accepts well-formed YYYY-MM-DD (0.095917ms)
+  ✔ rejects malformed input (degrades to "no filter" instead of NaN comparisons) (0.083041ms)
+✔ normalizeDateParam (0.24075ms)
+▶ SIL-1443 statement payment lines carry the receipt code
+  ✔ unallocated receipt: code verbatim on its own note line (leading zeros, slash) (1.425417ms)
+  ✔ fully-allocated receipt: the allocation line keeps the same code law (0.13675ms)
+  ✔ non-payment rows and code-less payment rows keep the note alone (0.120625ms)
+  ✔ HTML escapes the note but keeps the code glyphs intact (0.117834ms)
+  ✔ portal PDF (pdfkit) carries the same verbatim code line on payment rows (21.958875ms)
+  ✔ PDF row lines: the ALLOCATED receipt shape keeps the code between description and money (0.215875ms)
+  ✔ every seam returns the code byte-for-byte — padding/concat/normalize can never land (0.146708ms)
+  ✔ owner ruling 29/11: ₫ is the only VND symbol on the export headers (0.283917ms)
+✔ SIL-1443 statement payment lines carry the receipt code (25.245958ms)
+▶ SIL-1444 statement balance metrics are labelled apart
+  ✔ unallocated receipt (before allocation): two labelled metrics + reconciliation (13.555875ms)
+  ✔ fully-allocated receipt (after allocation): unapplied is 0 and closing equals the debt (0.088375ms)
+✔ SIL-1444 statement balance metrics are labelled apart (14.31825ms)
+▶ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫)
+  ✔ a/b — full history: period math counts BOTH receipts (credit-is-negative) and closes on the table's final running balance (1.465458ms)
+  ✔ a — monthly mode (11/2026) and a narrowed window still close on the displayed rows (0.204667ms)
+  ✔ d — PDF: 3 labelled summary lines + reconciliation, numbers equal the web band; no bare "Số dư:" summary line (12.38ms)
+  ✔ e — XLSX: TIỀN THU CHƯA PHÂN BỔ + reconciliation rows; the ending total is the single closing metric; headers ₫ only (56.69375ms)
+  ✔ e — HTML letter carries the same labelled totals as the web band (0.38675ms)
+  ✔ f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times (0.118708ms)
+  ✔ g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted) (10.196833ms)
+  ✔ g — absent period summary: PDF and XLSX fall back to the statement row metric, never the receivable snapshot (11.208042ms)
+✔ SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 ₫) (93.294583ms)
+▶ SIL-1446 statement period label
+  ✔ bounded period: Từ/đến with DD/MM/YYYY, no timezone-dependent parsing (0.572ms)
+  ✔ open-ended bounds name the side they cover (0.125958ms)
+  ✔ unbounded request and absent period stay honest (0.068ms)
+✔ SIL-1446 statement period label (1.687625ms)
+ℹ tests 33
+ℹ suites 6
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1598.254875
+
+--- FE: sil1444 + portal family (incl. PortalPages round-1 sibling pins) ---
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  9 passed (9)
+      Tests  52 passed (52)
+   Start at  03:19:06
+   Duration  6.27s (transform 2.67s, setup 1.07s, import 11.87s, tests 4.09s, environment 4.38s)
+
+
+--- shared family sanity ---
+ℹ tests 390
+ℹ suites 46
+ℹ pass 390
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1857.159542

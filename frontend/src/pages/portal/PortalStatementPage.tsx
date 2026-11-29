@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import { TxnType, type CustomerStatement } from '@tingting/shared';
+import { TxnType, statementClosingBalance } from '@tingting/shared';
+import type { CustomerStatement } from '@tingting/shared';
 import { api } from '../../lib/api';
 import { DateRangeFields, EmptyState, FilterBar } from '../../design-system';
 import { SortHeader } from '../../components/shared/SortHeader';
@@ -104,14 +105,21 @@ export default function PortalStatementPage() {
   );
   const applySort = (key: string) => setSort((current) => nextTableSort(current, key));
   const openingBalance = Number(summary?.openingBalance ?? 0);
-  const periodActivity = Number(summary?.periodActivity ?? 0);
-  const closingBalance = Number(summary?.closingBalance ?? 0);
   // SIL-1444 — two distinct metrics (Folio §6.2): "dư nợ phải thu" and "tiền
   // thu chưa phân bổ" get their own labels and the ending balance carries its
   // reconciliation (phép đối chiếu). The band above closes over the same rows
   // as the table, so its closing IS the table's last balance.
   const debtOutstanding = Number(data?.totalOutstanding ?? 0);
   const unappliedCash = Number(data?.unappliedCash ?? 0);
+  // One computation for "Số dư cuối kỳ": computePeriodSummary's closingBalance
+  // (same rows as the table); statementClosingBalance keeps the absent-summary
+  // fallback identical on web, PDF and XLSX — the statement's own row metric —
+  // so no surface can fall back to a second metric.
+  const closingBalance = statementClosingBalance({
+    closingBalance: summary?.closingBalance,
+    ledgerRows: data?.ledgerRows,
+  });
+  const periodActivity = Number(summary?.periodActivity ?? (closingBalance - openingBalance));
   const reconciliationLabel = `Đối chiếu: dư nợ phải thu ${formatMoney(debtOutstanding)} đồng trừ tiền thu chưa phân bổ ${formatMoney(unappliedCash)} đồng bằng số dư cuối kỳ ${formatMoney(closingBalance)} đồng`;
   const activityOperator = periodActivity < 0 ? '−' : '+';
   // SIL-1446 — the exports always follow the APPLIED period: state it exactly
