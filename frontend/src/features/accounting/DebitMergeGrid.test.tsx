@@ -919,7 +919,11 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
     // .app-body resolution and no detached scroller ref survive the merge.
     expect(tsx).not.toMatch(/closest<HTMLElement>\('\.app-body'\)/);
     expect(tsx).not.toMatch(/scrollerRef/);
-    expect(tsx).toMatch(/if \(pane != null && pane\.scrollLeft !== 0\) pane\.scrollLeft = 0;/);
+    // SIL-1379 (FIN-02) — no code path resets the pane's horizontal scroll
+    // any more: a search/filter that replaces rows PRESERVES scrollLeft (the
+    // pinned dock keeps the context columns usable mid-scroll), so the r10
+    // `pane.scrollLeft = 0` reset is retired verbatim.
+    expect(tsx).not.toMatch(/scrollLeft = 0/);
   });
 
   it('SIL-897 r9: header labels wrap in the no-truncate span and the sweep hides partial occlusion', () => {
@@ -1052,11 +1056,13 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
     expect(debitMergeHeadLabelOccluded(459, 780, zone)).toBe(true);
   });
 
-  it('SIL-897 r10: a filter-driven rows change resets the horizontal scroll (the board re-enters at the sticky zone)', () => {
-    // QA round 10 (MATS7539769000 → '9000' while scrolled): the reflowed
-    // result put the CƯỚC PHẢI THU group behind the opaque sticky dock —
-    // values in the DOM, invisible on screen. The AC resets scrollLeft = 0
-    // on a filter change.
+  it('SIL-1379 (FIN-02): a filter-driven rows change PRESERVES the horizontal scroll (the dock keeps the context columns usable)', () => {
+    // QA 29/11 (SIL-1379): scrolling to scrollLeft=1000 then changing the
+    // search keyword snapped BOTH debit views back to 0, losing the
+    // operator's place among the right-side expense columns. The r10 reset
+    // is retired: the dock-width policy pins the leading NGÀY · KHÁCH ·
+    // NHÀ MÁY · TUYẾN · LOẠI CONT block at every pane width, so the board
+    // re-enters wherever the operator left it.
     const baseProps = {
       storageKey: 'debit-merge-test-cols',
       selection: new Set<number>(),
@@ -1071,18 +1077,18 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
     const { rerender } = render(<DebitMergeGrid {...baseProps} rows={wide} />);
     const pane = document.querySelector<HTMLElement>('.debit-merge__pane');
     expect(pane).toBeTruthy();
-    pane!.scrollLeft = 700;
-    expect(pane!.scrollLeft).toBe(700);
+    pane!.scrollLeft = 1000;
+    expect(pane!.scrollLeft).toBe(1000);
+    // A NEW result set (search keystroke, facet, board refresh) keeps the
+    // operator's horizontal place — never snaps back to the sticky zone.
     rerender(<DebitMergeGrid {...baseProps} rows={narrowed} />);
-    expect(pane!.scrollLeft).toBe(0);
+    expect(pane!.scrollLeft).toBe(1000);
+    rerender(<DebitMergeGrid {...baseProps} rows={wide.map((row) => ({ ...row }))} />);
+    expect(pane!.scrollLeft).toBe(1000);
     // The SAME rows array (pagination tap, toolbar re-render) never snaps —
     // the sil852 safePage law keeps a page-2 view in place.
-    pane!.scrollLeft = 700;
     rerender(<DebitMergeGrid {...baseProps} rows={narrowed} />);
-    expect(pane!.scrollLeft).toBe(700);
-    // And a fresh result set re-enters left again (the round-10 repro path).
-    rerender(<DebitMergeGrid {...baseProps} rows={wide.map((row) => ({ ...row }))} />);
-    expect(pane!.scrollLeft).toBe(0);
+    expect(pane!.scrollLeft).toBe(1000);
   });
 });
 
@@ -1248,6 +1254,42 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
     renderGrid({}, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
     expect(document.querySelector<HTMLElement>('thead th[data-col="thongSo"]')?.hasAttribute('data-sticky')).toBe(true);
     expect(document.querySelector('thead th[data-sticky-last]')?.getAttribute('data-col')).toBe('thongSo');
+  });
+
+  it('SIL-1379: team mode ON keeps the REQUIRED dock through NV phụ trách — NGÀY · KHÁCH · NHÀ MÁY · TUYẾN · LOẠI CONT pinned', () => {
+    stubGeometry(1000); // budget 680 cannot admit the 1800px full zone → required band
+    // lclParams on the fixture so 'Thông số' renders (SIL-1411 6a auto-hide)
+    // — the dock pins below measure the dock, not the column set.
+    renderGrid({ showCreator: true }, [mergeRow({ cargoMode: 'LCL', lclParams: { label: 'Lẻ · Thu: 5T', ghepCungRef: null } })]);
+    // Docked: the contiguous REQUIRED prefix through the last present key —
+    // creator rides REQUIRED_STICKY_KEYS, and factory/route stay docked on
+    // this band (they only drop out when HIDDEN, see the next test). The
+    // scroll window starts at Thông số.
+    for (const key of ['pick', 'ngay', 'lot', 'customer', 'creator', 'factory', 'route', 'cont', 'contType']) {
+      expect(document.querySelector<HTMLElement>(`thead th[data-col="${key}"]`)?.hasAttribute('data-sticky')).toBe(true);
+    }
+    expect(document.querySelector<HTMLElement>(`thead th[data-col="thongSo"]`)?.hasAttribute('data-sticky')).toBe(false);
+    expect(document.querySelector<HTMLElement>(`thead th[data-col="cuoc"]`)?.hasAttribute('data-sticky')).toBe(false);
+    expect(document.querySelector('thead th[data-sticky-last]')?.getAttribute('data-col')).toBe('contType');
+  });
+
+  it('SIL-1379: hiding Nhà máy/Tuyến đường in the picker keeps the dock contiguous — no hole inside the pinned run', () => {
+    // The AC toggles the two group-1 leaves off; the dock drops them and
+    // stays a contiguous prefix of the VISIBLE order (offsets chain), so the
+    // leading identity block never tears mid-scroll.
+    localStorage.setItem('debit-merge-test-cols', JSON.stringify(['factory', 'route']));
+    stubGeometry(1000);
+    renderGrid();
+    for (const key of ['pick', 'ngay', 'lot', 'customer', 'cont', 'contType']) {
+      expect(document.querySelector<HTMLElement>(`thead th[data-col="${key}"]`)?.hasAttribute('data-sticky')).toBe(true);
+    }
+    expect(document.querySelector('thead th[data-col="factory"]')).toBeNull();
+    expect(document.querySelector('thead th[data-col="route"]')).toBeNull();
+    expect(document.querySelector('thead th[data-sticky-last]')?.getAttribute('data-col')).toBe('contType');
+    // Offsets re-chain over the surviving leaves (200px stubs each):
+    // customer sits at 600, cont at 800, contType at 1000.
+    expect(document.querySelector<HTMLElement>('thead th[data-col="customer"]')?.style.left).toBe('600px');
+    expect(document.querySelector<HTMLElement>('thead th[data-col="contType"]')?.style.left).toBe('1000px');
   });
 
   it('the pane rides the ResizeObserver beside the table — a sidebar toggle re-measures the dock', () => {
