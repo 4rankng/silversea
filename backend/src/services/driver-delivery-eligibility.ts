@@ -59,3 +59,78 @@ export function driverDeliveryEligibility(
   }
   return { ok: true };
 }
+
+/* ── DSP-01 — the duplicate-profile trap (QA 29/11 SIL-1366) ──────────────
+ * A vehicle can sit on a SAME-NAME driver record that carries no account
+ * link while the person behind it receives orders through another, linked
+ * record ("hồ sơ trùng tên chưa liên kết tài khoản"). Dispatch then read
+ * "Tài xế chưa liên kết" (resolving the assigned record) while Admin claimed
+ * "Đang liên kết" for the account (resolving the linked record) — the two
+ * surfaces disagreed about the same person. The determination now resolves
+ * the PERSON: exactly one same-name linked record whose own tuple passes the
+ * law above IS that person's link and its account receives the orders;
+ * otherwise the refusal names the dupe situation. Phone evidence decides
+ * identity only when both records carry one; the fallback never fires for a
+ * record that has a link of its own. */
+
+export interface SameNameLinkedCandidate extends DriverProfileLink {
+  driverId: number;
+  name: string | null;
+  phone: string | null;
+  userId: number;
+  user: DriverAccountLink;
+}
+
+export function normalizeDriverName(name: string | null | undefined): string {
+  return (name ?? '').trim().toLowerCase();
+}
+
+/** The ONE link determination for every dispatch surface (plan chip, issue
+ *  guard, batch) and the Admin panel: the tuple law first, then the dupe
+ *  fallback in the unlinked-profile shape. `resolvedUserId` is the account
+ *  that receives issue orders — the record's own link, or the unique
+ *  same-name linked person's account. */
+export function resolveDriverDeliveryLink(
+  driver: (DriverProfileLink & { name?: string | null; phone?: string | null }) | undefined,
+  user: DriverAccountLink | null | undefined,
+  sameNameLinked: readonly SameNameLinkedCandidate[] = [],
+): { verdict: DriverDeliveryEligibility; resolvedUserId: number | null } {
+  const verdict = driverDeliveryEligibility(driver, user);
+  if (verdict.ok) return { verdict, resolvedUserId: driver?.userId ?? null };
+  // Only the unlinked-profile shape opens the fallback — every other failing
+  // shape already names ITS repair and stays untouched.
+  if (!driver || driver.userId != null || driver.deletedAt || driver.status !== 'ACTIVE') {
+    return { verdict, resolvedUserId: null };
+  }
+  const assignedName = normalizeDriverName(driver.name);
+  const assignedPhone = (driver.phone ?? '').replace(/[\s.\-()]/g, '');
+  const samePerson = assignedName === ''
+    ? []
+    : sameNameLinked.filter((candidate) => {
+      if (normalizeDriverName(candidate.name) !== assignedName) return false;
+      const candidatePhone = (candidate.phone ?? '').replace(/[\s.\-()]/g, '');
+      // Phone evidence decides identity only when both records carry one.
+      return assignedPhone === '' || candidatePhone === '' || assignedPhone === candidatePhone;
+    });
+  if (samePerson.length === 1) {
+    const candidate = samePerson[0];
+    const candidateVerdict = driverDeliveryEligibility(
+      { deletedAt: candidate.deletedAt, status: candidate.status, userId: candidate.userId },
+      candidate.user,
+    );
+    // The one same-person record is identified — its account's real state
+    // decides, and a broken link names ITS repair, never a generic refusal.
+    return { verdict: candidateVerdict, resolvedUserId: candidateVerdict.ok ? candidate.userId : null };
+  }
+  if (sameNameLinked.length > 0) {
+    return {
+      verdict: {
+        ok: false,
+        label: 'Tài xế chưa liên kết',
+        message: `Tài xế chưa được liên kết tài khoản đăng nhập nên không nhận được lệnh vào hộp thư — Danh mục Tài xế có ${sameNameLinked.length} hồ sơ trùng tên đã liên kết tài khoản nhưng chưa xác định được hồ sơ nào là cùng người (đối chiếu số điện thoại); gán xe cho hồ sơ đã liên kết hoặc liên kết tài khoản cho hồ sơ này trong Quản trị người dùng.`,
+      },
+      resolvedUserId: null,
+    };
+  }
+  return { verdict, resolvedUserId: null };
+}

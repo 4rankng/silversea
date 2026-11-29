@@ -14,7 +14,7 @@ import { acquireAdvisoryLocks, lockKeys } from './advisory-lock.service';
 import { ApiError } from '../errors';
 import { claimHandlerlessDispatchHandoffInTx, resolveHandoff } from './dispatch-handoff.service';
 import { runIdempotent, IDEMPOTENCY_ENDPOINTS } from './idempotency.service';
-import { getActiveAssignment } from './truck-driver-assignment.service';
+import { getActiveAssignment, loadSameNameLinkedDriverAccounts } from './truck-driver-assignment.service';
 import { persistNotificationInTx, sendNotificationPush } from './notification.service';
 import { assertActorCanAccessShipment } from './shipment-coordination.service';
 import { ensureShipmentFulfillmentsInTx } from './shipment-fulfillment.service';
@@ -26,7 +26,7 @@ import { assertShipmentAccountingUnlocked } from './shipment-accounting-lock.ser
 import { lockShipmentFreightRate } from './freight-rate-snapshot-lifecycle.service';
 import { resolveDispatchFactorySnapshot } from './trip-factory-site.service';
 import { applyLclCostGroupFreightToNewTrip } from './lcl-cost-group-freight.service';
-import { driverDeliveryEligibility, type DriverAccountLink, type DriverProfileLink } from './driver-delivery-eligibility';
+import { driverDeliveryEligibility, normalizeDriverName, resolveDriverDeliveryLink, type DriverAccountLink, type DriverProfileLink } from './driver-delivery-eligibility';
 import { completeExternalCarrierTrip } from './trip-external-close.service';
 import { syncShipmentExpenseSources } from './expense-accounting-write.service';
 import { canonicalLocationsFromContainerRow, containerLocationColumns } from './trip-shared';
@@ -476,6 +476,8 @@ export async function issueOrderCreateOrUpdate(
       userId: s.drivers.userId,
       status: s.drivers.status,
       deletedAt: s.drivers.deletedAt,
+      name: s.drivers.name,
+      phone: s.drivers.phone,
     }).from(s.drivers)
       .where(eq(s.drivers.id, input.driverId))
       .limit(1)
@@ -487,15 +489,24 @@ export async function issueOrderCreateOrUpdate(
         role: s.users.role,
         deletedAt: s.users.deletedAt,
       }).from(s.users).where(eq(s.users.id, driver.userId)).limit(1);
-    // DSP-01 — the SAME tuple the Admin panel and the plan chip read
-    // (driver-delivery-eligibility.ts); the refusal names the missing setup
-    // (QA 28/11): an unlinked fleet-catalog driver must point the operator at
-    // Quản trị người dùng, not a generic "không còn hiệu lực".
-    const eligibility = driverDeliveryEligibility(driver, driverUser);
+    // DSP-01 — the SAME determination the Admin panel and the plan chip read
+    // (driver-delivery-eligibility.ts): the full tuple plus the same-name
+    // linked fallback, so the account behind the PERSON receives the order
+    // even when the vehicle sits on the duplicate unlinked record (SIL-1366
+    // trap). The refusal names the missing setup (QA 28/11): an unlinked
+    // fleet-catalog driver must point the operator at Quản trị người dùng,
+    // not a generic "không còn hiệu lực".
+    const sameNameLinked = await loadSameNameLinkedDriverAccounts(tx,
+      driver != null && driver.userId == null ? [driver.name] : []);
+    const { verdict: eligibility, resolvedUserId } = resolveDriverDeliveryLink(
+      driver,
+      driverUser,
+      sameNameLinked.get(normalizeDriverName(driver?.name)) ?? [],
+    );
     if (!eligibility.ok) {
       throw new ApiError(409, eligibility.message);
     }
-    driverUserId = driver.userId;
+    driverUserId = resolvedUserId;
     // Telemetry only — no enforcement. Records how often the explicitly
     // issued driverId differs from the truck's active assignment, gathering
     // 1-2 weeks of staging + production data before the reject-vs-allow

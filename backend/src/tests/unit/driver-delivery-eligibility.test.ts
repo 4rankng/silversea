@@ -7,7 +7,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { driverDeliveryEligibility } from '../../services/driver-delivery-eligibility';
+import { driverDeliveryEligibility, resolveDriverDeliveryLink, type SameNameLinkedCandidate } from '../../services/driver-delivery-eligibility';
 
 const linkedDriver = { deletedAt: null, status: 'ACTIVE', userId: 7 };
 const linkedUser = { deletedAt: null, status: 'ACTIVE', role: 'DRIVER' };
@@ -54,5 +54,95 @@ describe('driverDeliveryEligibility — one verdict for Admin, Dispatch and the 
         assert.ok(verdict.message.length > verdict.label.length, 'message carries the repair detail');
       }
     }
+  });
+});
+
+// SIL-1366 (QA 29/11 bounce) — the duplicate-profile trap: the vehicle sits on
+// a same-name record with NO account link while the person receives orders
+// through another, linked record. Admin claimed "Đang liên kết", Dispatch
+// refused — the determination now resolves the PERSON, and the refusal names
+// the dupe situation when identity cannot be settled.
+describe('resolveDriverDeliveryLink — the same-name linked profile receives the orders', () => {
+  const unlinkedDupe = { deletedAt: null, status: 'ACTIVE', userId: null, name: 'QA UI paydriver 1128', phone: null };
+  const linkedTwin: SameNameLinkedCandidate = {
+    driverId: 43, name: 'QA UI paydriver 1128', phone: '0987 278 910',
+    deletedAt: null, status: 'ACTIVE', userId: 1128,
+    user: { deletedAt: null, status: 'ACTIVE', role: 'DRIVER' },
+  };
+
+  test('exactly one same-name linked profile is the person — its account receives the orders', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(unlinkedDupe, null, [linkedTwin]);
+    assert.deepEqual(verdict, { ok: true });
+    assert.equal(resolvedUserId, 1128);
+  });
+
+  test('phone evidence: a missing phone on either record still identifies the person', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+      { ...unlinkedDupe, phone: '0912 000 111' }, null,
+      [{ ...linkedTwin, phone: null }],
+    );
+    assert.deepEqual(verdict, { ok: true });
+    assert.equal(resolvedUserId, 1128);
+  });
+
+  test('different phones on both records = different people — the refusal names the dupe situation', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+      { ...unlinkedDupe, phone: '0912 000 111' }, null,
+      [{ ...linkedTwin, phone: '0987 278 910' }],
+    );
+    assert.equal(verdict.ok, false);
+    assert.equal(resolvedUserId, null);
+    assert.match(verdict.ok === false ? verdict.message : '', /trùng tên/);
+    assert.match(verdict.ok === false ? verdict.message : '', /Danh mục Tài xế/);
+  });
+
+  test('two same-name linked profiles stay ambiguous and say so', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(unlinkedDupe, null, [
+      linkedTwin,
+      { ...linkedTwin, driverId: 44, userId: 1129 },
+    ]);
+    assert.equal(verdict.ok, false);
+    assert.equal(resolvedUserId, null);
+    assert.match(verdict.ok === false ? verdict.message : '', /2 hồ sơ trùng tên/);
+  });
+
+  test("the one same-person record's broken account names ITS repair, never a generic refusal", () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(unlinkedDupe, null, [
+      { ...linkedTwin, user: { ...linkedTwin.user, status: 'INACTIVE' } },
+    ]);
+    assert.equal(verdict.ok, false);
+    assert.equal(resolvedUserId, null);
+    assert.match(verdict.ok === false ? verdict.message : '', /vô hiệu hóa/);
+    assert.doesNotMatch(verdict.ok === false ? verdict.message : '', /trùng tên/);
+  });
+
+  test('no linked record keeps the pinned unlinked message unchanged', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(unlinkedDupe, null, []);
+    assert.equal(verdict.ok, false);
+    assert.equal(resolvedUserId, null);
+    assert.equal(verdict.ok === false ? verdict.label : null, 'Tài xế chưa liên kết');
+    assert.match(verdict.ok === false ? verdict.message : '', /Quản trị người dùng/);
+  });
+
+  test('a record that HAS a link never opens the fallback — its account state decides', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+      { ...linkedDriver, name: linkedTwin.name, phone: null },
+      { ...linkedUser, role: 'OPS' },
+      [linkedTwin],
+    );
+    assert.equal(verdict.ok, false);
+    assert.equal(resolvedUserId, null);
+    assert.match(verdict.ok === false ? verdict.message : '', /vai trò Lái xe/);
+    assert.doesNotMatch(verdict.ok === false ? verdict.message : '', /trùng tên/);
+  });
+
+  test('a healthy own link resolves to its own account regardless of same-name records', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+      { ...linkedDriver, name: linkedTwin.name },
+      linkedUser,
+      [linkedTwin],
+    );
+    assert.deepEqual(verdict, { ok: true });
+    assert.equal(resolvedUserId, linkedDriver.userId);
   });
 });

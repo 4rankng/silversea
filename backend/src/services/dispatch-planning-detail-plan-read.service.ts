@@ -20,8 +20,8 @@ import { resolveDeclaredCargoWeightKg } from './freight-rate-snapshot-lifecycle.
 import { positiveWeightKg } from './freight-lot-basis';
 import { listDetailPlanPageKeys, pageKeyPredicate } from './dispatch-detail-plan-page';
 import { requireDispatchZone } from './dispatch-detail-plan-zones.service';
-import { getActiveAssignmentsByTruckIds } from './truck-driver-assignment.service';
-import { driverDeliveryEligibility, type DriverAccountLink } from './driver-delivery-eligibility';
+import { getActiveAssignmentsByTruckIds, loadSameNameLinkedDriverAccounts } from './truck-driver-assignment.service';
+import { normalizeDriverName, resolveDriverDeliveryLink } from './driver-delivery-eligibility';
 import { db } from '../db';
 import { ApiError } from '../errors';
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -46,15 +46,29 @@ export async function loadPlannedDrivers(tx: Tx, plates: string[]): Promise<Map<
     .from(s.trucks)
     .where(and(inArray(s.trucks.licensePlate, uniquePlates), isNull(s.trucks.deletedAt)));
   const assignments = await getActiveAssignmentsByTruckIds(tx, trucks.map((truck) => truck.id));
+  // DSP-01 — the dupe trap: an assigned record without its own account link
+  // may still be the person who receives orders through a same-name linked
+  // profile. Candidates load once per call; the shared resolver decides.
+  const sameNameLinked = await loadSameNameLinkedDriverAccounts(tx, [...assignments.values()]
+    .filter((assignment) => assignment.driverUserId == null)
+    .map((assignment) => assignment.driverName));
   return new Map(trucks.flatMap((truck) => {
     const assignment = assignments.get(truck.id);
     if (!assignment) return [];
     // DSP-01 — ONE verdict for the chip, the Admin panel and the issue guard:
-    // the full tuple (profile status + account row), never `userId != null`
-    // alone (the partial check that made Admin and Dispatch disagree).
-    const verdict = driverDeliveryEligibility(
-      { deletedAt: null, status: assignment.driverProfileStatus, userId: assignment.driverUserId },
+    // the full tuple (profile status + account row) plus the same-name linked
+    // fallback, never `userId != null` alone (the partial check that made
+    // Admin and Dispatch disagree).
+    const { verdict } = resolveDriverDeliveryLink(
+      {
+        deletedAt: null,
+        status: assignment.driverProfileStatus,
+        userId: assignment.driverUserId,
+        name: assignment.driverName,
+        phone: assignment.driverPhone,
+      },
       assignment.driverUser,
+      sameNameLinked.get(normalizeDriverName(assignment.driverName)) ?? [],
     );
     return [[truck.plate, {
       driverName: assignment.driverName,
@@ -586,16 +600,28 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
     const tripDriverLinked = new Map<number, boolean | null>();
     const tripDriverLinkLabel = new Map<number, string | null>();
     const tripDriverLinkMessage = new Map<number, string | null>();
+    // DSP-01 — the same dupe fallback as the planned branch: one candidate
+    // load per page for issued trips whose driver record carries no link.
+    const tripSameNameLinked = await loadSameNameLinkedDriverAccounts(tx, tripDrivers
+      .filter((trip) => trip.carrierType !== 'EXTERNAL' && trip.driverUserId == null)
+      .map((trip) => trip.driverName));
     for (const trip of tripDrivers) {
       if (trip.carrierType === 'EXTERNAL') {
         tripDriverLinked.set(trip.tripId, null);
         continue;
       }
-      const verdict = driverDeliveryEligibility(
-        { deletedAt: null, status: trip.driverStatus, userId: trip.driverUserId },
+      const { verdict } = resolveDriverDeliveryLink(
+        {
+          deletedAt: null,
+          status: trip.driverStatus,
+          userId: trip.driverUserId,
+          name: trip.driverName,
+          phone: trip.driverPhone,
+        },
         trip.accountUserId != null
           ? { deletedAt: trip.accountDeletedAt, status: trip.accountStatus, role: trip.accountRole ?? '' }
           : null,
+        tripSameNameLinked.get(normalizeDriverName(trip.driverName)) ?? [],
       );
       tripDriverLinked.set(trip.tripId, verdict.ok);
       tripDriverLinkLabel.set(trip.tripId, verdict.ok ? null : verdict.label);

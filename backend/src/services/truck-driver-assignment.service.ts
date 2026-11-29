@@ -8,7 +8,7 @@
  * Layering: imports dispatch-planning-utils only (utils <- this <- everyone),
  * so detail-plan/commands/queries can all depend on it acyclically.
  */
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 
 import { db } from '../db';
 import { acquireAdvisoryLock, lockKeys } from './advisory-lock.service';
@@ -17,7 +17,7 @@ import { ApiError } from '../errors';
 import type { AuthUser } from '../middleware/auth';
 import { runIdempotent, IDEMPOTENCY_ENDPOINTS } from './idempotency.service';
 import { assertDispatchActor, type Tx } from './dispatch-planning-utils.service';
-import type { DriverAccountLink } from './driver-delivery-eligibility';
+import { normalizeDriverName, type DriverAccountLink, type SameNameLinkedCandidate } from './driver-delivery-eligibility';
 
 type DbClient = typeof db | Tx;
 
@@ -108,6 +108,48 @@ export async function getActiveAssignmentsByTruckIds(
       ? { deletedAt: row.accountDeletedAt, status: row.accountStatus, role: row.accountRole ?? '' }
       : null,
   }]));
+}
+
+/** DSP-01 (SIL-1366 dupe trap) — the LINKED driver records sharing these
+ *  names, grouped by normalized name, account tuple included so
+ *  `resolveDriverDeliveryLink` can run the shared law per candidate. Batch
+ *  entry point for the plan chip, the trip branch and the issue guard. */
+export async function loadSameNameLinkedDriverAccounts(
+  client: DbClient,
+  names: Array<string | null | undefined>,
+): Promise<Map<string, SameNameLinkedCandidate[]>> {
+  const wanted = [...new Set(names.map(normalizeDriverName).filter((name) => name !== ''))];
+  const grouped = new Map<string, SameNameLinkedCandidate[]>();
+  if (wanted.length === 0) return grouped;
+  const rows = await client.select({
+    driverId: s.drivers.id,
+    name: s.drivers.name,
+    phone: s.drivers.phone,
+    deletedAt: s.drivers.deletedAt,
+    status: s.drivers.status,
+    userId: s.drivers.userId,
+    accountDeletedAt: s.users.deletedAt,
+    accountStatus: s.users.status,
+    accountRole: s.users.role,
+  }).from(s.drivers)
+    .innerJoin(s.users, eq(s.users.id, s.drivers.userId))
+    .where(and(
+      isNull(s.drivers.deletedAt),
+      inArray(sql`lower(btrim(${s.drivers.name}))`, wanted),
+    ));
+  for (const row of rows) {
+    const key = normalizeDriverName(row.name);
+    grouped.set(key, [...(grouped.get(key) ?? []), {
+      driverId: row.driverId,
+      name: row.name,
+      phone: row.phone,
+      deletedAt: row.deletedAt,
+      status: row.status,
+      userId: row.userId as number,
+      user: { deletedAt: row.accountDeletedAt, status: row.accountStatus, role: row.accountRole ?? '' },
+    }]);
+  }
+  return grouped;
 }
 
 /**
