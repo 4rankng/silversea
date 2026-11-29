@@ -41,6 +41,12 @@ export function revenueTrendDomain(revenue: number[], gross: number[]) {
 /** The font size every in-SVG value label renders at. */
 export const VALUE_LABEL_FONT_PX = 11;
 
+/** SIL-1410 — minimum baseline gap between the revenue and gross value labels
+ *  of one point. 11px bold glyphs need ≈11px of baseline separation to never
+ *  touch; 15 keeps air. Exported as THE pair-gap seam so the pin computes with
+ *  the same number. */
+export const LABEL_PAIR_MIN_GAP_PX = 15;
+
 /** SIL-1360 — measured advance of the bold data-font label strings at 11px:
  *  VND marks like '-27.254.642 ₫' average ≈0.51em per character (77.6px over
  *  14 chars, measured live @390). The estimate is deliberately generous
@@ -141,17 +147,14 @@ export function RevenueTrendChart({
   const fmtTipDefault = (v: number) => `${v.toFixed(1).replace('.', ',')} Tr`;
   const fmtTip = formatTooltip ?? fmtTipDefault;
   // SIL-1360 — value-label layer only (chart data untouched): narrow canvases
-  // mark compactly — the same business value at the chart's own 'Tr' unit —
-  // and clamp the mark inside a text-safe band, so it can neither sit on the
-  // y-axis captions (left edge) nor overhang the viewport (right edge). Wide
-  // canvases — the 1440 acceptance width and up — render exactly as before:
-  // fmtTip at X(i), unclamped. The tooltip and the <desc> keep fmtTip at
-  // every width, so the exact business amounts stay on the surface.
-  const labelClamped = W < LABEL_CLAMP_MAX_W;
-  const fmtLabel = labelClamped ? fmtTipDefault : fmtTip;
+  // mark compactly — the same business value at the chart's own 'Tr' unit.
+  // SIL-1410 — the text-safe clamp applies at EVERY width, so a wide-canvas
+  // edge month can neither sit on the y-axis captions (left edge) nor
+  // overhang the canvas (right edge). The tooltip and the <desc> keep fmtTip
+  // at every width, so the exact business amounts stay on the surface.
+  const fmtLabel = W < LABEL_CLAMP_MAX_W ? fmtTipDefault : fmtTip;
   const labelX = (i: number) => {
     const x = X(i);
-    if (!labelClamped) return x;
     // One shared center for the revenue/gross pair of a month, sized to the
     // wider mark, so the two labels of a point stay aligned on it.
     const half = Math.max(
@@ -242,17 +245,35 @@ export function RevenueTrendChart({
           <circle key={`gp-${i}`} cx={X(i)} cy={Y(gross[i] ?? 0)} r="3" fill="#fff" stroke="var(--info)" strokeWidth="2" pointerEvents="none" />
         ))}
 
-        {/* Value labels on the current month (and every point of a single-month slice) */}
-        {months.map((_, i) => labeledIdx.has(i) && revenue[i] !== undefined && (
-          <text key={`rev-label-${i}`} x={labelX(i)} y={Y(revenue[i]) - 9} textAnchor="middle" fontFamily="var(--font-data)" fontSize={VALUE_LABEL_FONT_PX} fontWeight="700" fill="#005A2D" pointerEvents="none">
-            {fmtLabel(revenue[i])}
-          </text>
-        ))}
-        {months.map((_, i) => labeledIdx.has(i) && gross[i] !== undefined && (
-          <text key={`gp-label-${i}`} x={labelX(i)} y={Y(gross[i]) + 16} textAnchor="middle" fontFamily="var(--font-data)" fontSize={VALUE_LABEL_FONT_PX} fontWeight="700" fill="var(--info-text)" pointerEvents="none">
-            {fmtLabel(gross[i])}
-          </text>
-        ))}
+        {/* Value labels on the current month (and every point of a single-month
+            slice). SIL-1410 — the pair keeps a minimum baseline gap: revenue
+            rides above its mark and gross below, and when the marks sit inside
+            the collision band the two baselines are pushed apart around the
+            pair's midpoint instead of printing one label on the other. */}
+        {months.map((_, i) => {
+          if (!labeledIdx.has(i)) return null;
+          const revenueValue = revenue[i];
+          const grossValue = gross[i];
+          const revenueY = Y(revenueValue ?? 0) - 9;
+          const grossY = Y(grossValue ?? 0) + 16;
+          const collide =
+            revenueValue !== undefined && grossValue !== undefined && grossY - revenueY < LABEL_PAIR_MIN_GAP_PX;
+          const mid = (revenueY + grossY) / 2;
+          return (
+            <g key={`value-labels-${i}`}>
+              {revenueValue !== undefined && (
+                <text x={labelX(i)} y={collide ? mid - LABEL_PAIR_MIN_GAP_PX / 2 : revenueY} textAnchor="middle" fontFamily="var(--font-data)" fontSize={VALUE_LABEL_FONT_PX} fontWeight="700" fill="#005A2D" pointerEvents="none">
+                  {fmtLabel(revenueValue)}
+                </text>
+              )}
+              {grossValue !== undefined && (
+                <text x={labelX(i)} y={collide ? mid + LABEL_PAIR_MIN_GAP_PX / 2 : grossY} textAnchor="middle" fontFamily="var(--font-data)" fontSize={VALUE_LABEL_FONT_PX} fontWeight="700" fill="var(--info-text)" pointerEvents="none">
+                  {fmtLabel(grossValue)}
+                </text>
+              )}
+            </g>
+          );
+        })}
 
         {/* Hover crosshair + dots */}
         {activeIdx !== null && (

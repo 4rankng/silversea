@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   animate,
   stagger,
@@ -6,7 +6,6 @@ import {
   utils,
 } from 'animejs';
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
-import { formatMoney } from '../../../lib/format';
 
 /**
  * Orchestrates dashboard entrance animations via anime.js v4.
@@ -172,34 +171,5 @@ export function useDashboardAnimations(ready: boolean) {
     };
   }, [ready, prefersReduced]);
 
-  /**
-   * Animate KPI number counters from 0 → final value.
-   * Staggered delay so counters cascade naturally.
-   */
-  const animateCounters = useCallback(
-    (
-      targets: {
-        el: HTMLElement;
-        value: number;
-        prefix?: string;
-        suffix?: string;
-      }[],
-    ) => {
-      targets.forEach(({ el, value }, i) => {
-        const obj = { val: 0 };
-        animate(obj, {
-          val: value,
-          duration: 1200,
-          delay: 400 + i * 100,
-          ease: 'outExpo',
-          onUpdate: () => {
-            el.textContent = formatMoney(obj.val);
-          },
-        });
-      });
-    },
-    [],
-  );
-
-  return { rootRef, animateCounters };
+  return { rootRef };
 }

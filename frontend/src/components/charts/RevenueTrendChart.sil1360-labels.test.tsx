@@ -69,15 +69,24 @@ describe('SIL-1360 — value marks stay clear of the y-captions and the canvas e
     expect(labels[0].x).toBe(labels[1].x);
   });
 
-  it('wide canvas keeps the legacy geometry byte-exact: fmtTip text at X(i)', () => {
+  it('wide canvas keeps interior geometry byte-exact and clamps edge months into the text-safe band', () => {
     const W = 760;
     const months = ['T1', 'T2', 'T3'];
+    // Interior month: the label center IS the point's x — the geometry the
+    // 1440 acceptance width renders through.
+    const interior = valueLabels(W, months, [0, 157.8, 154.44], [0, 154.44, 150], 1);
+    const xMiddle = mL + (W - mL - mR) * (1 / (months.length - 1));
+    for (const label of interior) expect(label.x).toBe(xMiddle);
+    // SIL-1410 — an edge month on a wide canvas clamps into the same text-safe
+    // band the narrow canvas uses (it used to print unclamped, over the
+    // y-captions at the left edge / past the canvas at the right edge).
     const labels = valueLabels(W, months, [0, 0, 157.8], [0, 0, 154.44], 2);
     expect(labels.map((l) => l.text).sort()).toEqual(['154.440.000 ₫', '157.800.000 ₫']);
-    // Unclamped: the label center IS the point's x — the 1440 acceptance
-    // width renders through this branch, so it cannot move.
-    const xLast = mL + (W - mL - mR) * (2 / (months.length - 1));
-    for (const label of labels) expect(label.x).toBe(xLast);
+    for (const label of labels) {
+      expect(label.left, `${label.text} must not enter the y-caption band`).toBeGreaterThanOrEqual(CAPTION_BAND_END + 4);
+      expect(label.right, `${label.text} must not overhang the canvas`).toBeLessThanOrEqual(W - 2);
+    }
+    expect(labels[0].x).toBe(labels[1].x);
   });
 
   it('the exact business amounts survive on <desc> at every width', () => {

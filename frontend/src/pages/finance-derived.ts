@@ -45,10 +45,13 @@ export function deriveMonthlyFinanceChart(reports: (MonthlyFinanceSource | null)
     revenue: (report?.totalRevenue ?? 0) / 1_000_000,
     gross: (report?.grossProfit ?? 0) / 1_000_000,
   }));
-  const hasValue = (point: typeof points[number]) => point.revenue !== 0 || point.gross !== 0;
-  const first = points.findIndex(hasValue);
-  const lastFromEnd = [...points].reverse().findIndex(hasValue);
-  const visible = first < 0 ? [] : points.slice(first, points.length - lastFromEnd);
+  const lastFromEnd = [...points].reverse().findIndex(point => point.revenue !== 0 || point.gross !== 0);
+  // SIL-1410 — keep every month of the year up to the last one with data.
+  // Leading zero months are real months and anchor the x-axis at their true
+  // slots: a trimmed [T11] slice used to pin the point to the left margin and
+  // leave ~90% of the plot empty after it. Trailing months stay trimmed so a
+  // future month never crashes the area to zero.
+  const visible = lastFromEnd < 0 ? [] : points.slice(0, points.length - lastFromEnd);
   const currentIdx = visible.findIndex(point => point.month === `T${month}`);
   return {
     months: visible.map(point => point.month),

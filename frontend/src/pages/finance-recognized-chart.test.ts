@@ -11,11 +11,13 @@ import { DashboardMonthlyFinanceChart } from './DashboardPage';
 
 describe('QA-AUDIT-FIN-02 recognized monthly finance chart', () => {
   it('uses actual report values and retains negative-cost months without operational freight', () => {
+    // SIL-1410 — leading zero months stay visible (they anchor the year axis);
+    // only months after the last one with data are trimmed.
     const chart = deriveMonthlyFinanceChart(fixture.reports, 10);
-    expect(chart.months).toEqual(['T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10']);
-    expect(chart.revenue).toEqual([0, 0, 0, 0, 0, 0, 0, 4.5]);
-    expect(chart.gross).toEqual(fixture.reports.slice(2, 10).map(report => report.grossProfit / 1_000_000));
-    expect(chart.currentIdx).toBe(7);
+    expect(chart.months).toEqual(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10']);
+    expect(chart.revenue).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 4.5]);
+    expect(chart.gross).toEqual(fixture.reports.slice(0, 10).map(report => report.grossProfit / 1_000_000));
+    expect(chart.currentIdx).toBe(9);
     expect(chart.completedTripCount).toBe(3);
     expect(chart.hasChartData).toBe(true);
     expect(chart.revenue.at(-1)).toBe(4.5);

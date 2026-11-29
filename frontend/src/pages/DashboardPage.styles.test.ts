@@ -47,3 +47,21 @@ describe('dashboard QA 28/11 — fleet scope labels and KPI grid balance', () =>
     expect(css).toMatch(/\.dash-wf \.wf-kpis\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[^}]*background:\s*transparent;[^}]*border:\s*0;/);
   });
 });
+
+// SIL-1410 — the header line and the KPI cards read one number, statically.
+describe('dashboard SIL-1410 — one revenue source, no count-up transient', () => {
+  it('the KPI value and the header line render the same revenue binding', () => {
+    expect(source).toContain("value={revenue === null ? '—' : formatMoney(revenue)}");
+    expect(source).toContain("<b>{revenue === null ? '—' : formatNumber(revenue)} ₫</b>");
+  });
+
+  it('money KPI values never ride the counter hook — the mid-flight textContent was the header/KPI mismatch (SIL-599 C4 class)', () => {
+    expect(source).not.toContain('animateCounters');
+    expect(source).not.toContain('valueRef');
+  });
+
+  it('the VND unit on KPI values is the house ₫ symbol, never đ', () => {
+    expect(source).toContain('<i>₫</i>');
+    expect(source).not.toContain('<i>đ</i>');
+  });
+});

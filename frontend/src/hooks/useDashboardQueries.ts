@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { reportClient } from '../api/reportClient';
 import { qk } from '../api/keys';
 import type { ExtendedDashboardStats } from '../api/reportClient';
@@ -34,14 +34,24 @@ export function useDashboardWidgets(month: number, year: number) {
 }
 
 export function useYearlyPnl(year: number) {
+  const queryClient = useQueryClient();
   return useQuery<(PnlReport | null)[]>({
     queryKey: qk.dashboard.yearlyPnl(year),
-    queryFn: () =>
-      Promise.all(
+    queryFn: async () => {
+      const reports = await Promise.all(
         Array.from({ length: 12 }, (_, i) =>
           reportClient.getPnl(i + 1, year).catch(() => null),
         ),
-      ),
+      );
+      // SIL-1410 — 1 nguồn sự thật cho doanh thu: the yearly batch seeds the
+      // per-month entries (qk.dashboard.pnl) that the header line and KPI
+      // card read, so the chart mark, the KPI card and the header can never
+      // hold two snapshots of the same month.
+      for (const [index, report] of reports.entries()) {
+        if (report) queryClient.setQueryData(qk.dashboard.pnl(index + 1, year), report);
+      }
+      return reports;
+    },
     staleTime: 5 * 60 * 1000,
   });
 }

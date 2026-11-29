@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronRight, ChevronUp, Download, Truck, ArrowRight } from 'lucide-react';
 import { formatMoney, formatNumber } from '../lib/format';
@@ -38,11 +38,10 @@ interface DashboardStatProps {
   label: string;
   delta?: React.ReactNode;
   value: string;
-  valueRef?: (element: HTMLSpanElement | null) => void;
   description: React.ReactNode;
 }
 
-function DashboardStat({ tone, icon, label, delta, value, valueRef, description }: DashboardStatProps) {
+function DashboardStat({ tone, icon, label, delta, value, description }: DashboardStatProps) {
   return (
     <div className={`d-stats d-card d-card-border bg-base-100 wf-kpi wf-kpi--${tone}`}>
       <div className="d-stat">
@@ -54,7 +53,7 @@ function DashboardStat({ tone, icon, label, delta, value, valueRef, description 
           {delta}
         </div>
         <div className="d-stat-value val">
-          <span ref={valueRef}>{value}</span> <i>đ</i>
+          <span>{value}</span> <i>₫</i>
         </div>
         <div className="d-stat-desc foot">{description}</div>
       </div>
@@ -126,10 +125,6 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const { month: currentMonth, year: currentYear } = useMonth();
   const [showAllAttention, setShowAllAttention] = useState(false);
-  const countersAnimated = useRef(false);
-
-  // KPI refs for counter animation — point to <span> wrapping just the number
-  const kpiRefs = useRef<Record<string, HTMLSpanElement | null>>({});
 
   const {
     stats, loading, prevPnlReport,
@@ -141,7 +136,7 @@ export default function DashboardPage() {
   } = useDashboardData(currentMonth, currentYear);
 
   // Animation hook — must be after loading is defined
-  const { rootRef, animateCounters } = useDashboardAnimations(!loading);
+  const { rootRef } = useDashboardAnimations(!loading);
 
   // ── Derived values (non-hook computations) ──────────────────────────────
   const d = derived ?? null;
@@ -259,25 +254,6 @@ export default function DashboardPage() {
   );
   const visibleAttention = showAllAttention ? orderedAttention : orderedAttention.slice(0, 4);
 
-  // ── Trigger KPI counter animations once data loads ──
-  useEffect(() => {
-    if (loading || countersAnimated.current || revenue === null || costs === null || grossProfit === null || netProfit === null) return;
-    countersAnimated.current = true;
-
-    // Small delay to let entrance animations start first
-    const timer = setTimeout(() => {
-      const refs = kpiRefs.current;
-      animateCounters([
-        { el: refs.revenue!, value: revenue },
-        { el: refs.costs!, value: costs },
-        { el: refs.gross!, value: grossProfit },
-        { el: refs.net!, value: netProfit },
-      ].filter(t => t.el !== null));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [loading, revenue, costs, grossProfit, netProfit, animateCounters]);
-
   // ── Loading state (must be AFTER all hooks) ────────────────────────────
   if (loading) {
     return (
@@ -357,7 +333,6 @@ export default function DashboardPage() {
           label={`Doanh thu · ${String(currentMonth).padStart(2, '0')}/${currentYear}`}
           delta={<DeltaPill change={revenueMoM} />}
           value={revenue === null ? '—' : formatMoney(revenue)}
-          valueRef={element => { kpiRefs.current.revenue = element; }}
           description={<>Tháng trước · {prevRevenue == null ? '—' : `${formatNumber(prevRevenue)} ₫`}</>}
         />
         <DashboardStat
@@ -366,7 +341,6 @@ export default function DashboardPage() {
           label="Tổng chi phí"
           delta={<DeltaPill change={costsMoM} favorableDirection="down" />}
           value={costs === null ? '—' : formatMoney(costs)}
-          valueRef={element => { kpiRefs.current.costs = element; }}
           description={<>{costRatio === null ? 'Chưa có tỷ lệ doanh thu' : `${costRatio.toFixed(1)}% doanh thu`}</>}
         />
         <DashboardStat
@@ -375,7 +349,6 @@ export default function DashboardPage() {
           label="Lợi nhuận gộp"
           delta={<DeltaPill change={grossMoM} />}
           value={grossProfit === null ? '—' : formatMoney(grossProfit)}
-          valueRef={element => { kpiRefs.current.gross = element; }}
           description={<>Biên gộp · {grossMargin === null ? '—' : `${grossMargin.toFixed(1)}%`}</>}
         />
         <DashboardStat
@@ -384,7 +357,6 @@ export default function DashboardPage() {
           label="Lợi nhuận ròng"
           delta={<DeltaPill change={netMoM} />}
           value={netProfit === null ? '—' : formatMoney(netProfit)}
-          valueRef={element => { kpiRefs.current.net = element; }}
           description={<>Sau phí quản lý · <button className="d-btn d-btn-link d-btn-xs wf-link" onClick={() => navigate('/profit')}>Phân chia →</button></>}
         />
         <DashboardStat
