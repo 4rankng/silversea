@@ -327,10 +327,10 @@ describe('DriverTripsPage', () => {
   });
 
   it('renders the card time VN-pinned — a 17:30Z trip reads 00:30 on the NEXT day', async () => {
-    useDriverJourneyBoardMock.mockReturnValue(board([card({ scheduledAt: '2026-09-06T17:30:00.000Z' })]));
+    useDriverJourneyBoardMock.mockReturnValue(board([card({ scheduledAt: '2026-08-06T17:30:00.000Z' })]));
     renderPage();
 
-    expect(await screen.findByText('07/09/2026 00:30')).toBeTruthy();
+    expect(await screen.findByText('07/08/2026 00:30')).toBeTruthy();
   });
 
   it('filters history by the completion month rather than the planned departure month', () => {
@@ -344,8 +344,21 @@ describe('DriverTripsPage', () => {
     expect(screen.queryByText('Completed in July')).toBeNull();
   });
 
+  it('keeps out-of-month cards of every bucket off the board (belt parity with the server month scope)', () => {
+    useDriverJourneyBoardMock.mockReturnValue(board([
+      card({ tripId: 53, fulfillmentId: 93, bucket: 'NEW', factoryName: 'Late July order', scheduledAt: '2026-07-30T01:00:00Z', historyAt: '2026-07-30T01:00:00Z' }),
+      card({ tripId: 54, fulfillmentId: 94, bucket: 'RUNNING', factoryName: 'January run', scheduledAt: '2027-01-22T01:00:00Z', historyAt: '2027-01-22T01:00:00Z' }),
+      card({ tripId: 55, fulfillmentId: 95, bucket: 'NEW', factoryName: 'August order', scheduledAt: '2026-08-05T01:00:00Z', historyAt: '2026-08-05T01:00:00Z' }),
+    ]));
+    renderPage();
+    expect(screen.queryByText('Late July order')).toBeNull();
+    expect(screen.getByText('August order')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: /Đã nhận/ }));
+    expect(screen.queryByText('January run')).toBeNull();
+  });
+
   it('VID-DRV-05 clearly identifies an unconfirmed schedule instead of an ambiguous dash', () => {
-    useDriverJourneyBoardMock.mockReturnValue(board([card({ scheduledAt: null })]));
+    useDriverJourneyBoardMock.mockReturnValue(board([card({ scheduledAt: null, historyAt: '2026-08-05T02:00:00.000Z' })]));
     renderPage();
     expect(screen.getByText('Chưa chốt lịch')).toBeTruthy();
   });

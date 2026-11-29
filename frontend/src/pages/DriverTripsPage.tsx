@@ -398,7 +398,8 @@ export default function DriverTripsPage() {
   const { month, year } = useMonth();
   // SIL-1346: the Tháng chip scopes the board server-side — out-of-month
   // trips never load (the client-side month filter below stays as a
-  // skew-safe belt on cached boards).
+  // skew-safe belt on cached boards, every bucket with the same key so
+  // server and client agree row by row).
   const { data, isLoading, error, refetch, isFetching } = useDriverJourneyBoard(month, year);
   // SIL-672: this board IS the driver's day view — the tabs + in-day cards
   // already carry today's Lệnh mới / Đã nhận / Lịch sử. The former header
@@ -411,8 +412,8 @@ export default function DriverTripsPage() {
   // from the dispatcher-only tag pool (ticket 53a536f9).
   const cards = useMemo(() => {
     const selectedMonth = `${year}-${String(month).padStart(2, '0')}`;
-    return (data?.items ?? []).filter((card) => card.bucket !== 'HISTORY'
-      || formatVietnamDateInput(card.historyAt ?? card.scheduledAt).startsWith(selectedMonth));
+    return (data?.items ?? []).filter((card) =>
+      formatVietnamDateInput(card.historyAt ?? card.scheduledAt).startsWith(selectedMonth));
   }, [data?.items, month, year]);
   const tagLabels = data?.knownTagLabels ?? [];
 

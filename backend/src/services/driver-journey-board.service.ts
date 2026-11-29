@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or, aliasedTable, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, aliasedTable, sql } from 'drizzle-orm';
 import { ApiError } from '../errors';
 import { db } from '../db';
 import * as s from '../db/schema';
@@ -111,7 +111,7 @@ export function bucketForStatus(
   // and a user saw a cancelled order under "Lệnh mới".
   if (status === 'COMPLETED' || status === 'CANCELED') return 'HISTORY';
   if (status === 'IN_TRANSIT') {
-    // SIL-822: IN_TRANSIT is PHYSICALLY RUNNING — its truck is
+    // SIL-817: IN_TRANSIT is PHYSICALLY RUNNING — its truck is
     // busy-blocked and the completion flow must stay reachable. The old
     // `acknowledged ? RUNNING : NEW` (Docx4 BUG2) hid ops-started trips
     // (no ORDER_RECEIVED milestone) under "Lệnh mới", where a stale one
@@ -306,15 +306,15 @@ export async function getDriverJourneyBoard(
       // bucketed HISTORY below. The old filter dropped them from EVERY tab,
       // so the driver lost the record entirely.
       inArray(s.trips.status, ['CREATED', 'IN_TRANSIT', 'COMPLETED', 'CANCELED']),
-      // SIL-1346 — with a month scope on the wire, out-of-month rows die in
-      // the query instead of after the payload loads. IN_TRANSIT stays
-      // unscoped on purpose (SIL-822 stranding law): a physically running
-      // trip from a past month must stay reachable or the driver loses the
-      // only surface that can complete it.
-      ...(scopeMonth ? [or(
-        eq(s.trips.status, 'IN_TRANSIT'),
-        sql`${tripMonthSql} = ${scopeMonth}`,
-      )] : []),
+      // SIL-1346/1320 — with a month scope on the wire, out-of-month rows die
+      // in the query instead of after the payload loads. The scope is strict
+      // for EVERY status: the chip claims one date range ("01/11 – 30/11"),
+      // so no card from another month may ride along — not even a RUNNING
+      // one (an earlier IN_TRANSIT exemption cited "SIL-822", which is an
+      // unrelated /shipments-detail word-break bug; no rule keeps running
+      // trips out of month scope — the month chip itself is the reachability
+      // surface for an out-of-month trip).
+      ...(scopeMonth ? [sql`${tripMonthSql} = ${scopeMonth}`] : []),
     ))
     .orderBy(desc(s.trips.plannedStartAt));
 

@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bucketForStatus } from '../../services/driver-journey-board.service.js';
 
-test('SIL-822: ops-started IN_TRANSIT trip (no ORDER_RECEIVED) buckets as RUNNING', () => {
+test('SIL-817: ops-started IN_TRANSIT trip (no ORDER_RECEIVED) buckets as RUNNING', () => {
   assert.equal(bucketForStatus('IN_TRANSIT', false), 'RUNNING');
 });
 
