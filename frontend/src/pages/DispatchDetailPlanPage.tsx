@@ -408,8 +408,10 @@ export default function DispatchDetailPlanPage() {
         : draft
     ));
   }
-  const selectedIds = useMemo(
-    () => new Set(selectedLclRows.map((row) => row.shipmentId)),
+  // DSP-02 — the selection is ROW-grained (one CONTAINER ROW per pick): the
+  // grid's checkboxes read the same row keys the toggle writes.
+  const selectedLclRowKeys = useMemo(
+    () => new Set(selectedLclRows.map((row) => detailRowKey(row))),
     [selectedLclRows],
   );
   const selectionTotals = useMemo(() => {
@@ -450,11 +452,16 @@ export default function DispatchDetailPlanPage() {
     }
   };
 
-  function toggleLclSelection(shipmentId: number, next: boolean) {
+  function toggleLclSelection(row: DispatchDetailPlanRow, next: boolean) {
+    // DSP-02 — one CONTAINER ROW per pick: a lot-level fulfillment can cover
+    // several container rows (2×20DC), so a shipment-grained toggle ticked
+    // both while saving one. The row key is the shared identifier the checkbox,
+    // the counts and the save payload all read.
+    const key = detailRowKey(row);
     setSelectedLclRows((current) => {
-      if (!next) return current.filter((row) => row.shipmentId !== shipmentId);
-      const row = detailPlan.items.find((item) => item.shipmentId === shipmentId);
-      return row ? [...current, row] : current;
+      if (!next) return current.filter((item) => detailRowKey(item) !== key);
+      if (current.some((item) => detailRowKey(item) === key)) return current;
+      return [...current, row];
     });
   }
 
@@ -617,7 +624,7 @@ export default function DispatchDetailPlanPage() {
           onEnsureFulfillment={detailPlan.ensureFulfillment}
           autoOpenFulfillmentId={detailPlan.autoOpenFulfillmentId}
           onAutoOpenConsumed={detailPlan.consumeAutoOpen}
-          selectedLclShipmentIds={selectedIds}
+          selectedLclRowKeys={selectedLclRowKeys}
           onToggleLclSelection={lclMergeMode ? toggleLclSelection : undefined}
           lclMergeMode={lclMergeMode}
           onAssignSelectedLcl={handleAssignFromMergeSelection}

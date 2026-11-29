@@ -46,6 +46,17 @@ beforeEach(() => {
 });
 
 describe('QuickAssignCarrierModal — HOT-04 modal contract', () => {
+  it('DSP-02 — the confirmation names each picked container row', () => {
+    const rows = [
+      { fulfillmentId: 500, shipmentContainerId: 41, shipmentId: 11, docs: { billNumber: 'BL-QA-PAIR' }, container: { containerNumber: 'QATU1296010' } },
+      { fulfillmentId: 500, shipmentContainerId: 42, shipmentId: 11, docs: { billNumber: 'BL-QA-PAIR' }, container: { containerNumber: 'QATU1296025' } },
+    ] as DispatchDetailPlanRow[];
+    render(<QuickAssignCarrierModal open rows={rows} saving={false} onClose={vi.fn()} onConfirm={vi.fn()} />);
+    expect(screen.getByText('Gán nhà xe nhanh (2 dòng)')).toBeTruthy();
+    const scope = screen.getByTestId('quick-assign-scope');
+    expect(scope.textContent).toContain('QATU1296010');
+    expect(scope.textContent).toContain('QATU1296025');
+  });
   it('renders the SilverSea + external carrier catalog', async () => {
     renderModal();
     fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));

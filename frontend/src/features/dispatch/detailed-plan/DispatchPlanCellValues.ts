@@ -157,13 +157,23 @@ export function parseCarrier(value: string): { carrierType: 'OWN' | 'EXTERNAL'; 
     : null;
 }
 
-/** Stable unique row key. Fulfillment rows key on the fulfillment id; branch
- *  rows (not yet decomposed) on their container id — the wire sends a null
- *  fulfillment id there, and keying on it floods the console with
- *  "two children with the same key, null" on every render. */
+/** Stable unique row key — THE container-row identifier the checkbox state,
+ *  the counts and the save payload all bind to (DSP-02 SS29). A lot-level
+ *  fulfillment can cover SEVERAL container rows (2×20DC): keying on the
+ *  fulfillment id alone made them collide — one tick lit both rows while the
+ *  count and the saved carrier held one ("Chọn 2 dòng chỉ gán nhà xe được 1
+ *  dòng"). The key therefore joins every identity the wire distinguishes rows
+ *  by. Rows without a container keep the old shapes: fulfillment rows on the
+ *  fulfillment id (branch rows before decompose send a null one — keying on it
+ *  floods the console with "two children with the same key, null"), lot rows
+ *  on shipment id + code. */
 export function detailRowKey(row: DispatchDetailPlanRow): string {
+  if (row.shipmentContainerId != null) {
+    return row.fulfillmentId != null
+      ? `f-${row.fulfillmentId}-c-${row.shipmentContainerId}`
+      : `c-${row.shipmentContainerId}`;
+  }
   if (row.fulfillmentId != null) return `f-${row.fulfillmentId}`;
-  if (row.shipmentContainerId != null) return `c-${row.shipmentContainerId}`;
   return `s-${row.shipmentId}-${row.shipmentCode ?? 'lot'}`;
 }
 

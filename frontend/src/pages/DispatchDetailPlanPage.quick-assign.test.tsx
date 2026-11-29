@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -167,8 +167,8 @@ describe('DispatchDetailPlanPage — CR-011.2 HOT-04 quick assign from Gộp hà
 
     // The two unassigned cont rows are TICKABLE now (they used to sit dimmed
     // behind the old LCL-only law).
-    const firstTick = await screen.findByRole('checkbox', { name: 'Chọn lô BL-QA-1' });
-    const secondTick = screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-2' });
+    const firstTick = await screen.findByRole('checkbox', { name: 'Chọn lô BL-QA-1 · cont TGHU1' });
+    const secondTick = screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-2 · cont TGHU2' });
     expect(firstTick.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(firstTick);
     fireEvent.click(secondTick);
@@ -180,5 +180,73 @@ describe('DispatchDetailPlanPage — CR-011.2 HOT-04 quick assign from Gộp hà
     fireEvent.click(within(bar).getByRole('button', { name: 'Gán xe nhanh' }));
 
     expect(await screen.findByText('Gán nhà xe nhanh (2 dòng)')).toBeTruthy();
+  });
+});
+
+// DSP-02 (SS29) — "Chọn 2 dòng chỉ gán nhà xe được 1 dòng": a lot-level
+// fulfillment can cover SEVERAL container rows (2×20DC). The selection used
+// to key on the shipment id, so one tick lit BOTH rows while the count, the
+// dialog and the saved carrier held one — and clicking the second row cleared
+// both ticks. Each checkbox, the count and the payload now bind to the same
+// CONTAINER-ROW identifier.
+describe('DispatchDetailPlanPage — DSP-02 container rows select independently', () => {
+  it('select A → add B → remove A → clear → both: checks, count, modal scope and saves agree', async () => {
+    const shared = {
+      shipmentId: 11,
+      shipmentCode: 'SS-000200',
+      fulfillmentId: 500,
+      docs: { billNumber: 'BL-QA-PAIR', tradeDirection: 'EXPORT' as const, declarationNumbers: [] },
+    };
+    plan.items = [
+      plannedRow(1, { ...shared, shipmentContainerId: 41, container: { containerNumber: 'QATU1296010', containerTypeLabel: "20'GP", cargoWeightKg: '11000.00' } }),
+      plannedRow(2, { ...shared, shipmentContainerId: 42, container: { containerNumber: 'QATU1296025', containerTypeLabel: "20'GP", cargoWeightKg: '11000.00' } }),
+    ] as DispatchDetailPlanRow[];
+    fleetResources.mockImplementation(((resource: string) => (resource === 'EXTERNAL_CARRIER'
+      ? Promise.resolve({ items: [{ id: 77, name: 'KHÁCH TỰ VC' }], total: 1, limit: 1, nextCursor: null })
+      : Promise.resolve({ items: [], total: 0, limit: 1, nextCursor: null }))) as never);
+    renderPage();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Gộp hàng' }));
+
+    const tickA = await screen.findByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296010' });
+    const tickB = screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296025' });
+
+    // Select A: exactly ONE row ticks (QA saw both light up) and the bar counts one.
+    fireEvent.click(tickA);
+    expect(tickA).toHaveAttribute('aria-checked', 'true');
+    expect(tickB).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('status').textContent).toContain('Đang chọn 1 dòng để gán nhà xe');
+
+    // Add B — both carry their own tick; the count says two.
+    fireEvent.click(tickB);
+    expect(screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296010' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296025' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('status').textContent).toContain('Đang chọn 2 dòng để gán nhà xe');
+
+    // Remove A — only B stays (QA saw BOTH clear).
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296010' }));
+    expect(screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296010' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296025' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('status').textContent).toContain('Đang chọn 1 dòng để gán nhà xe');
+
+    // Clear, then select both again — the report's final verification step.
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Bỏ chọn' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296010' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn lô BL-QA-PAIR · cont QATU1296025' }));
+
+    // The dialog scope names BOTH container rows — never "(1 dòng)".
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Gán xe nhanh' }));
+    expect(await screen.findByText('Gán nhà xe nhanh (2 dòng)')).toBeTruthy();
+    const scope = screen.getByTestId('quick-assign-scope');
+    expect(scope.textContent).toContain('QATU1296010');
+    expect(scope.textContent).toContain('QATU1296025');
+
+    // Save persists a carrier for EVERY picked container row.
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'KHÁCH TỰ VC' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+    await waitFor(() => expect(plan.savePlan).toHaveBeenCalledTimes(2));
+    const savedContainers = plan.savePlan.mock.calls.map((call) => (call[0] as DispatchDetailPlanRow).shipmentContainerId);
+    expect(savedContainers.sort()).toEqual([41, 42]);
   });
 });

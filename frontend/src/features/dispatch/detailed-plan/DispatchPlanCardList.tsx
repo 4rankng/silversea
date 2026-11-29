@@ -65,8 +65,8 @@ export interface DispatchCardEditorProps {
 
 interface DispatchPlanCardListProps extends DispatchCardEditorProps {
   items: DispatchDetailPlanRow[];
-  selectedLclShipmentIds?: ReadonlySet<number>;
-  onToggleLclSelection?: (shipmentId: number, next: boolean) => void;
+  selectedLclRowKeys?: ReadonlySet<string>;
+  onToggleLclSelection?: (row: DispatchDetailPlanRow, next: boolean) => void;
   /** SIL-1108 — mobile [Phát lệnh hàng loạt] selection state + toggle. */
   selectedBulkFulfillmentIds?: ReadonlySet<number>;
   onToggleBulkSelection?: (fulfillmentId: number, next: boolean, row: DispatchDetailPlanRow) => void;
@@ -214,7 +214,7 @@ function infoMetaLine(row: DispatchDetailPlanRow, lift: string, drop: string): s
  *  The plan editor mounts hidden per card (its Modal portals to body) so
  *  the menu's "Sửa điều phối" opens the exact same dialog the table serves. */
 export function DispatchPlanCardList({
-  items, selectedLclShipmentIds, onToggleLclSelection, selectedBulkFulfillmentIds, onToggleBulkSelection,
+  items, selectedLclRowKeys, onToggleLclSelection, selectedBulkFulfillmentIds, onToggleBulkSelection,
   onEditPlan, onChangeVehicle, onChangeGroupTruckInline, onAddLotsToGroup, onCancelDispatch, onUpdateExternalPlate, onOpenPair, onUnmergeLclGroup, onDeleteLot, onStartLclMerge,
   onOpenGroupMenu, onExpandNote,
   onAtomicSave, onCompleteExternalTrip, onIssueOrder, onEnsureFulfillment, autoOpenFulfillmentId, onAutoOpenConsumed, onChangeGroupTruck,
@@ -393,9 +393,9 @@ export function DispatchPlanCardList({
               })()}
               {onToggleLclSelection && (row.cargoMode === 'LCL' ? (
                 <LclSelectCheckbox
-                  isSelected={selectedLclShipmentIds?.has(row.shipmentId) ?? false}
+                  isSelected={selectedLclRowKeys?.has(detailRowKey(row)) ?? false}
                   isDisabled={costGroupOf(row.lcl?.group) != null}
-                  onToggle={(next: boolean) => onToggleLclSelection(row.shipmentId, next)}
+                  onToggle={(next: boolean) => onToggleLclSelection(row, next)}
                   ariaLabel={`Chọn lô ${billBookingReference(row.docs.billNumber)}`}
                   title={costGroupOf(row.lcl?.group) != null
                     ? 'Lô đã thuộc nhóm ghép — tách nhóm trước khi ghép lại.'
@@ -410,11 +410,11 @@ export function DispatchPlanCardList({
                   && (row.dispatch.tripId == null || row.dispatch.tripStatus === 'CANCELED');
                 return (
                   <LclSelectCheckbox
-                    isSelected={selectedLclShipmentIds?.has(row.shipmentId) ?? false}
+                    isSelected={selectedLclRowKeys?.has(detailRowKey(row)) ?? false}
                     isDisabled={!assignable}
-                    onToggle={(next: boolean) => { if (assignable) onToggleLclSelection(row.shipmentId, next); }}
+                    onToggle={(next: boolean) => { if (assignable) onToggleLclSelection(row, next); }}
                     ariaLabel={assignable
-                      ? `Chọn lô ${billBookingReference(row.docs.billNumber)}`
+                      ? `Chọn lô ${billBookingReference(row.docs.billNumber)}${row.container.containerNumber ? ` · cont ${row.container.containerNumber}` : ''}`
                       : `Lô cont ${row.container.containerNumber ?? ''} không gán nhanh được`}
                     title={assignable
                       ? 'Chọn dòng cont để gán xe nhanh — mỗi dòng cont gán riêng cho một nhà xe.'

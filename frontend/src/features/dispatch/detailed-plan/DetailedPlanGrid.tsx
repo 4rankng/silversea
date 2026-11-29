@@ -167,8 +167,8 @@ interface DetailedPlanGridProps {
    *  Spec 23/10 (261023110000 §2): the CHỌN column is ON-DEMAND — pages pass
    *  it only while the [📦 Gộp hàng] mode is active, so the default table
    *  keeps its full reading width. */
-  selectedLclShipmentIds?: ReadonlySet<number>;
-  onToggleLclSelection?: (shipmentId: number, next: boolean) => void;
+  selectedLclRowKeys?: ReadonlySet<string>;
+  onToggleLclSelection?: (row: DispatchDetailPlanRow, next: boolean) => void;
   /** Spec 23/10 §2 — the filter strip's [📦 Gộp hàng] mode + its toggle,
    *  forwarded to the grid's own DetailedPlanFilters render sites. */
   lclMergeMode?: boolean;
@@ -278,7 +278,7 @@ export function DetailedPlanGrid({
   onCompleteExternalTrip,
   onIssueOrder,
   onOpenPair,
-  selectedLclShipmentIds,
+  selectedLclRowKeys,
   onToggleLclSelection,
   lclMergeMode,
   onStartLclMerge,
@@ -316,12 +316,12 @@ export function DetailedPlanGrid({
   // beside the ≥2-LCL group law, and the page routes the press to the
   // quick-assign modal when it is > 0.
   const quickAssignSelectedCount = useMemo(() => {
-    if (selectedLclShipmentIds == null || selectedLclShipmentIds.size === 0) return 0;
+    if (selectedLclRowKeys == null || selectedLclRowKeys.size === 0) return 0;
     return items.filter((r) => r.cargoMode !== 'LCL'
-      && selectedLclShipmentIds.has(r.shipmentId)
+      && selectedLclRowKeys.has(detailRowKey(r))
       && r.taskStatus !== 'COMPLETED'
       && (r.dispatch.tripId == null || r.dispatch.tripStatus === 'CANCELED')).length;
-  }, [items, selectedLclShipmentIds]);
+  }, [items, selectedLclRowKeys]);
   // FB-095 — the grouped row whose badge menu (Xem nhóm / Hủy ghép) is open.
   const [groupMenuRow, setGroupMenuRow] = useState<DispatchDetailPlanRow | null>(null);
   // Card B 18/10 (B.1) — the badge menu's "Đổi nhà xe/BKS" edit state: the
@@ -627,7 +627,7 @@ export function DetailedPlanGrid({
     return (
       <>
         {/* SIL-1108 — [Phát lệnh hàng loạt] works in both table AND mobile card mode. */}
-        <DetailedPlanFilters filters={filters} onChange={onFilterChange} loadDeliveryPointFacets={loadDeliveryPointFacets} loadPickupPortFacets={loadPickupPortFacets} loadDropoffPortFacets={loadDropoffPortFacets} zones={zones} assignmentCounts={assignmentCounts} lclMergeMode={lclMergeMode} onToggleLclMergeMode={onToggleLclMergeMode} lclMergeSelectedCount={selectedLclShipmentIds?.size ?? 0} quickAssignSelectedCount={quickAssignSelectedCount} onAssignSelectedLcl={onAssignSelectedLcl} bulkIssueMode={bulkIssueMode} onToggleBulkIssueMode={onToggleBulkIssueMode} bulkIssueCount={bulkIssueCount} onBulkIssueSelected={onBulkIssueSelected} bulkIssueBusy={bulkIssueBusy} quickAssignMode={quickAssignMode} onToggleQuickAssignMode={onToggleQuickAssignMode} />
+        <DetailedPlanFilters filters={filters} onChange={onFilterChange} loadDeliveryPointFacets={loadDeliveryPointFacets} loadPickupPortFacets={loadPickupPortFacets} loadDropoffPortFacets={loadDropoffPortFacets} zones={zones} assignmentCounts={assignmentCounts} lclMergeMode={lclMergeMode} onToggleLclMergeMode={onToggleLclMergeMode} lclMergeSelectedCount={selectedLclRowKeys?.size ?? 0} quickAssignSelectedCount={quickAssignSelectedCount} onAssignSelectedLcl={onAssignSelectedLcl} bulkIssueMode={bulkIssueMode} onToggleBulkIssueMode={onToggleBulkIssueMode} bulkIssueCount={bulkIssueCount} onBulkIssueSelected={onBulkIssueSelected} bulkIssueBusy={bulkIssueBusy} quickAssignMode={quickAssignMode} onToggleQuickAssignMode={onToggleQuickAssignMode} />
         <div className="dispatch-plan-page__error" role="alert">
           <span>{error}</span>
           {/* Sweep (card 20261008_1): the retry used to disable silently
@@ -650,7 +650,7 @@ export function DetailedPlanGrid({
 
   return (
     <>
-      <DetailedPlanFilters filters={filters} onChange={onFilterChange} loadDeliveryPointFacets={loadDeliveryPointFacets} loadPickupPortFacets={loadPickupPortFacets} loadDropoffPortFacets={loadDropoffPortFacets} zones={zones} assignmentCounts={assignmentCounts} lclMergeMode={lclMergeMode} onToggleLclMergeMode={onToggleLclMergeMode} lclMergeSelectedCount={selectedLclShipmentIds?.size ?? 0} quickAssignSelectedCount={quickAssignSelectedCount} onAssignSelectedLcl={onAssignSelectedLcl} bulkIssueMode={bulkIssueMode} onToggleBulkIssueMode={onToggleBulkIssueMode} bulkIssueCount={bulkIssueCount} onBulkIssueSelected={onBulkIssueSelected} bulkIssueBusy={bulkIssueBusy} quickAssignMode={quickAssignMode} onToggleQuickAssignMode={onToggleQuickAssignMode} />
+      <DetailedPlanFilters filters={filters} onChange={onFilterChange} loadDeliveryPointFacets={loadDeliveryPointFacets} loadPickupPortFacets={loadPickupPortFacets} loadDropoffPortFacets={loadDropoffPortFacets} zones={zones} assignmentCounts={assignmentCounts} lclMergeMode={lclMergeMode} onToggleLclMergeMode={onToggleLclMergeMode} lclMergeSelectedCount={selectedLclRowKeys?.size ?? 0} quickAssignSelectedCount={quickAssignSelectedCount} onAssignSelectedLcl={onAssignSelectedLcl} bulkIssueMode={bulkIssueMode} onToggleBulkIssueMode={onToggleBulkIssueMode} bulkIssueCount={bulkIssueCount} onBulkIssueSelected={onBulkIssueSelected} bulkIssueBusy={bulkIssueBusy} quickAssignMode={quickAssignMode} onToggleQuickAssignMode={onToggleQuickAssignMode} />
 
       <ZoneTruckPresencePanel
         items={presence?.items ?? []}
@@ -727,7 +727,7 @@ export function DetailedPlanGrid({
             <DispatchPlanCardList
               onStartLclMerge={onStartLclMerge}
               items={items}
-              selectedLclShipmentIds={selectedLclShipmentIds}
+              selectedLclRowKeys={selectedLclRowKeys}
               onToggleLclSelection={onToggleLclSelection}
               selectedBulkFulfillmentIds={selectedBulkFulfillmentIds}
               onToggleBulkSelection={onToggleBulkSelection}
@@ -917,7 +917,7 @@ export function DetailedPlanGrid({
                             // BKS, so group members are not selectable here.
                             isDisabled={!assignable || (row.cargoMode === 'LCL' && costGroupOf(row.lcl?.group) != null)}
                             onToggle={(next: boolean) => onToggleQuickAssignSelection(rowKey, next, row)}
-                            ariaLabel={`Chọn gán xe lô ${billBookingReference(row.docs.billNumber)}`}
+                            ariaLabel={`Chọn gán xe lô ${billBookingReference(row.docs.billNumber)}${row.container.containerNumber ? ` · cont ${row.container.containerNumber}` : ''}`}
                             title={assignable
                               ? 'Chọn dòng để gán nhà xe nhanh'
                               : 'Dòng đã phát lệnh hoặc đã hoàn thành — không gán nhanh được.'}
@@ -958,9 +958,9 @@ export function DetailedPlanGrid({
                             of a flat "only LCL" refusal. */}
                         {row.cargoMode === 'LCL' ? (
                           <LclSelectCheckbox
-                            isSelected={selectedLclShipmentIds?.has(row.shipmentId) ?? false}
+                            isSelected={selectedLclRowKeys?.has(detailRowKey(row)) ?? false}
                             isDisabled={costGroupOf(row.lcl?.group) != null}
-                            onToggle={(next: boolean) => onToggleLclSelection(row.shipmentId, next)}
+                            onToggle={(next: boolean) => onToggleLclSelection(row, next)}
                             ariaLabel={`Chọn lô ${billBookingReference(row.docs.billNumber)}`}
                             title={costGroupOf(row.lcl?.group) != null
                               ? 'Lô đã thuộc nhóm ghép — tách nhóm trước khi ghép lại.'
@@ -971,11 +971,11 @@ export function DetailedPlanGrid({
                             && (row.dispatch.tripId == null || row.dispatch.tripStatus === 'CANCELED');
                           return (
                             <LclSelectCheckbox
-                              isSelected={selectedLclShipmentIds?.has(row.shipmentId) ?? false}
+                              isSelected={selectedLclRowKeys?.has(detailRowKey(row)) ?? false}
                               isDisabled={!assignable}
-                              onToggle={(next: boolean) => { if (assignable) onToggleLclSelection(row.shipmentId, next); }}
+                              onToggle={(next: boolean) => { if (assignable) onToggleLclSelection(row, next); }}
                               ariaLabel={assignable
-                                ? `Chọn lô ${billBookingReference(row.docs.billNumber)}`
+                                ? `Chọn lô ${billBookingReference(row.docs.billNumber)}${row.container.containerNumber ? ` · cont ${row.container.containerNumber}` : ''}`
                                 : `Lô cont ${row.container.containerNumber ?? ''} không gán nhanh được`}
                               title={assignable
                                 ? 'Chọn dòng cont để gán xe nhanh — mỗi dòng cont gán riêng cho một nhà xe.'

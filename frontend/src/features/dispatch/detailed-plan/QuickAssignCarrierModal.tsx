@@ -5,6 +5,8 @@ import {
   listDispatchFleetResources,
   type DispatchDetailPlanRow,
 } from '../../../api/dispatchPlanningClient';
+import { detailRowKey } from './DispatchPlanCellValues';
+import { billBookingReference } from '../../../lib/business-reference';
 
 const OWN_VALUE = 'OWN';
 const EXTERNAL_PREFIX = 'EXT:';
@@ -195,6 +197,19 @@ export function QuickAssignCarrierModal({
       )}
     >
       <div style={{ display: 'grid', gap: 12 }}>
+        {/* DSP-02 — the confirmation names each picked container row, so a
+            multi-container lot can never hide a row behind the count. */}
+        {rows.length > 0 && (
+          <div style={{ display: 'grid', gap: 2 }} data-testid="quick-assign-scope">
+            <span style={{ color: 'var(--ink-3)' }}>Dòng được chọn</span>
+            {rows.map((row, index) => (
+              <span key={`${index}-${detailRowKey(row)}`}>
+                {row.container?.containerNumber ?? billBookingReference(row.docs?.billNumber ?? null)}
+                {row.container?.containerNumber ? ` · ${billBookingReference(row.docs?.billNumber ?? null)}` : ''}
+              </span>
+            ))}
+          </div>
+        )}
         <div style={{ display: 'grid', gap: 4 }}>
           <span>Nhà xe <span style={{ color: 'var(--danger)' }}>*</span></span>
           <SearchableSelect

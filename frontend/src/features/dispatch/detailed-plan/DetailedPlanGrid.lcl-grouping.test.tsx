@@ -17,6 +17,7 @@ vi.mock('./useDispatchTaskTags', () => ({
 }));
 
 import { DetailedPlanGrid, lclCargoLine, lclMeasureLine } from './DetailedPlanGrid';
+import { detailRowKey } from './DispatchPlanCellValues';
 import { EMPTY_DETAILED_PLAN_FILTERS } from './useDispatchDetailPlan';
 
 const baseRow = (overrides: Partial<DispatchDetailPlanRow> = {}): DispatchDetailPlanRow => ({
@@ -145,8 +146,9 @@ describe('FB-092 — LCL CONTAINER cell', () => {
 describe('FB-092 — LCL selection', () => {
   it('offers a checkbox on LCL rows and reports toggles (FB092-02)', () => {
     const onToggle = vi.fn();
-    renderGrid([baseRow()], {
-      selectedLclShipmentIds: new Set([31]),
+    const row = baseRow();
+    renderGrid([row], {
+      selectedLclRowKeys: new Set([detailRowKey(row)]),
       onToggleLclSelection: onToggle,
     });
 
@@ -155,7 +157,9 @@ describe('FB-092 — LCL selection', () => {
     // aria-checked — the old HTMLInputElement `.checked` contract died with it.
     expect(checkbox).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(checkbox);
-    expect(onToggle).toHaveBeenCalledWith(31, false);
+    // DSP-02 — the toggle hands back the whole container row (the shared
+    // identifier), never a bare shipment id.
+    expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ shipmentId: 31 }), false);
   });
 
   // CR-011.2 HOT-04 (QA 28/11 retest) SUPERSEDES the "FCL rides the column
@@ -186,8 +190,8 @@ describe('FB-092 — LCL selection', () => {
     });
 
     // The unassigned cont row's tick carries its bill label and toggles.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn lô BL-FCL-2' }));
-    expect(onToggle).toHaveBeenCalledWith(32, true);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn lô BL-FCL-2 · cont MSCU7654321' }));
+    expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ shipmentId: 32 }), true);
     // The issued cont row stays dimmed — but now it says WHY (the actionable
     // rule), never the old flat "only LCL" refusal.
     const issuedTick = screen.getByRole('checkbox', { name: /MSCU7654322 không gán nhanh được/ });
