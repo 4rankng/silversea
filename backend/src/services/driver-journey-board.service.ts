@@ -216,6 +216,12 @@ export async function getDriverJourneyBoard(
     // SIL-1091 (K3.103): the frozen label from the same source.
     factoryNameSnapshot: s.shipments.factoryNameSnapshot,
     operationalNotes: s.shipments.operationalNotes,
+    // Per-card GHI CHÚ law (QA-R13): the card's own container note wins; the
+    // lot note is only this card's note when the lot carries a single
+    // container (or none — LCL), so one container's note naming its own code
+    // never lands on a sibling card.
+    containerNotes: s.shipmentContainers.notes,
+    lotContainerCount: sql<number>`(select count(*)::int from ${s.shipmentContainers} where ${s.shipmentContainers.shipmentId} = ${s.shipments.id})`,
     pickupLocation: s.shipments.pickupLocation,
     deliveryLocation: s.shipments.deliveryLocation,
     // SIL-946 (KB Ch.10 §10.4.2): the card's TUYẾN line is the route NAME the
@@ -491,7 +497,7 @@ export async function getDriverJourneyBoard(
       contactPhone: row.contactPhone,
       truckPlate: row.truckPlate,
       trailerPlate: row.trailerPlate,
-      operationalNotes: row.operationalNotes,
+      operationalNotes: row.containerNotes ?? (row.lotContainerCount <= 1 ? row.operationalNotes : null),
     };
   });
 
