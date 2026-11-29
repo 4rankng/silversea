@@ -1,0 +1,12 @@
+=== SIL-1435 FINAL GREEN — QA-surface pins + nearest family (AccountingDebitClosePage.* incl. test.tsx + sil1075), fix restored, 2026-11-29T17:19:09Z ===
+=== cmd: npx vitest run src/pages/accounting/AccountingDebitClosePage ===
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+
+ Test Files  27 passed (27)
+      Tests  171 passed (171)
+   Start at  01:19:09
+   Duration  20.58s (transform 4.30s, setup 3.88s, import 31.77s, tests 25.86s, environment 15.89s)
+
+EXIT=0

@@ -1,0 +1,2 @@
+=== SIL-1435 tsc gate — cd frontend && npx tsc -b, 2026-11-29T17:19:35Z ===
+EXIT=0

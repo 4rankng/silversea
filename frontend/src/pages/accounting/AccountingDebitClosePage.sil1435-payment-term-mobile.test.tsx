@@ -123,9 +123,17 @@ describe('SIL-1435 — lý do hạn thanh toán trên THẺ mobile của lô (K2
     // Face fact — the pill never lives inside the folded details.
     expect(pill!.closest('details')).toBeNull();
     expect(within(card).getByText('Hạn thanh toán')).toBeTruthy();
+    // Pin a — the face carries the reason AND the supplier name, readable
+    // without opening the fold.
+    const faceText = within(card).getByRole('status').textContent ?? '';
+    expect(faceText).toMatch(/Chưa xác định hạn thanh toán/);
+    expect(faceText).toContain('CONG TY QA4B NHA THAU TEST');
     // The reason is the server sentence, verbatim — no internal row id.
     expect(within(card).getByRole('status').textContent).toBe(REASON);
     expect(within(card).getByRole('status').textContent).not.toContain('(#');
+    // Pin c (KB Ch.1 1.4.3) — NO internal id "(#42)"-style row key anywhere
+    // in the warning, recovery guidance included.
+    expect(pill!.textContent ?? '').not.toMatch(/\(#\d+\)/);
   });
 
   it('hướng dẫn khôi phục nằm sau disclosure "Hướng dẫn khôi phục"', async () => {
@@ -138,6 +146,18 @@ describe('SIL-1435 — lý do hạn thanh toán trên THẺ mobile của lô (K2
     expect(recovery?.textContent).toContain('gắn lại liên kết NCC cho nhà xe');
     // Closed by default — the warning itself stays one readable line.
     expect(recovery!.hasAttribute('open')).toBe(false);
+    // Keyboard-accessible: a NATIVE details/summary disclosure (browser Tab +
+    // Enter/Space semantics), focusable and activatable — never a div/button
+    // that would need its own key handling to open.
+    expect(recovery!.tagName).toBe('DETAILS');
+    const summary = recovery!.querySelector('summary')!;
+    expect(summary.getAttribute('tabindex')).not.toBe('-1');
+    expect(summary.getAttribute('aria-hidden')).toBeNull();
+    expect(summary.hasAttribute('hidden')).toBe(false);
+    summary.focus();
+    expect(document.activeElement).toBe(summary);
+    fireEvent.click(summary);
+    expect(recovery!.hasAttribute('open')).toBe(true);
   });
 
   it("cảnh báo không lặp khi mở fold 'Chi tiết' — fact Phương tiện hết mang pill", async () => {
@@ -189,5 +209,7 @@ describe('SIL-1435 — lý do hạn thanh toán trên THẺ mobile của lô (K2
     const pill = within(lotRow).getByRole('status').closest('.debit-carrier-warning');
     expect(pill).toBeTruthy();
     expect(within(lotRow).getByRole('status').textContent).toBe(REASON);
+    // Desktop keeps the SIL-1424 law too — never an internal row id.
+    expect(pill!.textContent ?? '').not.toMatch(/\(#\d+\)/);
   });
 });

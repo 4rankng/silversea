@@ -1,0 +1,2442 @@
+=== SIL-1435 MUTATION A (NEVER COMMITTED): paymentTermWarning face fact removed from AccountingDebitRecords.tsx (guard `false && row.paymentTermWarning`) ===
+=== cmd: npx vitest run src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx ===
+
+ RUN  v4.1.12 /Volumes/LexarSSD/projects/silversea/frontend
+
+ ❯ src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx (6 tests | 4 failed) 348ms
+     × lý do hiện trên mặt thẻ — không cần mở 'Chi tiết' 159ms
+     × hướng dẫn khôi phục nằm sau disclosure "Hướng dẫn khôi phục" 61ms
+     × cảnh báo không lặp khi mở fold 'Chi tiết' — fact Phương tiện hết mang pill 35ms
+     × tên NCC dài wrap trọn vẹn ở cỡ caption 11–12px — không cắt chữ 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx > SIL-1435 — lý do hạn thanh toán trên THẺ mobile của lô (K2.45) > lý do hiện trên mặt thẻ — không cần mở 'Chi tiết'
+TestingLibraryElementError: Unable to find an accessible element with the role "status"
+
+Here are the accessible roles:
+
+  heading:
+
+  Name "RTAU2001055":
+  [36m<h3[39m
+    [33mclass[39m=[32m"panel__title"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"panel__subtitle"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  checkbox:
+
+  Name "Chọn RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Chọn RTAU2001055"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  term:
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  --------------------------------------------------
+  definition:
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Cước thu lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Cước thu lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"100.000 ₫"[39m
+    [33mtitle[39m=[32m"Cước thu — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Lạch Huyện lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Lạch Huyện lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Lạch Huyện — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phụ PS lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phụ PS lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phụ PS — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phát sinh (CUS) lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phát sinh (CUS) lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phát sinh (CUS) — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Chi phí ngoài lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Chi phí ngoài lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Chi phí ngoài (kẹt, hợp, nâng/hạ cảng) — cộng vào công thức lợi nhuận"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Cước trả ĐV lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Cước trả ĐV lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"50.000 ₫"[39m
+    [33mtitle[39m=[32m"Cước trả ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Lạch Huyện ĐV lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Lạch Huyện ĐV lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Lạch Huyện ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phát sinh ĐV lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phát sinh ĐV lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phát sinh ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phí RU lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phí RU lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phí RU — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  strong:
+
+  Name "":
+  [36m<strong[39m
+    [33mclass[39m=[32m"debit-tong-thu"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  group:
+
+  Name "":
+  [36m<details[39m
+    [33mclass[39m=[32m"ledger-record__details"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì"[39m
+    [33mclass[39m=[32m"debit-readiness__trigger"[39m
+    [33mtitle[39m=[32m"Thiếu chi phí — xem điều kiện lập bảng kê"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<article[39m
+  [33maria-label[39m=[32m"RTAU2001055"[39m
+  [33mclass[39m=[32m"ledger-record"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel "[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__head"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"min-width: 0px;"[39m
+      [36m>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"panel__title"[39m
+        [36m>[39m
+          [0mRTAU2001055[0m
+        [36m</h3>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"panel__subtitle"[39m
+        [36m>[39m
+          [0mLong Minh[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"ledger-record__selection"[39m
+        [36m>[39m
+          [36m<input[39m
+            [33maria-label[39m=[32m"Chọn RTAU2001055"[39m
+            [33mtype[39m=[32m"checkbox"[39m
+          [36m/>[39m
+          [36m<span>[39m
+            [0mChọn[0m
+          [36m</span>[39m
+        [36m</label>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__body"[39m
+    [36m>[39m
+      [36m<dl[39m
+        [33mclass[39m=[32m"ledger-record__facts"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mNgày[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m02/11/2026[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mHàng hóa & Cont[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-cont-line"[39m
+              [36m>[39m
+                [0mRTAU2001055 · 20DC[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mThông số[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m—[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mCước phải thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mCước thu[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Cước thu lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"100.000 ₫"[39m
+                    [33mtitle[39m=[32m"Cước thu — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mLạch Huyện[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Lạch Huyện lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Lạch Huyện — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhụ PS[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phụ PS lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phụ PS — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhát sinh (CUS)[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phát sinh (CUS) lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phát sinh (CUS) — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<strong[39m
+              [33mclass[39m=[32m"debit-tong-thu"[39m
+            [36m>[39m
+              [0m100.000 ₫[0m
+            [36m</strong>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng trả & Chi phí ngoài[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mTổng trả[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [0m50.000 ₫[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mChi phí ngoài[0m
+                [36m</span>[39m
+                [36m<input[39m
+                  [33maria-label[39m=[32m"Chi phí ngoài lô RTAU2001055"[39m
+                  [33mclass[39m=[32m"debit-ext-cost"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mplaceholder[39m=[32m"—"[39m
+                  [33mtitle[39m=[32m"Chi phí ngoài (kẹt, hợp, nâng/hạ cảng) — cộng vào công thức lợi nhuận"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mLợi nhuận[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"debit-loinhuan"[39m
+            [36m>[39m
+              [0m50.000 ₫[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mGhi chú & Đối soát[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-pending"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-label[39m=[32m"Chưa gửi"[39m
+                  [33mstyle[39m=[32m"display: inline-flex; align-items: center; gap: var(--status-text-gap, 6px); font-size: var(--status-text-font-size, var(--text-caption-size, 12px)); font-weight: var(--status-text-weight, 700); letter-spacing: var(--status-text-letter-spacing, 0.02em); line-height: var(--status-text-line-height, 1.35); color: var(--ink-2, #4D5852); background: transparent; border: medium; border-radius: 0px; padding: 0px; text-transform: none; vertical-align: baseline; white-space: nowrap;"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mstyle[39m=[32m"display: inline-block; width: var(--status-text-dot-size, 7px); height: var(--status-text-dot-size, 7px); border-radius: 50%; background: var(--ink-3, #5F6872); flex-shrink: 0;"[39m
+                  [36m/>[39m
+                  [36m<span>[39m
+                    [0mChưa gửi[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-ghi-chu"[39m
+              [36m>[39m
+                [0m—[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+      [36m</dl>[39m
+      [36m<details[39m
+        [33mclass[39m=[32m"ledger-record__details"[39m
+      [36m>[39m
+        [36m<summary>[39m
+          [0mChi tiết[0m
+        [36m</summary>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"ledger-record__facts"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mĐiều kiện bảng kê[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"true"[39m
+                [33maria-label[39m=[32m"Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì"[39m
+                [33mclass[39m=[32m"debit-readiness__trigger"[39m
+                [33mtitle[39m=[32m"Thiếu chi phí — xem điều kiện lập bảng kê"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"debit-cost-dot"[39m
+                [36m/>[39m
+              [36m</button>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mSố Bill/Book[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-bill-book"[39m
+              [36m>[39m
+                [0mRTAU2001055[0m
+              [36m</span>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mPhương tiện[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"record-cell-stack"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [36m<span[39m
+                    [33maria-label[39m=[32m"QA4B-NT01"[39m
+                    [33mclass[39m=[32m"name-cell"[39m
+                    [33mtitle[39m=[32m"QA4B-NT01"[39m
+                  [36m>[39m
+                    [0mQA4B-NT01[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+            [33mdata-layout[39m=[32m"full-width"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mCước phải trả[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"debit-money-group"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mCước trả ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Cước trả ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"50.000 ₫"[39m
+                      [33mtitle[39m=[32m"Cước trả ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mLạch Huyện ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Lạch Huyện ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Lạch Huyện ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhát sinh ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phát sinh ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phát sinh ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhí RU[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phí RU lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phí RU — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+      [36m</details>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</article>[39m
+ ❯ Object.getElementError ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx:121:31
+    119|     renderPage();
+    120|     const card = await screen.findByRole('article', { name: 'RTAU20010…
+    121|     const pill = within(card).getByRole('status').closest('.debit-carr…
+       |                               ^
+    122|     expect(pill).toBeTruthy();
+    123|     // Face fact — the pill never lives inside the folded details.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx > SIL-1435 — lý do hạn thanh toán trên THẺ mobile của lô (K2.45) > hướng dẫn khôi phục nằm sau disclosure "Hướng dẫn khôi phục"
+TestingLibraryElementError: Unable to find an accessible element with the role "status"
+
+Here are the accessible roles:
+
+  heading:
+
+  Name "RTAU2001055":
+  [36m<h3[39m
+    [33mclass[39m=[32m"panel__title"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p[39m
+    [33mclass[39m=[32m"panel__subtitle"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  checkbox:
+
+  Name "Chọn RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Chọn RTAU2001055"[39m
+    [33mtype[39m=[32m"checkbox"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  term:
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  --------------------------------------------------
+  definition:
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Cước thu lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Cước thu lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"100.000 ₫"[39m
+    [33mtitle[39m=[32m"Cước thu — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Lạch Huyện lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Lạch Huyện lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Lạch Huyện — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phụ PS lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phụ PS lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phụ PS — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phát sinh (CUS) lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phát sinh (CUS) lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phát sinh (CUS) — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Chi phí ngoài lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Chi phí ngoài lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Chi phí ngoài (kẹt, hợp, nâng/hạ cảng) — cộng vào công thức lợi nhuận"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Cước trả ĐV lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Cước trả ĐV lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"50.000 ₫"[39m
+    [33mtitle[39m=[32m"Cước trả ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Lạch Huyện ĐV lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Lạch Huyện ĐV lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Lạch Huyện ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phát sinh ĐV lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phát sinh ĐV lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phát sinh ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Phí RU lô RTAU2001055":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Phí RU lô RTAU2001055"[39m
+    [33mclass[39m=[32m"debit-ext-cost"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"—"[39m
+    [33mtitle[39m=[32m"Phí RU — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+    [33mtype[39m=[32m"text"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  strong:
+
+  Name "":
+  [36m<strong[39m
+    [33mclass[39m=[32m"debit-tong-thu"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  group:
+
+  Name "":
+  [36m<details[39m
+    [33mclass[39m=[32m"ledger-record__details"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì"[39m
+    [33mclass[39m=[32m"debit-readiness__trigger"[39m
+    [33mtitle[39m=[32m"Thiếu chi phí — xem điều kiện lập bảng kê"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<article[39m
+  [33maria-label[39m=[32m"RTAU2001055"[39m
+  [33mclass[39m=[32m"ledger-record"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel "[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__head"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"min-width: 0px;"[39m
+      [36m>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"panel__title"[39m
+        [36m>[39m
+          [0mRTAU2001055[0m
+        [36m</h3>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"panel__subtitle"[39m
+        [36m>[39m
+          [0mLong Minh[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"ledger-record__selection"[39m
+        [36m>[39m
+          [36m<input[39m
+            [33maria-label[39m=[32m"Chọn RTAU2001055"[39m
+            [33mtype[39m=[32m"checkbox"[39m
+          [36m/>[39m
+          [36m<span>[39m
+            [0mChọn[0m
+          [36m</span>[39m
+        [36m</label>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__body"[39m
+    [36m>[39m
+      [36m<dl[39m
+        [33mclass[39m=[32m"ledger-record__facts"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mNgày[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m02/11/2026[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mHàng hóa & Cont[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-cont-line"[39m
+              [36m>[39m
+                [0mRTAU2001055 · 20DC[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mThông số[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m—[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mCước phải thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mCước thu[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Cước thu lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"100.000 ₫"[39m
+                    [33mtitle[39m=[32m"Cước thu — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mLạch Huyện[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Lạch Huyện lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Lạch Huyện — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhụ PS[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phụ PS lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phụ PS — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhát sinh (CUS)[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phát sinh (CUS) lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phát sinh (CUS) — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<strong[39m
+              [33mclass[39m=[32m"debit-tong-thu"[39m
+            [36m>[39m
+              [0m100.000 ₫[0m
+            [36m</strong>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng trả & Chi phí ngoài[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mTổng trả[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [0m50.000 ₫[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mChi phí ngoài[0m
+                [36m</span>[39m
+                [36m<input[39m
+                  [33maria-label[39m=[32m"Chi phí ngoài lô RTAU2001055"[39m
+                  [33mclass[39m=[32m"debit-ext-cost"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mplaceholder[39m=[32m"—"[39m
+                  [33mtitle[39m=[32m"Chi phí ngoài (kẹt, hợp, nâng/hạ cảng) — cộng vào công thức lợi nhuận"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mLợi nhuận[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"debit-loinhuan"[39m
+            [36m>[39m
+              [0m50.000 ₫[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mGhi chú & Đối soát[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-pending"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-label[39m=[32m"Chưa gửi"[39m
+                  [33mstyle[39m=[32m"display: inline-flex; align-items: center; gap: var(--status-text-gap, 6px); font-size: var(--status-text-font-size, var(--text-caption-size, 12px)); font-weight: var(--status-text-weight, 700); letter-spacing: var(--status-text-letter-spacing, 0.02em); line-height: var(--status-text-line-height, 1.35); color: var(--ink-2, #4D5852); background: transparent; border: medium; border-radius: 0px; padding: 0px; text-transform: none; vertical-align: baseline; white-space: nowrap;"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mstyle[39m=[32m"display: inline-block; width: var(--status-text-dot-size, 7px); height: var(--status-text-dot-size, 7px); border-radius: 50%; background: var(--ink-3, #5F6872); flex-shrink: 0;"[39m
+                  [36m/>[39m
+                  [36m<span>[39m
+                    [0mChưa gửi[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-ghi-chu"[39m
+              [36m>[39m
+                [0m—[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+      [36m</dl>[39m
+      [36m<details[39m
+        [33mclass[39m=[32m"ledger-record__details"[39m
+      [36m>[39m
+        [36m<summary>[39m
+          [0mChi tiết[0m
+        [36m</summary>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"ledger-record__facts"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mĐiều kiện bảng kê[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"true"[39m
+                [33maria-label[39m=[32m"Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì"[39m
+                [33mclass[39m=[32m"debit-readiness__trigger"[39m
+                [33mtitle[39m=[32m"Thiếu chi phí — xem điều kiện lập bảng kê"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"debit-cost-dot"[39m
+                [36m/>[39m
+              [36m</button>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mSố Bill/Book[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-bill-book"[39m
+              [36m>[39m
+                [0mRTAU2001055[0m
+              [36m</span>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mPhương tiện[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"record-cell-stack"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [36m<span[39m
+                    [33maria-label[39m=[32m"QA4B-NT01"[39m
+                    [33mclass[39m=[32m"name-cell"[39m
+                    [33mtitle[39m=[32m"QA4B-NT01"[39m
+                  [36m>[39m
+                    [0mQA4B-NT01[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+            [33mdata-layout[39m=[32m"full-width"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mCước phải trả[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"debit-money-group"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mCước trả ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Cước trả ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"50.000 ₫"[39m
+                      [33mtitle[39m=[32m"Cước trả ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mLạch Huyện ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Lạch Huyện ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Lạch Huyện ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhát sinh ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phát sinh ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phát sinh ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhí RU[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phí RU lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phí RU — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+      [36m</details>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</article>[39m
+ ❯ Object.getElementError ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx:143:31
+    141|     renderPage();
+    142|     const card = await screen.findByRole('article', { name: 'RTAU20010…
+    143|     const pill = within(card).getByRole('status').closest('.debit-carr…
+       |                               ^
+    144|     const recovery = pill.querySelector('.debit-carrier-warning__recov…
+    145|     expect(recovery?.querySelector('summary')?.textContent).toBe('Hướn…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx > SIL-1435 — lý do hạn thanh toán trên THẺ mobile của lô (K2.45) > cảnh báo không lặp khi mở fold 'Chi tiết' — fact Phương tiện hết mang pill
+TestingLibraryElementError: Unable to find an element with the text: Chưa xác định hạn thanh toán: nhà cung cấp liên kết đã bị xóa ("CONG TY QA4B NHA THAU TEST").. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<article[39m
+  [33maria-label[39m=[32m"RTAU2001055"[39m
+  [33mclass[39m=[32m"ledger-record"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel "[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__head"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"min-width: 0px;"[39m
+      [36m>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"panel__title"[39m
+        [36m>[39m
+          [0mRTAU2001055[0m
+        [36m</h3>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"panel__subtitle"[39m
+        [36m>[39m
+          [0mLong Minh[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"ledger-record__selection"[39m
+        [36m>[39m
+          [36m<input[39m
+            [33maria-label[39m=[32m"Chọn RTAU2001055"[39m
+            [33mtype[39m=[32m"checkbox"[39m
+          [36m/>[39m
+          [36m<span>[39m
+            [0mChọn[0m
+          [36m</span>[39m
+        [36m</label>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__body"[39m
+    [36m>[39m
+      [36m<dl[39m
+        [33mclass[39m=[32m"ledger-record__facts"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mNgày[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m02/11/2026[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mHàng hóa & Cont[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-cont-line"[39m
+              [36m>[39m
+                [0mRTAU2001055 · 20DC[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mThông số[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m—[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mCước phải thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mCước thu[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Cước thu lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"100.000 ₫"[39m
+                    [33mtitle[39m=[32m"Cước thu — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mLạch Huyện[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Lạch Huyện lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Lạch Huyện — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhụ PS[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phụ PS lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phụ PS — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhát sinh (CUS)[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phát sinh (CUS) lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phát sinh (CUS) — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<strong[39m
+              [33mclass[39m=[32m"debit-tong-thu"[39m
+            [36m>[39m
+              [0m100.000 ₫[0m
+            [36m</strong>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng trả & Chi phí ngoài[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mTổng trả[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [0m50.000 ₫[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mChi phí ngoài[0m
+                [36m</span>[39m
+                [36m<input[39m
+                  [33maria-label[39m=[32m"Chi phí ngoài lô RTAU2001055"[39m
+                  [33mclass[39m=[32m"debit-ext-cost"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mplaceholder[39m=[32m"—"[39m
+                  [33mtitle[39m=[32m"Chi phí ngoài (kẹt, hợp, nâng/hạ cảng) — cộng vào công thức lợi nhuận"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mLợi nhuận[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"debit-loinhuan"[39m
+            [36m>[39m
+              [0m50.000 ₫[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mGhi chú & Đối soát[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-pending"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-label[39m=[32m"Chưa gửi"[39m
+                  [33mstyle[39m=[32m"display: inline-flex; align-items: center; gap: var(--status-text-gap, 6px); font-size: var(--status-text-font-size, var(--text-caption-size, 12px)); font-weight: var(--status-text-weight, 700); letter-spacing: var(--status-text-letter-spacing, 0.02em); line-height: var(--status-text-line-height, 1.35); color: var(--ink-2, #4D5852); background: transparent; border: medium; border-radius: 0px; padding: 0px; text-transform: none; vertical-align: baseline; white-space: nowrap;"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mstyle[39m=[32m"display: inline-block; width: var(--status-text-dot-size, 7px); height: var(--status-text-dot-size, 7px); border-radius: 50%; background: var(--ink-3, #5F6872); flex-shrink: 0;"[39m
+                  [36m/>[39m
+                  [36m<span>[39m
+                    [0mChưa gửi[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-ghi-chu"[39m
+              [36m>[39m
+                [0m—[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+      [36m</dl>[39m
+      [36m<details[39m
+        [33mclass[39m=[32m"ledger-record__details"[39m
+        [33mopen[39m=[32m""[39m
+      [36m>[39m
+        [36m<summary>[39m
+          [0mChi tiết[0m
+        [36m</summary>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"ledger-record__facts"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mĐiều kiện bảng kê[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"true"[39m
+                [33maria-label[39m=[32m"Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì"[39m
+                [33mclass[39m=[32m"debit-readiness__trigger"[39m
+                [33mtitle[39m=[32m"Thiếu chi phí — xem điều kiện lập bảng kê"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"debit-cost-dot"[39m
+                [36m/>[39m
+              [36m</button>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mSố Bill/Book[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-bill-book"[39m
+              [36m>[39m
+                [0mRTAU2001055[0m
+              [36m</span>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mPhương tiện[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"record-cell-stack"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [36m<span[39m
+                    [33maria-label[39m=[32m"QA4B-NT01"[39m
+                    [33mclass[39m=[32m"name-cell"[39m
+                    [33mtitle[39m=[32m"QA4B-NT01"[39m
+                  [36m>[39m
+                    [0mQA4B-NT01[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+            [33mdata-layout[39m=[32m"full-width"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mCước phải trả[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"debit-money-group"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mCước trả ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Cước trả ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"50.000 ₫"[39m
+                      [33mtitle[39m=[32m"Cước trả ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mLạch Huyện ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Lạch Huyện ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Lạch Huyện ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhát sinh ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phát sinh ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phát sinh ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhí RU[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phí RU lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phí RU — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+      [36m</details>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</article>[39m
+ ❯ Object.getElementError ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:109:15
+ ❯ src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx:169:25
+    167|     const foldSummary = within(card).getByText('Chi tiết');
+    168|     fireEvent.click(foldSummary);
+    169|     expect(within(card).getAllByText(REASON)).toHaveLength(1);
+       |                         ^
+    170|     const fold = foldSummary.closest('details')!;
+    171|     expect(within(fold).queryByText(REASON)).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx > SIL-1435 — lý do hạn thanh toán trên THẺ mobile của lô (K2.45) > tên NCC dài wrap trọn vẹn ở cỡ caption 11–12px — không cắt chữ
+TestingLibraryElementError: Unable to find an element with the text: /CONG TY TNHH VAN TAI XUAT NHAP KHAU PHUONG DONG VIET NAM/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<article[39m
+  [33maria-label[39m=[32m"RTAU2001055"[39m
+  [33mclass[39m=[32m"ledger-record"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel "[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__head"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"min-width: 0px;"[39m
+      [36m>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"panel__title"[39m
+        [36m>[39m
+          [0mRTAU2001055[0m
+        [36m</h3>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"panel__subtitle"[39m
+        [36m>[39m
+          [0mLong Minh[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mstyle[39m=[32m"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"ledger-record__selection"[39m
+        [36m>[39m
+          [36m<input[39m
+            [33maria-label[39m=[32m"Chọn RTAU2001055"[39m
+            [33mtype[39m=[32m"checkbox"[39m
+          [36m/>[39m
+          [36m<span>[39m
+            [0mChọn[0m
+          [36m</span>[39m
+        [36m</label>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"panel__body"[39m
+    [36m>[39m
+      [36m<dl[39m
+        [33mclass[39m=[32m"ledger-record__facts"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mNgày[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m02/11/2026[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mHàng hóa & Cont[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-cont-line"[39m
+              [36m>[39m
+                [0mRTAU2001055 · 20DC[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mThông số[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [0m—[0m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mCước phải thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mCước thu[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Cước thu lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"100.000 ₫"[39m
+                    [33mtitle[39m=[32m"Cước thu — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mLạch Huyện[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Lạch Huyện lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Lạch Huyện — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhụ PS[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phụ PS lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phụ PS — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mPhát sinh (CUS)[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [36m<input[39m
+                    [33maria-label[39m=[32m"Phát sinh (CUS) lô RTAU2001055"[39m
+                    [33mclass[39m=[32m"debit-ext-cost"[39m
+                    [33minputmode[39m=[32m"numeric"[39m
+                    [33mplaceholder[39m=[32m"—"[39m
+                    [33mtitle[39m=[32m"Phát sinh (CUS) — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                    [33mtype[39m=[32m"text"[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m/>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng thu[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<strong[39m
+              [33mclass[39m=[32m"debit-tong-thu"[39m
+            [36m>[39m
+              [0m100.000 ₫[0m
+            [36m</strong>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+          [33mdata-layout[39m=[32m"full-width"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mTổng trả & Chi phí ngoài[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"debit-money-group"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mTổng trả[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__value"[39m
+                [36m>[39m
+                  [0m50.000 ₫[0m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-line debit-line--stacked"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line__label"[39m
+                [36m>[39m
+                  [0mChi phí ngoài[0m
+                [36m</span>[39m
+                [36m<input[39m
+                  [33maria-label[39m=[32m"Chi phí ngoài lô RTAU2001055"[39m
+                  [33mclass[39m=[32m"debit-ext-cost"[39m
+                  [33minputmode[39m=[32m"numeric"[39m
+                  [33mplaceholder[39m=[32m"—"[39m
+                  [33mtitle[39m=[32m"Chi phí ngoài (kẹt, hợp, nâng/hạ cảng) — cộng vào công thức lợi nhuận"[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mLợi nhuận[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"debit-loinhuan"[39m
+            [36m>[39m
+              [0m50.000 ₫[0m
+            [36m</span>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ledger-record__fact"[39m
+        [36m>[39m
+          [36m<dt>[39m
+            [0mGhi chú & Đối soát[0m
+          [36m</dt>[39m
+          [36m<dd>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"record-cell-stack"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-pending"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-label[39m=[32m"Chưa gửi"[39m
+                  [33mstyle[39m=[32m"display: inline-flex; align-items: center; gap: var(--status-text-gap, 6px); font-size: var(--status-text-font-size, var(--text-caption-size, 12px)); font-weight: var(--status-text-weight, 700); letter-spacing: var(--status-text-letter-spacing, 0.02em); line-height: var(--status-text-line-height, 1.35); color: var(--ink-2, #4D5852); background: transparent; border: medium; border-radius: 0px; padding: 0px; text-transform: none; vertical-align: baseline; white-space: nowrap;"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mstyle[39m=[32m"display: inline-block; width: var(--status-text-dot-size, 7px); height: var(--status-text-dot-size, 7px); border-radius: 50%; background: var(--ink-3, #5F6872); flex-shrink: 0;"[39m
+                  [36m/>[39m
+                  [36m<span>[39m
+                    [0mChưa gửi[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-ghi-chu"[39m
+              [36m>[39m
+                [0m—[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</dd>[39m
+        [36m</div>[39m
+      [36m</dl>[39m
+      [36m<details[39m
+        [33mclass[39m=[32m"ledger-record__details"[39m
+      [36m>[39m
+        [36m<summary>[39m
+          [0mChi tiết[0m
+        [36m</summary>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"ledger-record__facts"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mĐiều kiện bảng kê[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"true"[39m
+                [33maria-label[39m=[32m"Điều kiện lập bảng kê của RTAU2001055 — xem còn thiếu gì"[39m
+                [33mclass[39m=[32m"debit-readiness__trigger"[39m
+                [33mtitle[39m=[32m"Thiếu chi phí — xem điều kiện lập bảng kê"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"debit-cost-dot"[39m
+                [36m/>[39m
+              [36m</button>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mSố Bill/Book[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"debit-bill-book"[39m
+              [36m>[39m
+                [0mRTAU2001055[0m
+              [36m</span>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mPhương tiện[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"record-cell-stack"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [36m<span[39m
+                    [33maria-label[39m=[32m"QA4B-NT01"[39m
+                    [33mclass[39m=[32m"name-cell"[39m
+                    [33mtitle[39m=[32m"QA4B-NT01"[39m
+                  [36m>[39m
+                    [0mQA4B-NT01[0m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"ledger-record__fact"[39m
+            [33mdata-layout[39m=[32m"full-width"[39m
+          [36m>[39m
+            [36m<dt>[39m
+              [0mCước phải trả[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"debit-money-group"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mCước trả ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Cước trả ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"50.000 ₫"[39m
+                      [33mtitle[39m=[32m"Cước trả ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mLạch Huyện ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Lạch Huyện ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Lạch Huyện ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhát sinh ĐV[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phát sinh ĐV lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phát sinh ĐV — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"debit-line debit-line--rate"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__label"[39m
+                  [36m>[39m
+                    [0mPhí RU[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"debit-line__value"[39m
+                  [36m>[39m
+                    [36m<input[39m
+                      [33maria-label[39m=[32m"Phí RU lô RTAU2001055"[39m
+                      [33mclass[39m=[32m"debit-ext-cost"[39m
+                      [33minputmode[39m=[32m"numeric"[39m
+                      [33mplaceholder[39m=[32m"—"[39m
+                      [33mtitle[39m=[32m"Phí RU — sửa trực tiếp trên dòng (ghi đè giá trị tự động)"[39m
+                      [33mtype[39m=[32m"text"[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m/>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+      [36m</details>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</article>[39m
+ ❯ Object.getElementError ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/pages/accounting/AccountingDebitClosePage.sil1435-payment-term-mobile.test.tsx:184:25
+    182|     // Full name present, unbroken in the DOM (wrap is a CSS concern; …
+    183|     // below proves the pill never clips).
+    184|     expect(within(card).getByText(/CONG TY TNHH VAN TAI XUAT NHAP KHAU…
+       |                         ^
+    185|     const css = readFileSync(resolve(process.cwd(), 'src/pages/account…
+    186|     const pill = css.match(/\.debit-carrier-warning\s*\{([\s\S]*?)\n\}…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+   Start at  01:18:25
+   Duration  3.25s (transform 740ms, setup 215ms, import 1.95s, tests 348ms, environment 656ms)
+
+EXIT=1
