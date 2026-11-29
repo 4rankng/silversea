@@ -357,17 +357,46 @@ export async function getDebitMergeBoard(query: {
     code: s.shipments.shipmentCode,
     customerId: s.shipments.customerId,
     customerName: operationalName(s.customers.shortName, s.customers.name),
+    // SIL-1280 — NHÀ MÁY reads the lot's factory the way the lot profile
+    // resolves it: the shipment-level tiers first (frozen snapshot → live
+    // site → legacy free-text), then the CONTAINER-level tiers the profile
+    // shows when the shipment row carries nothing (container snapshot
+    // SIL-1091, then the container's site). A column that shows what the
+    // profile shows — never a blank cell beside a populated profile.
     factoryName: sql<string | null>`coalesce(
       nullif(btrim(${s.shipments.factoryNameSnapshot}), ''),
       ${operationalName(s.operationalSites.shortName, s.operationalSites.name)},
-      nullif(btrim(${s.shipments.factoryName}), '')
+      nullif(btrim(${s.shipments.factoryName}), ''),
+      (select nullif(btrim(sc.factory_name_snapshot), '')
+         from ${s.shipmentContainers} sc
+        where sc.shipment_id = ${s.shipments.id}
+          and nullif(btrim(sc.factory_name_snapshot), '') is not null
+        order by sc.id
+        limit 1),
+      (select ${operationalName(s.operationalSites.shortName, s.operationalSites.name)}
+         from ${s.shipmentContainers} sc
+         join ${s.operationalSites} on ${s.operationalSites}.id = sc.operational_site_id
+        where sc.shipment_id = ${s.shipments.id} and sc.operational_site_id is not null
+        order by sc.id
+        limit 1)
     )`,
+    // SIL-1280 — same law for TUYẾN ĐƯỜNG: shipment route → container
+    // ad-hoc text → the container routes' catalog labels (the tier that
+    // carries e.g. 'KCN QUẾ VÕ' when only the container names a route) →
+    // the shipment's own ad-hoc text.
     routeName: sql<string | null>`coalesce(
       ${operationalName(s.routes.shortName, s.routes.name)},
       (select nullif(btrim(sc.raw_route_name), '')
          from ${s.shipmentContainers} sc
         where sc.shipment_id = ${s.shipments.id} and nullif(btrim(sc.raw_route_name), '') is not null
-        limit 1)
+        limit 1),
+      (select ${operationalName(s.routes.shortName, s.routes.name)}
+         from ${s.shipmentContainers} sc
+         join ${s.routes} on ${s.routes}.id = sc.route_id
+        where sc.shipment_id = ${s.shipments.id} and sc.route_id is not null
+        order by sc.id
+        limit 1),
+      nullif(btrim(${s.shipments.rawRouteName}), '')
     )`,
     deliveryDate: s.shipments.expectedDeliveryDate,
     blNumber: s.shipments.blNumber,
