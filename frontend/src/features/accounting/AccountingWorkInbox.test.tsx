@@ -193,17 +193,39 @@ describe('SIL-1276 — tiêu đề cột cùng chiều với số liệu của n
   });
 });
 
-describe('SIL-1277 — hai nút phiếu cùng kiểu trong ô thao tác', () => {
-  it('[Tạo phiếu thanh toán] và [Tạo phiếu chi] mang cùng lớp style — không nút trơn kề nút có viền', async () => {
+describe('SIL-1277 — hai nút phiếu trong ô thao tác', () => {
+  // SIL-1412 (id 1812) supersession 2026-11-29: "cùng lớp style" gives way to
+  // the dense row-action law — ONE compact row in the shared
+  // primary/secondary hierarchy (the hoan-ung slice's pair shape).
+  // SIL-1277's purpose stands (QA 28/11: no ghost/text button beside a
+  // bordered one): both buttons keep the full .btn treatment and sit side by
+  // side in one action run, never stacked full-width.
+  it('[Tạo phiếu thanh toán] primary + [Tạo phiếu chi] secondary — một hàng compact, không nút trơn', async () => {
     mockData({ thuRows: [thuReportRow] });
     renderCards();
     const lane = await screen.findByRole('region', { name: 'Phải thu' });
     await within(lane).findByText('LONG MINH');
-    // Parity, not a literal variant name: the contract is "peer actions in
-    // one cell look alike" (QA 28/11: one bordered, one ghost = "chữ trơn").
     const thanhToan = within(lane).getByRole('button', { name: 'Tạo phiếu thanh toán' });
     const chi = within(lane).getByRole('button', { name: 'Tạo phiếu chi' });
-    expect(chi.className).toBe(thanhToan.className);
+    expect(thanhToan.className).toContain('btn--primary');
     expect(chi.className).toContain('btn--secondary');
+    for (const button of [thanhToan, chi]) {
+      expect(button.className).toContain('btn--sm');
+      expect(button.className).not.toContain('btn--ghost');
+    }
+    // ONE compact row: both real buttons share the same nowrap action run.
+    const run = thanhToan.closest('.accounting-work-inbox__row-actions');
+    expect(run).not.toBeNull();
+    expect(run).toContainElement(chi);
+  });
+});
+
+describe('SIL-1412 (id 1812) — one-line law: ô tên giữ toàn bộ giá trị trong title', () => {
+  it('tên đối tượng hiển thị tên đọc được nhưng title mang tên đầy đủ', async () => {
+    mockData({ thuRows: [thuReportRow] });
+    renderCards();
+    const lane = await screen.findByRole('region', { name: 'Phải thu' });
+    const name = await within(lane).findByText('LONG MINH');
+    expect(name.getAttribute('title')).toBe(thuReportRow.party);
   });
 });

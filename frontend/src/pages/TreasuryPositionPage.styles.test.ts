@@ -41,6 +41,10 @@ describe('treasury position page density contract', () => {
 
   it('delegates the summary strip, the loading state and the notices to the shared primitives', () => {
     expect(pageTsx).toMatch(/<SummaryRail\s/);
+    // SIL-1412 (id 1812) supersession 2026-11-29: the summary strip is the
+    // shared SummaryRail KPI variant (56px label-over-value band) — still
+    // purely shared, never per-route KPI CSS in this sheet.
+    expect(pageTsx).toMatch(/<SummaryRail\s[^>]*variant="kpi"/s);
     expect(pageTsx).toMatch(/<SkeletonTable\s/);
     expect(pageTsx).toMatch(/<Alert\b/);
     // Retired, not renamed — a future edit may not reintroduce either.

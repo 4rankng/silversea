@@ -238,8 +238,13 @@ describe('the 8-column multi-line grid (SIL-762 rev2)', () => {
 
   it('SIL-1297 — the money cells share ONE width, the CHÊNH LỆCH column width', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/pages/AccountingInvoiceTrackingPage.css'), 'utf8');
-    // 91px == IVT_COL_FLOORS.chenh — the exact floor the CHÊNH LỆCH column
-    // holds, so the three ĐỐI SOÁT inputs read on the same rail as it.
+    // SIL-1412 (id 1812) supersession 2026-11-29: the rail moves 91px →
+    // w-28 (112px) on the ≥768px one-line face — 112px == IVT_COL_FLOORS.chenh,
+    // the exact floor the CHÊNH LỆCH column holds, so the three ĐỐI SOÁT
+    // inputs still read on the same rail as it. The 91px budget survives as
+    // the <768px card-face width.
+    expect(css).toMatch(/@media \(min-width: 768px\)\s*\{[\s\S]*?\.ivt-inline-pair--money \.ivt-inline-input\s*\{\s*width:\s*112px;/);
+    expect(css).toMatch(/@media \(min-width: 768px\)\s*\{[\s\S]*?\.ivt-inline-pair--money \.ivt-inline-input\s*\{[^}]*flex:\s*0 0 112px/);
     expect(css).toMatch(/\.ivt-inline-pair--money \.ivt-inline-input\s*\{[^}]*width:\s*91px/);
     expect(css).toMatch(/\.ivt-inline-pair--money \.ivt-inline-input\s*\{[^}]*flex:\s*0 0 91px/);
   });

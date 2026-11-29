@@ -32,7 +32,9 @@ function DashboardAnimationHarness() {
 
   return (
     <div ref={rootRef}>
-      <div className="wf-kpi" />
+      {/* SIL-1412 (id 1812) supersession 2026-11-29: the entrance gate keys
+          on the shared SummaryRail KPI band, not the retired .wf-kpi cards. */}
+      <div className="summary-rail--kpi" />
       <section className="wf-chart">
         <svg>
           <path data-testid="chart-series" d="M 0 0 L 10 10" stroke="#005A2D" />

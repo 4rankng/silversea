@@ -66,3 +66,74 @@
   color: var(--ink-3);
   font-size: var(--text-label-size);
 }
+
+/* ── SIL-1412 (id 1812) — desktop one-line dense law (≥768px) ──
+   The /accounting/hoan-ung slice of the shared dense recipe
+   (styles/record-table.css .record-table--dense): every tbody cell renders
+   ONE visual line. Stacked value cells merge to a single baseline
+   ("primary · secondary" — the middot rides the supporting line's
+   ::before), long facts cut with an ellipsis and carry the FULL value in
+   the element's title tooltip (SIL-467 factories pattern, 300px cap), and
+   the Xác nhận / Từ chối pair runs as one compact inline run beside the
+   status facts. Business codes stay atomic tokens per the SIL-1288/1388
+   pins above: the column EXPANDS to the code, never the reverse. Below
+   768px the record-card stack keeps the documented 11px/12px scale —
+   every merge/cut rule here is gated to min-width: 768px. */
+
+/* The row action pair: ONE compact row at every width (btn--sm inline,
+   one primary + one secondary) — never stacked full-width buttons. */
+.cost-reconciliation-page__row-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+/* Trạng thái cell shell: the facts stack and the action pair sit one under
+   the other in the card band, one line beside each other at ≥768px. */
+.cost-reconciliation-page__status {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  /* The merged value line: one baseline, capped like the factories
+     identity, the cut recovered from the title tooltip. */
+  .cost-reconciliation-page .record-cell-stack,
+  .cost-reconciliation-page__cut {
+    display: block;
+    min-width: 0;
+    max-width: 300px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* "primary · secondary" — the supporting line joins the primary's
+     baseline behind a muted middot. */
+  .cost-reconciliation-page .record-cell-stack > :not(:first-child)::before {
+    content: '·';
+    margin-inline: 4px;
+    color: var(--fg-3);
+  }
+
+  .cost-reconciliation-page__status {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* The action pair never shrinks away under the facts' cut. */
+  .cost-reconciliation-page__row-actions {
+    flex: none;
+  }
+
+  /* Atomic business token (SIL-1288/1388 doctrine): whole code, no break,
+     no cut. */
+  .cost-reconciliation-page__token {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}

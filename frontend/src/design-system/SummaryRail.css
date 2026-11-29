@@ -194,3 +194,33 @@
     border-right: 0;
   }
 }
+
+/* SIL-1412 (id 1812) — the `kpi` variant: the 56px desktop KPI band
+   (label-above-value columns, one ruled row). Same decision-rail anatomy as
+   the base rail — items keep their border dividers, tones keep coloring the
+   number only — only the item flow and the value size change:
+   dt 11px muted over dd 16px bold tabular (the owner-kept value size,
+   --text-dialog-title-size). The item never wraps into columns; the only
+   fold stays the SIL-1393 money-atomic one INSIDE the dd (figure and note
+   are nowrap faces), so an annotated balance can never cross its divider.
+   Declared after every base block (phone media included) so the variant's
+   flow and margins win at each breakpoint without touching base rules. */
+.summary-rail--kpi {
+  /* The band fills its container's content box: the KPI surfaces (treasury,
+     shipments-debit, dashboard, suppliers) already pad their page flow,
+     unlike the full-bleed workboard the base rail's inline margin serves. */
+  margin-inline: 0;
+}
+
+.summary-rail--kpi .summary-rail__item {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+}
+
+.summary-rail--kpi dd {
+  font-size: var(--text-dialog-title-size);
+}

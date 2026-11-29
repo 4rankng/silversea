@@ -91,17 +91,24 @@ describe('SupplierListPage filter strip', () => {
       return { items: searched ? directory.slice(0, 1) : directory, total: searched ? 1 : 14, page: 1, pageSize: 10 };
     });
     renderPage();
-    const activeKpi = (await screen.findByText('Đang hoạt động')).closest('.kpi') as HTMLElement;
-    const totalKpi = screen.getByText('Tổng nhà cung cấp').closest('.kpi') as HTMLElement;
-    await waitFor(() => expect(within(activeKpi).getByText('12/14 đang hoạt động')).toBeTruthy());
-    expect(within(totalKpi).getByText('14 nhà cung cấp')).toBeTruthy();
+    // SIL-1412 (id 1812) supersession 2026-11-29: the directory KPIs ride the
+    // shared SummaryRail KPI band (items = .summary-rail__item), not the
+    // retired .kpi tiles. The population-sync law is unchanged — the counts
+    // come from /suppliers/status-counts and never move with search; the
+    // tile captions ('…đang hoạt động' / '…nhà cung cấp') retired with the
+    // tiles, the '/ N' unit rides the band's note face.
+    const activeKpi = (await screen.findByText('Đang hoạt động')).closest('.summary-rail__item') as HTMLElement;
+    const totalKpi = screen.getByText('Tổng nhà cung cấp').closest('.summary-rail__item') as HTMLElement;
+    await waitFor(() => expect(within(activeKpi).getByText('12')).toBeTruthy());
+    expect(within(activeKpi).getByText('/ 14')).toBeTruthy();
+    expect(within(totalKpi).getByText('14')).toBeTruthy();
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Tìm nhà cung cấp theo tên' }), { target: { value: 'Garage' } });
     await waitFor(() => expect(screen.queryAllByText('Vật tư Minh Long')).toHaveLength(0));
     expect(screen.getAllByText('Garage Auto 123').length).toBeGreaterThan(0);
-    expect(within(activeKpi).getByText('12/14 đang hoạt động')).toBeTruthy();
+    expect(within(activeKpi).getByText('12')).toBeTruthy();
     expect(within(activeKpi).getByText('/ 14')).toBeTruthy();
-    expect(within(totalKpi).getByText('14 nhà cung cấp')).toBeTruthy();
+    expect(within(totalKpi).getByText('14')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tất cả · 14' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hoạt động · 12' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ngừng HĐ · 2' })).toBeTruthy();
@@ -109,7 +116,7 @@ describe('SupplierListPage filter strip', () => {
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Tìm nhà cung cấp theo tên' }), { target: { value: '' } });
     await waitFor(() => expect(screen.getAllByText('Vật tư Minh Long').length).toBeGreaterThan(0));
-    expect(within(activeKpi).getByText('12/14 đang hoạt động')).toBeTruthy();
+    expect(within(activeKpi).getByText('12')).toBeTruthy();
   });
 
   it('does not invent directory KPI counts from a loaded page while status counts are pending', async () => {
@@ -120,14 +127,15 @@ describe('SupplierListPage filter strip', () => {
     });
     renderPage();
     expect(await screen.findAllByText('Garage Auto 123')).toBeTruthy();
-    const activeKpi = screen.getByText('Đang hoạt động').closest('.kpi') as HTMLElement;
-    const totalKpi = screen.getByText('Tổng nhà cung cấp').closest('.kpi') as HTMLElement;
+    const activeKpi = screen.getByText('Đang hoạt động').closest('.summary-rail__item') as HTMLElement;
+    const totalKpi = screen.getByText('Tổng nhà cung cấp').closest('.summary-rail__item') as HTMLElement;
     expect(within(activeKpi).getByText('—')).toBeTruthy();
     expect(within(totalKpi).getByText('—')).toBeTruthy();
     expect(within(activeKpi).queryByText('/ 1')).toBeNull();
     resolveCounts({ all: 14, active: 12, inactive: 2, vehicles: {} });
-    await waitFor(() => expect(within(activeKpi).getByText('12/14 đang hoạt động')).toBeTruthy());
-    expect(within(totalKpi).getByText('14 nhà cung cấp')).toBeTruthy();
+    await waitFor(() => expect(within(activeKpi).getByText('12')).toBeTruthy());
+    expect(within(activeKpi).getByText('/ 14')).toBeTruthy();
+    expect(within(totalKpi).getByText('14')).toBeTruthy();
   });
 
   it('renders the shared bar with the search slot and the six toggles', async () => {
@@ -185,7 +193,10 @@ describe('SupplierListPage filter strip', () => {
     const page = readFileSync(resolve(process.cwd(), 'src/pages/SupplierListPage.tsx'), 'utf8');
     const css = readFileSync(resolve(process.cwd(), 'src/pages/SupplierListPage.css'), 'utf8');
 
-    expect(page).toContain("import { EmptyState, FilterBar, Pagination, useTableQueryState } from '../design-system';");
+    // SIL-1412 (id 1812) supersession 2026-11-29: the design-system import
+    // line gained SummaryRail (the shared KPI band) — the delegation law is
+    // unchanged: the page declares no bar markup and no KPI strip anatomy.
+    expect(page).toContain("import { EmptyState, FilterBar, Pagination, SummaryRail, useTableQueryState } from '../design-system';");
     expect(page).toContain('<FilterBar');
     expect(page).not.toContain('className="filter-bar"');
     expect(page).not.toContain('filter-bar__search');

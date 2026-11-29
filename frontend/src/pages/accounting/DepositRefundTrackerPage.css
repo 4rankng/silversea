@@ -68,59 +68,17 @@
 }
 
 /* SIL-832 (2026-11-14, QA 1440px) — dense-board gutters (the
-   AccountingInvoiceTrackingPage SIL-816 UI-02 idiom): once SIL-819
-   re-widened the two label columns' min-content, the 12-column run
-   (~1169px) overtook the 1144px canvas and the 259px action run's
-   "Ngày CV / số tiền" clipped at x=1441. Trading cell padding (12px →
-   8px/6px, action cell excluded) recovers ~130px without touching the
-   buttons, the 12ch floors, or the SIL-819 wrap law. */
-.deposit-tracker-page .record-table thead th { padding-inline: 8px; }
-.deposit-tracker-page .record-table tbody td:not(.record-table__action) { padding-inline: 6px; }
-/* SIL-1172 retest R5 — the stacked-button run needs one label width (150px
-   measured), not the side-by-side run's breathing room: the action cell
-   joins the dense 6px gutter its siblings already use. */
-.deposit-tracker-page .record-table tbody td.record-table__action { padding-inline: 6px; }
-
-/* SIL-1172 retest R5 — Trạng thái. The shared StatusText primitive pins
-   white-space:nowrap AS AN INLINE STYLE, so the 'Chưa hoàn cược' label is a
-   ~118px unbreakable min-content and the twelve-column run overflows the
-   1129px canvas on heavy data. This page relaxes the primitive to
-   word-boundary wraps (stylesheet !important outranks the inline style):
-   the dot stays, words never fracture, the column collapses to its longest
-   word. Scoped to this board's status cells only. */
-.deposit-tracker-page .record-table td[data-label='Trạng thái'] > span {
-  white-space: normal !important;
-  word-break: keep-all;
-}
-
-/* SIL-1298 — the wrap law above collapsed the column to its longest word
-   (measured 63px local / 44px staging) and 'Chưa hoàn cược' stacked THREE
-   lines ("Chưa / hoàn / cược") on every unrefunded row. The floor holds the
-   label at TWO lines ("Chưa hoàn / cược") — the expected's "cột rộng hơn"
-   branch — while the wrap law keeps owning any longer value. */
-.deposit-tracker-page .record-table td[data-label='Trạng thái'] {
-  min-width: 78px;
-}
-
-/* AUI-03 (audit 2026-11-27) — the trailing action column carries a real
-   floor so the two-button run ("Ngày CV / số tiền" + "Đã hoàn cược") never
-   crushes to a sliver under the auto-layout squeeze.
-   SIL-1172 retest R5 (owner DOM, 1440, sidebar open): the canvas is 1129px
-   and the run's side-by-side width (150 + 6 + 109 = 265px) either crushed
-   the column or hung past the right edge. The buttons now STACK — each on
-   its own full-width line (measured 150px + 12px gutters = 162px) — and the
-   floor holds 164px so the wider button keeps its whole label. Desktop table
-   mode only: the ≤1100px card band keeps the shared side-by-side flex run. */
-.deposit-tracker-page .record-table th:last-child,
-.deposit-tracker-page .record-table td:last-child { min-width: 164px; }
-@container (min-width: 1101px) {
-  .deposit-tracker-page .record-table td.record-table__action > .btn {
-    display: flex;
-    width: 100%;
-  }
-  .deposit-tracker-page .record-table td.record-table__action > .btn + .btn {
-    margin: 4px 0 0;
-  }
+   AccountingInvoiceTrackingPage SIL-816 UI-02 idiom): trading cell padding
+   (12px → 8px/6px) recovered ~130px when the 12-column run (~1169px)
+   overtook the 1144px canvas. SIL-1412 (id 1812) supersession 2026-11-29:
+   the ≥768px face is now the dense one-line recipe (record-table.css
+   `.record-table--dense` owns 6px 10px padding + the 36px floor) — the
+   8px/6px squeeze is scoped away from it so its equal-specificity
+   selectors can never tie the recipe's padding, and the th 8px rule is
+   retired outright (the thead is card-hidden below 768px). The <768px card
+   face keeps its own 6px gutter rhythm unchanged. */
+@media (max-width: 767px) {
+  .deposit-tracker-page .record-table tbody td { padding-inline: 6px; }
 }
 
 /* SIL-1172 retest R5 — the board must fit the 1129px canvas at 1440 with the
@@ -128,16 +86,73 @@
    1. Khách hàng + Ghi chú carry the shared 12ch human-text floor (91px
       measured each); this page trims them to 10ch (78px) — the columns wrap
       full either way (the wrap law owns the long tail), the shared 12ch law
-      and every other record table stay untouched.
+      and every other record table stay untouched. SIL-1412 (id 1812)
+      supersession 2026-11-29: at ≥768px the long tail now CUTS (the
+      one-line law below, 30ch cap + title); the <768px card face keeps the
+      wrap law.
    2. The SIL-1061 recovery line lives INSIDE the nowrap money token cell and
       inflated the Số tiền cược min-content to the whole "Đã hoàn … · Còn lại
       …" sentence (~200px) on partially-refunded lots. It is a secondary
-      annotation, not an identity token: it wraps at word boundaries. */
+      annotation, not an identity token: it wraps at word boundaries below
+      768px — at ≥768px it merges inline on the money baseline and cuts with
+      its title (the one-line law below). */
 .deposit-tracker-page .record-table td.record-table__text {
   min-width: 10ch;
 }
 .deposit-tracker-form__hint { margin: 0; font-size: 0.8rem; color: var(--fg-3); }
 .deposit-col--recovery { font-size: 0.8rem; color: var(--fg-3); margin-top: 2px; white-space: normal; }
+
+/* SIL-1412 (id 1812) — the ≥768px one-line law for this board. Every tbody
+   cell renders ONE visual line beside the dense recipe: atomic tokens (STT,
+   dates, money, the Bill reference) stay nowrap-whole and an over-wide
+   token rides the shared --scroll boundary; long free text cuts with an
+   ellipsis and the FULL value in the element's title (the factories
+   .factory-name law, SIL-467 owner directive); the money cell's
+   partial-refund annotation merges inline on the money baseline
+   ("primary · secondary"). Below 768px the labelled card face is untouched
+   (the cut spans are plain inline passthrough there). */
+@media (min-width: 768px) {
+  /* Atomic tokens stay whole — and the pill cell keeps its one-line label:
+     the shared card band relaxes white-space in narrow containers and must
+     never shatter a date mid-token or stack the status label. */
+  .deposit-tracker-page .record-table td.deposit-col--token,
+  .deposit-tracker-page .record-table td[data-label='Trạng thái'] {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  /* The Bill is an atomic business reference — nowrap-whole, never cut
+     mid-code (QA-AUDIT-UI-88's complete-wrapping anatomy stays the <768px
+     card face). */
+  .deposit-tracker-page .record-table .record-table__reference {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    max-inline-size: none;
+  }
+  /* Long text: ONE line, ellipsis, the FULL value in the element's title. */
+  .deposit-tracker-page .record-table .deposit-col--cut {
+    display: inline-block;
+    max-width: 30ch;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  /* The "primary · secondary" merge: the annotation joins the money baseline
+     inline (its stacked second line made partial-refund rows 48px) and keeps
+     its cut + title through .deposit-col--cut. */
+  .deposit-tracker-page .record-table .deposit-col--recovery.deposit-col--cut {
+    margin: 0 0 0 6px;
+  }
+  .deposit-tracker-page .record-table .deposit-col--recovery::before {
+    content: '·';
+    margin-right: 4px;
+  }
+  /* Compact ONE-row actions: restore the shared 6px breathing room between
+     the two btn--sm buttons where the card band zeroes it. */
+  .deposit-tracker-page .record-table td.record-table__action > .btn + .btn {
+    margin-inline-start: 6px;
+  }
+}
 
 /* "Thêm cược" Bill typeahead — a plain result list under the lookup field, no
    second control vocabulary (the house search shell owns the field itself). */

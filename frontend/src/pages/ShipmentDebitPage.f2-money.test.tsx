@@ -141,7 +141,11 @@ describe('F-2 — Cước cell reads the override channel (ruling b) on the merg
     });
     renderPage();
     await screen.findByText('BL-S');
-    expect(screen.getAllByText('1.234.000').length).toBeGreaterThan(0);
+    // Money-presence check is face-agnostic like the sibling cases above: the
+    // cell face moved to formatCurrency ' ₫' with SIL-1390 (1f14cefb) and the
+    // exact-text matcher for the bare face went stale then, not with SIL-1412.
+    const snapshotRow = document.querySelector('tr[data-shipment-id="203"]')!;
+    expect(snapshotRow.textContent).toContain('1.234.000');
     expect(document.querySelector('.debit-merge-money__mergetag')).toBeNull();
   });
 });

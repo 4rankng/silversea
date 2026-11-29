@@ -173,13 +173,98 @@
 .accounting-register__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; color: var(--fg-3); }
 .accounting-register__footer small { font-size: var(--text-caption-size); }
 
-@container (max-width: 1100px) {
-  .accounting-register__table tbody td.num { text-align: left; }
-  .accounting-register__table tbody tr td.record-table__action { padding-inline: 14px; }
-  /* The ≤1100px container is the record-table tablet band — the same touch
-     family as the 641-900 tablet band, so it rides the REAL touch token
-     (SIL-583 r2; the styles pin calls this band "touchable"). */
-  .accounting-register__table .record-table__action a { min-height: var(--control-touch-h); }
+/* SIL-1412 (id 1812) supersession 2026-11-29: these card-band tweaks are the
+   <768px card face's own. At ≥768px the dense one-line recipe owns the
+   register (record-table.css `.record-table--dense`): money keeps the base
+   .num law (right-aligned), the action cell keeps the recipe's 6px 10px
+   padding and in-row controls re-anchor to 28px (owner ruling 2026-11-29:
+   never 44px targets in the dense face). The @container condition is
+   unchanged (no new container widths); the phone media band gates it. */
+@media (max-width: 767px) {
+  @container (max-width: 1100px) {
+    .accounting-register__table tbody td.num { text-align: left; }
+    .accounting-register__table tbody tr td.record-table__action { padding-inline: 14px; }
+    /* The ≤1100px container is the record-table tablet band — the same touch
+       family as the 641-900 tablet band, so it rides the REAL touch token
+       (SIL-583 r2; the styles pin calls this band "touchable"). */
+    .accounting-register__table .record-table__action a { min-height: var(--control-touch-h); }
+  }
+}
+
+/* ── SIL-1412 (id 1812) — dense one-line desktop law (≥768px) ──
+   The /accounting transport register slice of the shared dense recipe
+   (styles/record-table.css .record-table--dense): every tbody cell renders
+   ONE visual line. Stacked value cells merge to a single baseline
+   ("primary · secondary" — the middot rides the supporting line's ::before),
+   long names cut with an ellipsis and carry the FULL value in the element's
+   title tooltip (SIL-467 factories pattern, 300px cap), and atomic runs
+   (bill/booking codes, container tokens, money) stay nowrap-whole. Below
+   768px the labelled card stack keeps the documented 11px/12px scale —
+   every merge/cut rule here is gated to min-width: 768px. */
+@media (min-width: 768px) {
+  /* Owner ruling 2026-11-29: no 44px touch targets in the dense face —
+     re-anchoring the touch token pulls every responsive.css floor
+     (coarse-pointer, the 641-900 tablet band) down to the compact 28px with
+     it, so in-row controls keep rows at exactly 40px. */
+  .accounting-register__table.record-table--dense {
+    --control-touch-h: var(--control-compact-h);
+  }
+
+  /* The shared ≤1100px card band out-specifies the recipe's cell law
+     (0,2,3 > 0,2,2) with a flex action cell at 8px 12px; the one-line table
+     restores the table-cell law beside it. */
+  .accounting-register__table.record-table--dense tbody tr td.record-table__action {
+    display: table-cell;
+    padding: 6px 10px;
+  }
+
+  /* Long names: ONE line, ellipsis, the FULL value in the element's title. */
+  .accounting-register__cut {
+    display: block;
+    min-width: 0;
+    max-width: 300px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 'Chuyến' and 'Nhà xe' merge onto one baseline. The bill/booking code and
+     the payable money run are atomic tokens (flex: none, nowrap-whole); the
+     container run and the carrier name give way with the cut above. */
+  .accounting-register__lead,
+  .accounting-register__carrier {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+  }
+  .accounting-register__lead strong {
+    flex: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .accounting-register__lead small {
+    min-width: 0;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .accounting-register__table.record-table--dense tbody td .accounting-register__payable {
+    flex: none;
+    margin: 0;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  /* "primary · secondary" — the supporting line joins the primary's baseline
+     behind a muted middot. */
+  .accounting-register__lead > :not(:first-child)::before,
+  .accounting-register__carrier > :not(:first-child)::before {
+    content: '·';
+    margin-inline: 4px;
+    color: var(--fg-3);
+  }
 }
 
 @media (max-width: 700px) {

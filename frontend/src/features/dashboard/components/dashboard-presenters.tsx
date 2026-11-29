@@ -2,7 +2,6 @@ import type { DashboardDecisionKind, DashboardDecisionSeverity } from '@tingting
 import type { AssetIconName } from '../../../components/AssetIcon';
 import { Money } from '../../../components/shared/Money';
 import { formatNumber } from '../../../lib/format';
-import type { MonthlyChange } from '../utils';
 
 export const greeting = () => {
   const hour = new Date().getHours();
@@ -38,19 +37,11 @@ export function fleetBoardStats(
   return { ready, inTransit: inTransitTrips, runningTrucks, maintenance, idle, total, drivers: totalDrivers ?? 0, utilization };
 }
 
-export function DeltaPill({ change, favorableDirection = 'up' }: { change: MonthlyChange; favorableDirection?: 'up' | 'down' }) {
-  // A zero prior-month baseline has no direction: "▲ from 0" is the same
-  // meaningless claim as the percentage it replaces (QA 28/11 — net profit
-  // '▲ 3863.5%' off a 0 base). 'Mới' renders as a neutral badge, matching
-  // the summary line's neutral newness copy.
-  if (change.label === 'Mới') {
-    return <span className="d-badge d-badge-soft d-badge-sm d-badge-ghost delta flat">Mới</span>;
-  }
-  const tone = change.direction === 'flat' ? 'flat' : change.direction === favorableDirection ? 'up' : 'down';
-  const badgeClass = tone === 'up' ? 'd-badge-success' : tone === 'down' ? 'd-badge-error' : 'd-badge-ghost';
-  const symbol = change.direction === 'up' ? '▲' : change.direction === 'down' ? '▼' : '·';
-  return <span className={`d-badge d-badge-soft d-badge-sm ${badgeClass} delta ${tone}`}>{symbol} {change.label.replace(/^[+-]/, '')}</span>;
-}
+/* SIL-1412 (id 1812) supersession 2026-11-29: DeltaPill (the KPI card's MoM
+   trend chip) retired with the .wf-kpis card strip — the shared SummaryRail
+   KPI band is label-over-value with no chip face. The honest-comparison math
+   stays in features/dashboard/utils monthlyChange, still spoken by the
+   dashboard header line. */
 
 const DECISION_ICONS: Record<DashboardDecisionKind, AssetIconName> = {
   receivables: 'receivables', dispatch: 'dispatch', renewal: 'schedule', fuel: 'fuel',

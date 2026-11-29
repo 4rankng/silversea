@@ -101,3 +101,54 @@
   justify-content: flex-start;
   font-size: var(--text-caption-size);
 }
+
+/* SIL-1412 (id 1812) — the voucher pair is ONE compact row at every width
+   (btn--sm inline, one primary + one secondary) — never stacked full-width
+   buttons (the hoan-ung slice's row-action shape). */
+.accounting-work-inbox__row-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+/* ── SIL-1412 (id 1812) — dense one-line desktop law (≥768px) ──
+   The /accounting work-inbox slice of the shared dense recipe
+   (styles/record-table.css .record-table--dense): every tbody cell renders
+   ONE visual line. Long names cut with an ellipsis and carry the FULL value
+   in the element's title tooltip (SIL-467 factories pattern, 300px cap);
+   atomic runs (bill/booking codes, money) stay nowrap-whole. Below 768px
+   the record-card stack keeps the documented 11px/12px scale — every
+   merge/cut rule here is gated to min-width: 768px. */
+@media (min-width: 768px) {
+  /* Owner ruling 2026-11-29: no 44px touch targets in the dense face —
+     re-anchoring the touch token pulls every responsive.css floor
+     (coarse-pointer, the 641-900 tablet band) down to the compact 28px with
+     it, so in-row controls keep rows at exactly 40px. */
+  .accounting-work-inbox__table.record-table--dense {
+    --control-touch-h: var(--control-compact-h);
+  }
+
+  /* One line per cell: long names carry the cut below, atomic runs keep
+     whole on their line. */
+  .accounting-work-inbox__table.record-table--dense tbody td > strong {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .accounting-work-inbox__cut {
+    display: block;
+    min-width: 0;
+    max-width: 300px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The shared ≤1100px card band out-specifies the recipe's cell law
+     (0,2,3 > 0,2,2) with a flex action cell at 8px 12px; the one-line table
+     restores the table-cell law beside it. */
+  .accounting-work-inbox__table.record-table--dense tbody td.record-table__action {
+    display: table-cell;
+    padding: 6px 10px;
+  }
+}

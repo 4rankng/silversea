@@ -167,3 +167,64 @@ describe('SummaryRail — href drill-down (card 051026231511)', () => {
     expect(css).toMatch(/\.summary-rail__item--danger dd\s*\{[^}]*color:\s*var\(--danger-text\);/);
   });
 });
+
+/**
+ * SIL-1412 (id 1812) — the `kpi` variant: the 56px desktop KPI band riding
+ * the shared rail. One row of label-above-value columns (dt 11px muted over
+ * dd 16px bold tabular), border-divided like the base rail. The base rules
+ * are untouched: an un-varianted rail renders exactly as before.
+ */
+describe('SummaryRail — kpi variant (SIL-1412, id 1812)', () => {
+  it('marks only the varianted rail — the base rail keeps its plain class set', () => {
+    render(<SummaryRail items={items} ariaLabel="Tóm tắt" variant="kpi" />);
+    const rail = screen.getByRole('region', { name: 'Tóm tắt' });
+    expect(rail.className).toContain('summary-rail--kpi');
+    render(<SummaryRail items={items} ariaLabel="Tóm tắt gốc" />);
+    expect(screen.getByRole('region', { name: 'Tóm tắt gốc' }).className).not.toContain('summary-rail--kpi');
+  });
+
+  it('stacks label over value in the same dt/dd anatomy, item API intact', () => {
+    render(
+      <SummaryRail
+        variant="kpi"
+        ariaLabel="Tóm tắt"
+        items={[
+          { label: 'Số dư ghi sổ', value: '-4.572.507 ₫', note: '(âm 4.572.507 ₫)', tone: 'danger' as const },
+          { label: 'Tạm ứng OPS', value: 3 },
+        ]}
+      />,
+    );
+    const toned = screen.getByText('Số dư ghi sổ').closest('.summary-rail__item');
+    expect(toned?.className).toContain('summary-rail__item--danger');
+    // Label above value: dt precedes dd inside the same item, note and figure
+    // stay the two nowrap faces of the dd (the money-atomic fold law).
+    const dt = toned?.querySelector('dt');
+    const dd = toned?.querySelector('dd');
+    expect(dt?.textContent).toBe('Số dư ghi sổ');
+    expect(dd?.querySelector('.summary-rail__figure')?.textContent).toBe('-4.572.507 ₫');
+    expect(dd?.querySelector('.summary-rail__note')?.textContent).toBe('(âm 4.572.507 ₫)');
+  });
+
+  it('is a 56px single-row band: label 11px muted over value 16px bold tabular, nowrap faces', () => {
+    const css = readFileSync('src/design-system/SummaryRail.css', 'utf8');
+    const item = css.match(/\.summary-rail--kpi \.summary-rail__item\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(item).toMatch(/flex-direction:\s*column/);
+    expect(item).toMatch(/min-height:\s*56px/);
+    // Flat-surface law: the band is ruled, never a card.
+    expect(item).not.toMatch(/border-radius|background|box-shadow/);
+    expect(css).toMatch(/\.summary-rail--kpi dd\s*\{[^}]*font-size:\s*var\(--text-dialog-title-size\);/);
+    // The label face law the band inherits from the base dt — 11px muted,
+    // never wrapping, never yielding width.
+    const dt = css.match(/\.summary-rail dt\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(dt).toMatch(/font-size:\s*var\(--text-label-size\)/);
+    expect(dt).toMatch(/color:\s*var\(--ink-2\)/);
+    expect(dt).toMatch(/white-space:\s*nowrap/);
+    // Value: bold tabular numbers on the data face; the figure never wraps.
+    const dd = css.match(/\.summary-rail dd\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(dd).toMatch(/font-variant-numeric:\s*tabular-nums/);
+    expect(css).toMatch(/\.summary-rail__figure,\s*\.summary-rail__note\s*\{[^}]*white-space:\s*nowrap;/);
+    // Border-divided exactly like the base rail.
+    expect(css).toMatch(/\.summary-rail__item\s*\{[^}]*border-right:\s*1px solid var\(--line\);/);
+    expect(css).toMatch(/\.summary-rail\s*\{[^}]*border-block:\s*1px solid var\(--line\);/);
+  });
+});

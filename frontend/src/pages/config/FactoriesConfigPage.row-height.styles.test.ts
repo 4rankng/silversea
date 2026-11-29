@@ -109,7 +109,12 @@ describe('factories details cell holds ONE line (SIL-1225 row-height law)', () =
     expect(call).toMatch(/flex:\s*none/);
   });
 
-  it('the row stays inside the 48–52px law (computed from the real contracts)', () => {
+  // SIL-1412 (id 1812) supersession 2026-11-29: the 48–52px band is no longer
+  // the board-wide row law — it is the <768px card face's law. At ≥768px the
+  // dense one-line recipe owns the table face and the row must land 36–40px.
+  // Both bands are computed from the REAL shared contracts (cell padding, row
+  // border, control tokens), not restated literals.
+  it('the row stays inside its face band — 48–52px card face, 36–40px dense face', () => {
     // The tallest cell of the row is the action run's button (the compact
     // control height); the details cell must never outgrow it.
     const compactH = matchNumber(tokens, /--control-compact-h:\s*(\d+)px/, 'compact control height');
@@ -129,10 +134,59 @@ describe('factories details cell holds ONE line (SIL-1225 row-height law)', () =
     const rowHeight = compactH + 2 * cellPadding + rowBorder;
     expect(rowHeight).toBeGreaterThanOrEqual(48);
     expect(rowHeight).toBeLessThanOrEqual(52);
+
+    // Dense face (≥768px): the shared recipe re-anchors the compact control
+    // token and floors text rows — text rows land on the floor, control rows at
+    // the re-anchored control + 2×cell padding.
+    const denseCompactH = matchNumber(
+      recordTableCss,
+      /\.record-table\.record-table--dense \{[^}]*--control-compact-h:\s*(\d+)px/,
+      'dense compact control height',
+    );
+    const densePadding = matchNumber(
+      recordTableCss,
+      /\.record-table\.record-table--dense tbody td \{[^}]*padding:\s*(\d+)px/,
+      'dense cell padding',
+    );
+    const denseFloor = matchNumber(
+      recordTableCss,
+      /\.record-table\.record-table--dense tbody td \{[^}]*height:\s*(\d+)px/,
+      'dense text-row floor',
+    );
+    const denseRowHeight = denseCompactH + 2 * densePadding;
+    expect(denseFloor).toBeGreaterThanOrEqual(36);
+    expect(denseFloor).toBeLessThanOrEqual(40);
+    expect(denseRowHeight).toBeGreaterThanOrEqual(36);
+    expect(denseRowHeight).toBeLessThanOrEqual(40);
   });
 
-  it('the row padding is untouched — one line, not a thinner row', () => {
-    expect(configPageCss).toMatch(/\.cfg-page \.factories-table tbody td \{ padding: 9px 12px; \}/);
+  // SIL-1412 (id 1812) supersession 2026-11-29: the 9px 12px rhythm is no
+  // longer the board-wide density — it is the <768px card face's own, and at
+  // ≥768px the page's equal-specificity compound selectors must not tie the
+  // dense recipe's 6px 10px padding (record-table.css `.record-table--dense`).
+  it('the 9px 12px rhythm is the <768px card face only — the dense recipe owns ≥768px', () => {
+    // The rhythm survives exactly once, inside the phone band …
+    expect(configPageCss.match(/\.cfg-page \.factories-table tbody td \{ padding: 9px 12px; \}/g)).toHaveLength(1);
+    expect(configPageCss).toMatch(
+      /@media \(max-width: 767px\)\s*\{\s*\.cfg-page \.factories-table thead th \{ padding: 12px 12px; \}\s*\.cfg-page \.factories-table tbody td \{ padding: 9px 12px; \}\s*\}/,
+    );
+    // … and the board adopts the shared dense table face at ≥768px.
+    expect(factoriesSource).toContain('record-table-wrap record-table-wrap--table');
+    expect(factoriesSource).toContain('record-table ops-table record-table--dense factories-table');
+  });
+
+  it('the custom card layout is the <768px phone face only (SIL-1412 id 1812)', () => {
+    // Every factories block of the ≤1100px card layout — the table-layout
+    // release and the grid card — is gated behind the phone band, so at ≥768px
+    // the real one-line dense table owns the board. The @container conditions
+    // are unchanged (no new container widths).
+    expect(configPageCss.match(/\.factories-table tbody tr:not\(\.cfg-empty-row\) \{/g)).toHaveLength(1);
+    expect(configPageCss).toMatch(
+      /@media \(max-width: 767px\)\s*\{\s*@container \(max-width: 1100px\)\s*\{\s*\.factories-table \{\s*min-width: 0;\s*table-layout: auto;/,
+    );
+    expect(configPageCss).toMatch(
+      /@media \(max-width: 767px\)\s*\{\s*@container \(max-width: 1100px\)\s*\{\s*\.factories-table tbody tr:not\(\.cfg-empty-row\)/,
+    );
   });
 
   it('the cell keeps the SAME children in the SAME order and the whole value in the tooltip', () => {

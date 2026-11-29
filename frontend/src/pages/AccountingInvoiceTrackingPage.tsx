@@ -58,54 +58,47 @@ import './AccountingInvoiceTrackingPage.css';
 
 const WRITE_ROLES = [Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT];
 
-/* SIL-873 (CR-009.2 21/11) — the board's ladder floors, in table order. The
- * CSS col rules carry the matching % shares (share = floor ÷ the 9-column
- * base 1220) and these px floors; the table's inline style derives BOTH from
- * the RENDERED column set so the CUS read-only board (no Chọn-dòng column)
- * re-normalizes the shares to ~100% (--itv-scale) instead of leaving a 2%
- * right-edge gap, and --itv-min is the wrapper's horizontal-scroll floor.
- * Measured on the live board (2026-11-21 local drive, seeds + real tokens,
- * sub-lines wrapping; per-column min-content re-probed 22/11 for the QA
- * 1129px-canvas fail): select pair 25px, STT 38px, the KH&Lô law floor
- * 320px (ticket 18/11 + SIL-863), 'Cont & Chứng từ' header 132px, the
- * stacked Cột 4 floor 135px / Cột 5 floor 127px (QA r2 verdict 27c47c66:
- * floors summed 1220 > the 1129px canvas at 1440×900, pushing Tiến độ xử lý
- * out at scrollLeft=0 — Cột 4/5 go one-control-per-row per the ticket's
- * 'co nhẹ Cột 4/5' lever; their floors are now their ONE-LINE HEADER
- * minima, 131/123px + slack — the pair min-width: 0 lets the input shrink
- * inside its 56px floor so the stack minima 92/114px stay clear of it),
- * Chênh lệch header 94px, note input + header 116px, the progress select
- * 130px (select min-width 118). The floors are CONTROL and HEADER floors,
- * not data widths — data lines wrap under the shared break-anywhere law (the
- * SIL-762 sub-line nowrap is retired with this ladder). Change a floor here
- * AND its share in AccountingInvoiceTrackingPage.css together (pinned by
- * AccountingInvoiceTrackingPage.styles.test.ts).
+/* SIL-1412 (id 1812) — the board's one-line dense ladder, in table order.
+ * The CSS col rules carry the matching % shares (share = floor ÷ the 9-column
+ * 2333px base) and these px floors; the table's inline style derives BOTH
+ * from the RENDERED column set so the CUS read-only board (no Chọn-dòng
+ * column) re-normalizes the shares to ~100% (--itv-scale) instead of leaving
+ * a right-edge gap, and --itv-min is the wrapper's horizontal-scroll floor.
  *
- * SIL-863 (QA 22/11, build 061739f9): the ladder is re-cut for cột 2 —
- * KHÁCH HÀNG & LÔ 320 → 338px (the ticket's '+~20px'), paid for by the
- * middle money columns' OWN measured slack (Đầu vào 135 → 132, Đối soát
- * 127 → 125, Cont 132 → 130, Ghi chú 116 → 114, Chênh lệch 94 → 91, STT
- * 38 → 35) and the select/progress cells' 1px of atom slack (26/131). The
- * base moves 1117 → 1122 — still 7px under the 1129px canvas. Every donor
- * keeps ≥2px between its header text and the cell edge and ≥1px of slack
- * for its nowrap atom (measured in the browser at 1440×900). */
+ * SIL-1412 (id 1812) supersession 2026-11-29: the SIL-873/SIL-863/SIL-1297
+ * canvas-fit ladder (base 1122 ≤ the 1129px 1440×900 canvas) is retired —
+ * the ≥768px face renders ONE line per record and every floor is a one-line
+ * CONTROL/HEADER floor at the dense recipe's 13px body + 6px 10px gutters:
+ * select checkbox + 28px Bỏ-ẩn button 68, STT one-line header 50, the KH&Lô
+ * 338px name law floor (ticket 18/11 + SIL-863 — keeps the longest live
+ * customer name whole before the ellipsis), 'Cont & Chứng từ' container atom
+ * + type badge 230 (booking/BL tail truncates with its title tooltip),
+ * ĐẦU VÀO three mini-labelled 88px text inputs one line 450, ĐỐI SOÁT three
+ * mini-labelled 112px money inputs (the w-28 rail) one line 545, CHÊNH LỆCH
+ * money atom on the same 112px rail, GHI CHÚ note input + capped ĐNTT badge
+ * 280, TIẾN ĐỘ progress select + quick-hide button one row 260. The base
+ * (2333) deliberately exceeds the old 1129px canvas: the --scroll wrap
+ * carries the wide board (wide-board law) and the record cards own every
+ * width below 768px. Change a floor here AND its share in
+ * AccountingInvoiceTrackingPage.css together (pinned by
+ * AccountingInvoiceTrackingPage.styles.test.ts). */
 const IVT_COL_FLOORS: Readonly<Record<string, number>> = {
-  select: 26,
-  stt: 35,
-  /* SIL-1297 — 338 → 318 pays the ĐỐI SOÁT money rail: the customer cell
-     wraps full (the break-anywhere law owns its long tail; its one-line
-     header minimum is ~130px), so it donates the width the money cells need
-     to hold ONE 91px input beside their mini-labels. Base stays 1122 — the
-     1129px canvas law is untouched. */
-  customer: 318,
-  cont: 130,
-  dauvao: 132,
-  /* SIL-1297 — 125 → 145 = mini-label ("Thu KH:"/"Trả NCC:"/"Trả KH:") +
-     6px seam + the 91px money rail (the CHÊNH LỆCH column width). */
-  doisoat: 145,
-  chenh: 91,
-  ghichu: 114,
-  tiendo: 131,
+  select: 68,
+  stt: 50,
+  /* ticket 18/11 + SIL-863 law floor, kept at 338 under the one-line law:
+     the name runs first on the merged line and the ellipsis eats the sub
+     tail, so even 'CÔNG TY TNHH MỘT THÀNH VIÊN LONG MINH' reads whole. */
+  customer: 338,
+  cont: 230,
+  dauvao: 450,
+  /* w-28 (112px) money rail: mini-label ("Thu KH:"/"Trả NCC:"/"Trả KH:") +
+     6px seam + 112px input, × 3 on one line. */
+  doisoat: 545,
+  /* The CHÊNH LỆCH money column shares the 112px money rail (SIL-1297's
+     one-rail law, re-based to the w-28 width). */
+  chenh: 112,
+  ghichu: 280,
+  tiendo: 260,
 };
 const IVT_SPEC_BASE_SUM = Object.values(IVT_COL_FLOORS).reduce((sum, floor) => sum + floor, 0);
 const IVT_COL_ORDER = ['select', 'stt', 'customer', 'cont', 'dauvao', 'doisoat', 'chenh', 'ghichu', 'tiendo'] as const;
@@ -590,7 +583,7 @@ export default function AccountingInvoiceTrackingPage() {
       )}
 
       {!query.isPending && !query.isError && filtered.length > 0 && (
-        <div className="record-table-wrap record-table-wrap--scroll">
+        <div className="record-table-wrap record-table-wrap--scroll record-table-wrap--table">
           <datalist id={supplierListId}>
             {supplierOptions.map((name) => <option key={name} value={name} />)}
           </datalist>
@@ -600,7 +593,7 @@ export default function AccountingInvoiceTrackingPage() {
               column's % share + px floor (Chromium honors min-width on <col>
               in table-layout: fixed, probe-verified SIL-872). The th/td
               classes keep their styling hooks. */}
-          <table className="record-table ops-table" style={{ '--itv-min': `${ivtMinWidth}px`, '--itv-scale': ivtShareScale } as CSSProperties}>
+          <table className="record-table ops-table record-table--dense" style={{ '--itv-min': `${ivtMinWidth}px`, '--itv-scale': ivtShareScale } as CSSProperties}>
             <colgroup>
               {renderedColKeys.map((key) => <col key={key} className={`ivt-col--${key}`} />)}
             </colgroup>
@@ -625,6 +618,24 @@ export default function AccountingInvoiceTrackingPage() {
                 const direction = row.tradeDirection ? TRADE_DIRECTION_LABELS[row.tradeDirection] : null;
                 const typeLine = [row.containerType, direction].filter(Boolean).join(' · ') || null;
                 const refLine = [row.bookingRef, row.blNumber].filter(Boolean).join(' · ') || null;
+                /* SIL-1412 (id 1812) — every grouped cell renders ONE visual
+                   line at ≥768px (dense table face) and keeps its stacked
+                   lines on the <768px record cards. The parts below are the
+                   single source for BOTH the inline separators and the
+                   truncation title (the FULL value), so the rendered line and
+                   its tooltip can never drift apart. */
+                const customerCodeLine = [row.customerCode, row.taxCode].filter(Boolean).join(' · ') || '—';
+                const customerSiteLine = [row.factoryName, transportDay].filter(Boolean).join(' · ') || '—';
+                const customerLine = [row.customerName ?? '—', customerCodeLine, customerSiteLine].join(' · ');
+                const contSubLine = [refLine, row.shippingLineName].filter(Boolean).join(' · ') || '—';
+                const contLine = [row.containerNumber ?? '—', ...(typeLine ? [typeLine] : []), contSubLine].join(' · ');
+                const dauvaoSubLine = [row.invoiceNumber, row.invoiceSentAt && formatISODate(row.invoiceSentAt)].filter(Boolean).join(' · ') || '—';
+                const dauvaoLine = [row.supplierName ?? '—', dauvaoSubLine].join(' · ');
+                const doisoatPrimaryLine = `Thu khách: ${formatMoney(Number(row.invoiceAmount))} ₫`;
+                const doisoatSubLine = `Trả nhà cung cấp: ${formatMoney(Number(row.supplierPayment))} ₫ · Trả khách: ${row.comAmount == null ? '—' : `${formatMoney(Number(row.comAmount))} ₫`}${row.comNote ? ` (${row.comNote})` : ''}`;
+                const doisoatLine = [doisoatPrimaryLine, doisoatSubLine].join(' · ');
+                const dnttText = row.dnttNumbers.length > 0 ? `ĐNTT: ${row.dnttNumbers.join(', ')}` : '—';
+                const ghichuLine = [row.note ?? '—', dnttText].join(' · ');
                 return (
                   <tr key={row.id} data-hidden={row.hiddenAt != null || undefined}>
                     {canWrite && (
@@ -652,15 +663,17 @@ export default function AccountingInvoiceTrackingPage() {
                     <td data-label="STT">{index + 1}</td>
                     {/* Cột 2 — KHÁCH HÀNG & LÔ (read-only, auto từ lô + Master Data). */}
                     <td data-label="Khách hàng & Lô">
-                      <span className="ivt-stack">
+                      <span className="ivt-stack ivt-stack--line" title={customerLine}>
                         <span className="ivt-stack__primary">{row.customerName ?? '—'}</span>
-                        <span className="ivt-stack__sub">{[row.customerCode, row.taxCode].filter(Boolean).join(' · ') || '—'}</span>
-                        <span className="ivt-stack__sub">{[row.factoryName, transportDay].filter(Boolean).join(' · ') || '—'}</span>
+                        <span className="ivt-stack__sep ivt-stack__sep--line"> · </span>
+                        <span className="ivt-stack__sub">{customerCodeLine}</span>
+                        <span className="ivt-stack__sep ivt-stack__sep--line"> · </span>
+                        <span className="ivt-stack__sub">{customerSiteLine}</span>
                       </span>
                     </td>
                     {/* Cột 3 — CONT & CHỨNG TỪ (read-only, tự nhảy khi tích Kết hợp). */}
                     <td data-label="Cont & Chứng từ">
-                      <span className="ivt-stack">
+                      <span className="ivt-stack ivt-stack--line" title={contLine}>
                         <span className="ivt-stack__primary">
                           <span className="record-table__reference">{row.containerNumber ?? '—'}</span>
                           {/* KB §10.8.1 (24/11): the container number and its
@@ -671,7 +684,8 @@ export default function AccountingInvoiceTrackingPage() {
                               rendered cell does. */}
                           {typeLine && <><span className="ivt-stack__sep"> · </span><span className="ivt-badge">{typeLine}</span></>}
                         </span>
-                        <span className="ivt-stack__sub">{[refLine, row.shippingLineName].filter(Boolean).join(' · ') || '—'}</span>
+                        <span className="ivt-stack__sep ivt-stack__sep--line"> · </span>
+                        <span className="ivt-stack__sub">{contSubLine}</span>
                       </span>
                     </td>
                     {/* Cột 4 — ĐẦU VÀO (MUA HĐ): inline-edit, commit on blur. */}
@@ -684,7 +698,7 @@ export default function AccountingInvoiceTrackingPage() {
                            recipe). SIL-1297: a persistent mini-label names
                            each field (placeholder alone vanished the moment a
                            value landed); the input keeps filling the row. */
-                        <span className="ivt-stack">
+                        <span className="ivt-stack ivt-stack--row">
                           <span className="ivt-inline-pair ivt-inline-pair--fill">
                             <span className="ivt-money-label">NCC:</span>
                             <InlineCellInput
@@ -715,9 +729,10 @@ export default function AccountingInvoiceTrackingPage() {
                           </span>
                         </span>
                       ) : (
-                        <span className="ivt-stack">
+                        <span className="ivt-stack ivt-stack--line" title={dauvaoLine}>
                           <span className="ivt-stack__primary">{row.supplierName ?? '—'}</span>
-                          <span className="ivt-stack__sub">{[row.invoiceNumber, row.invoiceSentAt && formatISODate(row.invoiceSentAt)].filter(Boolean).join(' · ') || '—'}</span>
+                          <span className="ivt-stack__sep ivt-stack__sep--line"> · </span>
+                          <span className="ivt-stack__sub">{dauvaoSubLine}</span>
                         </span>
                       )}
                     </td>
@@ -729,7 +744,7 @@ export default function AccountingInvoiceTrackingPage() {
                            floor (labels wrapped mid-word to fit) and pushed
                            the floors past the 1129px canvas. Stacked rows fit
                            the 120px floor; every pair keeps its label. */
-                        <span className="ivt-stack">
+                        <span className="ivt-stack ivt-stack--row">
                           <span className="ivt-stack__primary ivt-inline-pair ivt-inline-pair--money">
                             <span className="ivt-money-label">Thu KH:</span>
                             <InlineCellInput
@@ -762,19 +777,20 @@ export default function AccountingInvoiceTrackingPage() {
                           </span>
                         </span>
                       ) : (
-                        <span className="ivt-stack">
-                          <span className="ivt-stack__primary">{`Thu khách: ${formatMoney(Number(row.invoiceAmount))} ₫`}</span>
-                          <span className="ivt-stack__sub">{`Trả nhà cung cấp: ${formatMoney(Number(row.supplierPayment))} ₫ · Trả khách: ${row.comAmount == null ? '—' : `${formatMoney(Number(row.comAmount))} ₫`}${row.comNote ? ` (${row.comNote})` : ''}`}</span>
+                        <span className="ivt-stack ivt-stack--line" title={doisoatLine}>
+                          <span className="ivt-stack__primary">{doisoatPrimaryLine}</span>
+                          <span className="ivt-stack__sep ivt-stack__sep--line"> · </span>
+                          <span className="ivt-stack__sub">{doisoatSubLine}</span>
                         </span>
                       )}
                     </td>
                     {/* Cột 6 — CHÊNH LỆCH (auto = thu − trả − trả KH). */}
-                    <td data-label="Chênh lệch" className="ivt-diff" title={INVOICE_TRACKING_DIFF_FORMULA}>
+                    <td data-label="Chênh lệch" className="ivt-diff num" title={INVOICE_TRACKING_DIFF_FORMULA}>
                       {`${formatMoney(Number(row.invoiceAmount) - Number(row.supplierPayment) - (row.comAmount == null ? 0 : Number(row.comAmount)))} ₫`}
                     </td>
                     {/* Cột 7 — GHI CHÚ & ĐNTT. */}
                     <td data-label="Ghi chú & ĐNTT">
-                      <span className="ivt-stack">
+                      <span className={`ivt-stack ${canWrite ? 'ivt-stack--row ivt-stack--note' : 'ivt-stack--line'}`} title={canWrite ? undefined : ghichuLine}>
                         {canWrite ? (
                           <span className="ivt-stack__primary">
                             <InlineCellInput
@@ -787,12 +803,13 @@ export default function AccountingInvoiceTrackingPage() {
                         ) : (
                           <span className="ivt-stack__primary">{row.note ?? '—'}</span>
                         )}
-                        <span className="ivt-stack__sub">{row.dnttNumbers.length > 0 ? <span className="ivt-badge">ĐNTT: {row.dnttNumbers.join(', ')}</span> : '—'}</span>
+                        <span className="ivt-stack__sep ivt-stack__sep--line"> · </span>
+                        <span className="ivt-stack__sub">{row.dnttNumbers.length > 0 ? <span className="ivt-badge" title={dnttText}>{dnttText}</span> : '—'}</span>
                       </span>
                     </td>
                     {/* Cột 8 — TIẾN ĐỘ XỬ LÝ: select + nút nhanh Lưu và Ẩn. */}
                     <td data-label="Tiến độ xử lý" className="ivt-col--progress">
-                      <span className="ivt-stack">
+                      <span className={`ivt-stack ${canWrite ? 'ivt-stack--row' : 'ivt-stack--line'}`} title={canWrite ? undefined : progressDisplayOf(row)}>
                         {canWrite ? (
                           <>
                             <UuiSelectField

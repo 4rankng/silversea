@@ -38,20 +38,25 @@ describe('dashboard QA 28/11 — fleet scope labels and KPI grid balance', () =>
     expect(source).toContain('Sẵn sàng (xe chưa chạy)');
   });
 
-  it('the narrow KPI grid is a uniform 2-column card grid — no full-width orphan card', () => {
-    // The fifth card must never span the strip: five cards in a shared-border
-    // strip put it alone on a stretched third row (the QA orphan).
-    expect(css).not.toMatch(/\.dash-wf \.wf-kpi:nth-child\(5\)/);
-    // Below 1060px the strip dissolves into separate bordered cards, so the
-    // odd-count last cell is plain page background, not a border-colored hole.
-    expect(css).toMatch(/\.dash-wf \.wf-kpis\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[^}]*background:\s*transparent;[^}]*border:\s*0;/);
+  it('the KPI row is the shared SummaryRail band — no page-local KPI grid to unbalance', () => {
+    // SIL-1412 (id 1812) supersession 2026-11-29: the 5-col card grid and its
+    // narrow 2-col dissolve (the QA orphan-card case) retired with the
+    // .wf-kpis DashboardStat strip. The KPI row is the shared SummaryRail
+    // `kpi` variant now — one ruled band, geometry owned by design-system/.
+    expect(css).not.toMatch(/\.dash-wf \.wf-kpis/);
+    expect(css).not.toMatch(/\.dash-wf \.wf-kpi\b/);
+    expect(source).toContain('variant="kpi"');
+    expect(source).toContain('ariaLabel="Tóm tắt chỉ số"');
   });
 });
 
-// SIL-1410 — the header line and the KPI cards read one number, statically.
+// SIL-1410 — the header line and the KPI band read one number, statically.
 describe('dashboard SIL-1410 — one revenue source, no count-up transient', () => {
   it('the KPI value and the header line render the same revenue binding', () => {
-    expect(source).toContain("value={revenue === null ? '—' : formatMoney(revenue)}");
+    // SIL-1412 (id 1812) supersession 2026-11-29: the KPI value binding moved
+    // from the DashboardStat card prop to the shared SummaryRail item — the
+    // one-number law is unchanged: both faces read `revenue`.
+    expect(source).toContain("value: revenue === null ? '—' : formatCurrency(revenue)");
     expect(source).toContain("<b>{revenue === null ? '—' : formatNumber(revenue)} ₫</b>");
   });
 
@@ -61,7 +66,10 @@ describe('dashboard SIL-1410 — one revenue source, no count-up transient', () 
   });
 
   it('the VND unit on KPI values is the house ₫ symbol, never đ', () => {
-    expect(source).toContain('<i>₫</i>');
-    expect(source).not.toContain('<i>đ</i>');
+    // SIL-1412 (id 1812) supersession 2026-11-29: the unit no longer renders
+    // as a separate <i>₫</i> face — the shared band's value strings carry the
+    // house ₫ through formatCurrency ('₫ là ký hiệu VND duy nhất').
+    expect(source).toMatch(/value: [^\n]*formatCurrency\(/);
+    expect(source).not.toMatch(/VND|VNĐ|<i>đ<\/i>/);
   });
 });

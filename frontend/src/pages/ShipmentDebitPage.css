@@ -119,6 +119,37 @@
   color: var(--danger);
 }
 
+/* SIL-1412 (id 1812) — the band's disclosure row: the per-lot rows fold
+   behind this control (default open, the KPI strip above never folds). A
+   bordered small button — the design law forbids a control that looks like
+   static text; chevron + label + aria-expanded carry the disclosure state. */
+.debit-settlement-band__head {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-2);
+}
+
+.debit-settlement-band__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-data-size);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.debit-settlement-band__toggle:hover {
+  border-color: var(--ink-3);
+}
+
 /* SIL-1395 (DEB-01) — the 409 conflict notice: the server's refusal message +
    its [Làm mới] remedy, persistent until acted on (a toast fades first). */
 .shipment-debit-conflict {

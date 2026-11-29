@@ -2,7 +2,7 @@ import { useState, useMemo, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
-  Users, UserCheck, Plus, Download,
+  Plus, Download,
   MoreHorizontal, Pencil, Trash2, Loader2,
 } from 'lucide-react';
 import { Truck as TruckIcon } from 'lucide-react';
@@ -13,10 +13,10 @@ import { api } from '../lib/api';
 import { downloadCSV } from '../lib/csv';
 import { nextTableSort, readTableSort } from '../lib/table-sort';
 import { SortHeader } from '../components/shared/SortHeader';
-import { PageHeader, KPI, StatusPill } from '../components/UI';
+import { PageHeader, StatusPill } from '../components/UI';
 import { Breadcrumbs } from '../components/shared/Breadcrumbs';
 import { useDropdownDismiss } from '../hooks/useDropdownDismiss';
-import { EmptyState, FilterBar, Pagination, useTableQueryState } from '../design-system';
+import { EmptyState, FilterBar, Pagination, SummaryRail, useTableQueryState } from '../design-system';
 import { SupplierType, CONFIG, type Supplier } from '@tingting/shared';
 import { configClient } from '../api/configClient';
 import { qk } from '../api/keys';
@@ -225,24 +225,29 @@ export default function SupplierListPage() {
         }
       />
 
-      <div className="kpi-grid">
-        <KPI
-          label="Tổng nhà cung cấp"
-          value={directoryCounts?.all ?? '—'}
-          icon={Users}
-          assetIconName="supplier"
-          meta={directoryCounts ? <span>{directoryCounts.all} nhà cung cấp</span> : directoryCountHint}
-        />
-        <KPI
-          label="Đang hoạt động"
-          value={directoryCounts?.active ?? '—'}
-          unit={directoryCounts ? `/ ${directoryCounts.all}` : undefined}
-          variant="success"
-          icon={UserCheck}
-          assetIconName="active-supplier"
-          meta={directoryCounts ? `${directoryCounts.active}/${directoryCounts.all} đang hoạt động` : directoryCountHint}
-        />
-      </div>
+      {/* SIL-1412 (id 1812) supersession 2026-11-29: the .kpi-grid KPI tiles
+          (20px values, bordered cards) are the shared SummaryRail KPI band
+          now — same two metrics, labels unchanged, values through the same
+          status-counts bindings ('—' while the counts are pending, never a
+          count invented from the loaded page). The tile captions retired
+          with the cards; the '/ N' unit and the pending hint ride the band's
+          note face. */}
+      <SummaryRail
+        variant="kpi"
+        ariaLabel="Tóm tắt nhà cung cấp"
+        items={[
+          {
+            label: 'Tổng nhà cung cấp',
+            value: directoryCounts?.all ?? '—',
+            ...(directoryCounts ? {} : { note: directoryCountHint }),
+          },
+          {
+            label: 'Đang hoạt động',
+            value: directoryCounts?.active ?? '—',
+            note: directoryCounts ? `/ ${directoryCounts.all}` : directoryCountHint,
+          },
+        ]}
+      />
 
       {/* The strip IS the shared `FilterBar` (card 20260927_152): the page
           declares no bar markup, no search shell and no spacer — the component

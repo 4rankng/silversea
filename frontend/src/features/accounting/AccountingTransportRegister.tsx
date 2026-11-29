@@ -405,8 +405,13 @@ export function AccountingTransportRegister({
           <p className="accounting-register__hint" role="status">
             Bấm vào một dòng để chọn · {pickableRows.length} chuyến lập được bản nháp trên trang này
           </p>
-          <div className="record-table-wrap accounting-register__wrap">
-            <table className="record-table ops-table accounting-register__table">
+          {/* SIL-1412 (id 1812): dense one-line desktop — the table-mode
+              opt-in returns real table geometry from 768px up and the dense
+              recipe (record-table.css) owns the ≥768px face (13px body,
+              6px 10px, 36px floor). The phone keeps the labelled card face
+              (<768px). */}
+          <div className="record-table-wrap record-table-wrap--table accounting-register__wrap">
+            <table className="record-table ops-table record-table--dense accounting-register__table">
               <thead>
                 <tr>
                   {!hiddenColumns.isHidden('tripCode') && <SortHeader label="Chuyến" sortKey="tripCode" sort={sort} onSortChange={onSortChange} />}
@@ -486,6 +491,7 @@ function TransportTableRow({
   // A row joins the selection when it can act: READY rows feed the draft, rows
   // carrying a live PENDING rate-adjustment feed [Đối soát]/[Hoàn tác].
   const selectable = pickable || row.adjustment.status === 'PENDING';
+  const carrierDisplay = row.ownership === 'OWN' ? 'Xe nhà' : row.carrierName ?? 'Nhà xe ngoài';
   return (
     <tr
       data-selected={selected || undefined}
@@ -496,21 +502,33 @@ function TransportTableRow({
     >
       {!hidden.includes('tripCode') && (
         <td data-label="Chuyến">
+          {/* SIL-1412 one-line law: the bill/booking code stays an atomic
+              token; the container run cuts at ≥768px with its full value in
+              the title. */}
           <span className="accounting-register__lead">
             <strong>{billBookingReference(row.tripCode)}</strong>
-            <small>{row.containerNumbers.join(', ') || 'Chưa có container'}</small>
+            <small title={row.containerNumbers.join(', ') || 'Chưa có container'}>{row.containerNumbers.join(', ') || 'Chưa có container'}</small>
           </span>
         </td>
       )}
-      {!hidden.includes('customerName') && <td data-label="Khách hàng">{row.customerName}</td>}
+      {!hidden.includes('customerName') && (
+        <td data-label="Khách hàng">
+          <span className="accounting-register__cut" title={row.customerName ?? undefined}>{row.customerName}</span>
+        </td>
+      )}
       {!hidden.includes('carrierName') && (
         <td data-label="Nhà xe">
-          {row.ownership === 'OWN' ? 'Xe nhà' : row.carrierName ?? 'Nhà xe ngoài'}
-          {row.ownership === 'EXTERNAL' && (
-            <small className="accounting-register__payable">
-              Phải trả NXC {formatCurrency(Number(row.carrierPayable))}
-            </small>
-          )}
+          {/* SIL-1412 one-line law: name + payable merge onto one baseline at
+              ≥768px ("primary · secondary"); the name cuts with the whole
+              value in its title, the money run stays an atomic token. */}
+          <span className="accounting-register__carrier">
+            <span className="accounting-register__cut" title={carrierDisplay}>{carrierDisplay}</span>
+            {row.ownership === 'EXTERNAL' && (
+              <small className="accounting-register__payable">
+                Phải trả NXC {formatCurrency(Number(row.carrierPayable))}
+              </small>
+            )}
+          </span>
         </td>
       )}
       {/* Card 191026202000: a chuyến with no profitability snapshot posts no

@@ -3,8 +3,10 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Card 20260922_53 (TC-CCP-03): the tracker table must scroll horizontally
-// (never clip the action column). Dates remain atomic; genuinely long Bill
-// references use the shared complete-wrapping anatomy (QA-AUDIT-UI-88).
+// (never clip the action column). Dates remain atomic. SIL-1412 (id 1812)
+// one-line law (≥768px): the Bill reference is an atomic token that stays
+// nowrap-whole (QA-AUDIT-UI-88's complete-wrapping anatomy is the <768px
+// card face) and long free text cuts with its full value in the title.
 // Rule-local CSS assertions per the no-truncation test idiom.
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
@@ -20,6 +22,14 @@ const ruleFor = (selector: string): string => {
   return match![1];
 };
 
+/** Every innermost rule of the sheet, media wrappers traversed (a wrapper is
+ *  a gate, not a rule — its nested rules report their own selectors). */
+const ruleList = (source: string): Array<{ selector: string; body: string }> =>
+  [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+    selector: selector.trim().replace(/\s+/g, ' '),
+    body,
+  }));
+
 describe('deposit tracker table — the shared record-table base (recipe #1)', () => {
   // Card 20260922_53 pinned the page's PRIVATE scroll/label workarounds
   // (`.table-wrap` overflow override, 1220px min-width, `.bill`/`.date-cell`
@@ -34,8 +44,12 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
   it('imports and renders the shared base instead of a page-private skin', () => {
     expect(tsx).toContain("import '../../styles/record-table.css';");
     expect(tsx).toContain("import '../../styles/operational-table-typography.css';");
-    expect(tsx).toContain('className="record-table-wrap record-table-wrap--scroll"');
-    expect(tsx).toContain('className="record-table ops-table"');
+    // SIL-1412 (id 1812) supersession 2026-11-29: the wrap adds the explicit
+    // table-mode opt-in (real table geometry returns from 768px up) and the
+    // table carries the shared dense-recipe marker (13px body, 6px 10px
+    // padding, 36px floor at ≥768px) — the <768px card face is unchanged.
+    expect(tsx).toContain('className="record-table-wrap record-table-wrap--scroll record-table-wrap--table"');
+    expect(tsx).toContain('className="record-table ops-table record-table--dense"');
   });
 
   it('the page sheet keeps no table skin at all', () => {
@@ -45,21 +59,24 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(decls).not.toMatch(/\.table-wrap/);
     expect(decls).not.toMatch(/min-width:\s*1220px/);
     expect(decls).not.toMatch(/250px/);
-    // The shared base owns the wrap, so the sheet declares white-space for
-    // exactly the documented cases (SIL-1172 retest R5): the date/ordinal
-    // token cells; the recovery annotation wrapping at WORD boundaries inside
-    // its money token cell (the nowrap sentence inflated the money column's
-    // min-content ~200px); and the Trạng thái label relaxing the StatusText
-    // primitive's inline nowrap to word-boundary wraps so the twelve-column
-    // run fits the 1129px canvas. Long Bill references wrap completely
-    // through the shared reference owner (QA-AUDIT-UI-88). The 2026-09-27
-    // invoice-tracking regression was a nowrap rule with no such reason —
-    // the check still catches one, because it must name these selectors.
-    const whiteSpaceRules = [...decls.matchAll(/[^{}]*\{[^}]*white-space\s*:[^}]*\}/g)].map((m) => m[0].split('{')[0].trim());
-    expect(whiteSpaceRules, 'only the documented token cells may set white-space').toEqual([
+    // SIL-1412 (id 1812) supersession 2026-11-29: the word-wrap whitelist is
+    // re-scoped to the one-line law. The shared base owns wrapping; the sheet
+    // sets white-space only where the law demands it — atomic tokens stay
+    // nowrap-whole (the ≥768px compound also outranks the card band's
+    // white-space relaxation in narrow containers), the recovery annotation
+    // wraps at word boundaries on the <768px card face, the Bill reference
+    // and the cut spans run ONE line at ≥768px. The Trạng thái relaxation
+    // (white-space: normal !important) is retired with this supersession: the
+    // pill is whitespace-nowrap again.
+    const whiteSpaceRules = ruleList(decls)
+      .filter((rule) => /white-space\s*:/.test(rule.body))
+      .map((rule) => rule.selector);
+    expect(whiteSpaceRules, 'only the documented one-line/token rules may set white-space').toEqual([
       '.deposit-col--token',
-      ".deposit-tracker-page .record-table td[data-label='Trạng thái'] > span",
       '.deposit-col--recovery',
+      ".deposit-tracker-page .record-table td.deposit-col--token, .deposit-tracker-page .record-table td[data-label='Trạng thái']",
+      '.deposit-tracker-page .record-table .record-table__reference',
+      '.deposit-tracker-page .record-table .deposit-col--cut',
     ]);
   });
 
@@ -72,20 +89,28 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(tsx).toContain('<td data-label="Ngày dự kiến hoàn cược" className="deposit-col--token">');
   });
 
-  it('the action cell rides the shared action slot', () => {
+  it('the action cell rides the shared action slot on ONE compact row', () => {
     // AUI-03 (audit 2026-11-27) + SIL-1172 (QA wave a8f059c0): the action
-    // column is a real named column — the header PRINTS "Thao tác" (the
-    // sr-only label read as an empty column title on the board) and every
-    // cell carries the data-label. SIL-1172 retest R5 (owner DOM, 1440,
-    // canvas 1129px): the side-by-side run (150 + 6 + 109 = 265px) crushed
-    // the column or hung past the right edge — the buttons STACK on desktop
-    // (each on its own full-width line inside a 164px floor) and the cell
-    // joins the dense 6px gutter.
+    // column is a real named column — the header PRINTS "Thao tác" and every
+    // cell carries the data-label.
+    // SIL-1412 (id 1812) supersession 2026-11-29: the SIL-1172 stacked
+    // full-width-button run and the 164px last-col floor are retired — the
+    // two btn--sm triggers ("Ngày CV / số tiền" popover + "Đã hoàn cược")
+    // ride the shared inline run on ONE compact row (the dense recipe
+    // re-anchors btn--sm to 28px so the row lands at 40px). The money
+    // quick-edit popover trigger/behaviour is untouched.
     expect(tsx).toContain('<td data-label="Thao tác" className="record-table__action">');
     expect(tsx).toContain('<th>Thao tác</th>');
-    expect(css).toMatch(/\.deposit-tracker-page \.record-table th:last-child,\s*\.deposit-tracker-page \.record-table td:last-child\s*\{\s*min-width:\s*164px;\s*\}/);
-    expect(css).toMatch(/@container \(min-width:\s*1101px\)\s*\{\s*\.deposit-tracker-page \.record-table td\.record-table__action > \.btn\s*\{\s*display:\s*flex;\s*width:\s*100%;\s*\}/);
-    expect(css).toMatch(/\.deposit-tracker-page \.record-table tbody td\.record-table__action\s*\{\s*padding-inline:\s*6px;\s*\}/);
+    expect(tsx).toMatch(/<Btn variant="secondary" size="sm" icon=\{<CalendarClock size=\{14\} \/>}/);
+    expect(tsx).toMatch(/variant="primary"\s+size="sm"\s+disabled=\{Number\(row\.depositAmount\)/);
+    expect(decls).not.toMatch(/min-width:\s*164px/);
+    expect(decls).not.toMatch(/(?:th|td):last-child/);
+    expect(decls).not.toMatch(/@container \(min-width: 1101px\)/);
+    // The ≥768px face restores the shared 6px breathing room between the two
+    // buttons where the card band zeroes it.
+    expect(css).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?td\.record-table__action > \.btn \+ \.btn\s*\{\s*margin-inline-start:\s*6px/,
+    );
     const shared = readFileSync(resolve(process.cwd(), 'src/styles/record-table.css'), 'utf8');
     expect(shared).toMatch(/@container \(max-width:\s*1100px\)[\s\S]*?\.record-table tbody td\.record-table__action\s*\{[^}]*display:\s*flex;[^}]*gap:\s*8px;[^}]*padding:\s*8px 12px;/);
     expect(shared).toMatch(/\.record-table tbody td\.record-table__action:empty\s*\{\s*display:\s*none;\s*\}/);
@@ -101,15 +126,26 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(shared).toMatch(/\.record-table tbody td\.record-table__text\s*\{\s*min-width:\s*12ch;/);
   });
 
-  it('SIL-832: dense-board gutters hold the action run inside the 1440px canvas', () => {
-    // Regression (14/11 build 237af351): the SIL-819 wrap law re-widened the
-    // Phân loại/Hãng tàu min-content and the 12-column run (~1169px) overtook
-    // the 1144px canvas — "Ngày CV / số tiền" clipped at x=1441 on every row.
-    // The SIL-816 UI-02 gutter trade (thead 8px / td 6px, action cell
-    // excluded) recovers ~130px without touching the buttons, the 12ch
-    // floors, or the SIL-819 wrap law.
-    expect(decls).toMatch(/\.deposit-tracker-page \.record-table thead th\s*\{\s*padding-inline:\s*8px\s*;?\s*\}/);
-    expect(decls).toMatch(/\.deposit-tracker-page \.record-table tbody td:not\(\.record-table__action\)\s*\{\s*padding-inline:\s*6px\s*;?\s*\}/);
+  it('SIL-1412 — the dense recipe owns the ≥768px gutters; the card face keeps its 6px squeeze', () => {
+    // SIL-1412 (id 1812) supersession 2026-11-29: the SIL-832 8px/6px
+    // squeeze was a width trade for the pre-dense board. At ≥768px the dense
+    // recipe owns cell padding (6px 10px) and the page's equal-specificity
+    // gutter rules are scoped away so they can never tie it; the th 8px rule
+    // is retired outright (the thead is card-hidden below 768px). The <768px
+    // card face keeps its 6px gutter rhythm unchanged.
+    const shared = readFileSync(resolve(process.cwd(), 'src/styles/record-table.css'), 'utf8');
+    expect(shared).toMatch(/\.record-table\.record-table--dense thead th\s*\{\s*padding:\s*6px 10px/);
+    expect(shared).toMatch(/\.record-table\.record-table--dense tbody th,\s*\.record-table\.record-table--dense tbody td\s*\{\s*padding:\s*6px 10px/);
+    // The page's ONLY gutter is the <768px card-face squeeze…
+    expect(css).toMatch(
+      /@media \(max-width: 767px\)\s*\{[^}]*\.deposit-tracker-page \.record-table tbody td\s*\{\s*padding-inline:\s*6px/,
+    );
+    expect(ruleList(decls).filter((rule) => /padding-inline/.test(rule.body)).map((rule) => rule.selector)).toEqual([
+      '.deposit-tracker-page .record-table tbody td',
+    ]);
+    // …and no th squeeze survives anywhere.
+    expect(decls).not.toMatch(/thead th[^{]*\{[^}]*padding/);
+    expect(decls).not.toMatch(/padding-inline:\s*8px/);
   });
 
   it('loading and empty are the shared primitives, never bespoke rows', () => {
@@ -129,13 +165,49 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(decls).not.toMatch(/border-radius[^;]*status/);
   });
 
-  it('SIL-1298 — the Trạng thái floor holds the label at one line, never the 3-line stack', () => {
-    // The SIL-1172 word-wrap law collapsed the column to its longest word
-    // (63px local / 44px staging) and 'Chưa hoàn cược' stacked
-    // "Chưa / hoàn / cược". The 78px floor + the short labels ('Chưa hoàn'/
-    // 'Đã hoàn' — the expected's "nhãn ngắn hơn" branch) read on ONE line;
-    // the full name needed 92px and broke the 1129px canvas law.
-    expect(css).toMatch(/td\[data-label='Trạng thái'\]\s*\{[^}]*min-width:\s*78px/);
+  it('SIL-1412 — the Trạng thái pill runs ONE line; the 78px two-line floor is retired', () => {
+    // SIL-1412 (id 1812) supersession 2026-11-29: the SIL-1172 word-wrap
+    // relaxation (white-space: normal !important) and the SIL-1298 78px
+    // floor that held the label at TWO lines are superseded — the pill is
+    // whitespace-nowrap (audit fix) and the short STATUS_LABELS read on one
+    // line at every canvas, so neither the relaxation nor the floor is
+    // needed. The ≥768px cell law pins the one line explicitly.
+    expect(decls).not.toMatch(/min-width:\s*78px/);
+    expect(decls).not.toMatch(/white-space:\s*normal\s*!important/);
+    expect(decls).not.toMatch(/Trạng thái'\]\s*>/);
+    expect(css).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?td\[data-label='Trạng thái'\]\s*\{[^}]*white-space:\s*nowrap/,
+    );
+    expect(tsx).toContain("CHUA_HOAN_CUOC: 'Chưa hoàn'");
+  });
+
+  it('SIL-1412 — cut cells ellipsize at ≥768px and carry their full value in title', () => {
+    // The one-line law's long-text clause (the factories .factory-name
+    // pattern, SIL-467 owner directive): ONE line, ellipsis, the FULL value
+    // in the element's title. The ≥768px gate keeps the <768px card face
+    // untouched (the spans are plain inline passthrough there).
+    const cut = ruleFor('\\.deposit-tracker-page \\.record-table \\.deposit-col--cut');
+    expect(cut).toMatch(/display:\s*inline-block/);
+    expect(cut).toMatch(/white-space:\s*nowrap/);
+    expect(cut).toMatch(/overflow:\s*hidden/);
+    expect(cut).toMatch(/text-overflow:\s*ellipsis/);
+    expect(cut).toMatch(/max-width:\s*\d+ch/);
+    // Every cut element carries its full value in title.
+    expect(tsx).toContain('title={DEPOSIT_CATEGORY_LABELS[row.category]}');
+    expect(tsx).toContain('title={row.customerName}');
+    expect(tsx).toContain("title={row.carrierName?.trim() || '—'}");
+    expect(tsx).toContain("title={row.note ?? '—'}");
+    expect(tsx).toContain('title={depositRecoveryLabel(row)}');
+    // The money cell merges "primary · secondary" on ONE baseline at ≥768px
+    // (the stacked recovery line made partial-refund rows 48px).
+    const merge = ruleFor('\\.deposit-tracker-page \\.record-table \\.deposit-col--recovery\\.deposit-col--cut');
+    expect(merge).toMatch(/margin:\s*0 0 0 6px/);
+    expect(css).toMatch(/\.deposit-col--recovery::before\s*\{\s*content:\s*'·'/);
+    // The Bill is an atomic business reference: nowrap-whole, never cut.
+    const bill = ruleFor('\\.deposit-tracker-page \\.record-table \\.record-table__reference');
+    expect(bill).toMatch(/white-space:\s*nowrap/);
+    expect(bill).toMatch(/max-inline-size:\s*none/);
+    expect(bill).not.toMatch(/text-overflow/);
   });
 
   it('overdue alert line renders danger ink and the dismiss control clears the §5 hit-area law', () => {

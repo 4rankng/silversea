@@ -91,6 +91,13 @@ export function depositRemaining(row: Pick<DepositTrackerRow, 'depositAmount' | 
   return Math.max(0, Number(row.depositAmount) - depositRecovered(row));
 }
 
+/** SIL-1061 — dòng hoàn từng phần đọc "Đã hoàn … · Còn lại … ₫"; SIL-1412
+ *  one-line law dùng đúng chuỗi này làm nội dung VÀ title của ô (giá trị đầy
+ *  đủ khi dòng cắt gọn bằng ellipsis). */
+export function depositRecoveryLabel(row: Pick<DepositTrackerRow, 'depositAmount' | 'recoveredAmount'>): string {
+  return `Đã hoàn ${formatMoney(depositRecovered(row))} · Còn lại ${formatMoney(depositRemaining(row))} ₫`;
+}
+
 /** Ngày hôm nay theo lịch VN (UTC+7 cố định — đối chiếu vnCalendarDate của BE). */
 export function vnTodayIso(): string {
   return new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
@@ -300,9 +307,13 @@ export default function DepositRefundTrackerPage() {
           description="Điều chỉnh khoảng ngày hoặc trạng thái, hoặc thêm một dòng theo dõi mới."
         />
       )}
+      {/* SIL-1412 (id 1812): dense one-line desktop — the table-mode opt-in
+          returns real table geometry from 768px up and the dense recipe
+          (record-table.css) owns the ≥768px face (13px body, 6px 10px,
+          36px floor). The phone keeps the labelled card face (<768px). */}
       {hasRows && (
-        <div className="record-table-wrap record-table-wrap--scroll">
-          <table className="record-table ops-table">
+        <div className="record-table-wrap record-table-wrap--scroll record-table-wrap--table">
+          <table className="record-table ops-table record-table--dense">
             <thead>
               <tr>
                 <th>STT</th><th>Ngày</th><th>Phân loại</th><th>Khách hàng</th><th>Hãng tàu</th><th>Bill</th>
@@ -318,9 +329,13 @@ export default function DepositRefundTrackerPage() {
                       rows without the field keep the creation-day fallback.
                       KB §10.8.4 (24/11): DD/MM/YYYY — the shared formatter. */}
                   <td data-label="Ngày" className="deposit-col--token">{formatISODate(row.depositDate ?? row.createdAt)}</td>
-                  <td data-label="Phân loại">{DEPOSIT_CATEGORY_LABELS[row.category]}</td>
-                  <td data-label="Khách hàng" className="record-table__text">{row.customerName}</td>
-                  <td data-label="Hãng tàu">{row.carrierName?.trim() || '—'}</td>
+                  {/* SIL-1412 one-line law (≥768px): free text runs ONE line —
+                      ellipsis + the FULL value in the title (the factories
+                      .factory-name law). Below 768px the card face is
+                      untouched (the span is inline passthrough). */}
+                  <td data-label="Phân loại"><span className="deposit-col--cut" title={DEPOSIT_CATEGORY_LABELS[row.category]}>{DEPOSIT_CATEGORY_LABELS[row.category]}</span></td>
+                  <td data-label="Khách hàng" className="record-table__text"><span className="deposit-col--cut" title={row.customerName}>{row.customerName}</span></td>
+                  <td data-label="Hãng tàu"><span className="deposit-col--cut" title={row.carrierName?.trim() || '—'}>{row.carrierName?.trim() || '—'}</span></td>
                   <td data-label="Bill"><span className="record-table__reference">{row.billNumber}</span></td>
                   <td data-label="Số tiền cược" className="num deposit-col--token">
                     {row.status === 'CHUA_HOAN_CUOC' ? (
@@ -363,10 +378,14 @@ export default function DepositRefundTrackerPage() {
                           >
                             <Money value={Number(row.depositAmount)} />
                           </button>
-                          {/* SIL-1061 — dòng hoàn từng phần: đã hoàn/còn lại. */}
+                          {/* SIL-1061 — dòng hoàn từng phần: đã hoàn/còn lại.
+                              SIL-1412 one-line law (≥768px): the annotation
+                              merges INLINE on the money baseline ("primary ·
+                              secondary") and, if the line cuts, the title
+                              carries the full value. */}
                           {depositRecovered(row) > 0 && (
-                            <div className="deposit-col--recovery">
-                              Đã hoàn {formatMoney(depositRecovered(row))} · Còn lại {formatMoney(depositRemaining(row))} ₫
+                            <div className="deposit-col--recovery deposit-col--cut" title={depositRecoveryLabel(row)}>
+                              {depositRecoveryLabel(row)}
                             </div>
                           )}
                         </>
@@ -382,7 +401,7 @@ export default function DepositRefundTrackerPage() {
                       {STATUS_LABELS[row.status]}
                     </StatusText>
                   </td>
-                  <td data-label="Ghi chú" className="record-table__text">{row.note ?? '—'}</td>
+                  <td data-label="Ghi chú" className="record-table__text"><span className="deposit-col--cut" title={row.note ?? '—'}>{row.note ?? '—'}</span></td>
                   <td data-label="Thao tác" className="record-table__action">
                     {row.status === 'CHUA_HOAN_CUOC' && (
                       <>

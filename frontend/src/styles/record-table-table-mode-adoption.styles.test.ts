@@ -22,6 +22,22 @@ describe('record-table table-mode adoption per page', () => {
     expect(read(file)).toContain('record-table-wrap record-table-wrap--table');
   });
 
+  // SIL-1412 (id 1812) — the six dense-board ledger routes adopt table mode
+  // too (their wraps keep `--scroll` beside it, so the pinned token is the
+  // modifier itself; the dense recipe pairing is pinned in
+  // record-table-dense.styles.test.ts).
+  it.each([
+    ['src/pages/AccountingInvoiceTrackingPage.tsx'],
+    ['src/pages/accounting/DepositRefundTrackerPage.tsx'],
+    ['src/pages/accounting/CostReconciliationPage.tsx'],
+    ['src/features/accounting/AccountingWorkInbox.tsx'],
+    ['src/features/accounting/AccountingTransportRegister.tsx'],
+    ['src/pages/DebtListPage.tsx'],
+    ['src/pages/config/FactoriesConfigPage.tsx'],
+  ])('declares record-table-wrap--table on %s', (file) => {
+    expect(read(file)).toContain('record-table-wrap--table');
+  });
+
   it('keeps the shell content column shrinkable when the sidebar is pinned open', () => {
     const shell = read('src/components/layout/app-shell.css')
       .replace(/\s+/g, ' ');

@@ -580,9 +580,16 @@
   text-overflow: ellipsis;
 }
 /* Density band (rows 48–56px, header ~40px): one class above the shared
-   record-table base so stylesheet order can never flip the padding. */
-.cfg-page .factories-table thead th { padding: 12px 12px; }
-.cfg-page .factories-table tbody td { padding: 9px 12px; }
+   record-table base so stylesheet order can never flip the padding.
+   SIL-1412 (id 1812) supersession 2026-11-29: this rhythm is now the <768px
+   card face's own. At ≥768px the dense one-line recipe owns the board
+   (record-table.css `.record-table--dense`: 6px 10px padding, 36px floor,
+   13px body roles) and these page rules are scoped away so their equal-
+   specificity compound selectors can never tie the recipe's padding. */
+@media (max-width: 767px) {
+  .cfg-page .factories-table thead th { padding: 12px 12px; }
+  .cfg-page .factories-table tbody td { padding: 9px 12px; }
+}
 .factories-table thead th:nth-child(5),
 .factories-table td.record-table__action { width: 120px; }
 
@@ -661,11 +668,15 @@
 
 /* When the shared record-table base collapses rows to labelled cards
    (container ≤1100px), release the desktop-only fixed-layout geometry so the
-   cards follow the container width. */
-@container (max-width: 1100px) {
-  .factories-table {
-    min-width: 0;
-    table-layout: auto;
+   cards follow the container width. SIL-1412 (id 1812) supersession
+   2026-11-29: the labelled-card face is the phone band only (<768px) — at
+   ≥768px the real one-line table keeps the fixed colgroup geometry. */
+@media (max-width: 767px) {
+  @container (max-width: 1100px) {
+    .factories-table {
+      min-width: 0;
+      table-layout: auto;
+    }
   }
 }
 
@@ -1355,30 +1366,37 @@
   }
 }
 
-@container (max-width: 1100px) {
-  .factories-table tbody tr:not(.cfg-empty-row) {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border: 0;
-    border-bottom: 1px solid var(--line-strong);
-    border-radius: 0;
-    padding-block: 6px;
+/* SIL-1412 (id 1812) supersession 2026-11-29: the custom card layout is the
+   <768px phone face only — at ≥768px the real one-line dense table owns the
+   board (record-table-wrap--table + record-table--dense), and this grid card
+   must never fire over it. The @container condition is unchanged (no new
+   container widths); the phone media band gates it. */
+@media (max-width: 767px) {
+  @container (max-width: 1100px) {
+    .factories-table tbody tr:not(.cfg-empty-row) {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border: 0;
+      border-bottom: 1px solid var(--line-strong);
+      border-radius: 0;
+      padding-block: 6px;
+    }
+    .factories-table tbody tr td[data-label] { padding: 4px 8px; border: 0; }
+    /* Row 1 — the identity line: Loại chip + MÃ · Tên, full width under the
+       absolute action box. Its own data-label stays off (the line IS the title). */
+    .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Mã · Tên'] { grid-row: 1; grid-column: 1 / -1; padding: 4px 100px 6px 8px; }
+    .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Mã · Tên']::before { display: none; }
+    .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Mã · Tên'] .factory-name { max-width: none; }
+    .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Khách hàng'] { grid-row: 2; grid-column: 1; }
+    .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Tuyến'] { grid-row: 2; grid-column: 2; }
+    .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Địa chỉ · Liên hệ'] { grid-row: 3; grid-column: 1 / -1; }
+    /* Both affordances fit the card's action box (2 × 40px touch floor + 6px
+       gap + padding = 92px) — the old 44px box clipped Xóa off the card. */
+    .factories-table tbody tr td.record-table__action { position: absolute; top: 0; right: 0; width: 92px; padding: 0; }
+    .factories-table .row-action { min-height: var(--control-max-h); min-width: var(--control-max-h); }
+    .factories-table tbody tr td::before { text-transform: none; letter-spacing: 0; font-size: var(--text-label-size); }
   }
-  .factories-table tbody tr td[data-label] { padding: 4px 8px; border: 0; }
-  /* Row 1 — the identity line: Loại chip + MÃ · Tên, full width under the
-     absolute action box. Its own data-label stays off (the line IS the title). */
-  .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Mã · Tên'] { grid-row: 1; grid-column: 1 / -1; padding: 4px 100px 6px 8px; }
-  .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Mã · Tên']::before { display: none; }
-  .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Mã · Tên'] .factory-name { max-width: none; }
-  .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Khách hàng'] { grid-row: 2; grid-column: 1; }
-  .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Tuyến'] { grid-row: 2; grid-column: 2; }
-  .cfg-page.cfg-page--factories .factories-table tbody tr td[data-label='Địa chỉ · Liên hệ'] { grid-row: 3; grid-column: 1 / -1; }
-  /* Both affordances fit the card's action box (2 × 40px touch floor + 6px
-     gap + padding = 92px) — the old 44px box clipped Xóa off the card. */
-  .factories-table tbody tr td.record-table__action { position: absolute; top: 0; right: 0; width: 92px; padding: 0; }
-  .factories-table .row-action { min-height: var(--control-max-h); min-width: var(--control-max-h); }
-  .factories-table tbody tr td::before { text-transform: none; letter-spacing: 0; font-size: var(--text-label-size); }
 }
 /* Card 20260927_152: the shell's `.cfg-catalogue-search` cell, its 360px cap
    and the `.cfg-catalogue-summary` growth are deleted — the search is the bar's

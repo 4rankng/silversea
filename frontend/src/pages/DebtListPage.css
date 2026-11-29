@@ -223,18 +223,32 @@
 .debt-overdue-badge--deep   { background: color-mix(in srgb, var(--warning-deep) 12%, var(--surface)); color: var(--warning-deep); }
 .debt-overdue-badge--danger { background: var(--danger-soft); color: var(--danger-text); }
 
-/* The total cell reads as one line — amount nowrap, the ' · status' suffix
-   wraps at the dot when the column runs tight (wrap, never clip: law §4). */
-.debt-list-table__total-cell {
-  white-space: normal;
+/* SIL-1412 (id 1812) supersession 2026-11-29: the total cell is ONE baseline
+   at ≥768px — 'amount · status' merged inline (the 27/10 wrap-at-dot law and
+   the SIL-469 14px block padding that landed ~46px rows are retired: the
+   shared dense recipe `.record-table--dense` owns 6px 10px padding and the
+   36px row floor). The money token stays atomic (flex: none); the status
+   suffix truncates with ellipsis and the full merged value rides the cell's
+   title tooltip. The truncation runs on a flex line anchored to the right
+   edge — an overflowing right-aligned nowrap line clips at the start edge,
+   where text-overflow can draw no ellipsis. */
+.debt-list-table__total-line {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  min-width: 0;
 }
 
-/* SIL-469 row target 44–48px: the shared 10px block padding lands a
-   single-line row at ~38px — the page lifts the block padding to 14px
-   (~46px single-line rows; long names wrap taller, never clipped). */
-.debt-list-page .debt-list-table tbody td {
-  padding-top: 14px;
-  padding-bottom: 14px;
+.debt-list-table__total-cell .debt-list-table__amount {
+  flex: none;
+}
+
+.debt-list-table__total-cell .debt-list-table__debt-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .debt-list-table__amount {
@@ -287,8 +301,12 @@
      --scroll wrap instead of crushing the numeric tracks. The double class
      outranks styles/responsive.css's ≤1500px `.record-table-wrap > table`
      floor reset — below 1500px canvases are exactly where this floor must
-     hold. */
-  min-width: 920px;
+     hold. SIL-1412 (id 1812) supersession 2026-11-29: 920px → 1030px — the
+     one-line Tổng nợ track grew to 200px, and with the conditional
+     bucket-share track the fixed tracks summed to exactly 920px, crushing
+     the auto customer column to zero; the floor keeps ≥110px of row
+     identity on every canvas. */
+  min-width: 1030px;
 }
 
 /* AUI-01 (audit 2026-11-27) — attribute-keyed tracks on BOTH th and td: the
@@ -299,51 +317,76 @@
    keeps the floor legible if the layout ever goes auto. */
 .debt-list-table [data-label='Loại hình xe'] { width: 110px; min-width: 110px; }
 .debt-list-table .debt-list-table__bucket { width: 110px; min-width: 110px; }
-.debt-list-table [data-label='Tổng nợ'] { width: 130px; min-width: 130px; }
+/* SIL-1412 (id 1812) supersession 2026-11-29: Tổng nợ 130px → 200px — the
+   cell merges 'money · status' on ONE baseline (wrap-at-dot retired) and
+   130px truncated the status suffix on every realistic row. */
+.debt-list-table [data-label='Tổng nợ'] { width: 200px; min-width: 200px; }
 .debt-list-table [data-label='Net công nợ'] { width: 130px; min-width: 130px; }
 .debt-list-table [data-label='Tiền quá hạn'] { width: 130px; min-width: 130px; }
 .debt-list-table [data-label='Quá hạn'] { width: 90px; min-width: 90px; }
 .debt-list-table [data-label='Ngày thanh toán gần nhất'] { width: 150px; min-width: 150px; }
 
-/* Numbers and the last-payment date token stay one line (no mid-number
-   wraps); the customer cell keeps its wrap. The total cell re-allows its
-   ' · status' suffix to wrap at the dot (law §4) above the num nowrap. */
+/* SIL-1412 (id 1812) supersession 2026-11-29: every tbody cell renders ONE
+   visual line at ≥768px (dense one-line law). Money and date tokens stay
+   nowrap-whole (no mid-number wraps); long text truncates with ellipsis and
+   the FULL value rides the element's title tooltip. The 27/10 wrap laws —
+   the total suffix wrapping at the dot, the wrapping date placeholder, the
+   wrapping customer name — are retired. */
 .debt-list-table td.num { white-space: nowrap; }
-.debt-list-table td.num.debt-list-table__total-cell { white-space: normal; }
-/* Dates have no spaces and stay one line by themselves; the 'Chưa có phiếu
-   thu' placeholder wraps instead of clipping at the column edge (law §4). */
-.debt-list-table td[data-label='Ngày thanh toán gần nhất'] { white-space: normal; }
-
-.debt-list-table__customer {
-  white-space: normal;
+/* The date token is atomic and the 'Chưa có phiếu thu' placeholder rides the
+   same line; both truncate whole with the cell title carrying the value. */
+.debt-list-table td[data-label='Ngày thanh toán gần nhất'] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The vehicle label ('Xe nhà + Xe ngoài') truncates to one line; the cell
+   title carries the full label first. */
+.debt-list-table td[data-label='Loại hình xe'] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+.debt-list-table td.debt-list-table__customer {
+  white-space: nowrap;
+}
+
+/* SIL-1412 (id 1812) supersession 2026-11-29: the identity runs ONE
+   baseline — risk dot + icon + name + badge inline (the multi-line wrap
+   stack is retired); the name truncates with ellipsis and the FULL customer
+   name rides its title tooltip (factories .factory-name pattern). */
 .debt-list-table__customer-main {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   font-weight: 600;
   color: var(--fg-1);
 }
 
-.debt-list-table__customer-name {
+.debt-list-table__customer-main > * {
+  flex: none;
+}
+
+.debt-list-table__customer-main > .debt-list-table__customer-name {
+  flex: 0 1 auto;
   min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.35;
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
- *  Operational canvas (≤1500px) — the desktop shell leaves less than the
- *  table's natural width for the debt ledger at 1440px viewport, and even
- *  less at tablet widths. Hand off to the established mobile card list
- *  the record-table already stacks its own rows down to 360px via container
- *  queries, so it stays the desktop-only view on any laptop/tablet width;
- *  the dedicated card list is for touch phones. Matches the shared
- *  .desktop-only/.mobile-only breakpoint in utilities.css exactly — a lower
- *  page-local value would create a dead zone where this rule says "desktop"
- *  but the global !important rule still forces mobile.
+ *  Phone face (<768px) — the established mobile card list; above it the
+ *  dense one-line record-table runs from tablet up (SIL-1412). The shared
+ *  .desktop-only/.mobile-only switch in utilities.css still flips at 820px
+ *  with !important, so the block below keeps the shared flip and the
+ *  768–820 band after it inverts BOTH branches back to the table (the
+ *  CustomersPage.css pattern — overriding one branch alone leaves a dead
+ *  zone where neither face renders). Order is load-bearing: the inversion
+ *  must stay AFTER this block so equal-specificity !important ties resolve
+ *  to the table.
  * ════════════════════════════════════════════════════════════════════════════ */
 
 @media (max-width: 820px) {
@@ -352,6 +395,15 @@
   .debt-list-page .m-card { padding: 12px 14px; }
   .debt-list-page .m-card__title { font-size: var(--text-body-size); }
   .debt-list-page .m-card-list { gap: 8px; }
+}
+
+/* SIL-1412 (id 1812) supersession 2026-11-29: the card stack is the <768px
+   phone face ONLY — 768–820px shows the dense table. Invert BOTH branches
+   of the shared 820px flip (an equal-specificity later !important wins the
+   tie against the ≤820 block above). */
+@media (min-width: 768px) and (max-width: 820px) {
+  .debt-list-page .desktop-only { display: block !important; }
+  .debt-list-page .mobile-only { display: none !important; }
 }
 
 

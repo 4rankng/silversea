@@ -26,7 +26,11 @@ describe('shell and administration typography hierarchy', () => {
   it('does not shrink metrics or KPI labels into tiny phone text', () => {
     expectRole('components/KpiCard.css', '.kpi__value', 'metric');
     expectRole('components/KpiCard.css', '.kpi--compact .kpi__value', 'metric');
-    expectRole('pages/DashboardPage.css', '.dash-wf .wf-kpi .val', 'metric');
+    // SIL-1412 (id 1812) supersession 2026-11-29: the dashboard KPI value
+    // role moved off the retired .wf-kpi card (20px metric) onto the shared
+    // SummaryRail KPI band — the owner-kept 16px dialog-title role, pinned
+    // at the shared primitive so every KPI surface reads one size.
+    expectRole('design-system/SummaryRail.css', '.summary-rail--kpi dd', 'dialog-title');
     expectRole('features/users/users.css', '.users-admin-page .kpi-grid .kpi .kpi__label', 'label');
     expectRole('components/layout/responsive.css', '.is-driver .kpi__value', 'metric');
     expect(read('pages/config/PenaltyReasonsConfigPage.tsx')).not.toContain('fontSize: topReasonText.length');

@@ -185,7 +185,7 @@
 .dash-wf .wf-head {
   will-change: opacity;
 }
-.dash-wf .wf-kpi {
+.dash-wf .summary-rail--kpi {
   will-change: opacity;
 }
 .dash-wf .wf-bento > * {
@@ -199,13 +199,6 @@
 }
 
 /* Flat surfaces stay physically still. Hover feedback uses color and borders. */
-.dash-wf .wf-kpi {
-  transition: background 150ms var(--ease), border-color 150ms var(--ease);
-}
-.dash-wf .wf-kpi:hover {
-  background: var(--surface-2);
-}
-
 .dash-wf .wf-card {
   transition: border-color 150ms var(--ease);
 }
@@ -217,14 +210,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dash-wf .wf-head,
-  .dash-wf .wf-kpi,
+  .dash-wf .summary-rail--kpi,
   .dash-wf .wf-bento > *,
   .dash-wf .wf-arow,
   .dash-wf .wf-aurow {
     opacity: 1 !important;
     transform: none !important;
   }
-  .dash-wf .wf-kpi,
+  .dash-wf .summary-rail--kpi,
   .dash-wf .wf-card,
   .dash-wf .wf-btn,
   .dash-wf .wf-minibtn {
@@ -363,39 +356,10 @@
   background: var(--ink);
 }
 
-.dash-wf .wf-kpis {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  background: var(--wf-border);
-  border: 1px solid var(--wf-border);
-  border-radius: var(--wf-radius);
-}
-.dash-wf .wf-kpi {
-  background: var(--wf-card);
-  border: 0;
-  border-radius: 0;
-  padding: 14px 16px; position: relative; overflow: hidden;
-  min-width: 0;
-}
-.dash-wf .wf-kpi .row1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dash-wf .wf-kpi .delta {
-  font-family: var(--font-data); font-size: var(--text-caption-size); font-weight: var(--fw-semibold);
-  display: inline-flex; align-items: center; gap: 3px;
-  /* §1 pill ban: the 20px fully-round radius read as a pill on the trend
-     chips (prod-gating QA delta spot 2026-09-24) — house badge radius per
-     a729f139/.d-badge override. */
-  padding: 2px 7px; border-radius: 6px;
-  white-space: nowrap;
-}
-.dash-wf .wf-kpi .delta.up { color: var(--success-text); background: var(--success-soft); }
-.dash-wf .wf-kpi .delta.down { color: var(--danger-text); background: var(--danger-soft); }
-.dash-wf .wf-kpi .delta.flat { color: var(--ink-2); background: var(--surface-2); }
-.dash-wf .wf-kpi .delta.warn { color: var(--warning-text); background: var(--warning-soft); }
-.dash-wf .wf-kpi .val { font-family: var(--font-data); font-size: var(--text-metric-size); font-weight: var(--fw-semibold); letter-spacing: 0; margin-top: 9px; line-height: 1.35; }
-.dash-wf .wf-kpi .val i { font-style: normal; font-size: var(--text-data-size); color: var(--wf-ink-3); font-weight: var(--fw-medium); margin-left: 1px; }
-.dash-wf .wf-kpi .foot { font-size: var(--text-caption-size); color: var(--wf-ink-2); margin-top: 7px; }
+/* SIL-1412 (id 1812) supersession 2026-11-29: the .wf-kpis/.wf-kpi card
+   strip (5-col bordered cards, 20px values, delta chips, footnotes) is
+   retired — the KPI row is the shared SummaryRail `kpi` variant band now;
+   its anatomy lives in design-system/SummaryRail.css, never here. */
 
 .dash-wf .wf-grid {
   display: grid;
@@ -816,12 +780,6 @@
 }
 .dash-wf .wf-divider { height: 1px; background: var(--wf-border); margin: 2px 8px; }
 
-.dash-wf .wf-kpi .row1 .lbl {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* ── Audit log feed widget ──
    Mirrors the .wf-att attention list visually but is denser and
    link-styled. Each row shows: dot, action label (with category icon),
@@ -949,7 +907,6 @@
     grid-column: auto;
     grid-row: auto;
   }
-  .dash-wf .wf-kpis { grid-template-columns: repeat(2, 1fr); }
 }
 
 @container (max-width: 1180px) {
@@ -959,42 +916,6 @@
 
   .dash-wf .wf-head .wf-sum {
     max-width: 760px;
-  }
-
-  .dash-wf .wf-kpis {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 1px;
-  }
-
-  .dash-wf .wf-kpi {
-    grid-column: auto;
-    padding: 14px;
-  }
-
-  .dash-wf .wf-kpi .val {
-    font-size: var(--text-metric-size);
-  }
-}
-
-@container (max-width: 1060px) {
-  .dash-wf .wf-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    /* QA 28/11 — five cards in a shared-border strip forced the fifth onto a
-       full-width orphan row. Below here the strip dissolves into a uniform
-       2-column card grid (2/2/1, all cards the same width) that matches the
-       bento cards below it; the empty last cell is plain page background. */
-    gap: 12px;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    overflow: visible;
-  }
-
-  .dash-wf .wf-kpi,
-  .dash-wf .wf-kpi:nth-child(4) {
-    grid-column: auto;
-    border: 1px solid var(--wf-border);
-    border-radius: var(--wf-radius);
   }
 }
 
@@ -1037,15 +958,6 @@
     justify-content: center;
     min-width: 0;
   }
-
-  .dash-wf .wf-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dash-wf .wf-kpi,
-  .dash-wf .wf-kpi:nth-child(4) {
-    grid-column: auto;
-  }
 }
 @media (max-width: 640px) {
   .dash-wf {
@@ -1084,27 +996,6 @@
     font-size: var(--text-caption-size);
   }
 
-  /* Same uniform 2-column card grid as the ≤1060px container: cards keep
-     their own border, no full-width orphan row for the fifth card. */
-  .dash-wf .wf-kpis { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .dash-wf .wf-kpi { padding: 12px 14px; }
-  .dash-wf .wf-kpi .val {
-    font-size: var(--text-metric-size);
-    white-space: nowrap;
-    overflow: visible;
-  }
-  .dash-wf .wf-kpi { overflow: hidden; }
-  .dash-wf .wf-kpi .val i { font-size: var(--text-data-size); margin-left: 2px; }
-  /* The "· Mới" delta badge fights the label for horizontal space and
-     squeezes "Doanh thu · 06/2026" into a two-line wrap. The month is
-     already visible in the topbar date range, so hide the badge on phones. */
-  .dash-wf .wf-kpi .row1 .delta.flat { display: none; }
-  .dash-wf .wf-kpi .lbl {
-    white-space: normal;
-  overflow: visible;
-  overflow-wrap: anywhere;
-  }
-  .dash-wf .wf-kpi .foot { font-size: var(--text-caption-size); margin-top: 5px; }
   .dash-wf .wf-fstats { grid-template-columns: 1fr 1fr; }
 
   .dash-wf .wf-att .body {
@@ -1185,52 +1076,11 @@
   max-width: 820px;
 }
 
-.dash-wf .d-stats.wf-kpi {
-  display: block;
-  padding: 0;
-  border-color: var(--wf-border);
-  border-radius: 0;
-  background: var(--color-base-100);
-}
-
-.dash-wf .wf-kpi > .d-stat {
-  display: block;
-  min-width: 0;
-  padding: 16px 17px 15px;
-}
-
-.dash-wf .wf-kpi .d-stat-title,
-.dash-wf .wf-kpi .d-stat-value,
-.dash-wf .wf-kpi .d-stat-desc {
-  color: inherit;
-  white-space: normal;
-}
-
-.dash-wf .wf-kpi__icon {
-  display: inline-grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  color: var(--wf-ink-3);
-}
-
-.dash-wf .wf-kpi--cost .wf-kpi__icon,
-.dash-wf .wf-kpi--gross .wf-kpi__icon,
-.dash-wf .wf-kpi--net .wf-kpi__icon,
-.dash-wf .wf-kpi--debt .wf-kpi__icon { color: var(--wf-ink-3); }
-
-.dash-wf .wf-kpi .row1 .lbl {
-  align-items: center;
-  line-height: 1.35;
-}
-
-.dash-wf .wf-kpi .delta,
 .dash-wf .wf-severity {
   border-width: 0;
 }
 
-.dash-wf .wf-card.d-card,
-.dash-wf .wf-kpi.d-card {
+.dash-wf .wf-card.d-card {
   border-color: var(--wf-border);
 }
 
@@ -1292,15 +1142,6 @@
 
 @media (max-width: 640px) {
 
-  .dash-wf .wf-kpi > .d-stat {
-    padding: 12px 13px;
-  }
-
-  .dash-wf .wf-kpi__icon {
-    width: 26px;
-    height: 26px;
-  }
-
   .dash-wf .wf-chart .wf-card-h {
     align-items: stretch;
     flex-direction: column;
@@ -1361,16 +1202,6 @@
   outline-offset: 2px;
 }
 
-.dash-wf .wf-kpi .val {
-  font-size: var(--text-metric-size);
-  letter-spacing: 0;
-}
-
-.dash-wf .wf-kpi .lbl {
-  letter-spacing: 0;
-  font-size: var(--text-label-size);
-}
-
 .dash-wf .wf-head h1 {
   font-size: var(--text-title-size);
   letter-spacing: 0;
@@ -1403,11 +1234,6 @@
   .dash-wf .wf-chart-toggle__btn {
     min-height: var(--control-touch-h);
     padding: 8px 12px;
-  }
-
-  .dash-wf .wf-kpi .val {
-    font-size: var(--text-metric-size);
-    letter-spacing: 0;
   }
 
   .dash-wf .wf-head h1 {

@@ -256,8 +256,12 @@ export default function FactoriesConfigPage() {
           </FilterDropdown>
         </FilterBar>
         <div className="table-scroll">
-          <div className="record-table-wrap">
-          <table className="record-table ops-table factories-table">
+          {/* SIL-1412 (id 1812): dense one-line desktop — the table-mode opt-in
+              returns real table geometry from 768px up and the dense recipe
+              (record-table.css) owns the ≥768px face (13px body, 6px 10px,
+              36px floor). The phone keeps the labelled card face (<768px). */}
+          <div className="record-table-wrap record-table-wrap--table">
+          <table className="record-table ops-table record-table--dense factories-table">
             <caption className="sr-only">Danh mục nhà máy / kho theo khách hàng</caption>
             {/* SIL-650: ONE width source per column. The Thao tác col used to
                 race its own th/td `width: 120px` hint with a 12% share — fixed

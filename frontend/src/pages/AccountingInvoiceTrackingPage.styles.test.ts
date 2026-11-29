@@ -19,7 +19,9 @@ const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
 describe('invoice-tracking board adopts the shared record-table base', () => {
   it('renders the shared recipe — record-table-wrap + `record-table ops-table`, no page skin class', () => {
     expect(tsx).toContain('record-table-wrap');
-    expect(tsx).toContain('className="record-table ops-table"');
+    // SIL-1412 (id 1812) supersession 2026-11-29: the table also carries the
+    // shared dense one-line modifier.
+    expect(tsx).toContain('className="record-table ops-table record-table--dense"');
     expect(tsx).toContain("import '../styles/record-table.css'");
     expect(tsx).toContain("import '../styles/operational-table-typography.css'");
     expect(rules).not.toMatch(/\.invoice-tracking-table/);
@@ -36,29 +38,32 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
   it('SIL-873: the chốt ladder owns the width — fixed layout, per-col floors + % shares, rendered-set vars', () => {
     // The shell's readability cap centered the board as a 1440px strip at
     // 1920+ (QA: x=356–1795, ~124px white) and the auto table overflowed its
-    // 1129px wrapper at 1440×900 (measured 1292px, Tiến độ xử lý clipped).
+    // wrapper at 1440×900 (measured 1292px, Tiến độ xử lý clipped).
     // The family law (2bbf1664 / e6f00827 / 41902fb1) replaces both: fixed
     // layout binds the % shares; every col carries its share + px floor;
     // the TSX derives --itv-min / --itv-scale from the RENDERED set.
-    expect(rules).toMatch(/\.invoice-tracking-page \.record-table\s*\{[^}]*table-layout:\s*fixed;[^}]*min-width:\s*var\(--itv-min, 1122px\);/s);
+    // SIL-1412 (id 1812) supersession 2026-11-29: the base moves 1122 →
+    // 2333 and the ≤1129px canvas law is RETIRED — the one-line dense board
+    // is a wide board and the --scroll wrap carries the overflow
+    // (wide-board law); the ladder sum is now only the horizontal-scroll
+    // floor. Every floor is the one-line control/header floor of the dense
+    // recipe (13px body, 6px 10px gutters).
+    expect(rules).toMatch(/\.invoice-tracking-page \.record-table\s*\{[^}]*table-layout:\s*fixed;[^}]*min-width:\s*var\(--itv-min, 2333px\);/s);
     expect(tsx).toContain("'--itv-min'");
     expect(tsx).toContain("'--itv-scale'");
     expect(tsx).toContain('invoice-tracking-page data-workspace');
-    // Shares are floor ÷ the 1122px nine-column base and MUST re-sum to 100%
+    // Shares are floor ÷ the 2333px nine-column base and MUST re-sum to 100%
     // with the CUS scale — an off-by-one share phantom-scrolls every width.
-    // The base itself must stay ≤ the 1129px 1440×900 canvas (QA r2 verdict
-    // 27c47c66: base 1220 pushed Tiến độ xử lý out at scrollLeft=0).
     const shares = [...rules.matchAll(/col\.ivt-col--([a-z]+)\s*\{\s*width:\s*calc\(([\d.]+)%\s*\*\s*var\(--itv-scale, 1\)\);\s*min-width:\s*(\d+)px;/g)];
     expect(shares).toHaveLength(9);
     const floorsTsx = read('src/pages/AccountingInvoiceTrackingPage.tsx');
     const sum = shares.reduce((total, [, , , floor]) => total + Number(floor), 0);
-    expect(sum).toBe(1122);
-    expect(sum).toBeLessThanOrEqual(1129);
+    expect(sum).toBe(2333);
     for (const [, key, share, floor] of shares) {
       // TSX floors and CSS floors must agree (the two can never drift).
       expect(floorsTsx).toContain(`${key}: ${floor},`);
       // share ≈ floor ÷ base, pinned to 2dp.
-      expect(Number(share)).toBeCloseTo((Number(floor) / 1122) * 100, 1);
+      expect(Number(share)).toBeCloseTo((Number(floor) / 2333) * 100, 1);
     }
     // SIL-863: the 2dp shares must re-sum to exactly 100% — a dead margin
     // or a phantom scroll both come from a rounding slip here.
@@ -66,8 +71,9 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
     expect(shareSum).toBe(100);
     // The TSX rendered set drops exactly the Chọn-dòng column for read-only roles.
     expect(floorsTsx).toMatch(/key !== 'select' \|\| canWrite/);
-    // Sub-lines obey the shared break-anywhere law (the ladder's floors are
-    // control/header floors, never data widths).
+    // Sub-lines obey the shared break-anywhere law on the card face (the
+    // ladder's floors are control/header floors, never data widths); the
+    // ≥768px one-line face truncates them with their title tooltip instead.
     expect(rules).toMatch(/\.ivt-stack__sub\s*\{[^}]*white-space:\s*normal;/);
     // The ≤1100px record-card band resets the floor — cards own that band
     // (SIL-1171 extends it: the select cell takes width:auto + a 90px floor
@@ -76,16 +82,18 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
     // Laws that survive the ladder unchanged:
     expect(rules).not.toMatch(/nth-child\(/);
     expect(rules).not.toMatch(/min-width:\s*1350px|min-width:\s*1180px/);
-    // The TWO sanctioned @media bands still form a closed set:
+    // SIL-1412 supersession: the @media closed set grows 2 → 3 bands —
     // (1) the ≤640 phone trailing safe-area clearance on the page root;
-    // (2) the add/edit modal form grid's pattern-B phone collapse.
-    expect((rules.match(/@media/g) ?? []).length).toBe(2);
+    // (2) the add/edit modal form grid's pattern-B phone collapse;
+    // (3) the NEW min-768 dense one-line face (this ticket).
+    expect((rules.match(/@media/g) ?? []).length).toBe(3);
     expect(rules).toMatch(
       /@media \(max-width: 640px\) \{\s*\.invoice-tracking-page \{ padding-bottom: 0; \}\s*\}/,
     );
     expect(rules).toMatch(
       /@media \(max-width: 640px\) \{\s*\.invoice-tracking-form__grid \{\s*grid-template-columns: minmax\(0, 1fr\);\s*\}\s*\}/,
     );
+    expect(rules).toMatch(/@media \(min-width: 768px\)\s*\{/);
   });
 
   it('ticket 18/11 + SIL-863: KHÁCH HÀNG & LÔ holds a 338px floor via its data-label hook — no nth-child, no overflow', () => {
@@ -107,6 +115,12 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
   });
 
   it('never clips or ellipsises a data cell — design law §4 no-truncation doctrine', () => {
+    // SIL-1412 (id 1812) supersession 2026-11-29: the doctrine now binds the
+    // td/th RULES only — the ≥768px one-line face truncates the merged VALUE
+    // LINES (.ivt-stack--line / the ĐNTT badge) with their FULL value in the
+    // title tooltip (the factories SIL-467 pattern; the truncate sites are
+    // pinned in styles/table-no-truncation.styles.test.ts). The <768px
+    // record cards keep wrapping full.
     const cellRules = [...rules.matchAll(/([^{}]+)\{([^}]*)\}/g)]
       .filter(([, selector]) => /\b(td|th)\b/.test(selector))
       .map(([, selector, body]) => `${selector.trim()} {${body.trim()}}`);
@@ -128,7 +142,10 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
   });
 
   it('marks the auto Chênh lệch cell with the bold diff class — one house recipe', () => {
-    expect(tsx).toMatch(/data-label="Chênh lệch" className="ivt-diff"/);
+    // SIL-1412 (id 1812) supersession 2026-11-29: the cell also rides the
+    // shared `.num` money law (right edge, tabular-nums, atomic value) —
+    // currency right-align was the ticket's acceptance for the money column.
+    expect(tsx).toMatch(/data-label="Chênh lệch" className="ivt-diff num"/);
     expect(rules).toMatch(/\.ivt-diff\s*\{[^}]*font-weight:\s*700/);
     expect(rules).toMatch(/\.ivt-diff\s*\{[^}]*white-space:\s*nowrap/);
   });
@@ -179,6 +196,12 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
     expect(rules).toMatch(/\.invoice-tracking-page \.record-table thead th\s*\{[^}]*padding-inline:\s*8px;/);
     expect(rules).toMatch(/\.invoice-tracking-page \.record-table tbody td:not\(\.record-table__action\)\s*\{[^}]*padding-inline:\s*6px;/);
     expect(rules).not.toMatch(/\.invoice-tracking-page \.record-table thead th\s*\{[^}]*white-space:\s*normal;/);
+    // SIL-1412 (id 1812) supersession 2026-11-29: the 8px/6px width trade is
+    // the <768px card-face nuance only — the ≥768px dense face restates the
+    // shared recipe's 6px 10px gutters (the page rules out-specify the
+    // recipe, so the recipe values are pinned here too).
+    expect(rules).toMatch(/@media \(min-width: 768px\)\s*\{[\s\S]*?\.invoice-tracking-page \.record-table thead th\s*\{\s*padding:\s*6px 10px;/);
+    expect(rules).toMatch(/@media \(min-width: 768px\)\s*\{[\s\S]*?\.invoice-tracking-page \.record-table tbody td:not\(\.record-table__action\)\s*\{\s*padding:\s*6px 10px;/);
   });
 
   it('inline edit inputs ride the house quiet-cell recipe (focus ring + revert)', () => {
@@ -203,6 +226,13 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
     expect(rules).toMatch(/\.ivt-inline-pair \.ivt-inline-input\s*\{[^}]*width:\s*72px;[^}]*min-width:\s*56px;/);
     // The stacked Cột 4/5 inputs keep the quiet-cell budget — 88px floor.
     expect(rules).toMatch(/\.ivt-inline-input\s*\{[^}]*min-width:\s*88px;/);
+    // SIL-1412 (id 1812) supersession 2026-11-29: the compact 72px/91px
+    // budgets are the <768px card face now. The ≥768px one-line face gives
+    // the ĐẦU VÀO text pairs a uniform 88px width and the ĐỐI SOÁT money
+    // pairs the w-28 (112px) rail — the same rail the CHÊNH LỆCH column
+    // (IVT_COL_FLOORS.chenh = 112) holds.
+    expect(rules).toMatch(/@media \(min-width: 768px\)\s*\{[\s\S]*?\.ivt-stack--row \.ivt-inline-pair--fill \.ivt-inline-input\s*\{\s*width:\s*88px;\s*min-width:\s*88px;\s*flex:\s*0 0 88px;/);
+    expect(rules).toMatch(/@media \(min-width: 768px\)\s*\{[\s\S]*?\.ivt-inline-pair--money \.ivt-inline-input\s*\{\s*width:\s*112px;\s*min-width:\s*112px;\s*flex:\s*0 0 112px;/);
   });
 
   it('SIL-877 (CR-009.1): the pair-input columns Cột 4/5 take a 2px inline gutter — data-label hook, every other column keeps its gutter', () => {
@@ -218,6 +248,12 @@ describe('invoice-tracking board adopts the shared record-table base', () => {
     // The board gutters stay untouched for every other column — 6px body, 8px head.
     expect(rules).toMatch(/\.invoice-tracking-page \.record-table tbody td:not\(\.record-table__action\)\s*\{[^}]*padding-inline:\s*6px;/);
     expect(rules).toMatch(/\.invoice-tracking-page \.record-table thead th\s*\{[^}]*padding-inline:\s*8px;/);
+    // SIL-1412 (id 1812) supersession 2026-11-29: the 2px pair gutter is the
+    // <768px card-face nuance only — the ≥768px dense face restates the
+    // shared recipe's 6px 10px on the pair columns like every other column.
+    expect(rules).toMatch(
+      /@media \(min-width: 768px\)\s*\{[\s\S]*?td\[data-label='Đầu vào \(Mua HĐ\)'\],\s*\.invoice-tracking-page \.record-table tbody td\[data-label='Đối soát số tiền'\]\s*\{\s*padding:\s*6px 10px;/,
+    );
   });
 });
 

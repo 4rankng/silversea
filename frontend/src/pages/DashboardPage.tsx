@@ -1,17 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronRight, ChevronUp, Download, Truck, ArrowRight } from 'lucide-react';
-import { formatMoney, formatNumber } from '../lib/format';
+import { formatCurrency, formatMoney, formatNumber } from '../lib/format';
 import { useAuth } from '../hooks/useAuth';
 import type { DashboardDecisionItem, Role } from '@tingting/shared';
 import { ROLE_LABELS } from '@tingting/shared';
 import { SkeletonLine, SkeletonKPIs } from '../components/shared/Skeleton';
 import { Banner } from '../components/shared/Banner';
 import { EmptyState as DsEmptyState } from '../design-system/EmptyState';
+import { SummaryRail } from '../design-system';
 import { StatusStrip } from '../components/shared/StatusStrip';
 import { AssetIcon } from '../components/AssetIcon';
 import { useDashboardData } from '../features/dashboard/hooks/useDashboardData';
-import { monthlyChange, netProfitMoM } from '../features/dashboard/utils';
+import { monthlyChange } from '../features/dashboard/utils';
 import { useMonth } from '../hooks/useMonth';
 import { RevenueTrendChart } from '../components/charts/RevenueTrendChart';
 import { deriveMonthlyFinanceChart } from './finance-derived';
@@ -21,9 +22,7 @@ import { CompanyInfoSetupBanner } from '../features/dashboard/components/Company
 import './DashboardPage.css';
 import './WorkflowFinance.css';
 import { ExecutiveFinancialStrip } from '../components/dashboard/ExecutiveFinancialStrip';
-import { CostBreakdown, DeltaPill, decisionIcon, fleetBoardStats, greeting, severityLabel, type CostBreakdownItem } from '../features/dashboard/components/dashboard-presenters';
-
-type DashboardStatTone = 'revenue' | 'cost' | 'gross' | 'net' | 'debt';
+import { CostBreakdown, decisionIcon, fleetBoardStats, greeting, severityLabel, type CostBreakdownItem } from '../features/dashboard/components/dashboard-presenters';
 
 const DECISION_STRIP_COLORS: Record<DashboardDecisionItem['severity'], string> = {
   critical: 'var(--danger)',
@@ -31,35 +30,6 @@ const DECISION_STRIP_COLORS: Record<DashboardDecisionItem['severity'], string> =
   info: 'var(--info)',
   success: 'var(--success)',
 };
-
-interface DashboardStatProps {
-  tone: DashboardStatTone;
-  icon: React.ReactNode;
-  label: string;
-  delta?: React.ReactNode;
-  value: string;
-  description: React.ReactNode;
-}
-
-function DashboardStat({ tone, icon, label, delta, value, description }: DashboardStatProps) {
-  return (
-    <div className={`d-stats d-card d-card-border bg-base-100 wf-kpi wf-kpi--${tone}`}>
-      <div className="d-stat">
-        <div className="d-stat-title row1">
-          <span className="lbl">
-            <span className="wf-kpi__icon" aria-hidden="true">{icon}</span>
-            {label}
-          </span>
-          {delta}
-        </div>
-        <div className="d-stat-value val">
-          <span>{value}</span> <i>₫</i>
-        </div>
-        <div className="d-stat-desc foot">{description}</div>
-      </div>
-    </div>
-  );
-}
 
 interface DashboardMonthlyFinanceChartProps {
   reports: Parameters<typeof deriveMonthlyFinanceChart>[0];
@@ -145,17 +115,13 @@ export default function DashboardPage() {
   const grossProfit = d?.grossProfit ?? null;
   const netProfit = d?.netProfit ?? null;
   const prevRevenue = d?.prevRevenue ?? null;
-  const prevCosts = d?.prevCosts ?? null;
-  const prevGross = d?.prevGross ?? null;
-  const prevNet = d?.prevNet ?? null;
 
+  // SIL-1412 (id 1812) supersession 2026-11-29: the KPI strip is the shared
+  // SummaryRail variant (label-over-value band) — the card-era MoM delta
+  // pills and footnotes were part of the retired .wf-kpis card anatomy, so
+  // their derivations (costsMoM/grossMoM/netMoM, costRatio/grossMargin) left
+  // with it. revenueMoM stays: the header line speaks the comparison.
   const revenueMoM = monthlyChange(revenue, prevRevenue);
-  const costsMoM = monthlyChange(costs, prevCosts);
-  const grossMoM = monthlyChange(grossProfit, prevGross);
-  const netMoM = netProfitMoM(netProfit, prevNet, prevRevenue);
-
-  const grossMargin = revenue !== null && revenue > 0 && grossProfit !== null ? (grossProfit / revenue) * 100 : null;
-  const costRatio = revenue !== null && revenue > 0 && costs !== null ? (costs / revenue) * 100 : null;
 
   // ── Top trucks (by margin) ──────────────────────────────────────────────
   const topTrucks = useMemo(() => {
@@ -325,46 +291,23 @@ export default function DashboardPage() {
 
       <ExecutiveFinancialStrip enabled={Boolean(user?.capabilities?.includes('executive_dashboard.read'))} />
 
-      {/* ── KPI row ── */}
-      <div className="wf-kpis" data-tour-id="dashboard-kpis">
-        <DashboardStat
-          tone="revenue"
-          icon={<AssetIcon name="analytics" size={15} />}
-          label={`Doanh thu · ${String(currentMonth).padStart(2, '0')}/${currentYear}`}
-          delta={<DeltaPill change={revenueMoM} />}
-          value={revenue === null ? '—' : formatMoney(revenue)}
-          description={<>Tháng trước · {prevRevenue == null ? '—' : `${formatNumber(prevRevenue)} ₫`}</>}
-        />
-        <DashboardStat
-          tone="cost"
-          icon={<AssetIcon name="expense" size={15} />}
-          label="Tổng chi phí"
-          delta={<DeltaPill change={costsMoM} favorableDirection="down" />}
-          value={costs === null ? '—' : formatMoney(costs)}
-          description={<>{costRatio === null ? 'Chưa có tỷ lệ doanh thu' : `${costRatio.toFixed(1)}% doanh thu`}</>}
-        />
-        <DashboardStat
-          tone="gross"
-          icon={<AssetIcon name="gross-margin" size={15} />}
-          label="Lợi nhuận gộp"
-          delta={<DeltaPill change={grossMoM} />}
-          value={grossProfit === null ? '—' : formatMoney(grossProfit)}
-          description={<>Biên gộp · {grossMargin === null ? '—' : `${grossMargin.toFixed(1)}%`}</>}
-        />
-        <DashboardStat
-          tone="net"
-          icon={<AssetIcon name="profit" size={15} />}
-          label="Lợi nhuận ròng"
-          delta={<DeltaPill change={netMoM} />}
-          value={netProfit === null ? '—' : formatMoney(netProfit)}
-          description={<>Sau phí quản lý · <button className="d-btn d-btn-link d-btn-xs wf-link" onClick={() => navigate('/profit')}>Phân chia →</button></>}
-        />
-        <DashboardStat
-          tone="debt"
-          icon={<AssetIcon name="receivables" size={15} />}
-          label="Công nợ phải thu"
-          value={formatMoney(receivablesSummary?.totalOutstanding ?? 0)}
-          description={<>{receivablesSummary?.overdueCustomers ?? 0} khách quá hạn</>}
+      {/* ── KPI row ──
+           SIL-1412 (id 1812) supersession 2026-11-29: the 56px shared
+           SummaryRail KPI band (label 11px muted over value 16px bold
+           tabular) replaces the .wf-kpis DashboardStat card strip — same five
+           metrics, labels unchanged, values through the same bindings. The
+           card-era delta pills, footnotes and icons retired with the cards. */}
+      <div data-tour-id="dashboard-kpis">
+        <SummaryRail
+          variant="kpi"
+          ariaLabel="Tóm tắt chỉ số"
+          items={[
+            { label: `Doanh thu · ${String(currentMonth).padStart(2, '0')}/${currentYear}`, value: revenue === null ? '—' : formatCurrency(revenue) },
+            { label: 'Tổng chi phí', value: costs === null ? '—' : formatCurrency(costs) },
+            { label: 'Lợi nhuận gộp', value: grossProfit === null ? '—' : formatCurrency(grossProfit) },
+            { label: 'Lợi nhuận ròng', value: netProfit === null ? '—' : formatCurrency(netProfit) },
+            { label: 'Công nợ phải thu', value: formatCurrency(receivablesSummary?.totalOutstanding ?? 0) },
+          ]}
         />
       </div>
 

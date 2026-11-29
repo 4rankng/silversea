@@ -49,11 +49,18 @@ export interface SummaryRailItem {
  * that surface's hero metric band — the AC pins it to a 56–64px strip with
  * the numbers reading large. A shared variant, not a page-local override: the
  * ruled anatomy is unchanged, only the band height and number size step up.
+ *
+ * `variant="kpi"` (SIL-1412, id 1812): the 56px desktop KPI band — one row,
+ * each item a label-above-value column (dt 11px muted, dd 16px bold tabular).
+ * Same ruled decision-rail anatomy and item API as the base rail; only the
+ * item flow (label over value) and the value size change. Owner ruling
+ * 2026-11-29: the 16px value is display-only — it never leaks into inputs
+ * and never grows touch targets.
  */
-export function SummaryRail({ items, ariaLabel, size }: { items: SummaryRailItem[]; ariaLabel: string; size?: 'md' | 'lg' }) {
+export function SummaryRail({ items, ariaLabel, size, variant }: { items: SummaryRailItem[]; ariaLabel: string; size?: 'md' | 'lg'; variant?: 'rail' | 'kpi' }) {
   return (
     <section
-      className={`summary-rail${size === 'lg' ? ' summary-rail--lg' : ''}`}
+      className={`summary-rail${size === 'lg' ? ' summary-rail--lg' : ''}${variant === 'kpi' ? ' summary-rail--kpi' : ''}`}
       aria-label={ariaLabel}
     >
       <dl>

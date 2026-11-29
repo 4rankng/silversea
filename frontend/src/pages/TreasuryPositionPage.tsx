@@ -282,6 +282,7 @@ export default function TreasuryPositionPage() {
              cash/bank split lives in the table rows below. */}
       {!loading && data && (
         <SummaryRail
+          variant="kpi"
           ariaLabel="Tóm tắt số dư ghi sổ"
           items={[
             railMoney('Đầu kỳ', totals.opening),

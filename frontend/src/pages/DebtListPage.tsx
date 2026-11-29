@@ -574,11 +574,16 @@ export default function DebtListPage() {
               </div>
             </div>
 
-            {/* ── Desktop table (>640px) — record-table base owns the thead
-                  skin, neutral gated hover and the card collapse. ── */}
+            {/* ── Desktop table (≥768px) — SIL-1412 dense one-line recipe:
+                  record-table-wrap--table keeps real table geometry from
+                  tablet up (the ≤1100px container card band must not collapse
+                  the desktop face) and record-table--dense lands 13px
+                  one-line rows (6px 10px padding, 36px floor). The
+                  record-table base owns the thead skin and neutral gated
+                  hover. ── */}
             <div className="desktop-only">
-              <div className="record-table-wrap record-table-wrap--scroll">
-                <table className="record-table ops-table debt-list-table">
+              <div className="record-table-wrap record-table-wrap--table record-table-wrap--scroll">
+                <table className="record-table ops-table record-table--dense debt-list-table">
                     <thead>
                       <tr>
                         {/* AUI-01 (audit 2026-11-27): every header carries the
@@ -601,6 +606,10 @@ export default function DebtListPage() {
                     </thead>
                     <tbody>
                       {debts.map(d => {
+                        const vehicleLabel = vehicleTypeLabel(d.vehicleScopes);
+                        const debtStatusLabel = d.totalOutstanding > 0
+                          ? (d.maxOverdueDays > 0 ? 'Nợ quá hạn' : 'Trong hạn')
+                          : (d.totalOutstanding < 0 ? 'Trả trước' : 'Cân bằng');
                         return (
                           <tr
                             key={d.customerId}
@@ -619,15 +628,15 @@ export default function DebtListPage() {
                             <div className="debt-list-table__customer-main">
                               <span className={`risk-dot risk-dot--${d.riskClass}`} />
                               <Building2 size={14} aria-hidden="true" style={{ color: 'var(--fg-3)', flex: '0 0 auto' }} />
-                              <span className="debt-list-table__customer-name">{d.customerName}</span>
+                              <span className="debt-list-table__customer-name" title={d.customerName}>{d.customerName}</span>
                               {d.linkedSupplierId != null && (
                                 <Badge variant="success">2 chiều</Badge>
                               )}
                             </div>
                           </td>
 
-                          <td data-label="Loại hình xe" title="Từ loại xe của chuyến (trip_carrier_info) — Xe nhà mặc định, không suy từ tên xe/BKS">
-                            {vehicleTypeLabel(d.vehicleScopes)}
+                          <td data-label="Loại hình xe" title={`${vehicleLabel} — Từ loại xe của chuyến (trip_carrier_info) — Xe nhà mặc định, không suy từ tên xe/BKS`}>
+                            {vehicleLabel}
                           </td>
 
                           {bucketShareLabel && (
@@ -637,24 +646,27 @@ export default function DebtListPage() {
                           )}
 
                           {/* SIL-469: the former second line under the name
-                              ("Nợ quá hạn" / "Trong hạn") folds into this cell —
-                              the amount keeps its own nowrap span and the status
-                              suffix wraps at the dot only when width demands. */}
-                          <td data-label="Tổng nợ" className="num typo-mono debt-list-table__total-cell">
-                            <span className="debt-list-table__amount" style={{
-                              fontWeight: 700,
-                              color: d.totalOutstanding > 0 ? 'var(--warning-text)' : 'var(--success)'
-                            }}>
-                              {formatCurrency(d.totalOutstanding)}
-                            </span>
-                            <span
-                              className="debt-list-table__debt-status"
-                              style={{ color: d.totalOutstanding > 0 && d.maxOverdueDays > 0 ? 'var(--danger-text)' : 'var(--fg-3)' }}
-                            >
-                              {' · '}{d.totalOutstanding > 0
-                                ? (d.maxOverdueDays > 0 ? 'Nợ quá hạn' : 'Trong hạn')
-                                : (d.totalOutstanding < 0 ? 'Trả trước' : 'Cân bằng')}
-                            </span>
+                              ("Nợ quá hạn" / "Trong hạn") folds into this cell.
+                              SIL-1412 (id 1812) 2026-11-29: ONE baseline at
+                              ≥768px — money atomic on its own flex item, the
+                              ' · status' suffix truncates with ellipsis and
+                              the full merged value rides the cell title
+                              (wrap-at-dot law retired). */}
+                          <td data-label="Tổng nợ" className="num typo-mono debt-list-table__total-cell" title={`${formatCurrency(d.totalOutstanding)} · ${debtStatusLabel}`}>
+                            <div className="debt-list-table__total-line">
+                              <span className="debt-list-table__amount" style={{
+                                fontWeight: 700,
+                                color: d.totalOutstanding > 0 ? 'var(--warning-text)' : 'var(--success)'
+                              }}>
+                                {formatCurrency(d.totalOutstanding)}
+                              </span>
+                              <span
+                                className="debt-list-table__debt-status"
+                                style={{ color: d.totalOutstanding > 0 && d.maxOverdueDays > 0 ? 'var(--danger-text)' : 'var(--fg-3)' }}
+                              >
+                                {' · '}{debtStatusLabel}
+                              </span>
+                            </div>
                           </td>
 
                           {/* Card 071026211110: the backend always computes netBalance
@@ -692,7 +704,7 @@ export default function DebtListPage() {
                             )}
                           </td>
 
-                          <td data-label="Ngày thanh toán gần nhất">
+                          <td data-label="Ngày thanh toán gần nhất" title={d.lastPaymentDate ? formatISODate(d.lastPaymentDate) : 'Chưa có phiếu thu'}>
                             {d.lastPaymentDate ? (
                               formatISODate(d.lastPaymentDate)
                             ) : (

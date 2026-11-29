@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// SIL-1412 (id 1812) — the dense one-line desktop recipe (`.record-table--dense`
+// beside `record-table ops-table` on the <table>): from tablet up the six
+// ledger routes render ONE 36–40px line per record — 13px body roles, 6px 10px
+// cell padding (px-2.5 py-1.5), a 36px table-cell height floor, and the in-row
+// control token re-anchored to 28px so compact-control rows land at exactly
+// 40px. Header stays 11px; .num keeps the base money law. Card stacks stay
+// the phone face (<768px, 11px/12px scale). This file pins the recipe VALUES
+// and the six-route adoption so neither can silently drift.
+
+const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
+
+const css = read('src/styles/record-table.css');
+
+/** The dense recipe's own @media block (the --table block shares the width). */
+const denseBlock =
+  [...css.matchAll(/@media \(min-width: 768px\)\s*\{[\s\S]*?\n\}/g)]
+    .map((m) => m[0])
+    .find((block) => block.includes('.record-table--dense')) ?? '';
+
+describe('record-table dense recipe (.record-table--dense)', () => {
+  it('exists and is gated to tablet-and-wider viewports — phones keep the 11px/12px card scale', () => {
+    expect(denseBlock, 'the dense recipe block exists inside @media (min-width: 768px)').not.toBe('');
+    // Owner ruling 2026-11-29: never 16px input text, never 44px touch
+    // targets in this recipe — the control re-anchor goes DOWN, never up.
+    expect(denseBlock).not.toMatch(/16px/);
+    expect(denseBlock).not.toMatch(/44px/);
+  });
+
+  it('re-scopes the body role tokens to 13px and leaves the header at 11px', () => {
+    expect(denseBlock).toMatch(/--ops-table-primary-size:\s*13px;/);
+    expect(denseBlock).toMatch(/--ops-table-supporting-size:\s*13px;/);
+    expect(denseBlock).toMatch(/--ops-table-note-size:\s*13px;/);
+    // The header role is untouched — it stays --text-label-size (11px).
+    expect(denseBlock).not.toMatch(/--ops-table-header-size/);
+  });
+
+  it('takes the 6px 10px cell gutters and the 36px row floor (px-2.5 py-1.5 recipe)', () => {
+    expect(denseBlock).toMatch(
+      /\.record-table\.record-table--dense thead th\s*\{[^}]*padding:\s*6px 10px;/,
+    );
+    expect(denseBlock).toMatch(
+      /\.record-table\.record-table--dense tbody th,\s*\.record-table\.record-table--dense tbody td\s*\{[^}]*padding:\s*6px 10px;[^}]*height:\s*36px;/,
+    );
+  });
+
+  it('re-anchors the in-row control height to 28px so control rows land at exactly 40px', () => {
+    // 28px control + 2×6px padding = 40px — the owner's ordinary ceiling.
+    expect(denseBlock).toMatch(/--control-compact-h:\s*28px;/);
+  });
+
+  it('restores the shared .num money law (right edge, atomic) where the card band would drop it', () => {
+    expect(denseBlock).toMatch(
+      /\.record-table\.record-table--dense tbody td\.num\s*\{[^}]*text-align:\s*right;[^}]*white-space:\s*nowrap;[^}]*overflow-wrap:\s*normal;/,
+    );
+    // tabular-nums already rides every td in operational-table-typography.css.
+    expect(read('src/styles/operational-table-typography.css')).toMatch(
+      /:where\(table tbody td\)\s*\{[^}]*font-variant-numeric:\s*tabular-nums/,
+    );
+  });
+});
+
+describe('SIL-1412 six-route adoption (table mode + dense recipe)', () => {
+  it.each([
+    ['src/pages/AccountingInvoiceTrackingPage.tsx'],
+    ['src/pages/accounting/DepositRefundTrackerPage.tsx'],
+    ['src/pages/accounting/CostReconciliationPage.tsx'],
+    ['src/features/accounting/AccountingWorkInbox.tsx'],
+    ['src/features/accounting/AccountingTransportRegister.tsx'],
+    ['src/pages/DebtListPage.tsx'],
+    ['src/pages/config/FactoriesConfigPage.tsx'],
+  ])('adopts --table + --dense on %s', (file) => {
+    const src = read(file);
+    // The wrap opts into table geometry from 768px up (cards stay below)…
+    expect(src).toMatch(/record-table-wrap[^"']*record-table-wrap--table/);
+    // …and the table carries the dense one-line modifier.
+    expect(src).toMatch(/record-table ops-table[^"']*record-table--dense/);
+  });
+});

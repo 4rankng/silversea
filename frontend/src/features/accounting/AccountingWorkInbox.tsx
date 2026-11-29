@@ -86,7 +86,9 @@ export function AccountingWorkInbox({ from, to }: { from: string; to: string }) 
       >
         {thuRows.map((row) => (
           <tr key={`thu-${row.partyId ?? row.party}`}>
-            <td data-label="Đối tượng"><strong>{row.partyShortName ?? row.party}</strong></td>
+            {/* SIL-1412 one-line law: the name cuts at ≥768px with the whole
+                value in its title (SIL-467 factories pattern). */}
+            <td data-label="Đối tượng"><strong className="accounting-work-inbox__cut" title={row.party}>{row.partyShortName ?? row.party}</strong></td>
             <td data-label="Số lô">{row.soLuong}</td>
             <td data-label="Còn phải thu" className="num"><strong>{formatCurrency(row.conLai)}</strong></td>
             <td data-label="" className="record-table__action">
@@ -115,7 +117,9 @@ export function AccountingWorkInbox({ from, to }: { from: string; to: string }) 
       >
         {traRows.map((row) => (
           <tr key={`tra-${row.partyId ?? row.party}`}>
-            <td data-label="Đối tượng"><strong>{row.partyShortName ?? row.party}</strong></td>
+            {/* SIL-1412 one-line law: the name cuts at ≥768px with the whole
+                value in its title (SIL-467 factories pattern). */}
+            <td data-label="Đối tượng"><strong className="accounting-work-inbox__cut" title={row.party}>{row.partyShortName ?? row.party}</strong></td>
             <td data-label="Số lô">{row.soLuong}</td>
             <td data-label="Còn phải trả" className="num"><strong>{formatCurrency(row.conLai)}</strong></td>
             <td data-label="" className="record-table__action">
@@ -147,8 +151,8 @@ export function AccountingWorkInbox({ from, to }: { from: string; to: string }) 
             <td data-label="Số Bill / Booking">
               <strong>{billBookingReference(row.thu.billOrBooking) || 'Chưa có số Bill/Booking'}</strong>
             </td>
-            <td data-label="Khách hàng">{row.thu.party ?? '—'}</td>
-            <td data-label="Nhà xe / NCC">{row.tra.party ?? '—'}</td>
+            <td data-label="Khách hàng"><span className="accounting-work-inbox__cut" title={row.thu.party ?? undefined}>{row.thu.party ?? '—'}</span></td>
+            <td data-label="Nhà xe / NCC"><span className="accounting-work-inbox__cut" title={row.tra.party ?? undefined}>{row.tra.party ?? '—'}</span></td>
             <td data-label="Còn phải thu" className="num">{formatCurrency(row.thu.conLai)}</td>
             <td data-label="Còn phải trả" className="num">{formatCurrency(row.tra.conLai)}</td>
             <td data-label="" className="record-table__action">
@@ -181,18 +185,20 @@ function RowVoucherButtons({ thuParty, traParty, onOpen }: {
   traParty: string;
   onOpen: (kind: 'THU' | 'TRA', party: string) => void;
 }) {
+  /* SIL-1412 (id 1812) supersession 2026-11-29: the dense row-action law —
+     ONE compact row in the shared primary/secondary hierarchy (same shape as
+     the hoan-ung slice). SIL-1277's "both buttons carry the same class" rule
+     is superseded: both stay real buttons on one row and neither may fall
+     back to the ghost/text look SIL-1277 banned. */
   return (
-    <>
+    <span className="accounting-work-inbox__row-actions">
       <button
         type="button"
-        className="btn btn--secondary btn--sm"
+        className="btn btn--primary btn--sm"
         onClick={() => onOpen('THU', thuParty)}
       >
         Tạo phiếu thanh toán
-      </button>{' '}
-      {/* SIL-1277 — hai nút cùng cấp trong ô thao tác dùng cùng kiểu: bản
-          ghost cũ "nhìn như chữ trơn, không phải nút" kề nút có viền (QA
-          28/11). */}
+      </button>
       <button
         type="button"
         className="btn btn--secondary btn--sm"
@@ -200,7 +206,7 @@ function RowVoucherButtons({ thuParty, traParty, onOpen }: {
       >
         Tạo phiếu chi
       </button>
-    </>
+    </span>
   );
 }
 
@@ -236,8 +242,13 @@ function WorkLane({ title, summary, loading, error, count, onRefresh, columns, c
       ) : count === 0 ? (
         <p className="accounting-work-inbox__state is-empty">Chưa có khoản nào.</p>
       ) : (
-        <div className="record-table-wrap accounting-work-inbox__table-wrap">
-          <table className="record-table ops-table accounting-work-inbox__table">
+        <div className="record-table-wrap accounting-work-inbox__table-wrap record-table-wrap--table">
+          {/* SIL-1412 (id 1812): dense one-line desktop — the table-mode
+              opt-in returns real table geometry from 768px up and the dense
+              recipe (record-table.css) owns the ≥768px face (13px body,
+              6px 10px, 36px floor). The phone keeps the labelled card face
+              (<768px). */}
+          <table className="record-table ops-table accounting-work-inbox__table record-table--dense">
             <thead>
               <tr>
                 {columns.map((column) => (

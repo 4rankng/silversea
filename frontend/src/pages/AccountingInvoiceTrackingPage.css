@@ -30,37 +30,27 @@
   padding-bottom: 40px;
 }
 
-/* ── SIL-873 (CR-009.2 21/11) — the chốt ladder ────────────────────────────
-   The board was lock-width at 1440px (the shell's readability cap
-   --content-max-w centered the page as a 1440px strip: QA measured
-   x=356–1795 at 1920 with ~124px white to the right) and, once the cap was
-   lifted, the AUTO table still overflowed its wrapper at 1440×900 (measured
-   1292px min-content vs the 1129px canvas — Tiến độ xử lý clipped past the
-   app-body edge). The family answer (law 2bbf1664 / e6f00827 / 41902fb1):
-   table-layout fixed makes the % shares BIND; every col carries its share
-   (= floor ÷ the 1117px nine-column base) plus that px floor, measured off
-   the real tokens (select pair 25px, STT 38px, the KH&Lô law floor 320px,
-   'Cont & Chứng từ' header 132px, the stacked Cột 4/5 floors 135/127px —
-   r2: the old nowrap pair budgets 155/183px summed the base to 1220 and
-   pushed Tiến độ xử lý out of the 1129px canvas at scrollLeft=0, so Cột 4/5
-   go one-control-per-row and their floors drop to their one-line header
-   minima (pair min-width: 0 lets the input shrink instead), Chênh lệch
-   header 94px, note input + header 116px, progress select 130px; base 1117
-   leaves 12px of slack under the canvas). The TSX derives
-   --itv-min (rendered floor sum = the wrapper's horizontal-scroll floor —
-   genuine desktop width excess scrolls via record-table-wrap--scroll) and
+/* ── SIL-1412 (id 1812) — the chốt ladder ────────────────────────────────
+   SIL-1412 (id 1812) supersession 2026-11-29: the SIL-873/SIL-863 canvas-fit
+   ladder (base ≤ the 1129px 1440×900 canvas) is retired with the one-line
+   dense board. table-layout fixed still makes the % shares BIND and every
+   col still carries its share (= floor ÷ the 2333px nine-column base) plus
+   its px floor, but each floor is now the ONE-LINE control/header floor at
+   the dense recipe's 13px body + 6px 10px gutters (see IVT_COL_FLOORS in
+   the TSX for the per-column rationale). The base deliberately exceeds the
+   old canvas: the --scroll wrap carries the wide board (wide-board law) and
+   the record cards own every width below 768px. The TSX derives --itv-min
+   (rendered floor sum = the wrapper's horizontal-scroll floor) and
    --itv-scale (share re-base) from the RENDERED set, so the CUS read-only
    board (no Chọn-dòng column) keeps its shares summing to ~100%; over 100%
-   = phantom scroll at every width. Sub-lines wrap under the shared
-   break-anywhere law (see .ivt-stack__sub); header labels stay ONE line
-   (FB-063) and every floor is a control or header floor, never a data
-   width. The ≤1100px record-card band resets the floor — cards own that
-   band. Change a floor here AND its entry in IVT_COL_FLOORS together
+   = phantom scroll at every width. Header labels stay ONE line (FB-063).
+   The ≤1100px record-card band resets the floor — cards own that band.
+   Change a floor here AND its entry in IVT_COL_FLOORS together
    (pinned by AccountingInvoiceTrackingPage.styles.test.ts). */
 .invoice-tracking-page .record-table {
   table-layout: fixed;
   width: 100%;
-  min-width: var(--itv-min, 1122px);
+  min-width: var(--itv-min, 2333px);
 }
 
 @container (max-width: 1100px) {
@@ -101,20 +91,22 @@
   }
 }
 
-/* Shares = floor ÷ the 9-column base (1122px), pinned to 2dp; the TSX
-   --itv-scale re-normalizes ANY rendered subset to ~100%. Base must stay
-   ≤ the 1129px 1440×900 canvas (QA r2: base 1220 overflowed it by 91px,
-   Tiến độ xử lý pushed out at scrollLeft=0); every floor also carries its
-   column's one-line header minimum (FB-063). */
-.invoice-tracking-page .record-table col.ivt-col--select { width: calc(2.32% * var(--itv-scale, 1)); min-width: 26px; }
-.invoice-tracking-page .record-table col.ivt-col--stt { width: calc(3.12% * var(--itv-scale, 1)); min-width: 35px; }
-.invoice-tracking-page .record-table col.ivt-col--customer { width: calc(28.34% * var(--itv-scale, 1)); min-width: 318px; }
-.invoice-tracking-page .record-table col.ivt-col--cont { width: calc(11.59% * var(--itv-scale, 1)); min-width: 130px; }
-.invoice-tracking-page .record-table col.ivt-col--dauvao { width: calc(11.76% * var(--itv-scale, 1)); min-width: 132px; }
-.invoice-tracking-page .record-table col.ivt-col--doisoat { width: calc(12.92% * var(--itv-scale, 1)); min-width: 145px; }
-.invoice-tracking-page .record-table col.ivt-col--chenh { width: calc(8.11% * var(--itv-scale, 1)); min-width: 91px; }
-.invoice-tracking-page .record-table col.ivt-col--ghichu { width: calc(10.16% * var(--itv-scale, 1)); min-width: 114px; }
-.invoice-tracking-page .record-table col.ivt-col--tiendo { width: calc(11.68% * var(--itv-scale, 1)); min-width: 131px; }
+/* Shares = floor ÷ the 2333px nine-column base, pinned to 2dp (the 2dp set
+   re-sums to exactly 100.00 — a dead margin or a phantom scroll both come
+   from a rounding slip); the TSX --itv-scale re-normalizes ANY rendered
+   subset to ~100%. SIL-1412 supersession 2026-11-29: the base is no longer
+   bound by the 1129px 1440×900 canvas — the --scroll wrap carries the wide
+   one-line board. Every floor also carries its column's one-line header
+   minimum (FB-063). */
+.invoice-tracking-page .record-table col.ivt-col--select { width: calc(2.91% * var(--itv-scale, 1)); min-width: 68px; }
+.invoice-tracking-page .record-table col.ivt-col--stt { width: calc(2.14% * var(--itv-scale, 1)); min-width: 50px; }
+.invoice-tracking-page .record-table col.ivt-col--customer { width: calc(14.49% * var(--itv-scale, 1)); min-width: 338px; }
+.invoice-tracking-page .record-table col.ivt-col--cont { width: calc(9.87% * var(--itv-scale, 1)); min-width: 230px; }
+.invoice-tracking-page .record-table col.ivt-col--dauvao { width: calc(19.29% * var(--itv-scale, 1)); min-width: 450px; }
+.invoice-tracking-page .record-table col.ivt-col--doisoat { width: calc(23.36% * var(--itv-scale, 1)); min-width: 545px; }
+.invoice-tracking-page .record-table col.ivt-col--chenh { width: calc(4.80% * var(--itv-scale, 1)); min-width: 112px; }
+.invoice-tracking-page .record-table col.ivt-col--ghichu { width: calc(12.00% * var(--itv-scale, 1)); min-width: 280px; }
+.invoice-tracking-page .record-table col.ivt-col--tiendo { width: calc(11.14% * var(--itv-scale, 1)); min-width: 260px; }
 
 /* Rework 2026-10-09 (card 20261009_3 class sweep): page trailing padding dies
    in the ≤640 phone band — the shell clearance
@@ -324,6 +316,12 @@
   gap: 2px;
   min-width: 0;
 }
+/* SIL-1412 — the one-line merge separators are TEXT (KB §10.8.1: extracted
+   text must read exactly like the rendered line) and belong to the ≥768px
+   dense face only: the card stack hides them and keeps its stacked lines. */
+.ivt-stack__sep--line {
+  display: none;
+}
 .ivt-stack__primary {
   font-weight: 600;
 }
@@ -466,4 +464,93 @@ tr[data-hidden] .ivt-badge {
 }
 .invoice-tracking-page tr[data-hidden] td.ivt-col--select {
   color: var(--ink);
+}
+
+/* ── SIL-1412 (id 1812) — the ≥768px one-line dense table face ────────────
+   Supersedes the stacked-cell shape from tablet up: every tbody cell renders
+   ONE visual line (row 36–40px under the shared dense recipe) and the <768px
+   record cards keep the multi-line stacks, gutters and 11px/12px scale
+   above, untouched. Long text truncates with ellipsis and the FULL value in
+   the element's title tooltip (the factories SIL-467 pattern — this board's
+   one sanctioned exception to the wrap doctrine); atomic tokens (container
+   codes, money, dates) stay nowrap-whole. */
+@media (min-width: 768px) {
+  /* The shared dense recipe owns the gutters here (6px 10px = px-2.5
+     py-1.5); these page rules out-specify it, so the recipe values are
+     restated. SIL-1412 supersession 2026-11-29: the FB-063 8px/6px width
+     trade and the SIL-877 2px pair gutter served the old ≤1129px canvas
+     fit and survive only as the <768px card-face nuance above. */
+  .invoice-tracking-page .record-table thead th {
+    padding: 6px 10px;
+  }
+  .invoice-tracking-page .record-table tbody td:not(.record-table__action) {
+    padding: 6px 10px;
+  }
+  .invoice-tracking-page .record-table tbody td[data-label='Đầu vào (Mua HĐ)'],
+  .invoice-tracking-page .record-table tbody td[data-label='Đối soát số tiền'] {
+    padding: 6px 10px;
+  }
+
+  /* Merged read-only lines: one baseline, one ellipsis at the cell edge,
+     the full value in the stack's title. */
+  .invoice-tracking-page .ivt-stack--line {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .invoice-tracking-page .ivt-stack--line .ivt-stack__primary,
+  .invoice-tracking-page .ivt-stack--line .ivt-stack__sub {
+    display: inline;
+    white-space: nowrap;
+    font-size: inherit;
+  }
+  .invoice-tracking-page .ivt-stack--line .record-table__reference {
+    max-inline-size: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  /* The merge separators are TEXT (KB §10.8.1: extracted text must read
+     exactly like the rendered line) and only exist on the one-line face —
+     the card stack hides them and keeps its stacked lines. */
+  .invoice-tracking-page .ivt-stack__sep--line {
+    display: inline;
+  }
+
+  /* Control rows (inline edit + progress): the mini-labelled input pairs
+     sit side by side on ONE line — the pre-SIL-873-r2 shape with the
+     SIL-1297 labels kept. Text inputs share an 88px width; the money rail
+     is w-28 (112px) — the same rail the CHÊNH LỆCH column holds. */
+  .invoice-tracking-page .ivt-stack--row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .invoice-tracking-page .ivt-stack--row .ivt-inline-pair {
+    flex: 0 0 auto;
+  }
+  .invoice-tracking-page .ivt-stack--row .ivt-inline-pair .ivt-inline-input,
+  .invoice-tracking-page .ivt-stack--row .ivt-inline-pair--fill .ivt-inline-input {
+    width: 88px;
+    min-width: 88px;
+    flex: 0 0 88px;
+  }
+  .invoice-tracking-page .ivt-stack--row .ivt-inline-pair--money .ivt-inline-input {
+    width: 112px;
+    min-width: 112px;
+    flex: 0 0 112px;
+  }
+  /* The note row: the quiet input fills what the capped ĐNTT badge leaves. */
+  .invoice-tracking-page .ivt-stack--note .ivt-stack__primary {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+  }
+  .invoice-tracking-page .ivt-stack--note .ivt-badge {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
 }

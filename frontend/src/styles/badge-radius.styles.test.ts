@@ -18,11 +18,14 @@ describe('d-badge primitive wears the house radius, not the pill (§1)', () => {
     expect(rule).toContain('border-radius: 6px');
   });
 
-  it('keeps the dashboard delta chip at the house radius, not 20px', () => {
+  it('retires the dashboard delta chip rules instead of leaving a pill radius behind', () => {
+    // SIL-1412 (id 1812) supersession 2026-11-29: the dashboard KPI delta
+    // chips retired with the .wf-kpis card strip (the shared SummaryRail KPI
+    // band is label-over-value, no chip face) — their .wf-kpi .delta radius
+    // rule left with them. The house-radius law they carried now rests on the
+    // primitive pin above (every d-badge consumer, wf-severity included).
     const page = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.css'), 'utf8');
-    const delta = page.match(/\.dash-wf \.wf-kpi \.delta\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(delta).toContain('border-radius: 6px');
-    expect(delta).not.toContain('border-radius: 20px');
+    expect(page).not.toMatch(/\.dash-wf \.wf-kpi \.delta/);
   });
 
   it('SIL-568: aligns severity and trend badges with house semantic triads and removes private --wf color pins', () => {
@@ -37,9 +40,10 @@ describe('d-badge primitive wears the house radius, not the pill (§1)', () => {
     expect(page).toMatch(/\.dash-wf\s+\.wf-severity--info\s*\{[^}]*color:\s*var\(--info-text\);[^}]*background:\s*var\(--info-soft\);/);
     expect(page).toMatch(/\.dash-wf\s+\.wf-severity--success\s*\{[^}]*color:\s*var\(--success-text\);[^}]*background:\s*var\(--success-soft\);/);
 
-    expect(page).toMatch(/\.dash-wf\s+\.wf-kpi\s+\.delta\.up\s*\{[^}]*color:\s*var\(--success-text\);[^}]*background:\s*var\(--success-soft\);/);
-    expect(page).toMatch(/\.dash-wf\s+\.wf-kpi\s+\.delta\.down\s*\{[^}]*color:\s*var\(--danger-text\);[^}]*background:\s*var\(--danger-soft\);/);
-
+    // SIL-1412 (id 1812) supersession 2026-11-29: the .wf-kpi .delta.up/.down
+    // triad pins left with the KPI card delta chips — the chips are gone, and
+    // the semantic triad they duplicated lives on in the d-badge-soft pins
+    // below (the badge primitive every remaining chip family wears).
     expect(css).toMatch(/\.d-badge\.d-badge-soft\.d-badge-success\s*\{[^}]*background:\s*var\(--success-soft\);[^}]*color:\s*var\(--success-text\);/);
     expect(css).toMatch(/\.d-badge\.d-badge-soft\.d-badge-error\s*\{[^}]*background:\s*var\(--danger-soft\);[^}]*color:\s*var\(--danger-text\);/);
   });

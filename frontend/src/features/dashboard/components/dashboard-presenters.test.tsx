@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { monthlyChange } from '../utils';
-import { CostBreakdown, DeltaPill, fleetBoardStats } from './dashboard-presenters';
+import { CostBreakdown, fleetBoardStats } from './dashboard-presenters';
 
 describe('fleet board math speaks trucks, trips only in the trips box (SIL-1314)', () => {
   // 95 chuyến IN_TRANSIT trên 49 đầu kéo (QA 28/11): 'Sẵn sàng' và 'Tỷ lệ
@@ -28,29 +27,11 @@ describe('fleet board math speaks trucks, trips only in the trips box (SIL-1314)
   });
 });
 
-describe('monthly KPI direction and favorable tone (UI75)', () => {
-  it('shows rising cost as unfavorable without reversing its arrow', () => {
-    const { rerender } = render(<DeltaPill change={monthlyChange(1_650_000, 110_000)} favorableDirection="down" />);
-    expect(screen.getByText('▲ 1400.0%')).toHaveClass('down', 'd-badge-error');
-    rerender(<DeltaPill change={monthlyChange(50, 100)} favorableDirection="down" />);
-    expect(screen.getByText('▼ 50.0%')).toHaveClass('up', 'd-badge-success');
-  });
-
-  it('renders profit recovery, new loss and flat/unknown comparisons honestly', () => {
-    const { rerender } = render(<DeltaPill change={monthlyChange(2_850_000, -110_000)} />);
-    expect(screen.getByText('▲ 2690.9%')).toHaveClass('up', 'd-badge-success');
-    // A zero baseline has no direction: 'Mới' is a neutral badge, never an
-    // arrowed percentage (QA 28/11 — '▲ 3863.5%' off a 0 base).
-    rerender(<DeltaPill change={monthlyChange(-100, 0)} />);
-    expect(screen.getByText('Mới')).toHaveClass('flat', 'd-badge-ghost');
-    rerender(<DeltaPill change={monthlyChange(100, 0)} />);
-    expect(screen.getByText('Mới')).toHaveClass('flat', 'd-badge-ghost');
-    rerender(<DeltaPill change={monthlyChange(-100, -100)} />);
-    expect(screen.getByText('· 0.0%')).toHaveClass('flat', 'd-badge-ghost');
-    rerender(<DeltaPill change={monthlyChange(100, null)} />);
-    expect(screen.getByText('· —')).toHaveClass('flat', 'd-badge-ghost');
-  });
-});
+/* SIL-1412 (id 1812) supersession 2026-11-29: the 'monthly KPI direction and
+   favorable tone (UI75)' cases left with DeltaPill — the KPI card's MoM
+   trend chip retired when the .wf-kpis card strip became the shared
+   SummaryRail KPI band (label over value, no chip face). The comparison
+   math they pinned (monthlyChange) stays covered by its own module tests. */
 
 
 describe('recognized cost rows (UI81)', () => {

@@ -290,4 +290,101 @@ describe('table data cells never truncate (card 20260922_37)', () => {
     expect(css).not.toMatch(/\.csc-debit-item__name\s*\{[^}]*white-space:\s*nowrap/);
     expect(css).toMatch(/\.csc-debit-otherfee\s*\{[^}]*flex-wrap:\s*wrap/);
   });
+
+  it('invoice-tracking merged value lines cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {
+    // Same owner-directive class as SIL-466/467: the ≥768px one-line dense
+    // face merges each stacked cell to one baseline and truncates at the
+    // cell edge — the FULL merged value rides the stack's title tooltip
+    // (the factories pattern) and the capped ĐNTT badge carries its own.
+    // The <768px record cards keep wrapping full.
+    const css = read('src/pages/AccountingInvoiceTrackingPage.css');
+    expect(css).toMatch(/\.ivt-stack--line\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    expect(css).toMatch(/\.ivt-stack--note \.ivt-badge\s*\{[^}]*max-width:\s*160px;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    // The merge separators are TEXT (extracted text keeps them at every
+    // width): hidden on the card face, shown on the one-line face.
+    expect(css).toMatch(/\.ivt-stack__sep--line\s*\{\s*display:\s*none;/);
+    expect(css).toMatch(/@media \(min-width: 768px\)\s*\{[\s\S]*?\.ivt-stack__sep--line\s*\{\s*display:\s*inline;/);
+    const src = read('src/pages/AccountingInvoiceTrackingPage.tsx');
+    for (const title of ['title={customerLine}', 'title={contLine}', 'title={dauvaoLine}', 'title={doisoatLine}']) {
+      expect(src, `${title} on the merged line`).toContain(title);
+    }
+    // The note and progress stacks carry their title only on the read-only
+    // merge (the edit row truncates the ĐNTT badge instead).
+    expect(src, 'ghichuLine on the merged line').toContain('title={canWrite ? undefined : ghichuLine}');
+    expect(src, 'progressDisplayOf on the merged line').toContain('title={canWrite ? undefined : progressDisplayOf(row)}');
+    expect(src, 'title={dnttText} on the capped badge').toContain('title={dnttText}');
+  });
+
+  it('deposit-tracker long facts cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {
+    const css = read('src/pages/accounting/DepositRefundTrackerPage.css');
+    expect(css).toMatch(/\.deposit-tracker-page \.record-table \.deposit-col--cut\s*\{[^}]*max-width:\s*30ch;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    const src = read('src/pages/accounting/DepositRefundTrackerPage.tsx');
+    for (const title of [
+      'title={DEPOSIT_CATEGORY_LABELS[row.category]}',
+      'title={row.customerName}',
+      "title={row.carrierName?.trim() || '—'}",
+      "title={row.note ?? '—'}",
+      'title={depositRecoveryLabel(row)}',
+    ]) {
+      expect(src, `${title} on the cut fact`).toContain(title);
+    }
+  });
+
+  it('hoan-ung merged value lines cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {
+    const css = read('src/pages/accounting/CostReconciliationPage.css');
+    expect(css).toMatch(/\.cost-reconciliation-page \.record-cell-stack,\s*\.cost-reconciliation-page__cut\s*\{[^}]*max-width:\s*300px;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    // The atomic __lot/__decl/__token doctrine is NOT superseded — those
+    // codes expand whole (SIL-1288/1388 pins keep them).
+    expect(css).toMatch(/\.cost-reconciliation-page__token\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow-wrap:\s*normal/);
+    const src = read('src/pages/accounting/CostReconciliationPage.tsx');
+    for (const title of [
+      'title={[row.customerName, row.factoryName].filter(Boolean).join(\' · \')}',
+      'title={[feeLabel, feeMeta, row.duplicateCount > 1 ? `⚠ Trùng ${row.duplicateCount} dòng cùng lô` : \'\'].filter(Boolean).join(\' · \')}',
+      'title={[statusText, statusMeta].filter(Boolean).join(\' · \')}',
+      'title={`${warnAmount} · ${warnText}`}',
+      'title={noteText || undefined}',
+      'title={row.staffName}',
+    ]) {
+      expect(src, `${title} on the cut fact`).toContain(title);
+    }
+  });
+
+  it('debt-list long facts cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {
+    const css = read('src/pages/DebtListPage.css');
+    expect(css).toMatch(/\.debt-list-table__customer-main > \.debt-list-table__customer-name\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    expect(css).toMatch(/\.debt-list-table td\[data-label='Loại hình xe'\]\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    expect(css).toMatch(/\.debt-list-table td\[data-label='Ngày thanh toán gần nhất'\]\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    expect(css).toMatch(/\.debt-list-table__total-cell \.debt-list-table__debt-status\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    // Money stays atomic beside the cut status token.
+    expect(css).toMatch(/\.debt-list-table__total-cell \.debt-list-table__amount\s*\{[^}]*flex:\s*none/);
+    const src = read('src/pages/DebtListPage.tsx');
+    for (const title of [
+      'title={d.customerName}',
+      'title={`${vehicleLabel} — Từ loại xe của chuyến (trip_carrier_info) — Xe nhà mặc định, không suy từ tên xe/BKS`}',
+      'title={`${formatCurrency(d.totalOutstanding)} · ${debtStatusLabel}`}',
+      "title={d.lastPaymentDate ? formatISODate(d.lastPaymentDate) : 'Chưa có phiếu thu'}",
+    ]) {
+      expect(src, `${title} on the cut fact`).toContain(title);
+    }
+  });
+
+  it('accounting workspace long facts cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {
+    const inboxCss = read('src/features/accounting/AccountingWorkInbox.css');
+    expect(inboxCss).toMatch(/\.accounting-work-inbox__cut\s*\{[^}]*max-width:\s*300px;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    const pageCss = read('src/pages/AccountingWorkspacePage.css');
+    expect(pageCss).toMatch(/\.accounting-register__cut\s*\{[^}]*max-width:\s*300px;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    expect(pageCss).toMatch(/\.accounting-register__lead small\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    const inboxSrc = read('src/features/accounting/AccountingWorkInbox.tsx');
+    for (const title of ['title={row.party}', 'title={row.thu.party ?? undefined}', 'title={row.tra.party ?? undefined}']) {
+      expect(inboxSrc, `${title} on the cut fact`).toContain(title);
+    }
+    const registerSrc = read('src/features/accounting/AccountingTransportRegister.tsx');
+    for (const title of [
+      "title={row.containerNumbers.join(', ') || 'Chưa có container'}",
+      'title={row.customerName ?? undefined}',
+      'title={carrierDisplay}',
+    ]) {
+      expect(registerSrc, `${title} on the cut fact`).toContain(title);
+    }
+  });
 });

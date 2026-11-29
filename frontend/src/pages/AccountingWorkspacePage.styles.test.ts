@@ -11,6 +11,7 @@ function read(relativePath: string): string {
 const pageCss = read('src/pages/AccountingWorkspacePage.css');
 const registerTsx = read('src/features/accounting/AccountingTransportRegister.tsx');
 const inboxTsx = read('src/features/accounting/AccountingWorkInbox.tsx');
+const inboxCss = read('src/features/accounting/AccountingWorkInbox.css');
 
 describe('accounting workspace list-screen contract', () => {
   it('adopts the shared record-table base for both the register and the inbox lanes', () => {
@@ -20,6 +21,11 @@ describe('accounting workspace list-screen contract', () => {
     ] as const) {
       expect(source, `${name} wrap`).toContain('record-table-wrap');
       expect(source, `${name} table`).toContain('record-table ops-table');
+      // SIL-1412 (id 1812) 2026-11-29: the dense one-line desktop adoption —
+      // the table-mode opt-in on the wrap and the dense recipe class on the
+      // table beside `record-table ops-table`.
+      expect(source, `${name} table mode`).toContain('record-table-wrap--table');
+      expect(source, `${name} dense`).toContain('record-table--dense');
     }
     // The page owns the recipe import once, for every view rendered under it.
     expect(read('src/pages/AccountingWorkspacePage.tsx')).toContain(
@@ -56,11 +62,59 @@ describe('accounting workspace list-screen contract', () => {
     );
   });
 
-  it('keeps responsive record actions inset and touchable without nested card chrome', () => {
+  // SIL-1412 (id 1812) supersession 2026-11-29: "inset and touchable" is the
+  // <768px card face's law only — the card-band block is gated to the phone
+  // band and its pinned declarations below are unchanged. At ≥768px the
+  // dense one-line recipe owns the register: the action cell keeps the
+  // recipe's 6px 10px padding and in-row controls re-anchor to 28px (owner
+  // ruling 2026-11-29: never 44px targets in the dense face).
+  it('keeps responsive record actions inset and touchable on the card face, compact on the dense face', () => {
     expect(pageCss).toMatch(/td\.record-table__action\s*\{\s*padding-inline: 14px/);
     expect(pageCss).toMatch(/record-table__action a\s*\{\s*min-height: var\(--control-touch-h\)/);
     expect(pageCss).not.toMatch(/accounting-register__wrap[^}]*border-radius/);
     expect(pageCss).toMatch(/tbody td\.num\s*\{\s*text-align: left/);
+    // The card-band tweaks belong to the phone face; the ≥768px dense face
+    // restores the recipe's cell law beside them.
+    expect(pageCss).toMatch(
+      /@media \(max-width: 767px\)\s*\{[\s\S]{0,120}@container \(max-width: 1100px\)/,
+    );
+    expect(pageCss).toMatch(
+      /\.accounting-register__table\.record-table--dense\s*\{[^}]*--control-touch-h:\s*var\(--control-compact-h\)/,
+    );
+    expect(pageCss).toMatch(
+      /\.accounting-register__table\.record-table--dense tbody tr td\.record-table__action\s*\{[^}]*padding: 6px 10px/,
+    );
+  });
+
+  it('cuts long names on one dense line with the full value in title (SIL-1412 one-line law)', () => {
+    // The factories .factory-name pattern: 300px cap, nowrap, ellipsis — and
+    // the cut is a tooltip, never a lost value (SIL-467 owner directive).
+    for (const [name, css] of [
+      ['register', pageCss],
+      ['inbox', inboxCss],
+    ] as const) {
+      const cut = css.match(/\.accounting-(?:register|work-inbox)__cut\s*\{([^}]*)\}/)?.[1] ?? '';
+      expect(cut, `${name} cut`).toMatch(/white-space:\s*nowrap/);
+      expect(cut, `${name} cut`).toMatch(/text-overflow:\s*ellipsis/);
+      expect(cut, `${name} cut`).toMatch(/max-width:\s*300px/);
+    }
+    // Every cut site carries its FULL value in the element's title.
+    expect(registerTsx).toContain('title={row.customerName ?? undefined}');
+    expect(registerTsx).toContain('title={carrierDisplay}');
+    expect(registerTsx).toContain(
+      "title={row.containerNumbers.join(', ') || 'Chưa có container'}",
+    );
+    expect(inboxTsx).toContain('title={row.party}');
+    expect(inboxTsx).toContain('title={row.thu.party ?? undefined}');
+    expect(inboxTsx).toContain('title={row.tra.party ?? undefined}');
+    // Stacked value cells merge to ONE baseline behind a muted middot.
+    expect(pageCss).toMatch(
+      /\.accounting-register__lead > :not\(:first-child\)::before[\s\S]{0,80}content: '·'/,
+    );
+    // Atomic money/code runs never shrink under the cut.
+    expect(pageCss).toMatch(
+      /\.accounting-register__table\.record-table--dense tbody td \.accounting-register__payable\s*\{[^}]*flex: none/,
+    );
   });
 
   it('emits data-labels on every register table cell so container-query cards stay labelled', () => {

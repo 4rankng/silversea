@@ -74,3 +74,23 @@ describe('SIL-1383 — /shipments-debit search placeholder fits', () => {
     expect(familyCss).toMatch(/@media \(max-width: 1023px\) \{\s*\.debit-merge-filter--search input\[type='search'\] \{\s*min-width: 0;/);
   });
 });
+
+// SIL-1412 (id 1812) — the band wears the shared SummaryRail KPI strip and a
+// disclosure control for the per-lot rows: the strip is shared (no per-page
+// KPI CSS here) and the fold is a native disclosure (aria-expanded +
+// aria-controls, default open).
+describe('SIL-1412 — shared KPI strip + collapsible per-lot rows', () => {
+  const band = readFileSync(resolve(process.cwd(), 'src/features/shipments/debit/DebitLotSettlementSummary.tsx'), 'utf8');
+
+  it('carries the totals in the shared SummaryRail kpi variant, never page-local KPI CSS', () => {
+    expect(band).toContain('<SummaryRail variant="kpi"');
+    expect(css).not.toMatch(/\.kpi\b/);
+  });
+
+  it('discloses the per-lot rows through a native button (aria-expanded + aria-controls, default open)', () => {
+    expect(band).toMatch(/const \[rowsOpen, setRowsOpen\] = useState\(true\)/);
+    expect(band).toMatch(/aria-expanded=\{rowsOpen\}/);
+    expect(band).toMatch(/aria-controls=\{laneId\}/);
+    expect(band).toMatch(/<button\s+type="button"\s+className="debit-settlement-band__toggle"/);
+  });
+});

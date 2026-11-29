@@ -30,19 +30,19 @@ export function useDashboardAnimations(ready: boolean) {
     if (!root) return;
 
     // Double-check elements exist
-    const hasKpis = root.querySelectorAll('.wf-kpi').length > 0;
+    const hasKpis = root.querySelectorAll('.summary-rail--kpi').length > 0;
     if (!hasKpis) return;
 
     hasAnimated.current = true;
 
     const scope = createScope({ root }).add(() => {
       const entranceElements = root.querySelectorAll(
-        '.wf-head, .wf-kpi, .wf-bento > *',
+        '.wf-head, .summary-rail--kpi, .wf-bento > *',
       );
 
       if (prefersReduced) {
         utils.set(
-          root.querySelectorAll('.wf-head, .wf-kpi, .wf-bento > *, .wf-aurow'),
+          root.querySelectorAll('.wf-head, .summary-rail--kpi, .wf-bento > *, .wf-aurow'),
           { opacity: 1 },
         );
         return;
@@ -64,8 +64,8 @@ export function useDashboardAnimations(ready: boolean) {
         });
       }
 
-      // ── Phase 2: KPI cards fade in sequence ──
-      const kpis = root.querySelectorAll('.wf-kpi');
+      // ── Phase 2: the KPI band fades in ──
+      const kpis = root.querySelectorAll('.summary-rail--kpi');
       if (kpis.length > 0) {
         animate(kpis, {
           opacity: [0, 1],

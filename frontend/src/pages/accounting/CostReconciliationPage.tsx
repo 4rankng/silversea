@@ -258,8 +258,8 @@ export default function CostReconciliationPage() {
         />
       )}
       {hasRows && (
-        <div className="record-table-wrap">
-          <table className="record-table ops-table">
+        <div className="record-table-wrap record-table-wrap--table">
+          <table className="record-table ops-table record-table--dense">
             <thead>
               <tr>
                 <th>
@@ -325,8 +325,8 @@ export default function CostReconciliationPage() {
           <EmptyState variant="compact" context="wallet" title="Chưa có quỹ cá nhân nào trong kỳ." description="Số dư xuất hiện khi nhân sự được cấp tạm ứng hoặc có chi phí đã xác nhận." />
         )}
         {fundRows.length > 0 && (
-          <div className="record-table-wrap">
-            <table className="record-table ops-table">
+          <div className="record-table-wrap record-table-wrap--table">
+            <table className="record-table ops-table record-table--dense">
               <thead>
                 <tr>
                   <th>Nhân sự</th>
@@ -360,9 +360,22 @@ export default function CostReconciliationPage() {
                   // prior-period / settled amounts that used to hide behind
                   // −322.000₫-style balances now sit in their own columns.
                   const balance = row.remainingSigned;
+                  // SIL-1412 (id 1812) — the warning reads one line at ≥768px
+                  // ("(+) 200.000 ₫ · Cá nhân còn giữ tiền…"), the FULL
+                  // warning in the title; the card keeps the two stacked facts.
+                  const warnAmount = balance > 0
+                    ? `(+) ${formatMoney(balance)} ₫`
+                    : `(−) ${formatMoney(Math.abs(balance))} ₫`;
+                  const warnText = balance > 0
+                    ? 'Cá nhân còn giữ tiền phải hoàn trả về công ty'
+                    : 'Công ty phải hoàn trả thêm cho nhân viên';
                   return (
                     <tr key={row.staffId}>
-                      <td data-label="Nhân sự">{row.staffName}</td>
+                      <td data-label="Nhân sự">
+                        {/* SIL-1412 (id 1812) — one line at ≥768px, the full
+                            name in the title (SIL-467 factories pattern). */}
+                        <span className="cost-reconciliation-page__cut" title={row.staffName}>{row.staffName}</span>
+                      </td>
                       <td data-label="Tổng đã ứng" className="num"><Money value={row.recordedTotal} /></td>
                       <td data-label="Chi ĐNTT đã xác nhận" className="num"><Money value={row.dnttTotal} /></td>
                       <td data-label="Đã nộp lại" className="num"><Money value={row.returnedTotal} /></td>
@@ -381,18 +394,15 @@ export default function CostReconciliationPage() {
                         {/* Two short facts, not one long nowrap line: the
                             StatusText primitive never wraps, so a full
                             sentence inside it overflows the record card at
-                            narrow widths (uiux audit 2026-11-10). */}
-                        {balance > 0
-                          ? (<div className="record-cell-stack">
-                            <StatusText variant="warning" dot={false}>{`(+) ${formatMoney(balance)} ₫`}</StatusText>
-                            <small>Cá nhân còn giữ tiền phải hoàn trả về công ty</small>
+                            narrow widths (uiux audit 2026-11-10). SIL-1412
+                            (id 1812) — the two facts merge to one baseline at
+                            ≥768px with the full warning in the title. */}
+                        {balance !== 0
+                          ? (<div className="record-cell-stack" title={`${warnAmount} · ${warnText}`}>
+                            <StatusText variant={balance > 0 ? 'warning' : 'danger'} dot={false}>{warnAmount}</StatusText>
+                            <small>{warnText}</small>
                           </div>)
-                          : balance < 0
-                            ? (<div className="record-cell-stack">
-                              <StatusText variant="danger" dot={false}>{`(−) ${formatMoney(Math.abs(balance))} ₫`}</StatusText>
-                              <small>Công ty phải hoàn trả thêm cho nhân viên</small>
-                            </div>)
-                            : <StatusText variant="neutral">Không còn chênh lệch</StatusText>}
+                          : <StatusText variant="neutral">Không còn chênh lệch</StatusText>}
                       </td>
                     </tr>
                   );
@@ -432,6 +442,16 @@ function CostRow({ row, typeNameByCode, selected, onToggle, onConfirm, onReject,
   // longer refuses an evidence-less row, so selecting it cannot kill a batch.
   const [invoiceDraft, setInvoiceDraft] = useState<string | null>(null);
   const invoiceValue = invoiceDraft ?? row.invoiceNumber ?? '';
+  // SIL-1412 (id 1812) — one-line desktop facts (≥768px): each merged cell
+  // line ("primary · secondary") carries the FULL value in its title tooltip
+  // for the dense table's ellipsis cut (SIL-467 factories pattern).
+  const feeLabel = costFeeLabel(row, typeNameByCode);
+  const feeMeta = `${SOURCE_KIND_LABELS[row.sourceKind] ?? row.sourceKind}${row.payerName ? ` · ${row.payerName}` : ''}`;
+  const statusText = row.reconciliationCode
+    ? `Số phiếu quyết toán: ${row.reconciliationCode}`
+    : PROGRESS_LABELS[row.progress];
+  const statusMeta = row.confirmedAt ? `${row.confirmedByName ?? '—'} · ${formatDate(row.confirmedAt)}` : '';
+  const noteText = row.note?.trim() ?? '';
   return (
     <tr>
       <td data-label="Chọn">
@@ -441,8 +461,8 @@ function CostRow({ row, typeNameByCode, selected, onToggle, onConfirm, onReject,
         <input
           type="checkbox"
           aria-label={editable
-            ? `Chọn ${costFeeLabel(row, typeNameByCode)}`
-            : `${costFeeLabel(row, typeNameByCode)} — đã xác nhận`}
+            ? `Chọn ${feeLabel}`
+            : `${feeLabel} — đã xác nhận`}
           checked={selected}
           onChange={onToggle}
           disabled={!editable}
@@ -451,17 +471,25 @@ function CostRow({ row, typeNameByCode, selected, onToggle, onConfirm, onReject,
       </td>
       <td data-label="Lô hàng"><span className="cost-reconciliation-page__lot">{row.shipmentCode}</span></td>
       <td data-label="Khách hàng / Nhà máy">
-        <div className="record-cell-stack">
+        {/* SIL-1412 (id 1812) — at ≥768px the stack merges to ONE baseline
+            ("KH · Nhà máy") and cuts with the full identity in the title. */}
+        <div
+          className="record-cell-stack"
+          title={[row.customerName, row.factoryName].filter(Boolean).join(' · ')}
+        >
           <span>{row.customerName}</span>
           {row.factoryName && <small>{row.factoryName}</small>}
         </div>
       </td>
       <td data-label="Chi phí">
-        <div className="record-cell-stack">
-          <span>{costFeeLabel(row, typeNameByCode)}</span>
-          <small>
-            {SOURCE_KIND_LABELS[row.sourceKind] ?? row.sourceKind}{row.payerName ? ` · ${row.payerName}` : ''}
-          </small>
+        {/* SIL-1412 (id 1812) — one line at ≥768px: fee · nguồn · người chi,
+            the duplicate badge inline, the full facts in the title. */}
+        <div
+          className="record-cell-stack"
+          title={[feeLabel, feeMeta, row.duplicateCount > 1 ? `⚠ Trùng ${row.duplicateCount} dòng cùng lô` : ''].filter(Boolean).join(' · ')}
+        >
+          <span>{feeLabel}</span>
+          <small>{feeMeta}</small>
           {/* SIL-779 — chống trùng lặp: the badge names how many rows in the
               current window share this lot + fee name + amount. */}
           {row.duplicateCount > 1 && (
@@ -486,7 +514,7 @@ function CostRow({ row, typeNameByCode, selected, onToggle, onConfirm, onReject,
                 column whether or not the row is confirmed. */}
             <input
               type="text"
-              aria-label={`Số hóa đơn ${costFeeLabel(row, typeNameByCode)}`}
+              aria-label={`Số hóa đơn ${feeLabel}`}
               value={invoiceValue}
               placeholder="Chưa có"
               maxLength={100}
@@ -496,27 +524,38 @@ function CostRow({ row, typeNameByCode, selected, onToggle, onConfirm, onReject,
               <Btn variant="secondary" size="sm" disabled={confirming} onClick={() => onInvoice(invoiceDraft.trim())}>Lưu</Btn>
             )}
           </span>
-        ) : (row.invoiceNumber ?? 'Chưa có')}
+        ) : (
+          /* SIL-1288/1388 doctrine (SIL-1412 keeps it): a business code is an
+             atomic token — the column EXPANDS to it, the digits never break. */
+          <span className="cost-reconciliation-page__token">{row.invoiceNumber ?? 'Chưa có'}</span>
+        )}
       </td>
       {/* 18/11 ticket 3.3 — the phiếu quyết toán number replaces the progress
           word once the row is settled into a phiếu; until then the progress
           label stays. Duyệt/Từ chối live in this cell so Ghi chú can be the
-          last column while the tick actions stay reachable. */}
+          last column while the tick actions stay reachable. SIL-1412
+          (id 1812) — at ≥768px the facts merge to ONE baseline beside a
+          compact ONE-row Xác nhận / Từ chối pair (btn--sm, one primary +
+          one secondary — never stacked full-width). */}
       <td data-label="Trạng thái">
-        <div className="record-cell-stack">
-          {row.reconciliationCode
-            ? <StatusText variant="info">Số phiếu quyết toán: {row.reconciliationCode}</StatusText>
-            : <StatusText variant={progressVariant(row.progress)}>{PROGRESS_LABELS[row.progress]}</StatusText>}
-          {row.confirmedAt && <small>{row.confirmedByName ?? '—'} · {formatDate(row.confirmedAt)}</small>}
+        <div className="cost-reconciliation-page__status">
+          <div className="record-cell-stack" title={[statusText, statusMeta].filter(Boolean).join(' · ')}>
+            <StatusText variant={row.reconciliationCode ? 'info' : progressVariant(row.progress)}>{statusText}</StatusText>
+            {row.confirmedAt && <small>{statusMeta}</small>}
+          </div>
           {editable && (
-            <>
+            <div className="cost-reconciliation-page__row-actions">
               <Btn variant="primary" size="sm" disabled={confirming} onClick={onConfirm}>Xác nhận</Btn>
               <Btn variant="secondary" size="sm" disabled={confirming} onClick={onReject}>Từ chối</Btn>
-            </>
+            </div>
           )}
         </div>
       </td>
-      <td data-label="Ghi chú">{row.note?.trim() || '—'}</td>
+      <td data-label="Ghi chú">
+        {/* SIL-1412 (id 1812) — the note cuts to one line at ≥768px with the
+            full text in the title (SIL-467 factories pattern). */}
+        <span className="cost-reconciliation-page__cut" title={noteText || undefined}>{noteText || '—'}</span>
+      </td>
     </tr>
   );
 }

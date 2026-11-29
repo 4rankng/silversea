@@ -410,3 +410,53 @@
     content: none;
   }
 }
+
+/* SIL-1412 (id 1812) — dense one-line desktop recipe. `.record-table--dense`
+   is the shared base's second opt-in (applied on the <table> beside
+   `record-table ops-table`): from tablet up the six ledger routes
+   (/accounting/invoice-tracking, /accounting/deposit-tracker,
+   /accounting/hoan-ung, /accounting, /debt, /config/factories) render ONE
+   line per record — 13px body roles, 6px 10px cell padding (px-2.5
+   py-1.5), a 36px table-cell height floor (text rows land exactly 36px),
+   and the in-row control token re-anchored to 28px so rows carrying
+   buttons/inputs land at exactly 40px. Header stays 11px
+   (--text-label-size) and .num keeps the base law (right edge,
+   tabular-nums, atomic money) — the dense .num rule below only restores it
+   where the ≤1100px card band would drop it.
+   Card stacks stay the phone face (<768px): the whole recipe is gated to
+   min-width 768px so mobile keeps the documented 11px/12px scale (owner
+   ruling 2026-11-29: never 16px input text, never 44px targets — dense
+   controls re-anchor DOWN to 28px, the documented per-scope token
+   re-anchor). Compound `.record-table.record-table--dense` selectors
+   outrank the `.ops-table` token block and every card-band rule (0,2,x)
+   regardless of cascade order. */
+@media (min-width: 768px) {
+  .record-table.record-table--dense {
+    /* Body roles re-scope to the 13px one-line scale. Header and meta
+       tokens are untouched (11px). */
+    --ops-table-primary-size: 13px;
+    --ops-table-supporting-size: 13px;
+    --ops-table-note-size: 13px;
+    /* In-row controls (btn--sm / input--sm / .row-action …) resolve the
+       compact height at 28px inside dense rows. */
+    --control-compact-h: 28px;
+  }
+
+  .record-table.record-table--dense thead th {
+    padding: 6px 10px;
+  }
+
+  .record-table.record-table--dense tbody th,
+  .record-table.record-table--dense tbody td {
+    padding: 6px 10px;
+    /* On table cells height is a min-height floor: text rows land 36px,
+       compact-control rows grow to exactly 40px (28px control + 2×6px). */
+    height: 36px;
+  }
+
+  .record-table.record-table--dense tbody td.num {
+    text-align: right;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
