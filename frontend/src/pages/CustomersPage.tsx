@@ -425,7 +425,12 @@ export default function CustomersPage() {
     [agingSnapshot],
   );
   const agingTotals = agingSnapshot?.totals;
-  const overdueAmount = agingTotals ? agingTotals.d30 + agingTotals.d60 + agingTotals.over90 : null;
+  // SIL-1316 · SIL-1344 — 'CÔNG NỢ QUÁ HẠN' = contractual overdue money (the
+  // server's Σ overdueAmount — money twin of maxOverdueDays), the SAME measure
+  // the rows' 'quá hạn N ngày · X' sub-lines show, so the card sums the table
+  // (KB Ch.6). The old d30+d60+over90 read the recording-date AGE bands (owner
+  // ruling 29/10) — 5.5tr against 86.6tr of rows past due (QA 29/11).
+  const overdueAmount = agingTotals?.overdueAmount ?? null;
   /** One risk answer per row: the aging rule first, ledger heuristic fallback. */
   const riskOf = (c: Customer): RiskLevel => {
     const row = agingByCustomer.get(c.id);
@@ -439,8 +444,10 @@ export default function CustomersPage() {
     const debt = aging ? aging.totalOutstanding : (debtMap.get(c.id) ?? 0);
     const overdueDays = aging?.maxOverdueDays ?? 0;
     // SIL-1316 (K6.43) — hiển thị quá hạn không được chỉ mang ngày: dòng ghi
-    // kèm PHẦN quá hạn (overdueAmount = tổng d30+d60+over90 — cùng phép tính
-    // với KPI 'CÔNG NỢ QUÁ HẠN', nên các dòng cộng lại đúng bằng KPI).
+    // kèm PHẦN quá hạn (overdueAmount hợp đồng — money twin của maxOverdueDays,
+    // card 061026221213). Cùng phép tính với KPI 'CÔNG NỢ QUÁ HẠN'
+    // (totals.overdueAmount = Σ overdueAmount full-set) nên các dòng cộng lại
+    // đúng bằng KPI.
     const overdueMoney = aging?.overdueAmount ?? 0;
     const termDays = c.paymentTermDays != null ? Number(c.paymentTermDays)
       : c.agencyFeePaymentTermDays != null ? Number(c.agencyFeePaymentTermDays) : null;

@@ -128,7 +128,10 @@ export default function CustomersConfigPage() {
     [agingSnapshot],
   );
   const agingTotals = agingSnapshot?.totals;
-  const overdueAmount = agingTotals ? agingTotals.d30 + agingTotals.d60 + agingTotals.over90 : null;
+  // SIL-1316 · SIL-1344 — 'CÔNG NỢ QUÁ HẠN' = contractual overdue money
+  // (totals.overdueAmount), the rows' measure — never the recording-date
+  // age-band sum (see CustomersPage for the law).
+  const overdueAmount = agingTotals?.overdueAmount ?? null;
   const { data: ledgerEntries } = useCustomerLedgerEntries();
   // `data` (not the `[]`-defaulted list) so a still-loading catalog keeps the
   // metric at the honest '—' instead of a transient 0.

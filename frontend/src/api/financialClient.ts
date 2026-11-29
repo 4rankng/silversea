@@ -111,6 +111,9 @@ export interface CustomerAgingResponse {
     current: number; d30: number; d60: number; over90: number;
     currentCusts: number; d30Custs: number; d60Custs: number; over90Custs: number;
     overdueCount: number;
+    /** SIL-1316 · SIL-1344 — contractual overdue money (Σ rows' overdueAmount):
+     *  the 'CÔNG NỢ QUÁ HẠN' KPI measure, matching the rows' overdue sub-lines. */
+    overdueAmount: number;
     highRiskCount: number;
   };
 }

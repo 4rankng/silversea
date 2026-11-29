@@ -188,10 +188,12 @@ describe('CustomersPage table contract (SIL-169) + updatedAt carry (card 0610261
   });
 });
 
-// SIL-1316 (id 1622) — dòng quá hạn phải mang TIỀN quá hạn (K6.43: cấm hiển
-// thị quá hạn chỉ có ngày) và phần tiền đó cộng lại đúng bằng KPI 'CÔNG NỢ
-// QUÁ HẠN' (cùng phép tính d30+d60+over90) — hết cảnh 'KPI 2.8 tr mâu thuẫn
-// dòng 273.2 tr': 273.2 là TỔNG còn phải thu (gồm phần chưa đến hạn).
+// SIL-1316 (id 1622) · SIL-1344 — dòng quá hạn mang TIỀN quá hạn (K6.43) và
+// phần tiền đó cộng lại đúng bằng KPI 'CÔNG NỢ QUÁ HẠN' — cùng phép tính hợp
+// đồng (overdueAmount, money twin của maxOverdueDays), KHÔNG phải dải tuổi
+// d30+d60+over90: QA 29/11 thấy KPI 5.5 tr (dải tuổi) mâu thuẫn dòng 86.6 tr
+// (quá hạn thật) trên cùng màn hình. Fixture cố tình TÁCH HAI phép tính để
+// pin đúng phép tính KPI dùng.
 describe('overdue rows carry the money twin so they reconcile to the KPI (SIL-1316)', () => {
   it('shows the overdue portion beside the day count, matching the KPI measure', async () => {
     apiGet.mockReset().mockImplementation((url: string) => {
@@ -200,15 +202,15 @@ describe('overdue rows carry the money twin so they reconcile to the KPI (SIL-13
           customers: [{
             customerId: 7, customerName: 'CÔNG TY TNHH ÁNH DƯƠNG', contactInfo: null,
             linkedSupplierId: null, linkedSupplierApBalance: 0,
-            netBalance: 273200000, totalOutstanding: 273200000,
-            aging: { current: 271100000, d30: 2100000, d60: 0, over90: 0 },
-            maxOverdueDays: 35, overdueAmount: 2100000, lastPaymentDate: null, vehicleScopes: ['OWN'],
+            netBalance: 300400000, totalOutstanding: 300400000,
+            aging: { current: 298400000, d30: 2000000, d60: 0, over90: 0 },
+            maxOverdueDays: 36, overdueAmount: 83100000, lastPaymentDate: null, vehicleScopes: ['OWN'],
           }],
           page: 1, limit: 200, total: 1, totalPages: 1,
           totals: {
-            total: 273200000, current: 271100000, d30: 2100000, d60: 0, over90: 0,
+            total: 300400000, current: 298400000, d30: 2000000, d60: 0, over90: 0,
             currentCusts: 1, d30Custs: 1, d60Custs: 0, over90Custs: 0,
-            overdueCount: 1, highRiskCount: 0,
+            overdueCount: 1, overdueAmount: 83100000, highRiskCount: 0,
           },
         });
       }
@@ -216,12 +218,13 @@ describe('overdue rows carry the money twin so they reconcile to the KPI (SIL-13
     });
     renderPage();
     const row = await nameRow();
-    // Dòng ghi đủ PHẦN quá hạn (2.1 tr) cạnh số ngày — không còn hiển thị
+    // Dòng ghi đủ PHẦN quá hạn (83.1 tr) cạnh số ngày — không còn hiển thị
     // quá hạn chỉ có ngày.
     const sub = row.querySelector('.cus-debt-sub')!;
-    expect(sub.textContent).toContain('quá hạn 35 ngày');
-    expect(sub.textContent).toContain('2.1 tr');
-    // KPI 'CÔNG NỢ QUÁ HẠN' = tổng các phần quá hạn hiển thị dưới dòng.
-    expect(screen.getByTestId('cus-metric-overdue').textContent).toContain('2.1 tr');
+    expect(sub.textContent).toContain('quá hạn 36 ngày');
+    expect(sub.textContent).toContain('83.1 tr');
+    // KPI 'CÔNG NỢ QUÁ HẠN' = tổng các phần quá hạn hiển thị dưới dòng
+    // (83.1 tr) — dứt khoát KHÔNG phải tổng dải tuổi (2 tr).
+    expect(screen.getByTestId('cus-metric-overdue').textContent).toContain('83.1 tr');
   });
 });

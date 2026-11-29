@@ -57,15 +57,15 @@ describe('computeFifoAging — bands count from the recording date; overdueDays 
 describe('summarizeAgingTotals — the KPI "Quá hạn" counts contractual overdue rows', () => {
   test('a young-but-overdue customer is counted', () => {
     const totals = summarizeAgingTotals([
-      { totalOutstanding: 5_000_000, maxOverdueDays: 13, aging: aging(5_000_000, 0, 0, 0) },
-      { totalOutstanding: 3_000_000, maxOverdueDays: 5, aging: aging(3_000_000, 0, 0, 0) },
+      { totalOutstanding: 5_000_000, maxOverdueDays: 13, overdueAmount: 5_000_000, aging: aging(5_000_000, 0, 0, 0) },
+      { totalOutstanding: 3_000_000, maxOverdueDays: 5, overdueAmount: 3_000_000, aging: aging(3_000_000, 0, 0, 0) },
     ]);
     assert.equal(totals.overdueCount, 2);
   });
 
   test('an old-but-in-term customer is never counted, whatever its debt age', () => {
     const totals = summarizeAgingTotals([
-      { totalOutstanding: 7_000_000, maxOverdueDays: 0, aging: aging(7_000_000, 0, 0, 0) },
+      { totalOutstanding: 7_000_000, maxOverdueDays: 0, overdueAmount: 0, aging: aging(7_000_000, 0, 0, 0) },
     ]);
     assert.equal(totals.overdueCount, 0);
   });

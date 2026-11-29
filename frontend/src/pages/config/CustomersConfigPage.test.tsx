@@ -113,13 +113,14 @@ const agingResponse = () => ({
       totalOutstanding: 120_000_000,
       aging: { current: 40_000_000, d30: 80_000_000, d60: 0, over90: 0 },
       maxOverdueDays: 12,
+      overdueAmount: 65_000_000,
     },
   ],
   page: 1, limit: 200, total: 1, totalPages: 1,
   totals: {
     total: 120_000_000, current: 40_000_000, d30: 80_000_000, d60: 0, over90: 0,
     currentCusts: 0, d30Custs: 1, d60Custs: 0, over90Custs: 0,
-    overdueCount: 1, highRiskCount: 1,
+    overdueCount: 1, overdueAmount: 65_000_000, highRiskCount: 1,
   },
 });
 
@@ -154,9 +155,11 @@ describe('CustomersConfigPage client-side sorting', () => {
   it('renders the three inline header metrics from the aging + ledger feeds (SIL-169)', async () => {
     renderPage();
     await screen.findByText('Khách Hàng An', { selector: '.cfg-customer-full-name' });
-    // Metric ①: d30+d60+over90 = 80tr, 1 KH overdue, red tone via the token.
+    // Metric ①: contractual overdueAmount = 65tr (SIL-1316 · SIL-1344 — the
+    // KPI reads the rows' overdue measure; the age bands here sum to 80tr and
+    // must NOT drive the card), 1 KH overdue, red tone via the token.
     const overdue = screen.getByTestId('cus-metric-overdue');
-    expect(overdue.textContent).toContain('80');
+    expect(overdue.textContent).toContain('65');
     expect(overdue.textContent).toContain('tr');
     expect(overdue.textContent).toContain('1 KH');
     expect(overdue.querySelector('.cus-metric__value')).toHaveAttribute('data-tone', 'overdue');
@@ -365,7 +368,7 @@ describe('SIL-169 seven-column table contract', () => {
     getCustomerAging.mockResolvedValue({
       ...agingResponse(),
       customers: [],
-      totals: { total: 0, current: 0, d30: 0, d60: 0, over90: 0, currentCusts: 0, d30Custs: 0, d60Custs: 0, over90Custs: 0, overdueCount: 0, highRiskCount: 0 },
+      totals: { total: 0, current: 0, d30: 0, d60: 0, over90: 0, currentCusts: 0, d30Custs: 0, d60Custs: 0, over90Custs: 0, overdueCount: 0, overdueAmount: 0, highRiskCount: 0 },
     });
     const { container } = renderPage();
     await screen.findByText('Khách Hàng An', { selector: '.cfg-customer-full-name' });

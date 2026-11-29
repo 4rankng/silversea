@@ -53,10 +53,10 @@ describe('filterAgingByStatus', () => {
   // SIL-1322 (K6.43) — each predicate is the twin of its summarizeAgingTotals
   // counter, so pressing a chip whose label reads N lands on exactly N rows.
   const rows = [
-    { totalOutstanding: 100, maxOverdueDays: 5, aging: aging(100, 0, 0, 0) },
-    { totalOutstanding: 200, maxOverdueDays: 45, aging: aging(50, 150, 0, 0) },
-    { totalOutstanding: 400, maxOverdueDays: 120, aging: aging(0, 0, 0, 400) },
-    { totalOutstanding: 0, maxOverdueDays: 30, aging: aging(5, 0, 0, 0) },
+    { totalOutstanding: 100, maxOverdueDays: 5, overdueAmount: 100, aging: aging(100, 0, 0, 0) },
+    { totalOutstanding: 200, maxOverdueDays: 45, overdueAmount: 200, aging: aging(50, 150, 0, 0) },
+    { totalOutstanding: 400, maxOverdueDays: 120, overdueAmount: 400, aging: aging(0, 0, 0, 400) },
+    { totalOutstanding: 0, maxOverdueDays: 30, overdueAmount: 0, aging: aging(5, 0, 0, 0) },
   ];
   test('no status returns every row', () => {
     assert.equal(filterAgingByStatus(rows).length, 4);
@@ -83,10 +83,10 @@ describe('filterAgingByStatus', () => {
 describe('summarizeAgingTotals', () => {
   test('aggregates sums and per-bucket customer counts over the full set', () => {
     const totals = summarizeAgingTotals([
-      { totalOutstanding: 100, maxOverdueDays: 5, aging: aging(100, 0, 0, 0) },
-      { totalOutstanding: 200, maxOverdueDays: 45, aging: aging(50, 150, 0, 0) },
-      { totalOutstanding: 400, maxOverdueDays: 120, aging: aging(0, 0, 0, 400) },
-      { totalOutstanding: 0, maxOverdueDays: 0, aging: aging(0, 0, 0, 0) },
+      { totalOutstanding: 100, maxOverdueDays: 5, overdueAmount: 100, aging: aging(100, 0, 0, 0) },
+      { totalOutstanding: 200, maxOverdueDays: 45, overdueAmount: 200, aging: aging(50, 150, 0, 0) },
+      { totalOutstanding: 400, maxOverdueDays: 120, overdueAmount: 400, aging: aging(0, 0, 0, 400) },
+      { totalOutstanding: 0, maxOverdueDays: 0, overdueAmount: 0, aging: aging(0, 0, 0, 0) },
     ]);
     assert.equal(totals.total, 700);
     assert.equal(totals.current, 150);

@@ -8,7 +8,7 @@ import { db } from '../db';
 import * as s from '../db/schema';
 import { eq, and, isNull, sql, gte, desc } from 'drizzle-orm';
 import { TripStatus, parseThreshold, type DashboardDecisionItem } from '@tingting/shared';
-import { getCustomerAgingList, getReceivablesSummary, getTopOverdueCustomer, CURRENT_AGING_RANGE } from './aging.service';
+import { getCustomerAgingList, getReceivablesSummary, getTopOverdueCustomer } from './aging.service';
 import { cacheGet } from '../lib/redis';
 import { dashboardCacheKey } from '../lib/report-cache';
 import { salaryPeriodDateRange, localDateStr, resolveCapTableSnapshot, tripCompletionBusinessDateSql } from './reporting-shared';
@@ -212,9 +212,9 @@ export async function getDashboardStats(options: { includeExecutive?: boolean } 
       year,
       month,
       revenue,
-      overdueAmount: receivablesSummary.buckets
-        .filter((bucket) => bucket.range !== CURRENT_AGING_RANGE)
-        .reduce((sum, bucket) => sum + Number(bucket.amount || 0), 0),
+      // SIL-1316 · SIL-1344 — contractual overdue money (same measure the
+      // rows show), not the age-band sum.
+      overdueAmount: Number(receivablesSummary.overdueAmount || 0),
       overdueCustomers: receivablesSummary.overdueCustomers,
       createdTrips: Number(createdTripsResult?.count || 0),
       renewalReminders,
@@ -254,9 +254,9 @@ export async function getDashboardStats(options: { includeExecutive?: boolean } 
           accountCount: accounts.length,
         };
       };
-      const overdueReceivables = receivablesSummary.buckets
-        .filter(bucket => bucket.range !== CURRENT_AGING_RANGE)
-        .reduce((sum, bucket) => sum + Number(bucket.amount || 0), 0);
+      // SIL-1316 · SIL-1344 — contractual overdue money (matches the /customers
+      // rows and the 'Tổng quá hạn … cần nhắc thu' card), not the age-band sum.
+      const overdueReceivables = Number(receivablesSummary.overdueAmount || 0);
       executive = {
         asOf: asOf.toISOString(),
         timezone: 'Asia/Ho_Chi_Minh',

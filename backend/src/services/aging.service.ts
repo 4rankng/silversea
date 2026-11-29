@@ -123,6 +123,11 @@ export interface AgingListTotals {
   d60Custs: number;
   over90Custs: number;
   overdueCount: number;
+  /** SIL-1316 · SIL-1344 — contractual overdue money (Σ rows' overdueAmount,
+   *  the money twin of maxOverdueDays / overdueCount — card 061026221213).
+   *  NEVER the d30+d60+over90 age-band sum: those bands count from the
+   *  recording date (owner ruling 29/10) and are not "quá hạn" money. */
+  overdueAmount: number;
   highRiskCount: number;
 }
 
@@ -135,11 +140,11 @@ export function classifyAgingRisk(totalOutstanding: number, aging: { over90: num
 }
 
 /** Full-set totals block for the /debt KPI strip, computed before pagination. */
-export function summarizeAgingTotals(rows: Array<{ totalOutstanding: number; maxOverdueDays: number; aging: { current: number; d30: number; d60: number; over90: number } }>): AgingListTotals {
+export function summarizeAgingTotals(rows: Array<{ totalOutstanding: number; maxOverdueDays: number; overdueAmount: number; aging: { current: number; d30: number; d60: number; over90: number } }>): AgingListTotals {
   const totals: AgingListTotals = {
     total: 0, current: 0, d30: 0, d60: 0, over90: 0,
     currentCusts: 0, d30Custs: 0, d60Custs: 0, over90Custs: 0,
-    overdueCount: 0, highRiskCount: 0,
+    overdueCount: 0, overdueAmount: 0, highRiskCount: 0,
   };
   for (const r of rows) {
     if (r.totalOutstanding <= 0) continue;
@@ -151,7 +156,10 @@ export function summarizeAgingTotals(rows: Array<{ totalOutstanding: number; max
     // Card 061026221213: "quá hạn" counts contractual overdue spans (> 0 days
     // past the effective due date) — the old > 30-day threshold on debt age let
     // a "QUÁ HẠN 22 ngày" row read "Trong hạn" while every tile counted 0.
+    // The money twin rides the same predicate family (Σ overdueAmount), so a
+    // row's 'quá hạn N ngày · X' sub-line sums to the KPI card (KB Ch.6).
     if (r.maxOverdueDays > 0) totals.overdueCount++;
+    totals.overdueAmount += r.overdueAmount;
     if (classifyAgingRisk(r.totalOutstanding, r.aging) === 'high') totals.highRiskCount++;
   }
   return totals;
@@ -578,6 +586,7 @@ export async function getReceivablesSummary(opts: { asOfDate?: string } = {}) {
       aging: snapshot.aging,
       totalOutstanding: snapshot.totalOutstanding,
       maxOverdueDays: snapshot.maxOverdueDays,
+      overdueAmount: snapshot.overdueAmount,
     }));
 
   const buckets = [
@@ -612,7 +621,13 @@ export async function getReceivablesSummary(opts: { asOfDate?: string } = {}) {
     totalOutstanding,
     totalCustomers,
     overdueCustomers: totalCustomers - buckets[0].count,
-    overdueAmount: buckets.slice(1).reduce((sum, bucket) => sum + bucket.amount, 0),
+    // SIL-1316 · SIL-1344 — 'quá hạn' MONEY is contractual (Σ overdueAmount,
+    // the money twin of maxOverdueDays — card 061026221213), never the
+    // d30+d60+over90 age-band sum (bands count from the recording date —
+    // owner ruling 29/10). QA 29/11: the band sum read 5.5tr against rows
+    // showing 86.6tr past due on the same screen (KB Ch.6: the aggregate
+    // card shows the table's total).
+    overdueAmount: round2dp(results.reduce((sum, r) => sum + r.overdueAmount, 0)),
     // "Tổng quát về tiền" cards — computed over the same snapshot rows the
     // buckets above aggregate, so the counts match the /debt drill-down lists.
     dueGroups: computeDueGroups(results),
