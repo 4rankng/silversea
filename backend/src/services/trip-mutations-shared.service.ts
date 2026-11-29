@@ -108,6 +108,10 @@ const COPY_EXCLUDED_TRIP_FIELDS: Record<string, true> = {
   revenueOverriddenAt: true,
   activeTripPairId: true,
   activeTripPairOrder: true,
+  // SIL-1296 — read-only display key on the composed row (never a trips
+  // column); riding the copy it would leak into the trips insert and fail
+  // with an unknown-column error.
+  truckPlate: true,
 };
 
 // SIL-677: lot-link columns a LIVE-source copy must drop. A live source still

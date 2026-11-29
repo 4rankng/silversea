@@ -17,14 +17,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { TripStatus } from '@tingting/shared';
-import * as schema from '../../db/schema';
 import { ApiError } from '../../errors';
 import {
   buildCopiedTripValues,
   mapCopyTripUniqueViolation,
 } from '../../services/trip-mutations.service';
 
-type TripRow = typeof schema.tripsComposite.$inferSelect;
+// The copy builder consumes the composed trip row (getTripComposite shape —
+// trips + sidecars + the read-only truckPlate display key).
+type TripRow = Parameters<typeof buildCopiedTripValues>[0];
 
 // Fixture gốc: trip live IN_TRANSIT thuộc lô #5, đang trong cặp #7 slot 1 —
 // đủ cả ba cột quan hệ để mỗi nhánh chỉ cần zero hóa phần không dùng.

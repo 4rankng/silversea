@@ -4,6 +4,7 @@ import { notifications } from '../db/schema';
 import { eq, and, desc, count, inArray, isNull, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import { NotificationType, FINANCIAL_ROLES, PUSH_RULES, Role, isFinancialRole } from '@tingting/shared';
+import { enrichTripNotificationMessage, tripNotificationPlate } from '../lib/business-keys';
 import * as pushService from './push.service';
 import type { Tx } from './trip-shared';
 
@@ -105,7 +106,7 @@ function normalizeNotificationType(input: NotificationType | string): Notificati
 
 export async function getNotifications(userId: number, page = 1, limit = 20, role?: Role) {
   const offset = (page - 1) * limit;
-  const [items, [{ total }]] = await Promise.all([
+  const [rows, [{ total }]] = await Promise.all([
     db.select()
       .from(notifications)
       .where(eq(notifications.userId, userId))
@@ -116,38 +117,103 @@ export async function getNotifications(userId: number, page = 1, limit = 20, rol
       .from(notifications)
       .where(eq(notifications.userId, userId)),
   ]);
-  if (role !== Role.DRIVER) return { items, total, page, limit };
-
-  // Older dispatch notifications stored fulfillment IDs. The driver detail
-  // route now takes a trip ID, so resolve those references on read without
-  // rewriting notification history or exposing another driver's trip.
-  const fulfillmentIds = [...new Set(items.flatMap((item) =>
-    item.relatedEntityType === 'shipment_fulfillments' && item.relatedEntityId != null
-      ? [item.relatedEntityId] : [],
-  ))];
-  if (fulfillmentIds.length === 0) return { items, total, page, limit };
-  const ownedTrips = await db.select({ id: s.trips.id, fulfillmentId: s.trips.fulfillmentId })
-    .from(s.trips)
-    .innerJoin(s.drivers, eq(s.drivers.id, s.trips.driverId))
-    .where(and(
-      inArray(s.trips.fulfillmentId, fulfillmentIds),
-      eq(s.drivers.userId, userId),
-      isNull(s.drivers.deletedAt),
-      isNull(s.trips.deletedAt),
-    ))
-    .orderBy(desc(s.trips.id));
-  const tripByFulfillment = new Map<number, number>();
-  for (const trip of ownedTrips) {
-    if (trip.fulfillmentId != null && !tripByFulfillment.has(trip.fulfillmentId)) {
-      tripByFulfillment.set(trip.fulfillmentId, trip.id);
+  let items = rows;
+  if (role === Role.DRIVER) {
+    // Older dispatch notifications stored fulfillment IDs. The driver detail
+    // route now takes a trip ID, so resolve those references on read without
+    // rewriting notification history or exposing another driver's trip.
+    const fulfillmentIds = [...new Set(rows.flatMap((item) =>
+      item.relatedEntityType === 'shipment_fulfillments' && item.relatedEntityId != null
+        ? [item.relatedEntityId] : [],
+    ))];
+    if (fulfillmentIds.length > 0) {
+      const ownedTrips = await db.select({ id: s.trips.id, fulfillmentId: s.trips.fulfillmentId })
+        .from(s.trips)
+        .innerJoin(s.drivers, eq(s.drivers.id, s.trips.driverId))
+        .where(and(
+          inArray(s.trips.fulfillmentId, fulfillmentIds),
+          eq(s.drivers.userId, userId),
+          isNull(s.drivers.deletedAt),
+          isNull(s.trips.deletedAt),
+        ))
+        .orderBy(desc(s.trips.id));
+      const tripByFulfillment = new Map<number, number>();
+      for (const trip of ownedTrips) {
+        if (trip.fulfillmentId != null && !tripByFulfillment.has(trip.fulfillmentId)) {
+          tripByFulfillment.set(trip.fulfillmentId, trip.id);
+        }
+      }
+      items = rows.map((item) => item.relatedEntityType === 'shipment_fulfillments'
+        ? { ...item, relatedEntityType: 'trips', relatedEntityId: tripByFulfillment.get(item.relatedEntityId ?? -1) ?? null }
+        : item);
     }
   }
   return {
-    items: items.map((item) => item.relatedEntityType === 'shipment_fulfillments'
-      ? { ...item, relatedEntityType: 'trips', relatedEntityId: tripByFulfillment.get(item.relatedEntityId ?? -1) ?? null }
-      : item),
+    items: applyTripReferences(items, await loadTripNotificationReferences(items)),
     total, page, limit,
   };
+}
+
+// ─── Read-time trip-reference enrichment (SIL-1296) ─────────────────────────
+
+/** The trip facts a notification body may name (bill/booking first, biển số
+ *  second — display law §8). */
+export interface TripNotificationReference {
+  customerReference: string | null;
+  externalPlateNumber: string | null;
+  truckPlate: string | null;
+}
+
+/**
+ * SIL-1296 (id 1596) — display-only, read-time enrichment. Rows stored before
+ * the emit-side fix carry bodies around the internal TRP-* code, and own-trip
+ * rows hit by the plate gap are bare: both render without the one reference
+ * that names the work. The stored history is never rewritten — the trip's
+ * current business reference rides the returned `message` instead (see
+ * enrichTripNotificationMessage for the composition law). Rows not linked to
+ * a trip, or linked to a trip that no longer resolves, pass through untouched.
+ * Pure so the read path's display contract is unit-pinned.
+ */
+export function applyTripReferences<T extends {
+  message: string;
+  relatedEntityType: string | null;
+  relatedEntityId: number | null;
+}>(
+  items: readonly T[],
+  tripRefs: ReadonlyMap<number, TripNotificationReference>,
+): T[] {
+  return items.map((item) => {
+    if (item.relatedEntityType !== 'trips' || item.relatedEntityId == null) return item;
+    const ref = tripRefs.get(item.relatedEntityId);
+    if (!ref) return item;
+    return {
+      ...item,
+      message: enrichTripNotificationMessage(item.message, ref.customerReference, tripNotificationPlate(ref)),
+    };
+  });
+}
+
+/** Batch-load the trip references one notification page needs — one keyed
+ *  query per page, never per row. */
+async function loadTripNotificationReferences(
+  items: readonly { relatedEntityType: string | null; relatedEntityId: number | null }[],
+): Promise<Map<number, TripNotificationReference>> {
+  const tripIds = [...new Set(items.flatMap((item) =>
+    item.relatedEntityType === 'trips' && item.relatedEntityId != null
+      ? [item.relatedEntityId] : [],
+  ))];
+  if (tripIds.length === 0) return new Map();
+  const refs = await db.select({
+    id: s.trips.id,
+    customerReference: s.trips.customerReference,
+    externalPlateNumber: s.tripCarrierInfo.externalPlateNumber,
+    truckPlate: s.trucks.licensePlate,
+  })
+    .from(s.trips)
+    .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
+    .leftJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+    .where(inArray(s.trips.id, tripIds));
+  return new Map(refs.map((ref) => [ref.id, ref]));
 }
 
 export async function getUnreadCount(userId: number) {

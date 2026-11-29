@@ -7,7 +7,9 @@ import {
   buildCopiedTripValues,
 } from '../services/trip-mutations.service';
 
-type TripRow = typeof schema.tripsComposite.$inferSelect;
+// The copy builder consumes the composed trip row (getTripComposite shape —
+// trips + sidecars + the read-only truckPlate display key).
+type TripRow = Parameters<typeof buildCopiedTripValues>[0];
 type TripLegRow = typeof schema.tripLegs.$inferSelect;
 
 describe('trip copy field contract', () => {

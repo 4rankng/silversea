@@ -12,7 +12,7 @@
 
 import { db, type Executor } from '../db';
 import * as s from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 /** Financial-snapshot columns now owned by trip_financial_state. */
 export const TRIP_FINANCIAL_FIELD_NAMES: ReadonlySet<string> = new Set([
@@ -117,13 +117,15 @@ export async function upsertTripCarrierInfo(
 export type TripCompositeRow = Awaited<ReturnType<typeof getTripComposite>>;
 
 /**
- * The composed select shape for explicit join queries — same field set as the
- * `trips_composite` view. Use with:
+ * The composed select shape for explicit join queries — the `trips_composite`
+ * view field set plus the read-only `truckPlate` display key (SIL-1296; a
+ * correlated probe, so no extra join is required). Use with:
  *   db.select(tripCompositeSelect()).from(s.trips)
  *     .leftJoin(s.tripFinancialState, eq(s.tripFinancialState.tripId, s.trips.id))
  *     .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
  * Needed where `.for('update')` row locks are taken (views cannot be locked);
- * plain readers should query `s.tripsComposite` instead.
+ * plain readers should query `s.tripsComposite` instead (the view does NOT
+ * carry truckPlate).
  */
 export function tripCompositeSelect() {
   return { ...selectOpsColumns(), ...selectFinancialColumns(), ...selectCarrierColumns() };
@@ -203,6 +205,13 @@ function selectOpsColumns() {
   return {
     id: t.id, tripCode: t.tripCode, version: t.version, createdBy: t.createdBy,
     customerId: t.customerId, customerReference: t.customerReference, truckId: t.truckId,
+    // SIL-1296 — read-only display key: the own-fleet biển số behind truckId,
+    // so trip-lifecycle notification bodies can name the trip's own vehicle
+    // (trips store only the truck id; the plate lives on trucks). Correlated
+    // probe on the PK — every composite read selects from trips directly, so
+    // no caller needs a join. Never a written column: copy/insert patches must
+    // exclude it (see COPY_EXCLUDED_TRIP_FIELDS).
+    truckPlate: sql<string | null>`(select ${s.trucks.licensePlate} from ${s.trucks} where ${s.trucks.id} = ${t.truckId})`,
     driverId: t.driverId, routeId: t.routeId, trailerId: t.trailerId, trailerType: t.trailerType,
     cargoTypeId: t.cargoTypeId, containerCount: t.containerCount, status: t.status,
     departureDate: t.departureDate, plannedStartAt: t.plannedStartAt, plannedEndAt: t.plannedEndAt,

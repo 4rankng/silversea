@@ -121,4 +121,67 @@ describe('trip command service', () => {
       targetDriverId: 8,
     });
   });
+
+  it('names the own-fleet biển số on the creation body (SIL-1296 own-trip plate gap)', async () => {
+    const notifications: unknown[] = [];
+    // An OWN-fleet trip has no externalPlateNumber — the plate lives on
+    // trucks.license_plate behind truckId and rides the composed row as
+    // truckPlate. Without it the body fell back to the bare sentence.
+    const trip = {
+      id: 44, tripCode: 'TRP-202606-0044', customerReference: null,
+      externalPlateNumber: null, truckPlate: '51H-123.45',
+      driverId: 7, departureDate: '2026-06-20', fulfillmentId: 4400,
+    };
+    const deps = {
+      createTrip: async () => trip,
+      transitionTripStatus: async () => { throw new Error('not used'); },
+      syncAttendanceAfterStatusChange: async () => { throw new Error('not used'); },
+      invalidateReports: async () => {},
+      emitNotification: (payload: unknown) => { notifications.push(payload); },
+    } as unknown as TripCommandDeps;
+
+    await createTripCommand({
+      customerId: 1,
+      routeId: 2,
+      cargoTypeId: 3,
+      containerTypeId: 4,
+      departureDate: '2026-06-20',
+    }, { userId: 99, role: Role.ADMIN }, deps);
+
+    assert.deepEqual(notifications[0], {
+      type: NotificationType.TRIP_CREATED,
+      title: 'Chuyến mới được tạo',
+      message: 'Chuyến của xe 51H-123.45 đã được tạo',
+      relatedEntityType: 'trips',
+      relatedEntityId: 44,
+      targetDriverId: 7,
+    });
+  });
+
+  it('keeps the external plate snapshot ahead of the own truck plate on the dispatch body', async () => {
+    const notifications: unknown[] = [];
+    const trip = {
+      id: 56, tripCode: 'TRP-202606-0056', customerReference: null,
+      externalPlateNumber: '29H-456.78', truckPlate: '51H-123.45',
+      driverId: 8, departureDate: '2026-06-21', fulfillmentId: 5600,
+    };
+    const deps = {
+      createTrip: async () => { throw new Error('not used'); },
+      transitionTripStatus: async () => trip,
+      syncAttendanceAfterStatusChange: async () => {},
+      invalidateReports: async () => {},
+      emitNotification: (payload: unknown) => { notifications.push(payload); },
+    } as unknown as TripCommandDeps;
+
+    await dispatchTripCommand(56, { userId: 99, role: Role.MANAGER }, deps);
+
+    assert.deepEqual(notifications[0], {
+      type: NotificationType.TRIP_DISPATCHED,
+      title: 'Chuyến được điều phối',
+      message: 'Chuyến của xe 29H-456.78 đã được điều phối',
+      relatedEntityType: 'trips',
+      relatedEntityId: 56,
+      targetDriverId: 8,
+    });
+  });
 });
