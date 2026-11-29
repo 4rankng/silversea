@@ -332,7 +332,7 @@
     position: fixed;
     top: calc(54px + env(safe-area-inset-top, 0px));
     right: 10px;
-    z-index: 45;
+    z-index: var(--z-popover, 400);
     display: grid;
     width: min(300px, calc(100vw - 20px));
     min-width: 0;

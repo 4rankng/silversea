@@ -139,7 +139,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
-  z-index: 60;
+  z-index: var(--z-popover, 400);
   min-width: 120px;
   overflow: hidden;
   padding: 4px 0;

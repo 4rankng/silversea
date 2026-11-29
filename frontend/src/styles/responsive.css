@@ -454,9 +454,9 @@
     align-items: flex-end;
     /* Card 20261002_277 sweep (03/10): the phone band kept its own lighter
        rgba after the scrim went to the shared token — same too-light defect
-       class on the same surface. Blur stays per-family. */
+       class on the same surface. SIL-1405 (29/11): the glass blur is gone —
+       dialog surfaces stay opaque per the root-cause ruling. */
     background: var(--scrim-modal);
-    backdrop-filter: blur(6px);
   }
   .confirm-box {
     max-width: 100%;

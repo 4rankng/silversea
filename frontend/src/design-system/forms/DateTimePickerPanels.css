@@ -5,7 +5,7 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 60;
+  z-index: var(--z-nested-popover, 410);
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -59,7 +59,7 @@
 /* Appointment-dialog design (card _43). The host is the only fixed layer;
    `top`/`left` come from the trigger rect computed in
    BufferedUuiDateTimeInput.openPicker. */
-.dtp-dialog-host { position: fixed; z-index: 60; }
+.dtp-dialog-host { position: fixed; z-index: var(--z-picker-modal, 420); }
 .dtp-dialog { flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 24px)); }
 .dtp-dialog__head { display: flex; align-items: center; gap: 7px; color: var(--ink, #1f2937); }
 .dtp-dialog__title { font-size: var(--text-body-size, 14px); flex: 1; }

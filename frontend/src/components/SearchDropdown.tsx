@@ -137,7 +137,7 @@ const dropdownStyle: React.CSSProperties = {
   background: 'var(--surface)',
   border: '1px solid var(--line)',
   borderRadius: 12,
-  zIndex: 999,
+  zIndex: 'var(--z-popover, 400)',
   padding: '8px',
 };
 

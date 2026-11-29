@@ -9,6 +9,20 @@ describe('sidebar user menu layering', () => {
     expect(css).toMatch(/\.sidebar-footer\s*\{[^}]*z-index:\s*var\(--z-overlay\);/);
   });
 
+  it('portals the profile popover to body at the popover tier — never clipped by the aside (SIL-1405)', () => {
+    // The aside paints overflow:hidden and the phone drawer's transform
+    // stacks its children below the dialog tiers: the menu must mount on
+    // document.body through createPortal and ride --z-popover (the popover
+    // rung sits above Drawer --z-modal and Confirm --z-confirm).
+    expect(css).toMatch(/\.sidebar-user-dropdown\s*\{[^}]*position:\s*fixed;/);
+    expect(css).toMatch(/\.sidebar-user-dropdown\s*\{[^}]*z-index:\s*var\(--z-popover,\s*400\);/);
+    const tsx = readFileSync(resolve(process.cwd(), 'src/components/layout/Sidebar.tsx'), 'utf8');
+    expect(tsx).toMatch(/createPortal\(\s*<div className="sidebar-user-dropdown" data-dropdown-root=""/);
+    // The portaled node re-marks data-dropdown-root so the global dismissal
+    // layer still treats its clicks as inside the open menu.
+    expect(tsx).toContain('document.body,');
+  });
+
   it('reserves a footer-height scroll clearance so nav items cannot park under the pinned user button (SIL-570)', () => {
     // The nav scroller carries one footer-height of bottom padding: during a
     // 100dvh browser-UI transition or the collapse animation the footer pins
@@ -55,15 +69,13 @@ describe('CR-010.1 — collapsed-rail hover bloom', () => {
     expect(appShell).toMatch(/\.app > \.app-main\s*\{[^}]*grid-column:\s*2;[^}]*\}/);
   });
 
-  it('opens the user dropdown over the pane at pane width — never parked past its clipping edge', () => {
-    // The aside paints overflow: hidden, so a dropdown anchored past the
-    // pane's right edge (the old off-pane park) was clipped invisible —
-    // Đăng xuất unreachable. The hover pane re-anchors the rail's fixed
-    // menu onto itself with the pane's own width.
-    expect(hoverCss).toMatch(
-      /\.app\.sidebar-closed\.sidebar-hover-open \.sidebar-user-dropdown\s*\{[^}]*left:\s*8px;[^}]*right:\s*auto;[^}]*width:\s*calc\(var\(--sidebar-w\) - 16px\);/,
-    );
-    expect(hoverCss).not.toContain('calc(var(--sidebar-w) + 8px)');
+  it('keeps user-dropdown geometry out of the bloom CSS — the portaled menu anchors to its trigger (SIL-1405)', () => {
+    // CR-010.1 BUG-04(2) re-anchored the menu onto the hover pane because the
+    // aside's overflow:hidden clipped the off-pane park. The menu now portals
+    // to document.body (Sidebar.tsx) so it can never clip: no pane CSS may
+    // re-position it again.
+    expect(hoverCss).not.toMatch(/\.sidebar-user-dropdown[^{]*\{[^}]*left:/);
+    expect(appShell).not.toMatch(/\.sidebar-user-dropdown[^{]*\{[^}]*(left|bottom):/);
   });
 });
 

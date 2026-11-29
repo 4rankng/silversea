@@ -225,18 +225,6 @@ html.pwa-standalone .app-main {
     display: none;
   }
 
-  .app.sidebar-closed .sidebar-user-dropdown {
-    position: fixed;
-    bottom: 8px;
-    left: 56px;
-    right: auto;
-    min-width: 200px;
-    margin-bottom: 0;
-    max-height: calc(100dvh - 16px);
-    overflow-y: auto;
-    z-index: var(--z-overlay);
-  }
-
   .app.sidebar-closed .sidebar-user-chevron {
     display: none;
   }

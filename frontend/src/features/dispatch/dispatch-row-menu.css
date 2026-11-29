@@ -83,7 +83,7 @@
 }
 
 .dispatch-row-menu__list {
-  z-index: var(--z-dropdown, 60);
+  z-index: var(--z-popover, 400);
   display: flex;
   flex-direction: column;
   gap: 2px;

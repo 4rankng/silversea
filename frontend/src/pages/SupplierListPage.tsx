@@ -447,7 +447,7 @@ export default function SupplierListPage() {
                       </div>
                       {menuOpenId === s.id && (
                         <div style={{
-                          position: 'absolute', right: 12, zIndex: 20,
+                          position: 'absolute', right: 12, zIndex: 'var(--z-popover, 400)',
                           background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 8,
                           overflow: 'hidden', minWidth: 140,
                           ...(index >= filtered.length - 2 && filtered.length > 2

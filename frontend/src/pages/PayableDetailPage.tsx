@@ -325,7 +325,7 @@ export default function PayableDetailPage() {
                   position: 'absolute', right: 0, top: '100%', marginTop: 4,
                   background: 'var(--surface)', border: '1px solid var(--line)',
                   borderRadius: 8, boxShadow: 'var(--sh-lg)',
-                  zIndex: 50, minWidth: 180, overflow: 'hidden',
+                  zIndex: 'var(--z-popover, 400)', minWidth: 180, overflow: 'hidden',
                 }}>
                   <button className="dd-export-btn" onClick={() => downloadExport('xlsx')}>
                     <FileSpreadsheet size={14} style={{ color: 'var(--success, #16a34a)' }} />

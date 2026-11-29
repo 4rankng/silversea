@@ -9,8 +9,6 @@
   inset: 0;
   z-index: var(--z-popover);
   background: rgba(16, 21, 19, 0.5);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   display: flex;
   align-items: flex-start;
   justify-content: center;

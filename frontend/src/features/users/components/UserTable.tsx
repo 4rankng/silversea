@@ -445,7 +445,7 @@ function MobileCardList({ filtered, canManage, canDelete, businessUnitMap, delet
                     </button>
                     {activeMenuId === u.id && (
                       <div className="users-mobile-card__dropdown" role="menu" style={{
-                        position: 'absolute', right: 0, top: '100%', zIndex: 100,
+                        position: 'absolute', right: 0, top: '100%', zIndex: 'var(--z-popover, 400)',
                         background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 8,
                         overflow: 'hidden', minWidth: 120,
                       }} onClick={(e) => e.stopPropagation()}>

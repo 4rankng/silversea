@@ -32,9 +32,10 @@ describe('dialog density contract', () => {
   it('keeps every owned overlay family on the shared modal scrim token', () => {
     // Card 20261002_277 moved the dialog scrim to the one --scrim-modal token
     // (the 0.56 literals were hard-coded in five places and could drift);
-    // dialog-scrim.styles.test.ts owns the token's darkness. This contract
-    // keeps the owned overlay families ROUTED through that token — the blur
-    // half stays per-family as before.
+    // dialog-scrim.styles.test.ts owns the token's darkness. SIL-1405 (owner
+    // ruling 29/11) supersedes the old "blur stays per-family" half: every
+    // dialog/confirm/drawer surface renders opaque — no backdrop blur, so
+    // nothing behind can bleed through the overlay family again.
     const overlayFiles = [
       'src/components/ConfirmDialog.css',
       'src/components/Drawer.css',
@@ -44,7 +45,7 @@ describe('dialog density contract', () => {
     for (const file of overlayFiles) {
       const css = readFileSync(resolve(process.cwd(), file), 'utf8');
       expect(css, `${file} backdrop token`).toContain('var(--scrim-modal)');
-      expect(css, `${file} backdrop blur`).toContain('blur(2px)');
+      expect(css, `${file} backdrop blur ban`).not.toContain('backdrop-filter');
     }
   });
 });

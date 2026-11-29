@@ -472,8 +472,6 @@
   justify-content: center;
   padding: 24px;
   background: var(--scrim-modal);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
 }
 
 .ttp-dialog {

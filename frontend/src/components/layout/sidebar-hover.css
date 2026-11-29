@@ -97,17 +97,9 @@
     display: flex;
   }
 
-  /* CR-010.1 BUG-04(2) — the dropdown used to park BESIDE the pane (left
-     anchored past the pane's width); the aside paints overflow: hidden, so
-     that off-pane menu was CLIPPED — Đăng xuất disappeared. The pane is the
-     full 248px width now: the menu opens OVER the pane (viewport-anchored
-     fixed, like the collapsed rail), but with the pane's own width so it can
-     never stretch or clip. */
-  .app.sidebar-closed.sidebar-hover-open .sidebar-user-dropdown {
-    left: 8px;
-    right: auto;
-    width: calc(var(--sidebar-w) - 16px);
-  }
+  /* SIL-1405 — the user dropdown portals to body and anchors to its trigger
+     (Sidebar.tsx), so it can no longer clip against the pane edge: the old
+     hover-bloom re-anchor (CR-010.1 BUG-04(2)) is retired with it. */
 
   /* ── Pin control ───────────────────────────────────────────────────────── */
   /* SIL-1170 — the Pin leaves the brand row's INLINE flow: it becomes the

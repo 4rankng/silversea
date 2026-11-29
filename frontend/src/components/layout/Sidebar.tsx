@@ -58,6 +58,34 @@ export function Sidebar({
   // The footer user menu joins the global click-away / Escape dismissal layer.
   useDropdownDismiss(userMenuOpen, onCloseUserMenu);
 
+  // SIL-1405 — the profile popover mounts through createPortal(document.body):
+  // the aside paints overflow:hidden (a menu parked past the pane edge clipped
+  // to invisible — Đăng xuất unreachable), and the phone drawer's transform
+  // clamps every in-tree child below the dialog tiers. Geometry rides the
+  // trigger rect; the portaled node re-marks data-dropdown-root so the global
+  // dismissal layer still treats its clicks as inside.
+  const userButtonRef = useRef<HTMLButtonElement>(null);
+  const [userMenuPos, setUserMenuPos] = useState<React.CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    if (!userMenuOpen) {
+      setUserMenuPos(null);
+      return;
+    }
+    const anchor = () => {
+      const button = userButtonRef.current;
+      if (!button) return;
+      const rect = button.getBoundingClientRect();
+      setUserMenuPos(
+        !sidebarOpen && !isMobileViewport && !hoverExpanded
+          ? { left: rect.right + 8, bottom: 8 }
+          : { left: rect.left, width: rect.width, bottom: window.innerHeight - rect.top + 6 },
+      );
+    };
+    anchor();
+    window.addEventListener('resize', anchor);
+    return () => window.removeEventListener('resize', anchor);
+  }, [userMenuOpen, sidebarOpen, isMobileViewport, hoverExpanded]);
+
   useEffect(() => {
     if (!isMobileViewport || !sidebarOpen) return;
     const sidebar = asideRef.current;
@@ -282,7 +310,7 @@ export function Sidebar({
         </nav>
 
         <div className="sidebar-footer" data-dropdown-root={userMenuOpen ? '' : undefined}>
-          <button className="sidebar-user" onClick={onToggleUserMenu} aria-expanded={userMenuOpen} aria-label="Menu người dùng">
+          <button ref={userButtonRef} className="sidebar-user" onClick={onToggleUserMenu} aria-expanded={userMenuOpen} aria-label="Menu người dùng">
             <div className="avatar">
               <User size={18} />
             </div>
@@ -292,8 +320,8 @@ export function Sidebar({
             </div>
             <ChevronUp size={14} className="sidebar-user-chevron" />
           </button>
-          {userMenuOpen && (
-            <div className="sidebar-user-dropdown">
+          {userMenuOpen && createPortal(
+            <div className="sidebar-user-dropdown" data-dropdown-root="" style={userMenuPos ?? undefined}>
               <div className="sidebar-user-dropdown-header">
                 <div className="name">{user.fullName || getRoleLabel(user.role)}</div>
                 <div className="role">{getRoleLabel(user.role)}</div>
@@ -324,7 +352,8 @@ export function Sidebar({
                 <LogOut size={16} />
                 Đăng xuất
               </button>
-            </div>
+            </div>,
+            document.body,
           )}
         </div>
       </aside>

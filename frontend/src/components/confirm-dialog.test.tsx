@@ -25,6 +25,16 @@ describe('confirmation keyboard actions', () => {
     }
   });
 
+  it('mounts on document.body through createPortal — never inside a host subtree (SIL-1405)', async () => {
+    // Dialog surfaces mount via ReactDOM.createPortal(document.body): a host
+    // subtree (drawer footer, table cell, transformed pane) must never clip
+    // the dialog or stack it behind its own layers.
+    render(<div className="host"><ConfirmDialog isOpen message="Lưu chính sách?" onConfirm={vi.fn()} onCancel={vi.fn()} /></div>);
+    const dialog = await screen.findByRole('dialog');
+    expect(document.body.contains(dialog)).toBe(true);
+    expect(dialog.closest('.host')).toBeNull();
+  });
+
   it('activates Cancel with Enter without also confirming the destructive action', async () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
