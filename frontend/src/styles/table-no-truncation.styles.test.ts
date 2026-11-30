@@ -309,6 +309,17 @@ describe('table data cells never truncate (card 20260922_37)', () => {
     expectNoClip(rules(css, /\.cfg-customer-full-name/));
   });
 
+  it('ops-cost invoice codes expand to content — no clip, no per-cell scroll (SIL-1442 BUG-09 re-fail 30/11)', () => {
+    // The 126→184px fixed-track bump still clipped 7/104 rows ('QA-FULL-1129-S2-INV5C-2356'
+    // needs 214px); the §4 expand law sizes the auto-layout track to the widest code.
+    const css = read('src/features/ops/ops-accountant-tab.css');
+    const invoice = rules(css, /\.ops-acc td\.ops-acc__cell--invoice/);
+    expectNoClip(invoice);
+    expect(invoice[0]).toMatch(/white-space:\s*nowrap/);
+    expect(invoice[0]).not.toMatch(/overflow-x|text-overflow/);
+    expect(css).toMatch(/\.ops-acc \.ops-wallet__table\s*\{[^}]*table-layout:\s*auto/);
+  });
+
   it('debit Bảng 2.2 fee names wrap in the narrow Phí khác column (card 20260924_1, image7)', () => {
     // The fee-name value carried white-space: nowrap inside an auto-layout
     // column narrower than the name, so long names clipped at the cell edge

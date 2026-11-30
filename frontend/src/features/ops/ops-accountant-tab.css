@@ -66,18 +66,31 @@
    ('OS-2611-0009' 86.81 one line; 'Chưa quyết toán' wraps 'Chưa quyết'/
    'toán') · duyệt KT 102 ('23/11/2026' line 74.33 whole) · ghi chú 180 ·
    select 34. Sum 1673px — ~530px of board scroll at the 1144 canvas. */
-.ops-acc .ops-acc__col--date { width: 102px; }
-.ops-acc .ops-wallet__col--bill { width: 160px; }
-.ops-acc .ops-acc__col--cont { width: 116px; }
-.ops-acc .ops-wallet__col--customer { width: 120px; }
+/* SIL-1442 + SIL-1452 (QA 30/11 — design law §4 expand / card 20260922_22
+   auto layout, owner no-truncate 29/11): the board runs AUTO layout and the
+   SIL-921 px tracks become MIN-WIDTH floors. Fixed layout could never fit
+   unbounded codes — the 126→184px SỐ HĐ bump (c3913c91) still clipped
+   7/104 rows ('QA-FULL-1129-S2-INV5C-2356' needs 214px) and the 160px
+   BILL track let 26-char codes bleed over CONT. Under auto layout a nowrap
+   token grows its OWN column to content (no clip, no bleed, no per-cell
+   scroll), the floors keep the SIL-895/921 measured layout, and
+   `.ops-wallet__scroll` carries the wider board. */
+.ops-acc .ops-wallet__table {
+  table-layout: auto;
+}
+
+.ops-acc .ops-acc__col--date { min-width: 102px; }
+.ops-acc .ops-wallet__col--bill { min-width: 160px; }
+.ops-acc .ops-acc__col--cont { min-width: 116px; }
+.ops-acc .ops-wallet__col--customer { min-width: 120px; }
 /* SỐ TỜ KHAI / SỐ HĐ / LOẠI PHÍ keep their CR-010.1 BUG-09 (SIL-904 round
-   10) px tracks below (the only cell property `table-layout: fixed`
-   honors for track sizing). */
-.ops-acc .ops-acc__col--amount { width: 113px; }
-.ops-acc .ops-acc__col--payer { width: 96px; }
-.ops-acc .ops-acc__col--receipt { width: 118px; }
-.ops-acc .ops-acc__col--settlement-code { width: 112px; }
-.ops-acc .ops-acc__col--confirm { width: 102px; }
+   10) floors below — min-width under the auto layout now (the fixed-layout
+   px-width sizing law died with the table's layout mode). */
+.ops-acc .ops-acc__col--amount { min-width: 113px; }
+.ops-acc .ops-acc__col--payer { min-width: 96px; }
+.ops-acc .ops-acc__col--receipt { min-width: 118px; }
+.ops-acc .ops-acc__col--settlement-code { min-width: 112px; }
+.ops-acc .ops-acc__col--confirm { min-width: 102px; }
 /* SIL-908 — GHI CHÚ no longer rides a % share: 4.53% gave the column ≈56px
    at the 1440 canvas, so a long note wrapped to ~12 lines (row ≈200px) and
    the board's px floors pushed the last column past the right edge at 1920px
@@ -86,7 +99,7 @@
    REAL 180px track — the sum grows past 100% and `.ops-wallet__scroll`
    (overflow-x: auto) takes the overflow, never a clipped column. */
 .ops-acc th.ops-acc__col--note {
-  width: 180px;
+  min-width: 180px;
 }
 
 /* SIL-908 — the note is prose: it wraps at WORD boundaries only (never the
@@ -143,7 +156,7 @@
 }
 
 .ops-acc .ops-acc__col--select {
-  width: 34px;
+  min-width: 34px;
   text-align: center;
 }
 
@@ -247,34 +260,31 @@
   white-space: nowrap;
 }
 
+/* SIL-1442 (re-fail a795bca4) — ONE selectable line (AstraQA3 16 / UX-04:
+   the anywhere-wrap broke 'QA-3ROW-EDITED' at its hyphens) that EXPANDS:
+   the fixed 184px track + per-cell scroll still clipped 7/104 rows
+   ('QA-FULL-1129-S2-INV5C-2356' needs 214px), so the §4 expand law (owner
+   29/11) sizes the auto-layout track to the widest code and the board's
+   scroll wrapper carries the width. SỐ TỜ KHAI keeps its atomic nowrap
+   above. */
 .ops-acc td.ops-acc__cell--invoice {
-  /* AstraQA3 finding 16 + consolidated UX-04: the token goes back to ONE
-     selectable line — the anywhere-wrap broke 'QA-3ROW-EDITED' at its
-     hyphens (two lines 18px apart at 1920, reproduced on the live build
-     after the fix was lost). SIL-1442 grows the track to 184px so the R29
-     tokens hold that ONE line at rest (whole, no scroll needed); a token
-     longer than the track still only ever scrolls INSIDE the cell
-     (BUG-09's 'horizontal scrolling when needed') — never clipped.
-     SỐ TỜ KHAI keeps its atomic nowrap above. */
   white-space: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
 }
 
 .ops-acc th.ops-wallet__col--declaration {
-  width: 124px;
+  min-width: 124px;
 }
 
-/* SIL-1442 — 184px holds the QA contract codes ONE LINE at rest
-   ('QA-R29-3ROW-EDITED' 157px content + 24px chrome; the R29/R13 wave
-   tokens all ≤ 18ch). Longer free-text tokens keep the cell's own
-   horizontal scroll below — never a clip, never a bleed. */
+/* SIL-1442 — the 184px floor holds the R29 wave codes one line at rest
+   ('QA-R29-3ROW-EDITED' 157px content + 24px chrome); the track GROWS to
+   any longer code (re-fail a795bca4: fixed bumps can never fit unbounded
+   free text — 214px+ measured). Floor, not cap; the board scrolls. */
 .ops-acc th.ops-acc__col--invoice {
-  width: 184px;
+  min-width: 184px;
 }
 
 .ops-acc th.ops-acc__col--fee {
-  width: 120px;
+  min-width: 120px;
 }
 
 .ops-acc td.ops-acc__cell--fee {
