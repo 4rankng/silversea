@@ -431,9 +431,12 @@ export function DetailedPlanGrid({
   const [optimisticClassifications, setOptimisticClassifications] = useState<Record<string, DispatchClassification>>({});
   const [inlineClassificationError, setInlineClassificationError] = useState<string | null>(null);
 
-  // SIL-638 TC6.2 (id 742) — soft weight warning confirmation in the grid banner
+  // SIL-638 TC6.2 (id 742) — soft weight warning confirmation in the grid banner.
+  // SIL-1459: `kind` scopes the clear — an issue-armed strip dies with its
+  // successful issuance; a save-armed strip belongs to the save flow.
   const [localWeightWarning, setLocalWeightWarning] = useState<{
     message: string;
+    kind: 'issue' | 'save';
     confirm: () => Promise<void>;
     cancel: () => void;
   } | null>(null);
@@ -572,6 +575,7 @@ export function DetailedPlanGrid({
       ) => {
         setLocalWeightWarning({
           message: softMatch.message,
+          kind: 'save',
           confirm: async () => {
             setLocalWeightWarning(null);
             setInlineClassificationError(null);
@@ -634,7 +638,13 @@ export function DetailedPlanGrid({
     body: Omit<DispatchShipmentRequest, 'fulfillmentId' | 'expectedVersion'>,
   ) => {
     try {
-      return await onIssueOrder(targetRow, body);
+      const result = await onIssueOrder(targetRow, body);
+      // SIL-1459: a successful issuance answers its own soft-confirm — the
+      // issue-armed strip must not outlive the action it questions (the
+      // dialog-confirm retry funnels through here too). Save-armed strips
+      // belong to the save flow and stay.
+      setLocalWeightWarning((current) => (current?.kind === 'issue' ? null : current));
+      return result;
     } catch (issueErr: unknown) {
       const soft = detectIssueSoftConfirm(issueErr);
       const alreadyConfirmed = soft != null
@@ -642,6 +652,7 @@ export function DetailedPlanGrid({
       if (soft != null && !alreadyConfirmed) {
         setLocalWeightWarning({
           message: soft.message,
+          kind: 'issue',
           confirm: async () => {
             setLocalWeightWarning(null);
             try {

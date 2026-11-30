@@ -1599,3 +1599,39 @@ describe('DetailedPlanGrid — SIL-638 TC6.2 soft weight warning banner', () => 
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('DetailedPlanGrid — SIL-1459 issue soft-confirm strip lifecycle', () => {
+  // QA repro (SIL-1459): a plate-less quick issue soft-confirms ("Vẫn phát
+  // lệnh?"), the operator confirms in the dialog, the issuance succeeds — and
+  // the red strip stayed armed with "Vẫn lưu?" / "Hủy". The strip is the
+  // question the action already answered: it clears on success, kind-scoped
+  // so a save-armed strip (classification soft-confirm) keeps its own flow.
+  const plateDeferred = Object.assign(
+    new Error('Phát lệnh chưa có biển số xe nhà xe ngoài — chuyến sẽ ghi nhận "chưa có biển" '
+      + 'cho đến khi bổ sung qua Cập nhật biển số (và không thể hoàn thành trước khi có biển). Vẫn phát lệnh?'),
+    { status: 409, raw: { code: 'PLATE_DEFERRED_CONFIRM' } },
+  );
+
+  it('the red confirm strip is gone once the confirmed issuance succeeds', async () => {
+    const onIssueOrder = vi.fn()
+      .mockRejectedValueOnce(plateDeferred)
+      .mockResolvedValue({ version: 4, trip: { id: 882, status: 'CREATED' } });
+    renderGrid([row({
+      dispatch: {
+        carrierType: 'EXTERNAL', carrierName: 'Nhà xe Việt', externalCarrierId: 77,
+        externalCarrierVehicleId: null, assignedPlate: null,
+      },
+    })], { onIssueOrder }, { withToast: true });
+
+    fireEvent.click(screen.getByRole('button', { name: /Phát lệnh/ }));
+    // The repro's double-armed surface: the grid strip AND the confirm dialog.
+    expect(await screen.findByRole('button', { name: 'Vẫn lưu?' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(onIssueOrder).toHaveBeenCalledTimes(2));
+    // The dialog-confirm retry funnels through handleQuickIssueOrder: success
+    // must clear the issue-armed strip (the bug kept it on screen).
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Vẫn lưu?' })).toBeNull());
+    // The confirm dialog finishes its ~200ms exit and unmounts its markup.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
