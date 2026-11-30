@@ -70,6 +70,11 @@ export async function createAccountingExpense(tx: Tx, actor: ExpenseActor, input
         driverEnteredAmount: String(input.amount),
         customerChargeAmount: String(input.customerChargeAmount), occurredAt: input.expenseDate,
         invoiceNumber, invoiceDate: input.invoiceDate, note: input.note, recoveryNote: input.recoveryNote,
+        // SIL-1470 — kế toán tick 'Phiếu thu' trên dòng chi phí lái xe: cờ
+        // khai báo đi theo luật riêng của kho này (evidence_kind = 'RECEIPT',
+        // SIL-769 — không thêm cột is_receipt), số giấy đi kèm receipt_number.
+        evidenceKind: input.isReceipt ? 'RECEIPT' : null,
+        receiptNumber: input.receiptNumber?.trim() || null,
         recordedBy: actor.userId,
       }).returning());
       return upsertExpenseAccountingSource(tx, { sourceKind: 'DRIVER', sourceId: entry.id, shipmentId,

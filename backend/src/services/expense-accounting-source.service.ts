@@ -83,6 +83,10 @@ export async function hydrateExpenseAccountingSource(executor: Tx | typeof db, l
     const { e, t, d } = data;
     return { ...base, ...e, ...link, tripId: e.tripId, truckId: t.truckId, customerId: t.customerId,
       expenseTypeCode: e.costType, feeName: e.feeName ?? e.costType, expenseDate: e.occurredAt,
+      // SIL-1470 — the pair reads back through the store's own declaration
+      // law: the flag IS evidence_kind='RECEIPT' (SIL-769), the paper số its
+      // receipt_number column (added with the accounting drawer lane).
+      isReceipt: e.evidenceKind === 'RECEIPT', receiptNumber: e.receiptNumber ?? null,
       // Card 20261005 — "Người chi" đã gỡ khỏi chi phí lái xe: một khoản do lái
       // xe ghi KHÔNG có người chi cho tới khi kế toán ghi nhận qua đường bảng kế
       // toán. Không mặc định "lái xe đã chi" nữa — payer null thì mọi trường
@@ -106,6 +110,9 @@ export async function hydrateExpenseAccountingSource(executor: Tx | typeof db, l
   return { ...base, ...link, tripId: t.id, truckId: t.truckId, customerId: t.customerId,
     expenseTypeCode: e.expenseType, costGroup: e.costGroup, feeName: e.feeName ?? e.expenseType,
     amount: e.buyAmount, customerChargeAmount: e.sellAmount, expenseDate: e.expenseDate ?? t.departureDate,
+    // SIL-1470 — đọc lại cờ/số phiếu thu đã ghi trên dòng native (trước đây
+    // nhánh TRIP bỏ sót cặp này nên record đọc ra isReceipt:false).
+    isReceipt: e.isReceipt, receiptNumber: e.receiptNumber,
     invoiceNumber: e.invoiceNumber, invoiceDate: e.invoiceDate, note: e.note, recoveryNote: e.recoveryNote,
     payerKind: e.settlementMethod === 'OPS_ADVANCE' ? 'USER' : e.supplierId ? 'SUPPLIER' : 'COMPANY',
     payerUserId: e.forwarderId, payableEntityType: e.settlementMethod === 'OPS_ADVANCE' ? 'FORWARDER' : e.supplierId ? 'VENDOR' : null,
@@ -116,10 +123,11 @@ export interface ExpenseAccountingSourceInput {
   tripId?: number | null; truckId?: number | null; customerId: number; expenseTypeCode: string; costGroup: ExpenseCostGroup | null;
   feeName: string; amount: number; customerChargeAmount: number | null; expenseDate: string;
   invoiceNumber?: string | null; invoiceDate?: string | null; payerKind: 'USER' | 'COMPANY' | 'SUPPLIER' | null;
-  /** CR12-04 (SIL-1465) — Phiếu-thu declaration. Native columns exist ONLY on
-   *  ops_expense_entries (and trip_expenses for TRIP lanes): the mirror never
-   *  writes them to driver_incidental_costs — a driver row's phiếu-thu law is
-   *  evidence_kind = 'RECEIPT' (SIL-769, untouched). Undefined = keep stored. */
+  /** CR12-04 (SIL-1465) — Phiếu-thu declaration. The mirror writes these only
+   *  to ops_expense_entries / trip_expenses native rows: a driver row's
+   *  declaration stays evidence_kind = 'RECEIPT' (SIL-769) and its create /
+   *  update lanes map the pair themselves (evidence_kind + receipt_number —
+   *  SIL-1470). Undefined = keep stored. */
   isReceipt?: boolean | null; receiptNumber?: string | null;
   payerUserId?: number | null; payableEntityType?: 'FORWARDER' | 'DRIVER' | 'VENDOR' | 'CARRIER' | null; payableEntityId?: number | null;
   recordedById: number | null; note?: string | null; recoveryNote?: string | null; linkedTripExpenseId?: number | null; photoStorageKeys?: string[];

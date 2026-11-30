@@ -373,6 +373,10 @@ export const driverIncidentalCosts = pgTable('driver_incidental_costs', {
   // RECEIPT (phiếu thu, biên lai bắt buộc) or INVOICE (có số hoá đơn). NULL =
   // legacy rows written before the card; they show "Chưa phân loại chứng từ".
   evidenceKind: text('evidence_kind').$type<'INVOICE' | 'RECEIPT'>(),
+  // SIL-1470 — the Phiếu-thu paper số behind evidence_kind = 'RECEIPT' rows
+  // declared from the accounting drawer (the flag itself stays evidence_kind —
+  // SIL-769's one declaration law; this column only carries the paper number).
+  receiptNumber: text('receipt_number'),
   id: serial('id').primaryKey(),
   tripId: integer('trip_id')
     .notNull(),

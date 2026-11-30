@@ -205,7 +205,8 @@ async function loadSources(executor: Executor, actor: Actor, query: ExpenseListQ
   const fallbacks: Source[] = [
     ...ops.flatMap(({ expense: e, customerId }) => customerId == null ? [] : [legacySource({ sourceKind: 'OPS', sourceId: e.id, shipmentId: e.shipmentId,
       shipmentContainerId: e.shipmentContainerId, customerId, expenseTypeCode: e.expenseTypeCode, amount: e.amount, expenseDate: e.paidAt,
-      feeName: e.feeName ?? '', payerKind: 'USER', payerUserId: e.paidById, payableEntityType: 'FORWARDER', payableEntityId: e.paidById, note: e.note })]),
+      feeName: e.feeName ?? '', payerKind: 'USER', payerUserId: e.paidById, payableEntityType: 'FORWARDER', payableEntityId: e.paidById, note: e.note,
+      isReceipt: e.isReceipt, receiptNumber: e.receiptNumber })]),
     ...driver.flatMap(({ expense: e, trip: t, userId, resolvedShipmentId }) => resolvedShipmentId == null ? [] : [legacySource({ sourceKind: 'DRIVER', sourceId: e.id,
       shipmentId: resolvedShipmentId, tripId: t.id, truckId: t.truckId, customerId: t.customerId, expenseTypeCode: e.costType, amount: e.amount,
       expenseDate: e.occurredAt, costGroup: e.costGroup, feeName: e.feeName ?? '',
@@ -215,13 +216,15 @@ async function loadSources(executor: Executor, actor: Actor, query: ExpenseListQ
       payerKind: e.payerKind ?? null, payerUserId: e.payerKind && e.payerKind !== 'COMPANY' ? userId : null,
       payableEntityType: e.payerKind && e.payerKind !== 'COMPANY' ? 'DRIVER' : null, payableEntityId: e.payerKind && e.payerKind !== 'COMPANY' ? e.driverId : null,
       recordedById: e.recordedBy, note: e.note, recoveryNote: e.recoveryNote,
+      isReceipt: e.evidenceKind === 'RECEIPT', receiptNumber: e.receiptNumber,
       photoStorageKeys: e.photoStorageKeys.length ? e.photoStorageKeys : e.receiptStorageKey ? [e.receiptStorageKey] : [] })]),
     ...trip.flatMap(({ expense: e, trip: t, resolvedShipmentId }) => resolvedShipmentId == null ? [] : [legacySource({ sourceKind: 'TRIP', sourceId: e.id, version: e.version,
       shipmentId: resolvedShipmentId, tripId: t.id, truckId: t.truckId, customerId: t.customerId, expenseTypeCode: e.expenseType, amount: e.buyAmount,
       customerChargeAmount: e.sellAmount, expenseDate: e.expenseDate ?? t.departureDate, feeName: e.feeName ?? '', invoiceNumber: e.invoiceNumber, invoiceDate: e.invoiceDate,
       payerKind: e.settlementMethod === 'OPS_ADVANCE' && e.forwarderId != null ? 'USER' : null,
       payerUserId: e.forwarderId, payableEntityType: e.settlementMethod === 'OPS_ADVANCE' && e.forwarderId != null ? 'FORWARDER' : null,
-      payableEntityId: e.settlementMethod === 'OPS_ADVANCE' ? e.forwarderId : null, recordedById: e.createdBy, note: e.note, linkedTripExpenseId: e.id })]),
+      payableEntityId: e.settlementMethod === 'OPS_ADVANCE' ? e.forwarderId : null, recordedById: e.createdBy, note: e.note, linkedTripExpenseId: e.id,
+      isReceipt: e.isReceipt, receiptNumber: e.receiptNumber })]),
   ];
   // A voided canonical source must suppress its still-readable historical source too.
   const hidden = includeVoided ? [] : await executor.select({ sourceKind: s.expenseAccountingSources.sourceKind, sourceId: s.expenseAccountingSources.sourceId, linkedTripExpenseId: s.expenseAccountingSources.linkedTripExpenseId })

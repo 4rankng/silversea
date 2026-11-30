@@ -246,9 +246,9 @@ const driverSelection = {
   containerNo: sql<string | null>`null`,
   feeLabel: sql<string>`coalesce(nullif(btrim(${s.driverIncidentalCosts.feeName}), ''), ${s.driverIncidentalCosts.costType})`,
   amount: s.driverIncidentalCosts.amount,
-  // The driver store has no receipt-number column: its declaration IS
-  // evidence_kind='RECEIPT' (SIL-769), so the paper số reads null here.
-  receiptNumber: sql<string | null>`null`,
+  // The declaration IS evidence_kind='RECEIPT' (SIL-769); SIL-1470 added the
+  // paper số the accounting drawer declares alongside it (receipt_number).
+  receiptNumber: s.driverIncidentalCosts.receiptNumber,
   // Card 20261005 payer law: an undecided (null) or company-paid driver cost
   // names nobody; a driver-paid one names the driver's account.
   payerName: sql<string | null>`case when ${s.driverIncidentalCosts.payerKind} is null or ${s.driverIncidentalCosts.payerKind} = 'COMPANY'

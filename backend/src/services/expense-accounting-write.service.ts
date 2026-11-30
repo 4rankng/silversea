@@ -147,8 +147,9 @@ export async function updateAccountingExpense(tx: Tx, actor: ExpenseActor, kind:
     customerChargeAmount: input.customerChargeAmount === undefined ? before.customerChargeAmount : String(input.customerChargeAmount),
     photoStorageKeys: input.photoStorageKeys ?? before.photoStorageKeys };
   // CR12-04 (SIL-1465) — the Phiếu-thu declaration patch: undefined keeps the
-  // stored pair. Applied to the OPS/TRIP native rows only — the DRIVER set
-  // must never carry these columns (its phiếu-thu law is evidence_kind).
+  // stored pair. OPS/TRIP write their is_receipt/receipt_number columns
+  // directly; a DRIVER row maps the pair onto its own declaration law below
+  // (evidence_kind = 'RECEIPT' + receipt_number — SIL-1470).
   const receiptPatch = {
     isReceipt: input.isReceipt === undefined ? before.isReceipt : (input.isReceipt ?? false),
     receiptNumber: input.receiptNumber === undefined ? before.receiptNumber : (input.receiptNumber?.trim() || null),
@@ -185,7 +186,16 @@ export async function updateAccountingExpense(tx: Tx, actor: ExpenseActor, kind:
     else await tx.delete(s.expenseAccountingEvidence).where(eq(s.expenseAccountingEvidence.expenseAccountingSourceId, before.id));
   }
   if (kind === 'DRIVER') await tx.update(s.driverIncidentalCosts).set({ ...metadata, ...(input.driverCostType ? { costType: input.driverCostType } : {}), amount, occurredAt: expenseDate, note,
-    ...(payableEntityId ? { driverId: payableEntityId } : {}), receiptStorageKey: metadata.photoStorageKeys[0] ?? null }).where(eq(s.driverIncidentalCosts.id, nativeId));
+    ...(payableEntityId ? { driverId: payableEntityId } : {}), receiptStorageKey: metadata.photoStorageKeys[0] ?? null,
+    // SIL-1470 — cờ Phiếu thu của dòng lái xe = evidence_kind 'RECEIPT'
+    // (SIL-769), số giấy = receipt_number. Chỉ chạm cờ khi lời vá đổi trạng
+    // thái khai báo: một bản vá khác không được xóa phân loại 'INVOICE' mà
+    // lái xe đã ghi.
+    ...(input.isReceipt === undefined ? {}
+      : input.isReceipt
+        ? (before.isReceipt ? {} : { evidenceKind: 'RECEIPT' as const })
+        : (before.isReceipt ? { evidenceKind: null } : {})),
+    receiptNumber: receiptPatch.receiptNumber }).where(eq(s.driverIncidentalCosts.id, nativeId));
   if (kind === 'TRIP') {
     await tx.update(s.tripExpenses).set({ costGroup: metadata.costGroup, feeName: metadata.feeName, recoveryNote: metadata.recoveryNote,
       buyAmount: amount, sellAmount: metadata.customerChargeAmount ?? '0', expenseDate, note,
