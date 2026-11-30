@@ -9,7 +9,7 @@ import { useToastOptional } from '../../../components/shared/Toast';
 import { DISPATCH_CLASSIFICATION_LABELS } from '@tingting/shared';
 import type { DispatchClassification } from '@tingting/shared';
 import type { DispatchDetailPlanAssignmentCounts, DispatchDetailPlanRow, ZoneTruckPresenceItem } from '../../../api/dispatchPlanningClient';
-import { costGroupOf, assignDispatchDetailCarrier, listDispatchFleetResources, updateLclTruck } from '../../../api/dispatchPlanningClient';
+import { costGroupOf, assignDispatchDetailCarrier, listDispatchFleetResources, listLclCostGroupMembers, updateLclTruck } from '../../../api/dispatchPlanningClient';
 import { Modal } from '../../../components/UI';
 import {
   DispatchPlanEditorCell,
@@ -48,9 +48,11 @@ export { lclCargoLine, lclMeasureLine } from './DispatchPlanCellValues';
 /** SIL-1397 (DSP-06) — the badge-menu 'Đổi nhà xe/BKS' form is PER LOT: one
  *  draft row per member with its own nhà xe (catalog incl. KHÁCH TỰ VC) and
  *  its own BKS thực. `initial*` snapshots the open-time values so a save only
- *  writes what actually changed. */
+ *  writes what actually changed. `order` sorts members across pages (Lô 1..N)
+ *  after the off-page members join from the group-members fetch. */
 interface GroupTruckMemberDraft {
   shipmentId: number;
+  order: number;
   fulfillmentId: number | null;
   fulfillmentVersion: number | null;
   label: string;
@@ -356,6 +358,9 @@ export function DetailedPlanGrid({
   const [groupTruckCarrierOptions, setGroupTruckCarrierOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [savingGroupTruck, setSavingGroupTruck] = useState(false);
   const [groupTruckError, setGroupTruckError] = useState<string | null>(null);
+  // SIL-1397 — the off-page members fetch settles once per open: while it is
+  // in flight the fallback note must not flash over members already loading.
+  const [groupTruckMembersPending, setGroupTruckMembersPending] = useState(false);
   // DIS-09 (card 211026130015) — the row menu's "Đổi nhà xe/BKS" lands in the
   // SAME edit state the badge menu's button drives: modal open + pre-filled
   // drafts, one click from the row without opening the badge first.
@@ -364,8 +369,9 @@ export function DetailedPlanGrid({
     const group = costGroupOf(row.lcl?.group);
     if (!group) return;
     setGroupMenuRow(row);
-    // SIL-1397 — one draft per on-page member (the badge menu says how many
-    // live on other pages; those are out of this form's scope).
+    // SIL-1397 — one draft per member: the on-page rows render immediately,
+    // the members fetch below joins any member living on another page so the
+    // form edits the WHOLE group ("2 lô đổi được riêng" in one form).
     setGroupTruckDrafts(items
       .filter((member) => member.lcl?.group?.groupId === group.groupId)
       .sort((a, b) => (a.lcl?.group?.order ?? 0) - (b.lcl?.group?.order ?? 0))
@@ -378,6 +384,7 @@ export function DetailedPlanGrid({
         const initialActual = member.dispatch.assignedPlate ?? group.actualTruckNo ?? '';
         return {
           shipmentId: member.shipmentId,
+          order: member.lcl?.group?.order ?? Number.MAX_SAFE_INTEGER,
           fulfillmentId: member.fulfillmentId ?? null,
           fulfillmentVersion: member.version ?? null,
           label: `Lô ${member.lcl?.group?.order ?? '?'} · ${billBookingReference(member.docs.billNumber)}`,
@@ -388,6 +395,43 @@ export function DetailedPlanGrid({
         };
       }));
     setGroupTruckError(null);
+    setGroupTruckMembersPending(true);
+    void listLclCostGroupMembers(group.groupId)
+      .then(({ members }) => {
+        setGroupTruckDrafts((current) => {
+          if (current == null) return current;
+          const present = new Set(current.map((draft) => draft.shipmentId));
+          const offPage = members.filter((member) => !present.has(member.shipmentId));
+          if (offPage.length === 0) return current;
+          return [...current, ...offPage.map((member) => {
+            const initialCarrierValue = member.carrierType === 'OWN'
+              ? OWN_CARRIER_VALUE
+              : member.externalCarrierId != null
+                ? `${EXTERNAL_CARRIER_PREFIX}${member.externalCarrierId}`
+                : '';
+            // The same seed chain the on-page drafts read: the row's assigned
+            // plate, else the lot's own (group) BKS thực.
+            const initialActual = member.assignedPlate ?? member.actualTruckNo ?? group.actualTruckNo ?? '';
+            return {
+              shipmentId: member.shipmentId,
+              order: member.order ?? Number.MAX_SAFE_INTEGER,
+              fulfillmentId: member.fulfillmentId,
+              fulfillmentVersion: member.fulfillmentVersion,
+              label: `Lô ${member.order ?? '?'} · ${billBookingReference(member.billNumber)}`,
+              initialActual,
+              initialCarrierValue,
+              actual: initialActual,
+              carrierValue: initialCarrierValue,
+            };
+          })].sort((a, b) => a.order - b.order);
+        });
+        setGroupTruckMembersPending(false);
+      })
+      .catch(() => {
+        // A failed fetch keeps the on-page drafts — the fallback note then
+        // says the missing members are out of this form, exactly the old law.
+        setGroupTruckMembersPending(false);
+      });
     // The shared carrier catalog ('Gán xe nhóm' / quick-assign vocabulary) —
     // own fleet + external carriers incl. KHÁCH TỰ VC. A quiet failure still
     // leaves the own-fleet option so the form stays usable.
@@ -682,6 +726,9 @@ export function DetailedPlanGrid({
       .sort((a, b) => (a.lcl?.group?.order ?? 0) - (b.lcl?.group?.order ?? 0))
     : [];
   const groupMenuMissing = (groupMenuRow?.lcl?.group?.memberCount ?? 0) - groupMenuMembers.length;
+  // The per-lot form covers the WHOLE group once the members fetch lands —
+  // only a fetch that never covered it leaves members out of the form.
+  const groupTruckFormMissing = (groupMenuRow?.lcl?.group?.memberCount ?? 0) - (groupTruckDrafts?.length ?? 0);
   const { tags } = useDispatchTaskTags();
   const taskLabels = tags.map((tag) => tag.label);
 
@@ -1705,9 +1752,9 @@ export function DetailedPlanGrid({
                     />
                   </div>
                 ))}
-                {groupMenuMissing > 0 && (
+                {!groupTruckMembersPending && groupTruckFormMissing > 0 && (
                   <p className="detailed-plan-grid__line detailed-plan-grid__line--muted">
-                    {`Còn ${groupMenuMissing} thành viên ở trang khác — không chỉnh trong form này`}
+                    {`Còn ${groupTruckFormMissing} thành viên ở trang khác — không chỉnh trong form này`}
                   </p>
                 )}
               </div>

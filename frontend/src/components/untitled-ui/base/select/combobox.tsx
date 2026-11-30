@@ -322,11 +322,15 @@ const ComboBoxValue = ({ size, shortcut: _shortcut, placeholder, shortcutClassNa
 };
 
 /** Diacritic-insensitive text normalization so typing "que vo" matches
- *  "Quế Võ" in the option list. */
+ *  "Quế Võ" in the option list. Zero-width/format characters (ZWSP, ZWNJ,
+ *  ZWJ, bidi marks, word joiner, BOM) fold out too: names pasted from chat
+ *  or documents carry them between letters, invisible on screen, and they
+ *  broke every substring query against the visibly identical label. */
 export function normalizeSearchText(value: string): string {
     return value
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, "")
         .replace(/đ/g, "d")
         .replace(/Đ/g, "D")
         .toLocaleLowerCase("vi")

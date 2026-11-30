@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-11-30 — fix(dispatch): 'Đổi nhà xe/BKS' per-lot — 3 nhánh còn lại của QA 30/11 (SIL-1397 DSP-06)
+
+QA fail 30/11 02:47 (build ecb72b26, lot QA-R13-LCL-A, shipment 1762) còn 3
+lỗi trên form per-lot; cả 3 đã sửa kèm pin:
+
+- **BKS thực bị 409 «Lô hàng đã khóa chi phí» trên lô đã khóa** — POST
+  `/shipments/lcl/truck` chặn nhầm BKS pair (BKS thực/BKS báo khách là danh
+  tính xe «đổi được nhà vận tải/xe/tài xế/moóc», KB §4.1.9 — không phải số
+  liệu tài chính). Khóa chi phí (FB-093 «giữ nguyên số liệu» — tổng phải
+  thu/trả, nhóm chi phí, nhãn cảng, QuyTrinhO2C §Khóa lô) nay chặn đúng
+  COST fields (giá cước, loại xe tính cước, chi phí) với nguyên văn copy mở
+  khóa; BKS write đi qua, Debit Note đọc snapshot khóa nên không đổi hồ sơ
+  đã phát hành. ⚠️ RULING cần owner xác nhận: xem Concerns của báo cáo
+  lane — nếu owner veto, re-gate riêng `billingTruckNo` bằng một assert.
+- **Type-ahead «KHÁCH TỰ VC» không ra lựa chọn** — tên nhà xe trong catalog
+  mang ký tự zero-width (paste từ chat/tài liệu: ZWSP giữa các chữ, vô hình
+  trên màn hình) nên MỌI query đều miss kể cả gõ đúng tên. Chuẩn hoá tìm
+  kiếm (UUI combobox + SearchableSelect/MultiSelect) nay fold zero-width/
+  format chars (ZWSP/ZWNJ/ZWJ/bidi/BOM) cùng case/diacritics cũ — gõ
+  'KHÁCH', 'TỰ VC', 'KHÁCH TỰ VC' đều thấy.
+- **Form chỉ sửa được 1/2 thành viên nhóm** — thành viên ở trang khác bị
+  loại khỏi form («không chỉnh trong form này»). Thêm GET
+  `/shipments/lcl/cost-group/:groupId/members` trả đủ thành viên sống của
+  nhóm COST (mọi trang, kèm seeds nhà xe/BKS), form ghép vào — «2 lô đổi
+  được riêng» trong MỘT form, mỗi lô lưu độc lập.
+
 ## 2026-11-30 — fix(accounting): phiếu hoàn ứng nói rõ cấn trừ không phát sinh tiền quỹ, truy được lịch sử quyết toán/đảo phiếu (SIL-1450)
 
 PT-2611-0034 (QA UI qaops 1128): Sổ quỹ/Excel không truy được giao dịch

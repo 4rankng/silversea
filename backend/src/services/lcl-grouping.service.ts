@@ -46,6 +46,7 @@ import { AuditEvent } from './audit-types';
 import { persistAuditInTransaction } from './audit.service';
 import { assertShipmentAccountingUnlocked } from './shipment-accounting-lock-reads.service';
 import { assertShipmentCostUnlocked } from './shipment-cost-lock.service';
+import { CUSTOMER_OPERATIONAL_NAME, INTERNAL_FLEET_CARRIER_NAME } from './dispatch-planning-utils.service';
 import { upsertTripCarrierInfo, upsertTripFinancialState } from './trip-composite.service';
 import { resolveCustomerVehicleClassPrice } from './pricing.service';
 import { persistFreightRateSnapshot, type ResolvedFreightRate } from './freight-pricing-engine.service';
@@ -2405,6 +2406,11 @@ export async function setLclLotCostClass(
  *     reports the ĐV-assigned BKS thực via `effectiveBillingPlate`). The
  *     rev group's shared value is set once at merge time; divergence
  *     afterwards is CUS's deliberate per-lot choice.
+ *
+ * Neither plate is a money figure, so the finance cost lock ("Khóa lô" —
+ * the frozen receivable/payable/cost record) does NOT gate this command;
+ * cost-field writes keep that assert and its unlock copy. The accounting
+ * lock (khóa sổ) still gates the whole edit, named lot and members alike.
  */
 export async function updateLclGroupTruck(
   input: UpdateLclTruckInput,
@@ -2418,8 +2424,15 @@ export async function updateLclGroupTruck(
     if (input.actualTruckNo === undefined && input.billingTruckNo === undefined) {
       throw new ApiError(400, 'Không có gì để cập nhật — truyền BKS thực hoặc BKS báo khách');
     }
+    // The finance cost lock freezes the lot's MONEY record (QuyTrinhO2C
+    // "Khóa lô": tổng phải thu/trả, nhóm chi phí, nhãn cảng — figures at
+    // lock time) and its refusal copy belongs to cost-field writes (giá cước,
+    // loại xe tính cước, chi phí). The BKS pair is vehicle identity, not a
+    // figure — "đổi được nhà vận tải/xe/tài xế/moóc" (KB §4.1.9) — so a
+    // cost-locked lot still takes plate edits; the Debit Note reads the lock
+    // snapshot, never these live columns. The accounting lock (khóa sổ)
+    // keeps its whole boundary below.
     await assertShipmentAccountingUnlocked(tx, row.id);
-    await assertShipmentCostUnlocked(tx, row.id);
 
     // The cost group shares one physical truck; ungrouped edits touch the lot.
     // SIL-1397 (DSP-06) — `applyToGroup: false` is the per-lot mode: the
@@ -2446,13 +2459,6 @@ export async function updateLclGroupTruck(
           await assertShipmentAccountingUnlocked(tx, target.id);
         } catch {
           throw new ApiError(409, `Nhóm ghép đã chốt kế toán — Lô ${lotReference(target)} đang khóa sổ, không sửa BKS thực của nhóm được`);
-        }
-        try {
-          // Audit 2026-11-04 §2.3: the cost lock gates the group plate edit
-          // with the same whole-group boundary as the accounting lock above.
-          await assertShipmentCostUnlocked(tx, target.id);
-        } catch {
-          throw new ApiError(409, `Nhóm ghép đã khóa chi phí — Lô ${lotReference(target)} đang khóa, không sửa BKS thực của nhóm được`);
         }
       }
     }
@@ -2520,5 +2526,126 @@ export async function updateLclGroupTruck(
       billingTruckNo: input.billingTruckNo !== undefined ? input.billingTruckNo?.trim() || null : undefined,
     });
     return { updatedShipmentIds: updatedIds };
+  });
+}
+
+/** One live member of a COST group with the exact seeds the per-lot
+ *  'Đổi nhà xe/BKS' form drafts read off a plan row: carrier pick
+ *  (OWN / 'EXT:<id>' source), BKS thực seed and the lot's own plate. */
+export interface LclCostGroupMemberFact {
+  shipmentId: number;
+  order: number | null;
+  billNumber: string | null;
+  bookingRef: string | null;
+  shipmentCode: string | null;
+  fulfillmentId: number | null;
+  fulfillmentVersion: number | null;
+  carrierType: 'OWN' | 'EXTERNAL' | null;
+  externalCarrierId: number | null;
+  carrierName: string | null;
+  assignedPlate: string | null;
+  actualTruckNo: string | null;
+}
+
+/**
+ * Every LIVE member of a COST group — across grid pages. The badge-menu
+ * per-lot form must edit ALL members ("2 lô đổi được riêng") without paging
+ * the board, so the missing members are fetched here instead of being
+ * declared out of scope. Field derivations mirror the plan-row read
+ * (carrier name = operational customer name; a live EXTERNAL trip's actual
+ * plate outranks the fulfillment's planned plate).
+ */
+export async function listLclCostGroupMembers(groupId: string): Promise<LclCostGroupMemberFact[]> {
+  const members = await db.select({
+    shipmentId: s.shipments.id,
+    order: s.shipments.costGroupOrder,
+    blNumber: s.shipments.blNumber,
+    bookingRef: s.shipments.bookingRef,
+    shipmentCode: s.shipments.shipmentCode,
+    actualTruckNo: s.shipments.actualTruckNo,
+  }).from(s.shipments)
+    .where(and(eq(s.shipments.costGroupId, groupId), isNull(s.shipments.deletedAt)))
+    .orderBy(asc(s.shipments.costGroupOrder), asc(s.shipments.id));
+  if (members.length === 0) return [];
+
+  const fulfillmentRows = await db.select({
+    id: s.shipmentFulfillments.id,
+    shipmentId: s.shipmentFulfillments.shipmentId,
+    version: s.shipmentFulfillments.version,
+    plannedCarrierType: s.shipmentFulfillments.plannedCarrierType,
+    plannedExternalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
+    plannedVehiclePlateNumber: s.shipmentFulfillments.plannedVehiclePlateNumber,
+  }).from(s.shipmentFulfillments)
+    .where(and(
+      inArray(s.shipmentFulfillments.shipmentId, members.map((member) => member.shipmentId)),
+      isNull(s.shipmentFulfillments.canceledAt),
+    ))
+    .orderBy(asc(s.shipmentFulfillments.id));
+  // One fulfillment per lot: the FIRST live dispatch assignment (a lot's
+  // carrier/plate live there; decomposed container branches never ride a
+  // cost group).
+  const fulfillmentByShipment = new Map<number, (typeof fulfillmentRows)[number]>();
+  for (const fulfillment of fulfillmentRows) {
+    if (!fulfillmentByShipment.has(fulfillment.shipmentId)) fulfillmentByShipment.set(fulfillment.shipmentId, fulfillment);
+  }
+
+  const externalCarrierIds = [...new Set(fulfillmentRows
+    .map((row) => row.plannedExternalCarrierId)
+    .filter((id): id is number => id != null))];
+  const carrierNames = new Map<number, string>();
+  if (externalCarrierIds.length > 0) {
+    const carriers = await db.select({ id: s.customers.id, name: CUSTOMER_OPERATIONAL_NAME })
+      .from(s.customers)
+      .where(inArray(s.customers.id, externalCarrierIds));
+    for (const carrier of carriers) carrierNames.set(carrier.id, carrier.name ?? '');
+  }
+
+  const fulfillmentIds = [...fulfillmentByShipment.values()].map((row) => row.id);
+  const tripExternalPlates = new Map<number, string | null>();
+  if (fulfillmentIds.length > 0) {
+    const trips = await db.select({
+      fulfillmentId: s.tripsComposite.fulfillmentId,
+      externalPlateNumber: s.tripsComposite.externalPlateNumber,
+    }).from(s.tripsComposite)
+      .where(and(
+        inArray(s.tripsComposite.fulfillmentId, fulfillmentIds),
+        isNull(s.tripsComposite.deletedAt),
+        ne(s.tripsComposite.status, 'CANCELED'),
+      ));
+    for (const trip of trips) {
+      if (trip.fulfillmentId != null && !tripExternalPlates.has(trip.fulfillmentId)) {
+        tripExternalPlates.set(trip.fulfillmentId, trip.externalPlateNumber);
+      }
+    }
+  }
+
+  return members.map((member) => {
+    const fulfillment = fulfillmentByShipment.get(member.shipmentId) ?? null;
+    // The form's carrier vocabulary is OWN / EXTERNAL (the picker keys) —
+    // anything else on the legacy column seeds as unassigned rather than
+    // leaking into a key the form cannot commit.
+    const plannedCarrierType = fulfillment?.plannedCarrierType ?? null;
+    const carrierType = plannedCarrierType === 'OWN' || plannedCarrierType === 'EXTERNAL' ? plannedCarrierType : null;
+    return {
+      shipmentId: member.shipmentId,
+      order: member.order,
+      billNumber: member.blNumber || member.bookingRef,
+      bookingRef: member.bookingRef,
+      shipmentCode: member.shipmentCode,
+      fulfillmentId: fulfillment?.id ?? null,
+      fulfillmentVersion: fulfillment?.version ?? null,
+      carrierType,
+      externalCarrierId: fulfillment?.plannedExternalCarrierId ?? null,
+      carrierName: carrierType === 'OWN'
+        ? INTERNAL_FLEET_CARRIER_NAME
+        : fulfillment?.plannedExternalCarrierId != null
+          ? carrierNames.get(fulfillment.plannedExternalCarrierId) ?? null
+          : null,
+      assignedPlate: fulfillment == null ? null
+        : carrierType === 'EXTERNAL' && tripExternalPlates.has(fulfillment.id)
+          ? tripExternalPlates.get(fulfillment.id) ?? fulfillment.plannedVehiclePlateNumber
+          : fulfillment.plannedVehiclePlateNumber,
+      actualTruckNo: member.actualTruckNo,
+    };
   });
 }

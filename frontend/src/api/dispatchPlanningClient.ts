@@ -314,6 +314,30 @@ export async function updateLclTruck(input: { shipmentId: number; actualTruckNo?
   return api.post<{ updatedShipmentIds: number[] }>(SHIPMENTS.LCL_TRUCK, input);
 }
 
+/** One live member of a COST group — the seeds the per-lot 'Đổi nhà xe/BKS'
+ *  form drafts read off a plan row (carrier pick source + BKS thực seed). */
+export interface LclCostGroupMemberFact {
+  shipmentId: number;
+  order: number | null;
+  billNumber: string | null;
+  bookingRef: string | null;
+  shipmentCode: string | null;
+  fulfillmentId: number | null;
+  fulfillmentVersion: number | null;
+  carrierType: 'OWN' | 'EXTERNAL' | null;
+  externalCarrierId: number | null;
+  carrierName: string | null;
+  assignedPlate: string | null;
+  actualTruckNo: string | null;
+}
+
+/** SIL-1397 (DSP-06) — EVERY live member of a COST group, across grid pages:
+ *  the badge-menu per-lot form lists and edits off-page members too ("2 lô
+ *  đổi được riêng" must not depend on pagination). */
+export async function listLclCostGroupMembers(groupId: string) {
+  return api.get<{ groupId: string; members: LclCostGroupMemberFact[] }>(SHIPMENTS.LCL_COST_GROUP_MEMBERS(groupId));
+}
+
 /**
  * 161026232349 (§II.3.2 "Thu riêng từng lô") + spec 23/10 §4.1 — CUS per-lot
  * outputs of ONE ungrouped LCL lot: Loại xe thu khách and/or Giá cước thu

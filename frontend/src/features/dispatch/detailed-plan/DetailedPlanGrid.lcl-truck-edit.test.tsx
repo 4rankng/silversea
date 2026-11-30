@@ -27,12 +27,57 @@ const assignCarrierMock = vi.hoisted(() => vi.fn(async () => ({
   assignedPlate: null,
   lotFullyPlated: false,
 })));
+// The QA data shape: catalog names pasted from chat/docs carry zero-width
+// paste artifacts INSIDE the visible words — identical on screen, different
+// bytes. The type-ahead fold must strip them (QA 30/11: 'KHÁCH', 'TỰ VC' and
+// the full label all missed «KHÁCH TỰ VC» while the unfiltered list showed it).
+const ZWSP = String.fromCharCode(0x200b);
+// The option carries the QA-shaped (zero-width-dirty) label; assertions match
+// the VISIBLE text — folding the same artifacts the search normalization does.
+const KHACH_TU_VC_OPTION = {
+  name: (name: string) => name.split(ZWSP).join('') === 'KHÁCH TỰ VC',
+};
 const listFleetResourcesMock = vi.hoisted(() => vi.fn(async () => ({
   items: [
-    { id: 7, name: 'KHÁCH TỰ VC', legalName: null },
+    { id: 7, name: `KHÁC${String.fromCharCode(0x200b)}H TỰ V${String.fromCharCode(0x200b)}C`, legalName: null },
     { id: 8, name: 'Nhà xe Thanh Phong', legalName: null },
   ],
   nextCursor: null,
+})));
+// Every live member of the group — the on-page rows carry both lots here, so
+// the fetch joins nothing; the off-page test overrides it below.
+const listMembersMock = vi.hoisted(() => vi.fn(async (groupId: string) => ({
+  groupId,
+  members: [
+    {
+      shipmentId: 31,
+      order: 1,
+      billNumber: 'BL-LCL-1',
+      bookingRef: null,
+      shipmentCode: 'SS-000300',
+      fulfillmentId: 201,
+      fulfillmentVersion: 1,
+      carrierType: null,
+      externalCarrierId: null,
+      carrierName: null,
+      assignedPlate: null,
+      actualTruckNo: '29C-123.45',
+    },
+    {
+      shipmentId: 32,
+      order: 2,
+      billNumber: 'BL-LCL-2',
+      bookingRef: null,
+      shipmentCode: 'SS-000301',
+      fulfillmentId: 202,
+      fulfillmentVersion: 1,
+      carrierType: 'EXTERNAL',
+      externalCarrierId: 8,
+      carrierName: 'Nhà xe Thanh Phong',
+      assignedPlate: '51K-888.88',
+      actualTruckNo: '29C-123.45',
+    },
+  ],
 })));
 const toastMock = vi.hoisted(() => vi.fn());
 
@@ -41,6 +86,7 @@ vi.mock('../../../api/dispatchPlanningClient', async (importOriginal) => ({
   updateLclTruck: updateLclTruckMock,
   assignDispatchDetailCarrier: assignCarrierMock,
   listDispatchFleetResources: listFleetResourcesMock,
+  listLclCostGroupMembers: listMembersMock,
 }));
 vi.mock('../../../components/shared/Toast', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -102,7 +148,7 @@ const groupRows = () => [
   } as Partial<DispatchDetailPlanRow>),
 ];
 
-function renderGrid(onLclTruckUpdated: () => void) {
+function renderGrid(onLclTruckUpdated: () => void, options: { items?: DispatchDetailPlanRow[] } = {}) {
   return render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
@@ -113,7 +159,7 @@ function renderGrid(onLclTruckUpdated: () => void) {
             loadDeliveryPointFacets={vi.fn()}
             loadPickupPortFacets={vi.fn()}
             loadDropoffPortFacets={vi.fn()}
-            items={groupRows()}
+            items={options.items ?? groupRows()}
             loading={false}
             error={null}
             onRetry={vi.fn()}
@@ -225,8 +271,16 @@ describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
     // phải hiện lựa chọn'; the plain select showed nothing while typing).
     stubSuggestionGeometry();
     const carrier2 = await openCarrierPicker('Nhà xe — Lô 2 · BL-LCL-2');
+    // Every reasonable query of the QA input shape finds the option — the
+    // uppercase/diacritics prefix, the full typed label, and a mid-string
+    // substring ('TỰ VC') — even though the catalog name carries the QA's
+    // zero-width paste artifacts.
+    for (const query of ['KHÁCH', 'KHÁCH TỰ VC', 'TỰ VC']) {
+      fireEvent.change(carrier2, { target: { value: query } });
+      expect(await screen.findByRole('option', KHACH_TU_VC_OPTION)).toBeTruthy();
+    }
     fireEvent.change(carrier2, { target: { value: 'KHÁCH' } });
-    fireEvent.click(await screen.findByRole('option', { name: /KHÁCH TỰ VC/ }));
+    fireEvent.click(await screen.findByRole('option', KHACH_TU_VC_OPTION));
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
     await waitFor(() => expect(assignCarrierMock).toHaveBeenCalledTimes(1));
@@ -270,7 +324,7 @@ describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Nhà xe Thanh Phong/ }));
     const carrier2 = await openCarrierPicker('Nhà xe — Lô 2 · BL-LCL-2');
     fireEvent.change(carrier2, { target: { value: 'KHÁCH' } });
-    fireEvent.click(await screen.findByRole('option', { name: /KHÁCH TỰ VC/ }));
+    fireEvent.click(await screen.findByRole('option', KHACH_TU_VC_OPTION));
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
     await waitFor(() => expect(assignCarrierMock).toHaveBeenCalledTimes(2));
@@ -290,5 +344,34 @@ describe('SIL-1397 (DSP-06) — Đổi nhà xe/BKS per lot', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa có gì thay đổi');
     expect(updateLclTruckMock).not.toHaveBeenCalled();
     expect(assignCarrierMock).not.toHaveBeenCalled();
+  });
+
+  it('the form lists ALL group members — an off-page member joins from the members API and saves independently', async () => {
+    updateLclTruckMock.mockClear();
+    assignCarrierMock.mockClear();
+    const onLclTruckUpdated = vi.fn();
+    // The board page carries ONLY Lô 1 — Lô 2 lives on another page (the QA
+    // 30/11 repro: the form used to stop at the page boundary and demanded a
+    // second form on the other page for «2 lô đổi được riêng»).
+    renderGrid(onLclTruckUpdated, { items: [groupRows()[0]!] });
+    await openPerLotForm();
+
+    // Both members render their own per-lot sections once the members fetch
+    // lands — the boundary note never fires over members already loading.
+    expect(await screen.findByText('Lô 2 · BL-LCL-2')).toBeTruthy();
+    expect(screen.getByText('Lô 1 · BL-LCL-1')).toBeTruthy();
+    expect(screen.queryByText(/không chỉnh trong form này/)).toBeNull();
+    const plates = screen.getAllByLabelText('BKS thực') as HTMLInputElement[];
+    expect(plates).toHaveLength(2);
+    expect(screen.getByRole('combobox', { name: 'Nhà xe — Lô 2 · BL-LCL-2' })).toBeTruthy();
+
+    // 2 lô đổi được riêng: the OFF-PAGE member changes alone.
+    fireEvent.change(plates[1]!, { target: { value: '51K-999.99' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu xe/BKS' }));
+
+    await waitFor(() => expect(updateLclTruckMock).toHaveBeenCalledTimes(1));
+    expect(updateLclTruckMock).toHaveBeenCalledWith({ shipmentId: 32, actualTruckNo: '51K-999.99', applyToGroup: false });
+    expect(assignCarrierMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(onLclTruckUpdated).toHaveBeenCalledTimes(1));
   });
 });

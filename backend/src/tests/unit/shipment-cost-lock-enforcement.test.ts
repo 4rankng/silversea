@@ -1,15 +1,22 @@
 /**
- * Audit 2026-11-04 §2.3 — the lot cost lock gates EVERY ops money write on a
- * lot (PRD O2C §7.9: "Sửa chi phí bị chặn khi lô đã khóa"), not just the L2
- * debit-edits surface that already carried it. Static source pins (unit-only
- * tree): the db-bound writes cannot run here; these assert the LAW each
- * surface now carries — assertShipmentCostUnlocked beside the existing
- * accounting-lock assert, for every member lot of a composition change, with
- * tracking-reality fields (phoi-phieu deposit dates/money-received) left
- * writable. R2 (QA comment 3834): the accounting-origin MONEY edits
- * (updateAccountingExpense, its composed correction, the phoi-phieu row void
- * and the ops-side row delete) gate too — the Q5 question the verdict
- * answered; the trip-link branch and evidence-only edits stay ungated.
+ * The lot cost lock gates every ops MONEY write on a lot (PRD O2C §7.9:
+ * "Sửa chi phí bị chặn khi lô đã khóa"), not just the L2 debit-edits surface
+ * that already carried it. Static source pins (unit-only tree): the db-bound
+ * writes cannot run here; these assert the LAW each surface now carries —
+ * assertShipmentCostUnlocked beside the existing accounting-lock assert, for
+ * every member lot of a composition change, with tracking-reality fields
+ * (phoi-phieu deposit dates/money-received) left writable. R2 (QA comment
+ * 3834): the accounting-origin MONEY edits (updateAccountingExpense, its
+ * composed correction, the phoi-phieu row void and the ops-side row delete)
+ * gate too — the Q5 question the verdict answered; the trip-link branch and
+ * evidence-only edits stay ungated.
+ *
+ * Boundary of the gate (the "Khóa lô" freeze scope): the frozen receivable/
+ * payable/cost record — figures, cost groups, port labels at lock time. The
+ * BKS pair is vehicle identity ("đổi được nhà vận tải/xe/tài xế/moóc"), not a
+ * figure, so the truck quick-edit deliberately carries NO cost-lock assert —
+ * cost-locked lots keep taking plate edits (the Debit Note reads the lock
+ * snapshot, never the live plate columns).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -44,13 +51,18 @@ test('lcl-grouping: setLclLotRevClass refuses a cost-locked lot (money write)', 
   assert.match(body, /await assertShipmentAccountingUnlocked\(tx, row\.id\);\s*await assertShipmentCostUnlocked\(tx, row\.id\);/);
 });
 
-test('lcl-grouping: group truck edits carry the whole-group cost boundary with a named-lot message', () => {
-  const body = slice(grouping, 'export async function updateLclGroupTruck', 'export async function unmergeLclLot');
-  // Named lot.
-  assert.match(body, /await assertShipmentAccountingUnlocked\(tx, row\.id\);\s*await assertShipmentCostUnlocked\(tx, row\.id\);/);
-  // Every group member on an actual-plate rewrite — the cost lock gets its
-  // own message so the 409 names the dimension that refused.
-  assert.match(body, /try \{\s*\/\/ Audit 2026-11-04 §2\.3[\s\S]*?await assertShipmentCostUnlocked\(tx, target\.id\);\s*\} catch \{\s*throw new ApiError\(409, `Nhóm ghép đã khóa chi phí — Lô \$\{lotReference\(target\)\} đang khóa, không sửa BKS thực của nhóm được`\);/);
+test('lcl-grouping: the BKS quick-edit is vehicle identity — cost lock never gates it, accounting lock still does', () => {
+  // Everything from the truck quick-edit on (the command + the members read
+  // that feeds its form) carries NO cost-lock assert: a plate is not a money
+  // figure and a cost-locked lot keeps taking plate edits. The cost-field
+  // writes above keep the gate and its unlock copy.
+  const body = grouping.slice(grouping.indexOf('export async function updateLclGroupTruck'));
+  assert.doesNotMatch(body, /assertShipmentCostUnlocked/);
+  // The accounting lock (khóa sổ) keeps its whole boundary: the named lot…
+  assert.match(body, /await assertShipmentAccountingUnlocked\(tx, row\.id\);/);
+  // …and every member of a group-wide actual-plate rewrite, with the
+  // named-lot refusal message.
+  assert.match(body, /await assertShipmentAccountingUnlocked\(tx, target\.id\);[\s\S]*?Nhóm ghép đã chốt kế toán/);
 });
 
 test('ops-expenses: create and update sit beside the accounting-lock assert', () => {

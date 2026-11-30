@@ -70,6 +70,10 @@ function normalizeSearchText(value: string): string {
   return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    // Zero-width/format characters (ZWSP, ZWNJ, ZWJ, bidi marks, word
+    // joiner, BOM) ride along in names pasted from chat/documents — fold
+    // them out so every reasonable query finds the visibly identical label.
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .toLocaleLowerCase('vi')

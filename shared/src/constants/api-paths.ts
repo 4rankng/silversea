@@ -63,6 +63,9 @@ export const SHIPMENTS = {
   LCL_COST_GROUP_UPDATE: '/shipments/lcl/cost-group/update',
   LCL_REV_GROUP: '/shipments/lcl/rev-group',
   LCL_TRUCK: '/shipments/lcl/truck',
+  /** Per-lot 'Đổi nhà xe/BKS' form — every live member of a COST group
+   *  across grid pages ("2 lô đổi được riêng" in one form). */
+  LCL_COST_GROUP_MEMBERS: (groupId: string) => `/shipments/lcl/cost-group/${groupId}/members`,
   LCL_UNMERGE: '/shipments/lcl/unmerge',
   LCL_UNMERGE_GROUP: '/shipments/lcl/unmerge-group',
 } as const;

@@ -15,11 +15,47 @@ import { MonthProvider } from '../../../hooks/useMonth';
 import type { DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient';
 
 const updateLclTruckMock = vi.hoisted(() => vi.fn(async () => ({ updatedShipmentIds: [109225, 109226] })));
+// The group's full member list (the members fetch feeds the per-lot form —
+// lot 2 lives off this board page and renders its own draft section).
+const listMembersMock = vi.hoisted(() => vi.fn(async (groupId: string) => ({
+  groupId,
+  members: [
+    {
+      shipmentId: 109225,
+      order: 1,
+      billNumber: 'BL-DIS09',
+      bookingRef: null,
+      shipmentCode: 'SHP-2610-03538',
+      fulfillmentId: 46862,
+      fulfillmentVersion: 1,
+      carrierType: 'EXTERNAL',
+      externalCarrierId: 12,
+      carrierName: 'Nhà xe ngoài QA',
+      assignedPlate: '29X-QA482D',
+      actualTruckNo: '29X-QA482D',
+    },
+    {
+      shipmentId: 109226,
+      order: 2,
+      billNumber: 'BL-DIS10',
+      bookingRef: null,
+      shipmentCode: 'SHP-2610-03539',
+      fulfillmentId: 46863,
+      fulfillmentVersion: 1,
+      carrierType: 'EXTERNAL',
+      externalCarrierId: 12,
+      carrierName: 'Nhà xe ngoài QA',
+      assignedPlate: '29X-QA482D',
+      actualTruckNo: '29X-QA482D',
+    },
+  ],
+})));
 const toastMock = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../api/dispatchPlanningClient', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   updateLclTruck: updateLclTruckMock,
+  listLclCostGroupMembers: listMembersMock,
 }));
 vi.mock('../../../components/shared/Toast', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

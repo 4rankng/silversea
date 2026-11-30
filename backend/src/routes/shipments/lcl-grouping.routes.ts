@@ -42,6 +42,7 @@ import {
 } from '@tingting/shared';
 import { requireRoles } from '../../middleware/casbin';
 import { getUser } from '../../middleware/auth';
+import { ApiError } from '../../errors';
 import { assertCusLotVisible, assertCusLclGroupMembersVisible } from '../../services/cus-visibility.service';
 import { asyncHandler } from '../../middleware/asyncHandler';
 import { declareMaterialWrite } from '../../middleware/material-write';
@@ -56,6 +57,7 @@ import {
   unmergeLclLot,
   unmergeLclGroup,
   updateLclGroupTruck,
+  listLclCostGroupMembers,
 } from '../../services/lcl-grouping.service';
 
 // 161026232349 — the request-level audit label for the single-lot class
@@ -212,5 +214,22 @@ lclGroupingRoutes.post(
       actorName: actor.fullName ?? actor.username ?? undefined,
     });
     res.json(result);
+  }),
+);
+
+// The per-lot 'Đổi nhà xe/BKS' form lists EVERY live member of the COST
+// group across grid pages ("2 lô đổi được riêng" must not depend on
+// pagination). Audience = whoever may edit through /lcl/truck plus the
+// board's OPS readers (the form renders on rows they can already read);
+// CUS reads stay scoped to their visible lots.
+lclGroupingRoutes.get(
+  '/lcl/cost-group/:groupId/members',
+  requireRoles(Role.ADMIN, Role.MANAGER, Role.DISPATCHER, Role.CUS, Role.ACCOUNTANT, Role.OPS),
+  asyncHandler(async (req: Request, res: Response) => {
+    const groupId = String(req.params.groupId ?? '').trim();
+    if (!groupId) throw new ApiError(400, 'Thiếu mã nhóm ghép');
+    const actor = getUser(req);
+    await assertCusLclGroupMembersVisible(groupId, 'COST', actor);
+    res.json({ groupId, members: await listLclCostGroupMembers(groupId) });
   }),
 );

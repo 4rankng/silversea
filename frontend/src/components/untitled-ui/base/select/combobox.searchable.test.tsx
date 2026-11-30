@@ -11,6 +11,19 @@ describe('normalizeSearchText', () => {
   it('trims surrounding whitespace and collapses repeated spaces', () => {
     expect(normalizeSearchText('  Maersk   Việt Nam  ')).toBe('maersk viet nam');
   });
+
+  it('folds zero-width/format paste artifacts out of both sides (QA 30/11 — invisible chars broke every query against the visibly identical label)', () => {
+    const zwsp = String.fromCharCode(0x200b);
+    const dirtyLabel = `KHÁC${zwsp}H TỰ V${zwsp}C`;
+    expect(normalizeSearchText(dirtyLabel)).toBe(normalizeSearchText('KHÁCH TỰ VC'));
+    // The QA repro queries — prefix, full label, mid-string substring.
+    for (const query of ['KHÁCH', 'KHÁCH TỰ VC', 'TỰ VC']) {
+      expect(matchesComboboxSearch(dirtyLabel, query)).toBe(true);
+    }
+    // The rest of the invisible class folds the same way (ZWNJ, LRM, BOM).
+    expect(normalizeSearchText(`A${String.fromCharCode(0x200c)}B`)).toBe('ab');
+    expect(normalizeSearchText(`${String.fromCharCode(0x200e)}X${String.fromCharCode(0xfeff)}`)).toBe('x');
+  });
 });
 
 describe('matchesComboboxSearch — the React Aria production predicate', () => {
