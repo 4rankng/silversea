@@ -137,7 +137,10 @@ export function tagLabelFor(card?: Pick<DriverJourneyCard, 'pairKind' | 'classif
 
 /**
  * Trip-DETAIL completion CTA (DRV-DET-06, PRD §4.3, SIL-638 TC9).
- * Completes the transport order (e-POD photos are optional per owner ruling 31/10).
+ * Completes the transport order. e-POD requiredness is runtime-switchable
+ * since CR12-05 (require_epod_on_complete): the shipped law is BẮT BUỘC
+ * (SIL-697 RE-OPEN 27/11) and the UAT switch may loosen it — the screens,
+ * not this label helper, read the switch.
  * It must not read as an actionable "HOÀN THÀNH CHUYẾN" while disabled: only
  * IN_TRANSIT trips can proceed, COMPLETED is already done, and every other
  * status gets a neutral not-yet label.

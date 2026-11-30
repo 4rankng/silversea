@@ -22,6 +22,7 @@ import { userClient } from '../../api/userClient';
 import { qk } from '../../api/keys';
 import { FinancePolicySection, type FinanceTab } from '../../features/app-settings/FinancePolicySection';
 import { OperationalPolicySection } from '../../features/app-settings/OperationalPolicySection';
+import { EpodConfigSection } from '../../features/app-settings/EpodConfigSection';
 import { OcrSection } from '../../features/app-settings/OcrSection';
 import { EmailSection } from '../../features/app-settings/EmailSection';
 import { PairSalarySection } from '../../features/app-settings/PairSalarySection';
@@ -412,6 +413,9 @@ export default function AppSettingsConfigPage() {
           saveGeneralSettings={saveGeneralSettings}
           generalMessage={generalMessage}
         />
+
+        {/* CR12-05 (SIL-1466) — runtime require_epod_on_complete switch. */}
+        <EpodConfigSection />
 
         <PairSalarySection />
 

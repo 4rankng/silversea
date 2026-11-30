@@ -23,6 +23,7 @@ import { useBackShortcut } from '../hooks/useBackShortcut';
 import { useFixedActionClearance } from '../hooks/useFixedActionClearance';
 import { useDriverScreenEntry } from '../features/driver/useDriverScreenEntry';
 import { useDriverTaskDetail, useDriverTaskProgress, useDriverJourneyBoard } from '../hooks/useDriverQueries';
+import { useEpodConfig } from '../hooks/useEpodConfig';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { qk } from '../api/keys';
 import { driverClient, type DriverTaskDetail, type DriverTaskPodSubmission } from '../api/driverClient';
@@ -280,6 +281,14 @@ function DriverTripDetailContent() {
   // the confirm with a message naming them (same defect class as the e-POD
   // screen). A complete DRAFT still auto-submits first, then the trip
   // completes in one action.
+  // CR12-05 (SIL-1466) — the whole evidence gate is runtime-switchable via
+  // require_epod_on_complete: false (UAT default) lets [Hoàn tất] run with
+  // 0 e-POD photos and relabels the evidence notice 'Tùy chọn / Chưa có';
+  // true restores the shipped BẮT BUỘC law. While the switch is loading or
+  // unreachable the REQUIRED law stays armed (fail-safe: the CTA never
+  // silently loosens before the wire answers).
+  const { data: epodConfig } = useEpodConfig();
+  const epodRequired = epodConfig ? epodConfig.requireEpodOnComplete : true;
   async function handleCompleteTrip() {
     if (!trip || !validFulfillmentId || closed || completing) return;
     if (trip.status !== 'IN_TRANSIT') {
@@ -290,7 +299,7 @@ function DriverTripDetailContent() {
       toast({ kind: 'warning', message: 'Lô hàng đã khóa kế toán. Không thể hoàn thành chuyến.' });
       return;
     }
-    const blockReason = missingPodFilesMessage(currentSubmission, trip?.fulfillment?.modeLabel);
+    const blockReason = epodRequired ? missingPodFilesMessage(currentSubmission, trip?.fulfillment?.modeLabel) : null;
     if (blockReason) {
       toast({ kind: 'warning', message: blockReason });
       return;
@@ -535,12 +544,15 @@ function DriverTripDetailContent() {
   // files are still missing.
   const docNotice = podReady
     ? { ok: true, label: 'Đã đủ chứng từ', detail: null as string | null }
-    : { ok: false, label: 'Chưa đủ chứng từ', detail: `Còn thiếu ${podMissingCount} file e-POD.` };
+    : epodRequired
+      ? { ok: false, label: 'Chưa đủ chứng từ', detail: `Còn thiếu ${podMissingCount} file e-POD.` }
+      // CR12-05 — evidence is optional under the switch: no red warning.
+      : { ok: true, label: 'Tùy chọn / Chưa có', detail: 'Ảnh e-POD đang tùy chọn theo cấu hình hiện tại.' };
   const readyNotice = trip.accountingLock
     ? { ok: false, label: 'Lô đã khóa kế toán', detail: 'Lô đã khóa kế toán, chưa thể hoàn thành chuyến.' }
     : milestoneGatedComplete
       ? { ok: false, label: 'Chưa đủ mốc hành trình', detail: `Còn thiếu: ${milestoneGate.missing.join(', ')}.` }
-      : !podReady
+      : epodRequired && !podReady
         ? { ok: false, label: 'Chờ đủ chứng từ', detail: 'Hoàn thành mở sau khi đủ chứng từ.' }
         : trip.status !== 'IN_TRANSIT'
           ? { ok: false, label: 'Chưa thể hoàn thành chuyến', detail: 'Chưa thể hoàn thành chuyến.' }
@@ -970,8 +982,8 @@ function DriverTripDetailContent() {
               // SIL-1053 (K2.42): completion is the LAST milestone — a
               // mid-sequence trip (accepted, Hạ bãi/giao chưa ghi) waits for
               // the strip; the dispatch-started path keeps its escape hatch.
-              disabled={trip.status !== 'IN_TRANSIT' || completing || Boolean(trip.accountingLock) || milestoneGatedComplete || !podReady}
-              title={milestoneGate.reason ?? podMissingMessage ?? undefined}
+              disabled={trip.status !== 'IN_TRANSIT' || completing || Boolean(trip.accountingLock) || milestoneGatedComplete || (epodRequired && !podReady)}
+              title={milestoneGate.reason ?? (epodRequired ? podMissingMessage : null) ?? undefined}
               onClick={() => void handleCompleteTrip()}
             >
               {completing ? <Loader2 size={16} className="spin" /> : <FileCheck2 size={16} />}

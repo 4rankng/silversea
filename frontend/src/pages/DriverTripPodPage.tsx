@@ -33,6 +33,7 @@ import { usePageAnimations } from '../hooks/animations';
 import { usePageLeaveGuard } from '../hooks/usePageLeaveGuard';
 import { useDriverScreenEntry } from '../features/driver/useDriverScreenEntry';
 import { useDriverTaskDetail, useDriverTaskProgress } from '../hooks/useDriverQueries';
+import { useEpodConfig } from '../hooks/useEpodConfig';
 import { driverClient, type DriverTaskDetail, type DriverTaskPodSubmission } from '../api/driverClient';
 import { qk } from '../api/keys';
 import { buildIdempotencyKey } from '../lib/idempotency';
@@ -128,13 +129,19 @@ export function DriverTripPodPage() {
   // §4.2.6 BẮT BUỘC): the lot's own evidence set (SIL-1110 mode-aware) gates
   // BOTH the submit and the completion — missing types block BEFORE any
   // write, with a message naming what is missing. `podWarning` is that
-  // message; the backend completion gate stays milestone-only (FE law).
-  const podWarning = missingPodFilesMessage(currentSubmission, trip?.fulfillment?.modeLabel);
+  // message. CR12-05 (SIL-1466): the gate is runtime-switchable via
+  // require_epod_on_complete — false (UAT default) leaves completion
+  // milestone-only WITH photos optional on both FE and the server gate;
+  // true re-arms the two-group block end to end. Loading/failure keeps the
+  // REQUIRED law armed (fail-safe default).
+  const { data: epodConfig } = useEpodConfig();
+  const epodRequired = epodConfig ? epodConfig.requireEpodOnComplete : true;
+  const podWarning = epodRequired ? missingPodFilesMessage(currentSubmission, trip?.fulfillment?.modeLabel) : null;
   const completionBlocked = !validFulfillmentId
     || Boolean(trip?.accountingLock)
     || trip?.status !== 'IN_TRANSIT'
     || documentBusy
-    || !podReady;
+    || (epodRequired && !podReady);
   // SIL-1053 (r28d) — the /my-trips/:id/pod path used to bypass the milestone
   // strip: the footer completed regardless of the driver's own K2.42
   // progress. Same law as the detail page: on the self-recorded flow
@@ -287,7 +294,8 @@ export function DriverTripPodPage() {
     // SIL-697 RE-OPEN (owner 07:42 27/11): missing required evidence BLOCKS
     // the submit BEFORE any write — the draft is never sent short of the
     // lot's own evidence set, and the message names what is missing.
-    const blockReason = missingPodFilesMessage(submission, trip?.fulfillment?.modeLabel);
+    // CR12-05: skipped while require_epod_on_complete is off (optional).
+    const blockReason = epodRequired ? missingPodFilesMessage(submission, trip?.fulfillment?.modeLabel) : null;
     if (blockReason) {
       toast({ kind: 'warning', message: blockReason });
       return false;
@@ -531,7 +539,7 @@ export function DriverTripPodPage() {
               <p>Hồ sơ chứng từ của chuyến đã hoàn thành nhưng chưa được nộp. Nộp để lô hàng đủ điều kiện quyết toán.</p>
               {/* SIL-697 RE-OPEN: nộp nháp cũng bị chặn khi thiếu file —
                   nêu rõ nhóm còn thiếu thay vì nút chết không lý do. */}
-              {!podReady && (
+              {!podReady && epodRequired && (
                 <ul className="driver-task-footer__issues">
                   {!hasYardReceipt && <li>Chưa có Phiếu bãi / phiếu hạ</li>}
                   {!hasSignedNote && <li>Chưa có Biên bản giao nhận có ký nhận</li>}
@@ -541,7 +549,7 @@ export function DriverTripPodPage() {
             <button
               type="button"
               className="driver-task-complete"
-              disabled={documentBusy || submitting || completing || !podReady}
+              disabled={documentBusy || submitting || completing || (epodRequired && !podReady)}
               title={podWarning ?? undefined}
               onClick={() => void handleSubmitPod(currentSubmission)}
             >
@@ -558,20 +566,32 @@ export function DriverTripPodPage() {
             <strong>Hoàn thành chuyến</strong>
             {/* SIL-697 RE-OPEN (owner 07:42 27/11): the lot's own evidence
                 set is BẮT BUỘC (KB §4.2.4) — the copy says so, and names
-                what is missing so the disabled button is never a mystery. */}
-            <p>
-              Ảnh chứng từ ({trip.fulfillment?.modeLabel === 'LCL'
-                ? 'Biên bản giao nhận có ký nhận'
-                : 'Phiếu bãi / phiếu hạ, Biên bản giao nhận có ký nhận'}) là
-              bắt buộc — thiếu nhóm nào thì chưa nộp và chưa hoàn thành được; bổ sung đủ trước khi bấm HOÀN THÀNH CHUYẾN.
-            </p>
-            {!podReady && (
+                what is missing so the disabled button is never a mystery.
+                CR12-05: with require_epod_on_complete off the copy states
+                the optional status instead of a red blocker. */}
+            {epodRequired ? (
+              <p>
+                Ảnh chứng từ ({trip.fulfillment?.modeLabel === 'LCL'
+                  ? 'Biên bản giao nhận có ký nhận'
+                  : 'Phiếu bãi / phiếu hạ, Biên bản giao nhận có ký nhận'}) là
+                bắt buộc — thiếu nhóm nào thì chưa nộp và chưa hoàn thành được; bổ sung đủ trước khi bấm HOÀN THÀNH CHUYẾN.
+              </p>
+            ) : (
+              <p>
+                Ảnh chứng từ ({trip.fulfillment?.modeLabel === 'LCL'
+                  ? 'Biên bản giao nhận có ký nhận'
+                  : 'Phiếu bãi / phiếu hạ, Biên bản giao nhận có ký nhận'}) hiện là
+                TÙY CHỌN theo cấu hình giai đoạn này — có thể hoàn thành chuyến
+                khi chưa có ảnh; vẫn có thể tải ảnh nếu muốn.
+              </p>
+            )}
+            {!podReady && epodRequired && (
               <ul className="driver-task-footer__issues">
                 {!hasYardReceipt && <li>Chưa có Phiếu bãi / phiếu hạ</li>}
                 {!hasSignedNote && <li>Chưa có Biên bản giao nhận có ký nhận</li>}
               </ul>
             )}
-            {trip.status === 'IN_TRANSIT' && !trip.accountingLock && podReady && (
+            {trip.status === 'IN_TRANSIT' && !trip.accountingLock && (epodRequired ? podReady : true) && (
               // QA 28/11 finding 05 — "eligible" must never sit beside a
               // disabled button: documents complete (podReady) + unfinished
               // journey milestones (milestoneGate.gated) renders the MISSING

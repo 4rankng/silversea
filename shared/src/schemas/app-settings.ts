@@ -22,4 +22,21 @@ export const appSettingsSchema = z.object({
   salaryPayrollBusinessUnitId: z.number().int().positive().nullable().default(null),
 });
 
+/**
+ * CR12-05 (SIL-1466) — driver-trip completion e-POD switch. Kept OUT of
+ * `appSettingsSchema` on purpose: the admin PUT persists only the governed
+ * financial trio, so a field added there would parse but silently never
+ * save. This schema rides the dedicated /api/epod-config singleton instead
+ * (same storage table, own endpoint, driver-reachable read).
+ *
+ * false (default, UAT): [Hoàn tất] works with 0 e-POD photos. true
+ * (Go-live): the two-group evidence set blocks submit + complete again —
+ * FE buttons AND the server-side completion gate, no code change needed.
+ */
+export const epodConfigSchema = z.object({
+  requireEpodOnComplete: z.boolean().default(false),
+});
+
+export type EpodConfig = z.infer<typeof epodConfigSchema>;
+
 export type AppSettings = z.infer<typeof appSettingsSchema>;

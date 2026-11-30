@@ -5,6 +5,7 @@ import {
   type AppSettings,
   type EmailSettingsResponse,
   type EmailSettingsUpdate,
+  type EpodConfig,
 } from '@tingting/shared';
 import type {
   FinancialReportingPolicyRequest,
@@ -37,4 +38,13 @@ export const appSettingsClient = {
     ),
   requestTruckFinancialProfile: (payload: TruckFinancialProfileRequest) =>
     api.post(`${TRUCK_FINANCIAL_PROFILE_PATH}/requests`, payload),
+
+  // CR12-05 (SIL-1466) — runtime e-POD completion switch (config-gated
+  // singleton; PUT is ADMIN-only). The driver app reads the same switch
+  // driver-reachably at /driver/me/epod-config.
+  getEpodConfig: () => api.get<EpodConfig & { updatedAt: string | null }>('/epod-config'),
+  saveEpodConfig: (settings: EpodConfig) =>
+    api.put<EpodConfig & { updatedAt: string | null }>('/epod-config', settings, {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    }),
 };

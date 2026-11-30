@@ -420,8 +420,41 @@ export async function getDriverCompletionEvidenceStatus(
     hasSubmittedPod,
     hasRequiredPodFiles,
     latestSubmissionId: latestSubmission?.id ?? null,
-    latestSubmissionStatus: latestStatus ?? null,
+      latestSubmissionStatus: latestStatus ?? null,
   };
+}
+
+/** CR12-05 (SIL-1466) — the mode-aware e-POD gap for the completion gate.
+ *  The default completion law is milestone-only (photos optional — card
+ *  261022213755a); the `require_epod_on_complete` switch (app_settings
+ *  `epod.require_on_complete`) is the one path that re-arms the two-group
+ *  photo requirement, and this helper is its check. Reads the latest
+ *  submission's files against the lot's OWN required set (SIL-1110
+ *  mode-aware — hàng lẻ owes the biên bản alone), mirroring the verdict
+ *  buildSubmissionViewsTx reports to the driver's screen, so the server and
+ *  the app can never disagree about what is missing. */
+export async function getMissingRequiredPodTypesForCompletion(
+  tripId: number,
+  fulfillmentId: number,
+  executor: Tx | typeof db = db,
+): Promise<TripPodFileType[]> {
+  const [fulfillment] = await executor.select({ cargoMode: s.shipmentFulfillments.cargoMode })
+    .from(s.shipmentFulfillments)
+    .where(eq(s.shipmentFulfillments.id, fulfillmentId))
+    .limit(1);
+  const required = requiredPodFileTypes(fulfillment?.cargoMode ?? null);
+  if (required.length === 0) return [];
+  const [latestSubmission] = await executor.select({ id: s.tripPodSubmissions.id })
+    .from(s.tripPodSubmissions)
+    .where(eq(s.tripPodSubmissions.tripId, tripId))
+    .orderBy(desc(s.tripPodSubmissions.submissionVersion))
+    .limit(1);
+  if (!latestSubmission) return [...required];
+  const files = await executor.select({ fileType: s.tripPodFiles.fileType })
+    .from(s.tripPodFiles)
+    .where(eq(s.tripPodFiles.submissionId, latestSubmission.id));
+  const present = new Set(files.map((row) => row.fileType as TripPodFileType));
+  return required.filter((fileType) => !present.has(fileType));
 }
 
 async function loadSubmissionTx(

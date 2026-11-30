@@ -5,7 +5,9 @@ import * as s from '../../db/schema';
 import { isNull, like } from 'drizzle-orm';
 
 import { asyncHandler } from '../../middleware/asyncHandler';
+import { requireRoles } from '../../middleware/casbin';
 import { ApiError } from '../../errors';
+import { Role, epodConfigSchema } from '@tingting/shared';
 import { getUser } from '../../middleware/auth';
 
 
@@ -18,6 +20,8 @@ import { fuelConfigSchema, companyInfoSchema, vatConfigSchema } from '@tingting/
 import { companyInfoFromSettings } from '../../services/company-info.service';
 import { requestOrApplyGovernedConfigAction, governedConfigVersionFromUpdatedAt } from '../../services/price-config-governance.service';
 import { declareMaterialWrite } from '../../middleware/material-write';
+import { getEpodConfig, getEpodConfigUpdatedAt, saveEpodConfig } from '../../services/epod-config.service';
+import { resolveIdempotencyKey } from '../../services/idempotency.service';
 import { cacheInvalidate } from '../../lib/redis';
 
 
@@ -222,6 +226,41 @@ router.put('/company-info', declareMaterialWrite('config.company-info.update', {
     },
   });
   res.status(replayed ? 200 : 201).json({ ...result, replayed });
+}));
+
+// e-POD completion switch — CR12-05 (SIL-1466). app_settings singleton
+// (`epod.require_on_complete`), read/write via /api/epod-config (config
+// gate at the mount; the PUT is ADMIN-only). The DRIVER-reachable read of
+// the same switch lives at GET /api/driver/me/epod-config (routes/driver.ts)
+// — the driver app cannot pass this router's `config` Casbin gate.
+// false = UAT default (photos optional at completion); true = Go-live law
+// (two-group e-POD set blocks submit + complete, FE AND server-side).
+router.get('/epod-config', asyncHandler(async (_req: Request, res: Response) => {
+  res.json({
+    ...(await getEpodConfig()),
+    updatedAt: await getEpodConfigUpdatedAt(),
+  });
+}));
+
+router.put('/epod-config', declareMaterialWrite('config.epod-config.update', { method: 'PUT', path: '/api/epod-config' }), requireRoles(Role.ADMIN), asyncHandler(async (req: Request, res: Response) => {
+  const next = epodConfigSchema.parse(req.body);
+  const idempotencyKey = resolveIdempotencyKey({
+    headerValue: req.header('Idempotency-Key'),
+    requestId: req.body?._requestId,
+  });
+  if (!idempotencyKey) {
+    throw new ApiError(400, 'Idempotency-Key là bắt buộc khi cập nhật cấu hình e-POD.');
+  }
+  const { result, replayed } = await runIdempotent({
+    endpoint: 'config.epod-config.update',
+    idempotencyKey,
+    payload: { requireEpodOnComplete: next.requireEpodOnComplete },
+    createdBy: getUser(req).userId,
+    entityType: 'app-settings',
+    responseStatusCode: 200,
+    create: async (tx) => saveEpodConfig(next, tx),
+  });
+  res.json({ ...result.settings, updatedAt: result.updatedAt, replayed });
 }));
 
 // Fuel price history

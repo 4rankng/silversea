@@ -342,8 +342,8 @@ export type {
   ShipmentChargeProposalReviewInput,
 } from './schemas/shipment-charge-proposal-link';
 
-export { appSettingsSchema } from './schemas/app-settings';
-export type { AppSettings } from './schemas/app-settings';
+export { appSettingsSchema, epodConfigSchema } from './schemas/app-settings';
+export type { AppSettings, EpodConfig } from './schemas/app-settings';
 
 // ─── Admin outbound-email credential ───────────────────────────────────────
 export { EMAIL_SETTINGS_PATHS, emailSettingsUpdateSchema } from './schemas/email-settings';

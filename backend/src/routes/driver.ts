@@ -31,6 +31,7 @@ import {
   getDriverPayslipPeriods,
   getCompletionEvidenceStatus,
 } from '../services/driver.service';
+import { getEpodConfig, getEpodConfigUpdatedAt } from '../services/epod-config.service';
 import { tripTruckHasActiveAccountant } from '../services/expense-accounting-reads.service';
 import {
   extractFuelEvidencePumpValues,
@@ -663,6 +664,18 @@ router.get('/fulfillments/:fulfillmentId/pod-file-revisions/:revisionId', asyncH
   res.setHeader('Content-Type', file.mimeType);
   res.setHeader('Content-Disposition', `attachment; filename=\"${encodeURIComponent(file.originalFileName)}\"`);
   res.send(file.buffer);
+}));
+
+// CR12-05 (SIL-1466) — the driver-reachable read of the runtime e-POD
+// completion switch (app_settings `epod.require_on_complete`). The admin
+// write side is PUT /api/epod-config (config gate); the driver app only
+// ever reads here. Absent row / false → photos optional at completion
+// (UAT default); true → the two-group e-POD set gates submit + complete.
+router.get('/epod-config', asyncHandler(async (_req: Request, res: Response) => {
+  res.json({
+    ...(await getEpodConfig()),
+    updatedAt: await getEpodConfigUpdatedAt(),
+  });
 }));
 
 router.post('/fulfillments/:fulfillmentId/complete', declareMaterialWrite('driver.fulfillment.complete', { method: 'POST', path: '/api/driver/me/fulfillments/:fulfillmentId/complete' }),  asyncHandler(async (req: Request, res: Response) => {

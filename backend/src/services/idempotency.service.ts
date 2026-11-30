@@ -161,6 +161,8 @@ export const IDEMPOTENCY_ENDPOINTS = {
   EXPENSE_ACCOUNTING_ENTRY_REJECT: 'expense-accounting.entries.reject',
   PHOI_PHIEU_PHOI_META: 'expense-accounting.phoi-phieu.phoi-meta',
   PHOI_PHIEU_TRUCK_ASSIGN: 'expense-accounting.phoi-phieu.truck-assign',
+  PHOI_PHIEU_ACCOUNTANT_NOTE: 'expense-accounting.phoi-phieu.accountant-note',
+  RECEIPT_TRACKING_CONVERT: 'accounting.receipt-tracking.convert',
   ADVANCE_DRAFT_RECORD: 'advance-requests.draft.record',
   ADVANCE_DRAFT_VOID: 'advance-requests.draft.void',
   // SIL-487 — kế toán lập phiếu hoàn ứng cho nhân viên (nghiệp vụ chi hộ):

@@ -14,6 +14,7 @@ import {
   DRIVER_FULFILLMENT_PROGRESS_SEQUENCE,
   NO_INVOICE_EVIDENCE_TYPE_LABELS,
   RECEIPT_EVIDENCE_EXPENSE_TYPE_CODES,
+  TRIP_POD_FILE_LABELS,
   driverLotCostRequiresReceipt,
   DriverProgressEventType,
   DriverIncidentalCostType,
@@ -38,6 +39,7 @@ import {
   assertTripOwnedByDriver,
   buildDriverFulfillmentSequenceError,
   getDriverCompletionEvidenceStatus,
+  getMissingRequiredPodTypesForCompletion,
   insertDriverProgressEventTx,
   isDriverFulfillmentMilestone,
   listOrderedMilestoneTypesTx,
@@ -48,6 +50,7 @@ import {
   type DriverProgressEvent,
 } from './trip-pod.service';
 import { assertOrderAcceptDirection } from './delivery-stage';
+import { getEpodConfig } from './epod-config.service';
 
 /**
  * Kết hợp sequencing gate (LoHangKepKetHop §3.3 / TC-GHEP-010): Lệnh 2 of an
@@ -834,6 +837,19 @@ export async function completeOwnedFulfillmentTrip(args: {
       const evidenceStatus = await getDriverCompletionEvidenceStatus(ownedTrip.tripId, tx);
       if (!evidenceStatus.ready) {
         throw new ApiError(409, `Chưa thể hoàn thành chuyến. Còn thiếu: ${evidenceStatus.missing.join(', ')}.`);
+      }
+      // CR12-05 (SIL-1466) — require_epod_on_complete (app_settings
+      // `epod.require_on_complete`): OFF (UAT default) completion stays
+      // milestone-only — photos stay optional server-side. ON (Go-live
+      // law, KB §4.2.4/§4.2.6): the server re-arms the two-group e-POD
+      // set on top of the milestone gate, so the block holds even when a
+      // request bypasses the app buttons (no code change needed to flip).
+      const epodConfig = await getEpodConfig(tx);
+      if (epodConfig.requireEpodOnComplete) {
+        const missingPodTypes = await getMissingRequiredPodTypesForCompletion(ownedTrip.tripId, args.fulfillmentId, tx);
+        if (missingPodTypes.length > 0) {
+          throw new ApiError(409, `Chưa thể hoàn thành chuyến. Còn thiếu ảnh e-POD: ${missingPodTypes.map((type) => TRIP_POD_FILE_LABELS[type]).join(', ')}.`);
+        }
       }
       // Driver full-close: e-POD already proves delivery. Skip accountant
       // gates per user instruction ("skip kế toán for now").

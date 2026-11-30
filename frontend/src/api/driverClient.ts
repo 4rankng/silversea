@@ -865,6 +865,12 @@ export const driverClient = {
     });
   },
 
+  // CR12-05 (SIL-1466) — runtime e-POD completion switch. Absent row or
+  // false → photos optional at completion (UAT default); true → the
+  // two-group e-POD set gates submit + complete (Go-live law).
+  getEpodConfig: async () =>
+    api.get<{ requireEpodOnComplete: boolean; updatedAt: string | null }>('/driver/me/epod-config'),
+
   ...driverFinanceClient,
 
 };
