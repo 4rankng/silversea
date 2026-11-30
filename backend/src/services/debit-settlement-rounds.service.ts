@@ -393,7 +393,9 @@ export interface DebitNoteRoundPreview {
  *  customer plate can never reach the nhà xe ledger. Unlocked lots refuse
  *  with the codes named (khóa trước, xuất sau). */
 export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNoteRoundPreview> {
-  const [round] = await db.select().from(s.debitSettlementRounds).where(eq(s.debitSettlementRounds.id, roundId)).limit(1);
+  // SIL-1363 — `round` is rebound below to the chốt-covered money before the
+  // money law runs (THU only), so the select stays the raw record.
+  let [round] = await db.select().from(s.debitSettlementRounds).where(eq(s.debitSettlementRounds.id, roundId)).limit(1);
   if (!round) throw new ApiError(404, 'Không tìm thấy đợt chốt (Lần/Tháng/Năm).');
   const lotRows = await db.select({ shipmentId: s.debitSettlementRoundLots.shipmentId })
     .from(s.debitSettlementRoundLots).where(eq(s.debitSettlementRoundLots.roundId, roundId));
@@ -608,6 +610,13 @@ export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNo
       if (item) item.net += line.amount;
     }
     reconciliationLines = reconciliation.plan.lines;
+    // SIL-1363 — the money law anchors to "Tổng đợt chốt" (the chốt-covered
+    // money the bridge just closed on), not the drifted record: a record
+    // below its own closed bases (QA Lần 12 · 2026-11 — chi-hộ 20.800 ₫ landed
+    // on the board after chốt) may not block the export of the covered total
+    // ("xuất được Debit Note = tổng đợt chốt"). TRA keeps the recorded anchor
+    // (SIL-1092's named remedy for a moved ladder).
+    round = { ...round, amount: String(reconciliation.chotTotal) };
   }
   // SIL-855 money law — the preview must equal the round record before it is
   // allowed to exist at all: a freeze that lost a lot's money 409s here so
@@ -802,8 +811,17 @@ async function loadRoundVarianceCore(roundId: number) {
   // variance report then explains the gap at LINE level (the named "bill
   // trước" rows) and keys `reconciled` to the bridge completing. TRA rounds
   // have no Debit Note — legacy semantics.
+  // SIL-1363 — "Tổng đợt chốt" (the plan's anchor, the money the note must
+  // equal) is the money the chốt COVERS: every per-lot closed basis, plus
+  // recorded money no lot basis explains ("chưa gắn lô"). A drifted record
+  // sitting BELOW its own closed lines (QA Lần 12 · 2026-11: chi-hộ 20.800 ₫
+  // landed on the board after chốt → record 4.638.000 < closed 4.658.800)
+  // must not block the bridge — the 'Đối chiếu theo phí đã khóa' act owns the
+  // record realignment (audit-trailed), never the export.
+  const closedBasisTotal = lines.reduce((sum, line) => sum + (line.closedNet ?? 0), 0);
+  const chotTotal = Math.max(Number(round.amount), closedBasisTotal);
   const reconciliation = isTra ? undefined : buildRoundReconciliationPlan({
-    round: { id: round.id, roundNo: round.roundNo, periodKey: round.periodKey, amount: Number(round.amount) },
+    round: { id: round.id, roundNo: round.roundNo, periodKey: round.periodKey, amount: chotTotal },
     items: lines.map((line) => ({
       shipmentId: line.shipmentId,
       billOrBooking: line.billOrBooking,
@@ -827,7 +845,7 @@ async function loadRoundVarianceCore(roundId: number) {
     ...(reconciliation != null ? { reconciliation } : null),
   });
 
-  return { round, isTra, reconciliation, report };
+  return { round, isTra, reconciliation, report, chotTotal };
 }
 
 export async function getDebitSettlementRoundVariance(roundId: number): Promise<DebitRoundVarianceReport & { history: DebitRoundVarianceAuditEvent[] }> {
@@ -877,15 +895,19 @@ export async function getDebitSettlementRoundVariance(roundId: number): Promise<
 export async function buildRoundExportReconciliation(roundId: number): Promise<{
   plan: RoundReconciliationPlan;
   billLines: BillingDocumentLine[];
+  /** SIL-1363 — "Tổng đợt chốt" (max of the đợt's recorded money and Σ the
+   *  per-lot closed bases): the total the bridge closes on and the money-law
+   *  anchor the preview asserts against. */
+  chotTotal: number;
 }> {
-  const { round, isTra, reconciliation } = await loadRoundVarianceCore(roundId);
+  const { round, isTra, reconciliation, chotTotal } = await loadRoundVarianceCore(roundId);
   if (isTra || reconciliation == null) {
-    return { plan: { lines: [], block: null }, billLines: [] };
+    return { plan: { lines: [], block: null }, billLines: [], chotTotal };
   }
   const billLines = reconciliation.block == null
     ? buildRoundReconciliationBillLines(reconciliation, { vatRatePercent: round.vatRate })
     : [];
-  return { plan: reconciliation, billLines };
+  return { plan: reconciliation, billLines, chotTotal };
 }
 
 export interface ReconciledDebitSettlementRound {

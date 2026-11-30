@@ -40,6 +40,7 @@ import { documentVatTotals } from '../../services/billing-document-shared.servic
 
 const here = dirname(fileURLToPath(import.meta.url));
 const roundsSource = readFileSync(join(here, '../../services/debit-settlement-rounds.service.ts'), 'utf8');
+const costLockSource = readFileSync(join(here, '../../services/shipment-cost-lock.service.ts'), 'utf8');
 const reconcileBodySource = roundsSource.slice(roundsSource.indexOf('export async function reconcileDebitSettlementRound'));
 
 // The staging numbers, verbatim (round 13 / lock 118 / freight_rate_snapshots
@@ -163,5 +164,118 @@ describe('SIL-1363 — the reconcile targets the recorded closed basis (source p
     const assertIdx = body.indexOf('assertRoundIssuanceTotals(');
     const writeIdx = body.indexOf('await tx.update(s.debitSettlementRounds)');
     assert.ok(assertIdx >= 0 && writeIdx > assertIdx);
+  });
+});
+
+// ─── SIL-1363 acceptance (QA fail 3, staging a795bca4): the export works ────
+// ─── WITHOUT the manual reconcile dance ─────────────────────────────────────
+// The QA shape, verbatim: a legacy freeze WITHOUT the fuelSurcharge key prints
+// 3.998.800 ₫ (cước 3.978.000 + chi hộ 20.800), the closed ladder carries all
+// three components (…+ phụ phí dầu 660.000 = 4.658.800), and the round record
+// is the drifted 4.638.000 (chi hộ missing at close time). "Tổng đợt chốt" —
+// the money the chốt COVERS and the note must equal — is max(recorded, Σ
+// per-lot closed basis) = 4.658.800.
+describe('SIL-1363 acceptance — QA shape exports with the automatic bridge (no manual dance)', () => {
+  const lotName = 'QA-E2E-1128-28265';
+  const CHOT_TOTAL = Math.max(Number(ROUND_13.amount), LADDER_TONG_THU); // 4.658.800
+  const qaPlan = () => buildRoundReconciliationPlan({
+    round: { id: ROUND_13.id, roundNo: ROUND_13.roundNo, periodKey: ROUND_13.periodKey, amount: CHOT_TOTAL },
+    items: [{ shipmentId: 1514, billOrBooking: lotName, exportNet: EXPORT_NET, closedNet: LADDER_TONG_THU }],
+  });
+  const qaLine = {
+    shipmentId: 1514,
+    billOrBooking: lotName,
+    exportNet: EXPORT_NET,
+    closedNet: LADDER_TONG_THU,
+    basisError: null,
+    components: {
+      cuocGoc: { export: CUOC, closed: CUOC, diff: 0 },
+      // The legacy freeze knows neither split key: phụ phí dầu is unknown on
+      // the note side and the whole 20.800 bucket sits under chi phí đã duyệt
+      // (buildDebitRoundVarianceLineComponents' documented unknown law).
+      phuPhiDau: { export: null, closed: FUEL, diff: null },
+      chiPhiDuyet: { export: CHI_HO, closed: CHI_HO, diff: 0 },
+      vat: { export: null, closed: null, diff: null },
+    },
+  };
+
+  it('(a)+(d) the automatic bridge carries the 660.000 ₫ phụ phí dầu; the note totals Tổng đợt chốt', () => {
+    const plan = qaPlan();
+    assert.equal(plan.block, null, 'the bridge must fire WITHOUT the reconcile act');
+    assert.equal(plan.lines.length, 1);
+    assert.equal(plan.lines[0]!.amount, FUEL);
+    assert.equal(plan.lines[0]!.shipmentId, 1514);
+    assert.match(plan.lines[0]!.label, /bổ sung từ bill trước \(QA-E2E-1128-28265\)/);
+
+    const frozen = buildFrozenShipmentDebitLines(LEGACY_FREEZE, 'SHP-2611-00901', { vatRatePercent: ROUND_13.vatRate });
+    const bridge = buildRoundReconciliationBillLines(plan, { vatRatePercent: ROUND_13.vatRate });
+    const totals = documentVatTotals([...frozen, ...bridge]);
+    // (d) export total = Tổng đợt chốt (cước + chi hộ + phụ phí dầu).
+    assert.equal(totals.net, LADDER_TONG_THU);
+    assert.doesNotThrow(() => assertRoundIssuanceTotals(totals, { ...ROUND_13, amount: String(CHOT_TOTAL) }));
+  });
+
+  it('(b) the reconciliation table attributes the bridge to Phụ phí dầu — 660.000 ₫ note side, totals equal', () => {
+    const report = buildDebitRoundVarianceReport({
+      round: { ...ROUND_13, direction: 'THU' as const },
+      closedBasis: 'BOARD_FALLBACK',
+      reconciliation: qaPlan(),
+      lines: [qaLine],
+    });
+    const line = report.items[0]!;
+    // The bridged component shows on the NOTE side — never '—'.
+    assert.deepEqual(line.components.phuPhiDau, { export: FUEL, closed: FUEL, diff: 0 });
+    assert.deepEqual(line.components.cuocGoc, { export: CUOC, closed: CUOC, diff: 0 });
+    assert.deepEqual(line.components.chiPhiDuyet, { export: CHI_HO, closed: CHI_HO, diff: 0 });
+    // The per-lot "Tổng trước thuế" row and the footer totals agree both sides.
+    assert.equal(line.exportNet, LADDER_TONG_THU);
+    assert.equal(line.closedNet, LADDER_TONG_THU);
+    assert.equal(line.diff, 0);
+    assert.equal(report.totals.exportNet, LADDER_TONG_THU);
+    assert.equal(report.totals.closedNet, LADDER_TONG_THU);
+    assert.deepEqual(report.componentTotals.phuPhiDau, { export: FUEL, closed: FUEL, diff: 0 });
+    // The per-lot scan finds no divergence (every component agrees) and the
+    // footer totals match; what remains is the RECORD's own drift (4.638.000
+    // recorded vs the covered 4.658.800 — chi-hộ landed after chốt). The
+    // pinned 'LỆCH CH_TỔNG' law names it on the net row; the audit-trailed
+    // 'Đối chiếu theo phí đã khóa' act owns that realign, never the export.
+    assert.deepEqual(report.firstMismatch, { shipmentId: 1514, billOrBooking: lotName, component: 'net', diff: 20_800 });
+    assert.equal(report.mismatchCount, 0);
+  });
+
+  it('(c) the save gate opens without the manual reconcile — reconciled ⇔ the bridge completes', () => {
+    const report = buildDebitRoundVarianceReport({
+      round: { ...ROUND_13, direction: 'THU' as const },
+      closedBasis: 'BOARD_FALLBACK',
+      reconciliation: qaPlan(),
+      lines: [qaLine],
+    });
+    assert.equal(report.reconciled, true);
+    // The bridge's own evidence line names the carried money.
+    assert.equal(report.reconciliation?.block ?? null, null);
+    assert.equal(report.reconciliation?.lines[0]?.amount, FUEL);
+  });
+});
+
+describe('SIL-1363 — the money-law anchor is "Tổng đợt chốt" (source pins)', () => {
+  it('loadRoundVarianceCore anchors the bridge at max(recorded, Σ per-lot closed basis)', () => {
+    const coreBody = roundsSource.slice(roundsSource.indexOf('async function loadRoundVarianceCore'));
+    assert.match(coreBody, /const chotTotal = Math\.max\(Number\(round\.amount\), closedBasisTotal\)/);
+    assert.match(coreBody, /amount: chotTotal \}/);
+  });
+
+  it('the preview money law asserts against the chốt-covered total (the recorded-anchor call shape stays)', () => {
+    assert.match(roundsSource, /round = \{ \.\.\.round, amount: String\(reconciliation\.chotTotal\) \}/);
+    // The pinned wiring literal (debit-note-money-law) stays byte-identical.
+    assert.match(roundsSource, /assertRoundIssuanceTotals\(totals, round, isTra/);
+  });
+
+  it('the [Lưu] issuance keeps the half-money refusal and admits the covered total', () => {
+    assert.match(
+      costLockSource,
+      /roundMoneyRecord = \{ \.\.\.roundMoneyRecord, amount: String\(Math\.max\(Number\(roundMoneyRecord\.amount\), totals\.net\)\) \}/,
+    );
+    assert.match(costLockSource, /roundMoneyRecord = \{ id: round\.id, roundNo: round\.roundNo, periodKey: round\.periodKey, amount: round\.amount, vatRate: round\.vatRate \}/);
+    assert.match(costLockSource, /assertRoundIssuanceTotals\(totals, roundMoneyRecord\)/);
   });
 });

@@ -81,11 +81,34 @@ test('the board row and the party lot both carry the composed Ghi chú (CUS trư
   const composer = fnBody('phoiComposedNote');
   assert.match(composer, /\[customerNotes, operationalNotes\]/, 'CUS customerNotes composes FIRST');
   assert.match(composer, /join\('; '\)/);
-  assert.match(source, /ghiChu: string \| null;\s*\n\s*confirmable: boolean/, 'PhoiPhieuRow carries the composed note');
+  // SIL-1457/CR12-03: accountantNote now sits between ghiChu and confirmable
+  // in the row type — the composed note stays its own field (this regex
+  // failed while the pin still assumed the old two-field adjacency).
+  assert.match(source, /ghiChu: string \| null;[\s\S]*?accountantNote: string \| null;\s*\n\s*confirmable: boolean/, 'PhoiPhieuRow carries the composed note');
   assert.match(source, /ghiChu: phoiComposedNote\(row\.customerNote, row\.operationalNotes\)/,
     'the board row builds it from the same two note fields');
   assert.match(source, /ghiChu: string \| null;\s*\n\s*entries: Array<\{ sourceId: number; expectedVersion: number; amount: number; bucket/,
     'PhoiPhieuPartyLot carries the composed note for the drawer');
   assert.match(source, /lot\.ghiChu = phoiComposedNote\(identity\.customerNotes, identity\.operationalNotes\)/,
     'the drill-down composes from the same identity read');
+});
+
+test('the accountant note is a SEPARATE field — read and written without touching dispatch notes (KB Ch.6 §6.1, SIL-1457)', () => {
+  // READ — the row projection maps the persisted column; the composed echo
+  // above stays its own field.
+  assert.match(source, /accountantNote: row\.phoiAccountantNote \?\? null/);
+  // WRITE — update-or-insert on trip_financial_state (modeled on
+  // updatePhoiPhieuMeta) targeting ONLY phoi_accountant_note; the shipments
+  // note fields are unreachable from this writer (the transport note is
+  // read-only on this surface).
+  const writer = source.slice(
+    source.indexOf('export async function updatePhoiPhieuAccountantNote'),
+    source.indexOf('export async function updatePhoiPhieuMeta'),
+  );
+  assert.ok(writer.length > 0, 'writer located');
+  assert.match(writer, /\.set\(\{ phoiAccountantNote: note, updatedAt: savedAt \}\)/);
+  assert.match(writer, /\.values\(\{ tripId, phoiAccountantNote: note, updatedAt: savedAt \}\)/);
+  const writerCode = writer.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/customerNotes|operationalNotes|customer_notes|operational_notes/.test(writerCode),
+    'the writer cannot reach the dispatch notes');
 });

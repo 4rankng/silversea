@@ -231,7 +231,11 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
     const varianceRoundLabel = `Lần ${variance.round.roundNo} · ${variance.round.periodKey} · ${variance.round.direction === 'THU' ? 'Phải thu' : 'Phải trả'}`;
     void prompt(
       `Đối chiếu đợt ${varianceRoundLabel} theo phí đã khóa: `
-      + `tổng ghi nhận ${formatCurrency(variance.totals.closedTotal)} → ${formatCurrency(variance.totals.exportNet)}. Lý do (bắt buộc) sẽ ghi cùng người sửa vào nhật ký đối chiếu.`,
+      // SIL-1363 — the act realigns the recorded total to the per-lot closed
+      // basis (Σ số chốt từng lô), NEVER the frozen export basis — naming the
+      // export number here would advertise pouring a legacy freeze's lost
+      // component into the record.
+      + `tổng ghi nhận ${formatCurrency(variance.totals.closedTotal)} → ${variance.totals.closedNet == null ? '—' : formatCurrency(variance.totals.closedNet)}. Lý do (bắt buộc) sẽ ghi cùng người sửa vào nhật ký đối chiếu.`,
       { confirmLabel: 'Đối chiếu', reasonLabel: 'Lý do đối chiếu (bắt buộc)' },
     ).then((reason) => {
       if (reason != null && reason.trim() !== '') reconcileMutation.mutate({ reason });
@@ -449,12 +453,14 @@ export function DebitNotePreviewDialog({ open, customerIds, rounds, initialRound
                 </tr>
               ))}
               {/* SIL-1363 (FIN-01) — the bridge rows the note prints ("phát
-                  sinh đợt chốt … bill trước") so the table sums to the four
-                  closing totals exactly. */}
+                  sinh đợt chốt … bill trước"), named with their money. The
+                  bridged money ALREADY rides its lot's row (the row = what
+                  the note prints for that lot), so the amount stays in the
+                  label — printing it in the money column again would
+                  double-count the table against its own four closing totals. */}
               {(preview.reconciliationLines ?? []).map((line) => (
                 <tr key={`recon-${line.shipmentId ?? 'round'}-${line.amount}`}>
-                  <td colSpan={4}>{line.label}</td>
-                  <td className="debit-note-preview__money">{formatCurrency(line.amount)}</td>
+                  <td colSpan={5}>{line.label} — {formatCurrency(line.amount)}</td>
                 </tr>
               ))}
             </tbody>

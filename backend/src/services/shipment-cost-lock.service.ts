@@ -863,6 +863,14 @@ export async function createConsolidatedDebitNote(
       // money (R3P-677-C froze null freight → no lines → half the đợt posted)
       // 409s here with the designed remedy instead of reaching Công nợ.
       if (roundMoneyRecord != null) {
+        // SIL-1363 — the money-law anchor is "Tổng đợt chốt" (the money the
+        // chốt covers), not the drifted record: the bridge plan (route-guarded
+        // before this call) already closed the lines at that total, so a
+        // record below its own closed bases (QA Lần 12 · 2026-11 — chi-hộ
+        // 20.800 ₫ landed after chốt) may not block the issuance. The law
+        // keeps its teeth on the classic failure: a note SHORT of the
+        // recorded đợt (the R3P-677-C half-money case) still 409s here.
+        roundMoneyRecord = { ...roundMoneyRecord, amount: String(Math.max(Number(roundMoneyRecord.amount), totals.net)) };
         assertRoundIssuanceTotals(totals, roundMoneyRecord);
       }
       const [doc] = await tx.insert(s.billingDocuments).values({

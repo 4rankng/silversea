@@ -819,3 +819,122 @@ describe('DebitNotePreviewDialog — SIL-1395 (DEB-01) the 409 carries its messa
     expect(within(alert).queryByRole('button', { name: 'Làm mới' })).toBeNull();
   });
 });
+
+// ─── SIL-1363 acceptance (QA fail 3, staging a795bca4) — the automatic ─────
+// bridge unlocks the export WITHOUT the manual reconcile dance, and the
+// bridged money is counted ONCE (the lot row carries it; the named bridge row
+// explains it).
+describe('DebitNotePreviewDialog — SIL-1363 the automatic bridge unlocks the export', () => {
+  const pickRound = async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Xem trước Debit Note' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Đợt chốt \(Lần · Tháng · Năm\)/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Lần 1 · 2026-09 · Phải thu' }));
+    return dialog;
+  };
+  /** The QA shape as the server now serves it after folding the bridge: the
+   *  legacy freeze's missing 660.000 ₫ phụ phí dầu rides the lot's note side
+   *  through the plan's "Phát sinh đợt chốt" line — component AND totals
+   *  equal on both sides at 4.658.800 ₫. */
+  const seedBridged = () => {
+    roundVariance.mockResolvedValue({
+      round: { id: 7, roundNo: 1, periodKey: '2026-09', direction: 'THU', vatRate: 0, closedAmount: 4638000, closedVat: 0, closedGross: 4638000 },
+      items: [{
+        shipmentId: 1,
+        billOrBooking: 'QA-E2E-1128-28265',
+        exportNet: 4658800, closedNet: 4658800, diff: 0, exportVat: 0, closedVat: 0, mismatch: false,
+        components: {
+          cuocGoc: { export: 3978000, closed: 3978000, diff: 0 },
+          phuPhiDau: { export: 660000, closed: 660000, diff: 0 },
+          chiPhiDuyet: { export: 20800, closed: 20800, diff: 0 },
+          vat: { export: 0, closed: 0, diff: 0 },
+        },
+      }],
+      totals: {
+        exportNet: 4658800, exportVat: 0, exportGross: 4658800,
+        closedNet: 4658800, closedVat: 0, closedGross: 4658800,
+        closedTotal: 4638000, varianceNet: 20800,
+      },
+      componentTotals: {
+        cuocGoc: { export: 3978000, closed: 3978000, diff: 0 },
+        phuPhiDau: { export: 660000, closed: 660000, diff: 0 },
+        chiPhiDuyet: { export: 20800, closed: 20800, diff: 0 },
+        vat: { export: 0, closed: 0, diff: 0 },
+      },
+      firstMismatch: { shipmentId: 1, billOrBooking: 'QA-E2E-1128-28265', component: 'net', diff: 20800 },
+      mismatchCount: 0,
+      reconciled: true,
+      reconciliation: {
+        lines: [{
+          shipmentId: 1,
+          billOrBooking: 'QA-E2E-1128-28265',
+          amount: 660000,
+          label: 'Phát sinh đợt chốt Lần 12 · 2026-11 — bổ sung từ bill trước (QA-E2E-1128-28265)',
+        }],
+        block: null,
+      },
+      closedBasis: 'BOARD_FALLBACK',
+      history: [],
+    });
+    roundPreview.mockResolvedValue({
+      round: { id: 7, roundNo: 1, periodKey: '2026-09', direction: 'THU' as const, vatRate: 0, customerName: 'KH A' },
+      items: [
+        { shipmentId: 1, billOrBooking: 'QA-E2E-1128-28265', customerName: 'KH A', billingTruckNo: '51A-123.45', net: 4658800, costLockedAt: '2026-11-28T00:00:00.000Z' },
+      ],
+      reconciliationLines: [{
+        shipmentId: 1,
+        billOrBooking: 'QA-E2E-1128-28265',
+        amount: 660000,
+        label: 'Phát sinh đợt chốt Lần 12 · 2026-11 — bổ sung từ bill trước (QA-E2E-1128-28265)',
+      }],
+      totals: { net: 4658800, tax: 0, gross: 4658800 },
+    });
+  };
+
+  it('(a)+(b)+(c) Phụ phí dầu 660.000 ₫ on the note side, totals equal, saves unlock with NO reconcile act', async () => {
+    seedBridged();
+    const { saves } = renderDialog();
+    const dialog = await pickRound();
+    const okRegion = await screen.findByRole('region', { name: 'Đối soát từng dòng' });
+    const table = within(okRegion).getByRole('table');
+    const phuPhiRow = within(table).getAllByRole('row').find((row) => (row.textContent ?? '').startsWith('Phụ phí dầu'))!;
+    expect(within(phuPhiRow).getAllByRole('cell').map((cell) => cell.textContent))
+      .toEqual(['Phụ phí dầu', '660.000 ₫', '660.000 ₫', '0 ₫']);
+    const tongRow = within(table).getAllByRole('row').find((row) => (row.textContent ?? '').startsWith('Tổng'))!;
+    expect(within(tongRow).getAllByRole('cell').map((cell) => cell.textContent))
+      .toEqual(['Tổng', '4.658.800 ₫', '4.658.800 ₫', '0 ₫']);
+    // The gate opens on the automatic bridge alone — no reconcile act offered.
+    expect(within(okRegion).queryByRole('button', { name: 'Đối chiếu theo phí đã khóa' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Lưu và tải file XLSX' })).toBeEnabled();
+    // (d) the save carries Tổng đợt chốt as the note total.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(saves[0]!.totals.net).toBe(4658800);
+  });
+
+  it('the bridged money is counted ONCE — the lot row carries it, the named bridge row explains it', async () => {
+    seedBridged();
+    renderDialog();
+    await pickRound();
+    const noteTable = await screen.findByRole('region', { name: 'Bảng tổng hợp Debit Note' });
+    const bridgeRow = within(noteTable).getAllByRole('row').find((row) => (row.textContent ?? '').includes('Phát sinh đợt chốt'))!;
+    // ONE cell (label — money): a second money cell would double-count the
+    // table against its own four closing totals.
+    expect(within(bridgeRow).getAllByRole('cell')).toHaveLength(1);
+    expect(bridgeRow.textContent).toContain('bổ sung từ bill trước (QA-E2E-1128-28265) — 660.000 ₫');
+    const lotRow = within(noteTable).getAllByRole('row').find((row) => (row.textContent ?? '').includes('QA-E2E-1128-28265') && !(row.textContent ?? '').includes('Phát sinh'))!;
+    expect(within(lotRow).getAllByRole('cell').map((cell) => cell.textContent)[4]).toBe('4.658.800 ₫');
+  });
+
+  it('the reconcile prompt names the real target: recorded → Σ số chốt từng lô, never the frozen export basis', async () => {
+    roundVariance.mockResolvedValue(MISMATCH_VARIANCE);
+    renderDialog(true, [ROUND], null, true);
+    await pickRound();
+    await screen.findByRole('region', { name: 'Đối chiếu chênh lệch theo lô' });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Đối chiếu chênh lệch theo lô' })).getByRole('button', { name: 'Đối chiếu theo phí đã khóa' }));
+    const reasonDialog = await screen.findByRole('dialog', { name: 'Nhập lý do' });
+    // The act realigns the record to the per-lot closed basis — naming the
+    // frozen export number would advertise pouring the lost fuel out of it.
+    expect(reasonDialog).toHaveTextContent('tổng ghi nhận 4.638.000 ₫ → 4.638.000 ₫');
+    expect(reasonDialog).not.toHaveTextContent('→ 3.998.800 ₫');
+  });
+});

@@ -450,6 +450,46 @@ function sumComponentPairs(items: DebitRoundVarianceLine[], key: keyof DebitRoun
   return { export: exportSum, closed: closedSum, diff: exportSum - closedSum };
 }
 
+/** SIL-1363 — fold ONE lot's bridge money ("phát sinh đợt chốt … bill trước")
+ *  onto the lot's NOTE side: the bridge is money the note prints beyond the
+ *  frozen export basis, so the per-component table must show what actually
+ *  prints. It covers the components the frozen side falls short of — a KNOWN
+ *  shortfall first (both sides present, closed > export), then a component the
+ *  freeze never knew (export unknown but closed known), the ticket's ladder
+ *  order within each class. Money the components cannot name stays on the net
+ *  row only (the bridge line prints as its own note row). */
+function foldBridgeIntoLine(line: DebitRoundVarianceLineInput, bridge: number): DebitRoundVarianceLineInput {
+  if (bridge <= 0 || line.exportNet == null) return line;
+  const components: DebitRoundVarianceComponents = {
+    cuocGoc: { ...line.components.cuocGoc },
+    phuPhiDau: { ...line.components.phuPhiDau },
+    chiPhiDuyet: { ...line.components.chiPhiDuyet },
+    vat: { ...line.components.vat },
+  };
+  let remaining = bridge;
+  const cover = (pair: DebitRoundVarianceComponentPair): void => {
+    if (remaining <= 0) return;
+    const shortfall = pair.export == null
+      ? (pair.closed == null ? 0 : pair.closed)
+      : (pair.closed == null ? 0 : Math.max(0, pair.closed - pair.export));
+    const take = Math.min(remaining, shortfall);
+    if (take <= 0) return;
+    pair.export = (pair.export ?? 0) + take;
+    if (pair.closed != null) pair.diff = pair.export - pair.closed;
+    remaining -= take;
+  };
+  const ladder: Array<keyof DebitRoundVarianceComponents> = ['cuocGoc', 'phuPhiDau', 'chiPhiDuyet'];
+  for (const key of ladder) {
+    const pair = components[key];
+    if (pair.export != null && pair.closed != null && pair.closed > pair.export) cover(pair);
+  }
+  for (const key of ladder) {
+    const pair = components[key];
+    if (pair.export == null && pair.closed != null) cover(pair);
+  }
+  return { ...line, exportNet: line.exportNet + bridge, components };
+}
+
 export function buildDebitRoundVarianceReport(input: {
   round: { id: number; roundNo: number; periodKey: string; direction: 'THU' | 'TRA'; vatRate: number; amount: string | number };
   lines: DebitRoundVarianceLineInput[];
@@ -462,7 +502,22 @@ export function buildDebitRoundVarianceReport(input: {
   reconciliation?: RoundReconciliationPlan;
 }): DebitRoundVarianceReport {
   const closedTotal = Number(input.round.amount);
-  const items: DebitRoundVarianceLine[] = input.lines.map((line) => {
+  // SIL-1363 — the bridge's per-lot lines are money the NOTE prints beyond
+  // the frozen export basis; folding them onto their lot's note side makes
+  // the table show what the note actually prints (QA Lần 12 · 2026-11: the
+  // legacy freeze lost the 660.000 ₫ phụ phí dầu — the bridge carries it, so
+  // the Phụ phí dầu row reads 660.000 ₫ on the note side, not '—'). The
+  // round-level residual (shipmentId null — "khoản từ bill trước chưa gắn
+  // lô") is not a lot's money: it prints as its own note row and never folds
+  // into a line.
+  const bridgeByLot = new Map<number, number>();
+  for (const bridgeLine of input.reconciliation?.lines ?? []) {
+    if (bridgeLine.shipmentId == null) continue;
+    bridgeByLot.set(bridgeLine.shipmentId, (bridgeByLot.get(bridgeLine.shipmentId) ?? 0) + bridgeLine.amount);
+  }
+  const items: DebitRoundVarianceLine[] = input.lines
+    .map((line) => foldBridgeIntoLine(line, bridgeByLot.get(line.shipmentId) ?? 0))
+    .map((line) => {
     const diff = line.exportNet != null && line.closedNet != null ? line.exportNet - line.closedNet : null;
     return {
       ...line,
@@ -586,6 +641,15 @@ export interface RoundReconciliationPlan {
   block: { message: string } | null;
 }
 
+/** The ONE bridge of a đợt into its Debit Note. `round.amount` is "Tổng đợt
+ *  chốt" — the money the note must equal after the bridge: the UNION of the
+ *  đợt's recorded money and every per-lot closed basis (the caller computes
+ *  it as max(recorded, Σ closed basis)). The plan then closes at exactly that
+ *  total: per-lot deltas ("bổ sung từ bill trước") carry each closed basis
+ *  beyond its frozen export, and the residual ("chưa gắn lô") carries
+ *  recorded money no lot basis explains. A caller that feeds the drifted
+ *  record BELOW its own closed lines still gets the named residual-âm
+ *  refusal — the caller contract is the covered total, not the raw record. */
 export function buildRoundReconciliationPlan(input: {
   round: { id: number; roundNo: number; periodKey: string; amount: number };
   items: ReadonlyArray<{
