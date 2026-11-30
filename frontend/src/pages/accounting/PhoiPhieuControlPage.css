@@ -488,7 +488,7 @@
    visible (CR12-02/SIL-1463 restored the pre-tab layout — the PHẢI THU /
    PHẢI TRẢ tab pair is gone), and a party row that drills down into the
    not-yet-paid lots. */
-.ppc-report-controls { … }
+.ppc-report-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
