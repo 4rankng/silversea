@@ -132,5 +132,9 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 2px 14px;
+  /* SIL-1412 D2 retest 30/11 (#13099) — the chrome pads INSET ONLY: its
+     2px vertical padding sat on top of the 54px KPI item + 2px rules and
+     QA measured the strip at 60px (spec 56px). 0px vertical keeps the
+     card surface and lands the strip at exactly 56px border-box. */
+  padding: 0 14px;
 }

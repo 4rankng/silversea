@@ -304,5 +304,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 2px 14px;
+  /* SIL-1412 D2 retest 30/11 (#13099) — inset-only chrome: the 2px
+     vertical padding measured the strip at 60px (spec 56px). */
+  padding: 0 14px;
 }

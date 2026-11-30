@@ -52,6 +52,20 @@ describe('record-table dense recipe (.record-table--dense)', () => {
     expect(denseBlock).toMatch(/--control-compact-h:\s*28px;/);
   });
 
+  it('caps the in-row UUI/raw control box at the 28px boundary (retest 30/11: 43.5–44px rows → 40px)', () => {
+    // min-height is a floor, not a cap: the UUI action button's own
+    // py-1.5 + text line ran its box past the token to ~31.5px and every
+    // deposit-tracker control row measured 43.5–44px. The boundary owns
+    // the height (control-geometry law) and inline controls center on the
+    // middle — never the text baseline's half-pixel slop.
+    expect(denseBlock).toMatch(
+      /\.record-table\.record-table--dense \[data-uui-control='button'\]\s*\{[^}]*height:\s*var\(--control-compact-h\);[^}]*min-height:\s*var\(--control-compact-h\);[^}]*padding-block:\s*0;[^}]*vertical-align:\s*middle;/,
+    );
+    expect(denseBlock).toMatch(
+      /\.record-table\.record-table--dense \.btn--sm\s*\{[^}]*vertical-align:\s*middle;/,
+    );
+  });
+
   it('draws the row divider OUTSIDE the box (SIL-1412 retest: 40px not 41px)', () => {
     // A 1px border-bottom added a 41st pixel to every control row
     // (28 + 12 + 1) and QA measured exactly that overshoot. The rule is

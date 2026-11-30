@@ -473,4 +473,23 @@
     white-space: nowrap;
     overflow-wrap: normal;
   }
+
+  /* SIL-1412 retest 30/11 (#13099) — the in-row control box lands EXACTLY
+     the declared 28px compact height. min-height is a floor, not a cap:
+     the shared UUI action button's own py-1.5 + text line ran its box to
+     ~31.5px and every deposit-tracker control row measured 43.5–44 px
+     (28 expectation + the overflow + the inline baseline slop). The
+     visible boundary owns the height (control-geometry law) and inline
+     controls sit on the middle, never the text baseline — control rows
+     land exactly 40px (28px control + 2×6px gutters). */
+  .record-table.record-table--dense [data-uui-control='button'] {
+    height: var(--control-compact-h);
+    min-height: var(--control-compact-h);
+    padding-block: 0;
+    vertical-align: middle;
+  }
+
+  .record-table.record-table--dense .btn--sm {
+    vertical-align: middle;
+  }
 }

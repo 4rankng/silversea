@@ -38,6 +38,21 @@
   background: transparent;
   box-shadow: none;
 }
+
+/* SIL-1412 D2 retest 30/11 (#13099) — the dispatcher /suppliers strip is
+   the 56px one-line KPI band at desktop (label 11px muted over the 16px
+   value, flex-col, border-divided): the band is 56px border-box exactly
+   (54px tile over the 2px band rules — QA measured the padding build at
+   60px). Phones keep the natural flow. */
+@media (min-width: 768px) {
+  .kpi-grid.dispatch-catalogs__summary {
+    height: 56px;
+  }
+
+  .dispatch-catalogs__summary .kpi {
+    padding: 6px 10px;
+  }
+}
 .dispatch-catalogs__summary .kpi + .kpi { border-left: 1px solid var(--line); }
 .kpi-grid.dispatch-catalogs__summary > .kpi:last-child { grid-column: auto; }
 .dispatch-catalogs__summary .kpi::before,
