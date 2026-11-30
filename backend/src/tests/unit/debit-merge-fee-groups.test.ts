@@ -50,14 +50,14 @@ describe('buildDebitMergeChiHo — 4 nhóm phụ, tổng chính xác', () => {
   it('mỗi dòng rơi đúng nhóm phụ với đúng các trường', () => {
     const chiHo = buildDebitMergeChiHo(rows);
     assert.equal(chiHo.csht.length, 1);
-    assert.deepEqual(chiHo.csht[0], { invoiceNumber: 'HD-001', amount: '50000' });
+    assert.deepEqual(chiHo.csht[0], { invoiceNumber: 'HD-001', isReceipt: false, receiptNumber: null, amount: '50000' });
     assert.equal(chiHo.lift.length, 1);
-    assert.deepEqual(chiHo.lift[0], { invoiceNumber: 'HD-002', amount: '1200000', actualAmount: '1150000' });
+    assert.deepEqual(chiHo.lift[0], { invoiceNumber: 'HD-002', isReceipt: false, receiptNumber: null, amount: '1200000', actualAmount: '1150000' });
     assert.equal(chiHo.drop.length, 1);
-    assert.deepEqual(chiHo.drop[0], { invoiceNumber: 'HD-003', amount: '980000', actualAmount: '980000' });
+    assert.deepEqual(chiHo.drop[0], { invoiceNumber: 'HD-003', isReceipt: false, receiptNumber: null, amount: '980000', actualAmount: '980000' });
     assert.equal(chiHo.other.length, 2);
-    assert.deepEqual(chiHo.other[0], { invoiceNumber: 'HD-004', amount: '300000', feeName: 'Phí vệ sinh' });
-    assert.deepEqual(chiHo.other[1], { invoiceNumber: null, amount: '70000', feeName: 'Chưa phân loại' });
+    assert.deepEqual(chiHo.other[0], { invoiceNumber: 'HD-004', isReceipt: false, receiptNumber: null, amount: '300000', feeName: 'Phí vệ sinh' });
+    assert.deepEqual(chiHo.other[1], { invoiceNumber: null, isReceipt: false, receiptNumber: null, amount: '70000', feeName: 'Chưa phân loại' });
   });
 
   it('tổng Tiền mỗi nhóm khớp chính xác tổng dòng', () => {
@@ -90,7 +90,7 @@ describe('buildDebitMergeChiHo — 4 nhóm phụ, tổng chính xác', () => {
     const chiHo = buildDebitMergeChiHo([
       { category: 'KHAC', charge: '300000', paid: '300000', feeName: 'Phí vệ sinh', invoiceNumber: 'HD-004', pending: true },
     ]);
-    assert.deepEqual(chiHo.other[0], { invoiceNumber: 'HD-004', amount: '300000', feeName: 'Phí vệ sinh', pending: true });
+    assert.deepEqual(chiHo.other[0], { invoiceNumber: 'HD-004', isReceipt: false, receiptNumber: null, amount: '300000', feeName: 'Phí vệ sinh', pending: true });
 
     const no = buildDebitMergeNoInvoice([
       { costGroup: 'OPS_REGULAR', charge: '450000', paid: '450000', feeName: 'Chọn vỏ', pending: true },

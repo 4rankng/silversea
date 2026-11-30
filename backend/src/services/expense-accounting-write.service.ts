@@ -146,13 +146,20 @@ export async function updateAccountingExpense(tx: Tx, actor: ExpenseActor, kind:
     recoveryNote: input.recoveryNote === undefined ? before.recoveryNote : input.recoveryNote,
     customerChargeAmount: input.customerChargeAmount === undefined ? before.customerChargeAmount : String(input.customerChargeAmount),
     photoStorageKeys: input.photoStorageKeys ?? before.photoStorageKeys };
+  // CR12-04 (SIL-1465) — the Phiếu-thu declaration patch: undefined keeps the
+  // stored pair. Applied to the OPS/TRIP native rows only — the DRIVER set
+  // must never carry these columns (its phiếu-thu law is evidence_kind).
+  const receiptPatch = {
+    isReceipt: input.isReceipt === undefined ? before.isReceipt : (input.isReceipt ?? false),
+    receiptNumber: input.receiptNumber === undefined ? before.receiptNumber : (input.receiptNumber?.trim() || null),
+  };
   const amount = input.amount === undefined ? before.amount : String(input.amount);
   if (metadata.costGroup === 'DRIVER_ROAD' && Number(metadata.customerChargeAmount ?? 0) !== 0) throw new ApiError(400, 'Tiền đường không thu khách; khoản thu phải thuộc chi phí lô hàng.');
   if (input.driverCostType && kind !== 'DRIVER') throw new ApiError(400, 'Loại phí lái xe chỉ áp dụng cho khoản chi lái xe.');
   const expenseDate = input.expenseDate ?? before.expenseDate;
   const note = input.note === undefined ? before.note : input.note;
   if (kind === 'OPS') {
-    await tx.update(s.opsExpenseEntries).set({ ...metadata, amount, paidAt: expenseDate, note,
+    await tx.update(s.opsExpenseEntries).set({ ...metadata, ...receiptPatch, amount, paidAt: expenseDate, note,
       ...(payerId ? { paidById: payerId } : {}), updatedAt: new Date() }).where(eq(s.opsExpenseEntries.id, nativeId));
     // SIL-751 r4 — the phiếu header is the sum of its lines: an accountant
     // amount edit on a settlement-linked entry moves the stored frozen total
@@ -183,6 +190,7 @@ export async function updateAccountingExpense(tx: Tx, actor: ExpenseActor, kind:
     await tx.update(s.tripExpenses).set({ costGroup: metadata.costGroup, feeName: metadata.feeName, recoveryNote: metadata.recoveryNote,
       buyAmount: amount, sellAmount: metadata.customerChargeAmount ?? '0', expenseDate, note,
       invoiceNumber: metadata.invoiceNumber, invoiceDate: metadata.invoiceDate,
+      ...receiptPatch,
       forwarderId: payerKind === 'USER' ? payerId : null, supplierId: payerKind === 'SUPPLIER' ? payableEntityId : null,
       settlementMethod: payerKind === 'USER' ? 'OPS_ADVANCE' : 'COMPANY_DIRECT', updatedAt: new Date(),
     }).where(eq(s.tripExpenses.id, nativeId));

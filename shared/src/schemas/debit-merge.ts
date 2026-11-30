@@ -44,6 +44,12 @@ export const debitMergeContainerSchema = z.object({
  *  line red until Kế toán duyệt; approved rows omit it (black). */
 export const debitMergeInvoiceFeeSchema = z.object({
   invoiceNumber: z.string().nullable(),
+  /** CR12-04 (SIL-1465) — the Phiếu-thu declaration on the source fee row:
+   *  is_receipt = the row waits for its paper phiếu thu to be converted into
+   *  an invoice; receipt_number = that paper's số. Optional so old payloads
+   *  stay valid; declared so the FE parse never strips the badge. */
+  isReceipt: z.boolean().optional(),
+  receiptNumber: z.string().nullable().optional(),
   amount: moneyString,
   actualAmount: moneyString.nullable().optional(),
   feeName: z.string().nullable().optional(),

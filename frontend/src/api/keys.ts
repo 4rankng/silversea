@@ -513,6 +513,17 @@ export const qk = {
         : ['invoice-tracking', from, to] as const,
   },
 
+  /* ── Phiếu-thu tracking (SIL-1465 — theo dõi phiếu thu) ─────────────── */
+
+  receiptTracking: {
+    /** Broad prefix — matches every receipt-tracking query. */
+    all: ['receipt-tracking'] as const,
+    /** Filtered list — from/to/status/customerId/search ride the key, the
+     *  same shape law as invoiceTracking's list. */
+    list: (from: string, to: string, status: string, customerId: string = '', search: string = '') =>
+      ['receipt-tracking', from, to, status, customerId, search] as const,
+  },
+
   /* ── Penalties ──────────────────────────────────────────────────────── */
 
   penalties: {
@@ -603,6 +614,14 @@ export const qk = {
     financialReportingPolicy: ['app-settings', 'financial-reporting-policy'] as const,
     truckFinancialProfiles: (truckId: number | null) =>
       ['app-settings', 'truck-financial-profiles', truckId ?? 'auto'] as const,
+  },
+
+  /* ── CR12-05 — runtime e-POD completion switch (require_epod_on_complete) ── */
+  epodConfig: {
+    /** Driver-reachable read (/api/driver/me/epod-config). */
+    driver: ['epod-config'] as const,
+    /** Config-gated admin read/write (/api/epod-config). */
+    admin: ['epod-config', 'admin'] as const,
   },
 
   /* ── Trip-form catalogs (loaded on demand by the create/edit form) ── */

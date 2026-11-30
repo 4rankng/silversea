@@ -196,6 +196,9 @@ const expenseCreateSchema = z.object({
   hasInvoice: z.boolean().optional(),
   feeName: z.string().trim().min(1).max(200).optional(), invoiceNumber: z.string().trim().max(50).nullable().optional(),
   invoiceDate: z.string().nullable().optional(), recoveryNote: z.string().max(1000).nullable().optional(),
+  // CR12-04 (SIL-1465) — the Phiếu-thu declaration on the declaration form.
+  isReceipt: z.boolean().optional(),
+  receiptNumber: z.string().trim().max(100).nullable().optional(),
   // Card 20260921_5 — the Thực-thu side of the no-invoice pair. Invoice
   // rows keep the charge=amount invariant regardless of any override.
   customerChargeAmount: z.union([z.number(), z.string()]).nullable().optional(),
@@ -222,6 +225,9 @@ const expensePatchSchema = z.object({
   hasInvoice: z.boolean().optional(),
   feeName: z.string().trim().min(1).max(200).optional(), invoiceNumber: z.string().trim().max(50).nullable().optional(),
   invoiceDate: z.string().nullable().optional(), recoveryNote: z.string().max(1000).nullable().optional(),
+  // CR12-04 (SIL-1465) — the Phiếu-thu declaration on the edit form.
+  isReceipt: z.boolean().optional(),
+  receiptNumber: z.string().trim().max(100).nullable().optional(),
   customerChargeAmount: z.union([z.number(), z.string()]).nullable().optional(),
   shipmentContainerId: z.number().int().positive('Dòng cont không hợp lệ — chọn lại cont trước khi lưu.').nullable().optional(),
   shipmentContainerIds: z.array(z.number().int().positive()).max(200).optional(),

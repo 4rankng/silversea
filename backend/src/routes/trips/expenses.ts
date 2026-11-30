@@ -4,6 +4,7 @@
  */
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import {
   createAdjustmentSchema, tripExpenseSchema, tripExpensePatchSchema,
 } from '@tingting/shared';
@@ -95,11 +96,22 @@ router.get('/:id/expenses', asyncHandler(async (req: Request, res: Response) => 
   res.json({ items });
 }));
 
+// CR12-04 (SIL-1465) — the Phiếu-thu declaration rides the trip expense
+// payload. Parsed beside tripExpenseSchema (a non-strict strip-mode object
+// would silently drop undeclared keys) with the same shape the shared
+// expense-accounting schemas declare, so every write lane spells the pair
+// identically.
+const tripExpenseReceiptSchema = z.object({
+  isReceipt: z.boolean().optional(),
+  receiptNumber: z.string().trim().max(100).nullable().optional(),
+});
+
 // Authorized office entry records the validated expense immediately.
 router.post('/:id/expenses', declareMaterialWrite('trip-expenses.create', { method: 'POST', path: '/api/trips/:id/expenses' }),  asyncHandler(async (req: Request, res: Response) => {
   const tripId = parseInt(req.params.id as string, 10);
   const parsed = tripExpenseSchema.safeParse({ ...req.body, tripId });
   if (!parsed.success) throwValidation(parsed.error);
+  const receipt = tripExpenseReceiptSchema.parse(req.body);
   await validateActiveExpenseTypeCode(parsed.data.expenseType);
   const user = getUser(req);
   const idempotencyKey = getRequestIdempotencyKey(req);
@@ -124,6 +136,8 @@ router.post('/:id/expenses', declareMaterialWrite('trip-expenses.create', { meth
       payeeName: parsed.data.payeeName?.trim() || null,
       invoiceNumber: parsed.data.invoiceNumber ?? null,
       invoiceDate: parsed.data.invoiceDate ?? null,
+      isReceipt: receipt.isReceipt ?? false,
+      receiptNumber: receipt.receiptNumber?.trim() || null,
       declarationNumber: parsed.data.declarationNumber ?? null,
       containerNumber: parsed.data.containerNumber ?? null,
       tripContainerId: parsed.data.tripContainerId ?? null,
@@ -140,6 +154,7 @@ router.put('/:id/expenses/:eid', declareMaterialWrite('trip-expenses.update', { 
   const eid = parseInt(req.params.eid as string, 10);
   const parsed = tripExpensePatchSchema.safeParse(req.body);
   if (!parsed.success) throwValidation(parsed.error);
+  const receipt = tripExpenseReceiptSchema.parse(req.body);
   if (parsed.data.expenseType !== undefined) {
     await validateActiveExpenseTypeCode(parsed.data.expenseType);
   }
@@ -164,6 +179,12 @@ router.put('/:id/expenses/:eid', declareMaterialWrite('trip-expenses.update', { 
         ...(parsed.data.payeeName !== undefined ? { payeeName: parsed.data.payeeName?.trim() || null } : {}),
         ...(parsed.data.invoiceNumber !== undefined ? { invoiceNumber: parsed.data.invoiceNumber ?? null } : {}),
         ...(parsed.data.invoiceDate !== undefined ? { invoiceDate: parsed.data.invoiceDate ?? null } : {}),
+        ...(receipt.isReceipt !== undefined || receipt.receiptNumber !== undefined
+          ? {
+              isReceipt: receipt.isReceipt,
+              receiptNumber: receipt.receiptNumber !== undefined ? (receipt.receiptNumber?.trim() || null) : undefined,
+            }
+          : {}),
         ...(parsed.data.declarationNumber !== undefined ? { declarationNumber: parsed.data.declarationNumber ?? null } : {}),
         ...(parsed.data.containerNumber !== undefined ? { containerNumber: parsed.data.containerNumber ?? null } : {}),
         ...(parsed.data.tripContainerId !== undefined ? { tripContainerId: parsed.data.tripContainerId ?? null } : {}),

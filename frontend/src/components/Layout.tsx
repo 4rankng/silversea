@@ -37,6 +37,7 @@ import {
   Contact,
   CreditCard,
   FileSearch,
+  HandCoins,
   ListChecks,
   MapPinned,
   PieChart,
@@ -156,6 +157,9 @@ function buildNavItems(
         // CUS read-only on the same page.
         { key: 'invoice-tracking', path: '/accounting/invoice-tracking', icon: FileSearch, section: 'accounting-phoi-phieu' as SectionName },
         { key: 'deposit-tracker', path: '/accounting/deposit-tracker', icon: Coins, section: 'accounting-phoi-phieu' as SectionName },
+        // SIL-1465 — theo dõi phiếu thu, giữa Theo dõi hoàn cược và Kiểm soát
+        // phơi phiếu (cluster law: hóa đơn → hoàn cược → phiếu thu → phơi phiếu).
+        { key: 'receipt-tracking', path: '/accounting/receipt-tracking', icon: HandCoins, section: 'accounting-phoi-phieu' as SectionName },
         // Kiểm soát phơi phiếu / tiền đường (card 20260922_5) — the dedicated
         // control page built by card 20260921_12; discoverability only, the
         // route and its financeReader gate already existed.
@@ -221,6 +225,10 @@ function buildNavItems(
         { key: 'expenses', path: routes.expenses, icon: ReceiptText, section: 'accounting-phoi-phieu' as SectionName },
         { key: 'advances', path: routes.advances, icon: Wallet, section: 'accounting-phoi-phieu' as SectionName },
         { key: 'hoan-ung', path: '/accounting/hoan-ung', icon: Scale, section: 'accounting-phoi-phieu' as SectionName },
+        // SIL-1465 — theo dõi phiếu thu: manager keeps the route-guarded board
+        // (RECEIPT_TRACKING_ROLES) at the tail of its phoi-phieu section; the
+        // hóa đơn / hoàn cược pair above stays admin+accountant only.
+        { key: 'receipt-tracking', path: '/accounting/receipt-tracking', icon: HandCoins, section: 'accounting-phoi-phieu' as SectionName },
 
         // Nhân sự (HR) — owner ruling 2026-10-12 (QA2-008): ALL HR items
         // group here — Lương & Chấm công, Danh sách nhân sự and Kỷ luật.
@@ -272,6 +280,9 @@ function buildNavItems(
         // page as the accountant entry; writes stay server-gated.
         { key: 'invoice-tracking', path: '/accounting/invoice-tracking', icon: FileSearch, section: 'accounting-phoi-phieu' as SectionName },
         { key: 'deposit-tracker', path: '/accounting/deposit-tracker', icon: Coins, section: 'accounting-phoi-phieu' as SectionName },
+        // SIL-1465 — theo dõi phiếu thu, giữa Theo dõi hoàn cược và Kiểm soát
+        // phơi phiếu (cluster law: hóa đơn → hoàn cược → phiếu thu → phơi phiếu).
+        { key: 'receipt-tracking', path: '/accounting/receipt-tracking', icon: HandCoins, section: 'accounting-phoi-phieu' as SectionName },
         // Kiểm soát phơi phiếu / tiền đường (card 20260922_5) — ADMIN+ACCOUNTANT only.
         { key: 'phoi-phieu', path: '/accounting/phoi-phieu', icon: FileText, section: 'accounting-phoi-phieu' as SectionName },
 

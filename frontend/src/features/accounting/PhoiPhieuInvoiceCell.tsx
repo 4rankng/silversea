@@ -10,7 +10,10 @@ import {
 } from '../../api/phoiPhieuClient';
 import { qk } from '../../api/keys';
 
-export type PhoiPhieuChiHoEditRow = NonNullable<PhoiPhieuRow['chiHoRows']>[number];
+// SIL-1465 — the wire adds the phiếu-thu badge flag on chi-hộ rows; the
+// shared PhoiPhieuRow type predates it, so the board's cell widens locally
+// (optional — an older in-flight payload renders without the chip).
+export type PhoiPhieuChiHoEditRow = NonNullable<PhoiPhieuRow['chiHoRows']>[number] & { isReceipt?: boolean | null };
 
 /** SIL-783 (id 906) — the audit reason every board invoice edit carries, the
  *  same requirement the chi-hộ detail dialog's amount edits satisfy. */
@@ -121,6 +124,28 @@ export function PhoiPhieuInvoiceCell({ tripId, chiHoRow, ariaLabel }: Props) {
           phiếu will skip; the badge names it before the accountant picks the
           row. It rides the snapshot's `confirmed` flag, the same flag the
           edit route splits on. */}
+      {/* SIL-1465 — the Phiếu-thu chip: an isReceipt row still waiting for
+          its invoice conversion (Số HĐ empty = Chờ đổi HĐ). After the convert
+          the real invoice number fills the input and the chip disappears. */}
+      {chiHoRow.isReceipt && !(chiHoRow.invoiceNumber ?? '').trim() && (
+        <span
+          title="Chờ đổi hóa đơn"
+          style={{
+            display: 'inline-block',
+            padding: '1px 6px',
+            borderRadius: 999,
+            fontSize: 11,
+            fontWeight: 600,
+            lineHeight: '16px',
+            whiteSpace: 'nowrap',
+            background: '#fef3c7',
+            color: '#92400e',
+            border: '1px solid #fcd34d',
+          }}
+        >
+          Phiếu thu
+        </span>
+      )}
       {!chiHoRow.confirmed && (
         <span className="ppc-invoice-flag" title="Khoản chưa xác nhận — sẽ không được lập phiếu cho tới khi đối chiếu">
           Chưa xác nhận

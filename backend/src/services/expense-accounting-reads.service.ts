@@ -99,7 +99,11 @@ function legacySource(input: Partial<Source> & Pick<Source, 'sourceKind' | 'sour
     feeName: '', customerChargeAmount: null, invoiceNumber: null, invoiceDate: null,
     payerKind: null, payerUserId: null, payableEntityType: null, payableEntityId: null, recordedById: null,
     confirmedById: null, confirmedAt: null, note: null, recoveryNote: null, photoStorageKeys: [], linkedTripExpenseId: null,
-    reconciliationId: null, allocatedAdvanceAmount: '0', status: 'RECORDED', createdAt: new Date(0), updatedAt: new Date(0), paymentHistoryUnattributed: true, ...input, legacy: true };
+    reconciliationId: null, allocatedAdvanceAmount: '0', status: 'RECORDED', createdAt: new Date(0), updatedAt: new Date(0), paymentHistoryUnattributed: true, ...input,
+    // CR12-04 — the legacy phantom source declares no phiếu thu unless the
+    // input carries one; the pair sits AFTER the spread so Partial inputs
+    // cannot leak undefined past the non-optional fields.
+    isReceipt: input.isReceipt ?? false, receiptNumber: input.receiptNumber ?? null, legacy: true };
 }
 
 async function loadSources(executor: Executor, actor: Actor, query: ExpenseListQuery, includeVoided = false, ref?: { sourceKind: ExpenseSourceKind; sourceId: number }): Promise<Source[]> {

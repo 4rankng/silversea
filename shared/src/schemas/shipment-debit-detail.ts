@@ -51,6 +51,11 @@ export const debitDetailExpenseItemSchema = z.object({
   thuKhach: nullableMoney,
   note: z.string().nullable(),
   invoiceNumber: z.string().nullable(),
+  /** CR12-04 (SIL-1465) — Phiếu-thu declaration riding the fee line (same
+   *  law as the merge grid's fee objects). Optional so old payloads stay
+   *  valid; declared so the FE parse never strips the badge. */
+  isReceipt: z.boolean().optional(),
+  receiptNumber: z.string().nullable().optional(),
   /** Linked copies are corrected through their canonical accounting source. */
   readOnly: z.boolean().optional(),
 });

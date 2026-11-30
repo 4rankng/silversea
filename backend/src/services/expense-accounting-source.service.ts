@@ -50,6 +50,8 @@ export type ExpenseAccountingSource = ExpenseAccountingLink & {
   shipmentContainerId: number | null; truckId: number | null; customerId: number; expenseTypeCode: string;
   costGroup: ExpenseCostGroup | null; feeName: string; amount: string; customerChargeAmount: string | null;
   expenseDate: string; invoiceNumber: string | null; invoiceDate: string | null;
+  /** CR12-04 (SIL-1465) — Phiếu-thu declaration (native store columns). */
+  isReceipt: boolean; receiptNumber: string | null;
   payerKind: 'USER' | 'COMPANY' | 'SUPPLIER' | null; payerUserId: number | null;
   payableEntityType: 'FORWARDER' | 'DRIVER' | 'VENDOR' | 'CARRIER' | null; payableEntityId: number | null;
   note: string | null; recoveryNote: string | null; photoStorageKeys: string[];
@@ -62,6 +64,7 @@ export async function hydrateExpenseAccountingSource(executor: Tx | typeof db, l
     eq(s.auditLogs.entityType, 'expense_accounting_source'), eq(s.auditLogs.entityId, link.id), eq(s.auditLogs.message, 'EXPENSE_ACCOUNTING_LEGACY_LINKED'))).limit(1);
   const base = { ...link, paymentHistoryUnattributed: Boolean(legacyLink), shipmentContainerId: null, truckId: null, customerId: shipment.customerId,
     costGroup: null, invoiceNumber: null, invoiceDate: null, payerKind: null, payerUserId: null,
+    isReceipt: false, receiptNumber: null,
     payableEntityType: null, payableEntityId: null, note: null, recoveryNote: null, photoStorageKeys: [] };
   if (link.sourceKind === 'OPS') {
     const [e] = await executor.select().from(s.opsExpenseEntries).where(eq(s.opsExpenseEntries.id, link.sourceId));
@@ -113,6 +116,11 @@ export interface ExpenseAccountingSourceInput {
   tripId?: number | null; truckId?: number | null; customerId: number; expenseTypeCode: string; costGroup: ExpenseCostGroup | null;
   feeName: string; amount: number; customerChargeAmount: number | null; expenseDate: string;
   invoiceNumber?: string | null; invoiceDate?: string | null; payerKind: 'USER' | 'COMPANY' | 'SUPPLIER' | null;
+  /** CR12-04 (SIL-1465) — Phiếu-thu declaration. Native columns exist ONLY on
+   *  ops_expense_entries (and trip_expenses for TRIP lanes): the mirror never
+   *  writes them to driver_incidental_costs — a driver row's phiếu-thu law is
+   *  evidence_kind = 'RECEIPT' (SIL-769, untouched). Undefined = keep stored. */
+  isReceipt?: boolean | null; receiptNumber?: string | null;
   payerUserId?: number | null; payableEntityType?: 'FORWARDER' | 'DRIVER' | 'VENDOR' | 'CARRIER' | null; payableEntityId?: number | null;
   recordedById: number | null; note?: string | null; recoveryNote?: string | null; linkedTripExpenseId?: number | null; photoStorageKeys?: string[];
 }
@@ -169,7 +177,16 @@ export async function upsertExpenseAccountingSource(executor: Executor, input: E
   const metadata = { payerKind: input.payerKind === 'SUPPLIER' ? null : input.payerKind, costGroup: input.costGroup, feeName: input.feeName, customerChargeAmount: charge == null ? null : String(charge),
     invoiceNumber: input.invoiceNumber?.trim() || null, invoiceDate: input.invoiceDate || null,
     recoveryNote: input.recoveryNote ?? null, photoStorageKeys: input.photoStorageKeys ?? before?.photoStorageKeys ?? [] };
-  if (input.sourceKind === 'OPS') await executor.update(s.opsExpenseEntries).set(metadata).where(eq(s.opsExpenseEntries.id, input.sourceId));
+  // CR12-04 (SIL-1465) — the Phiếu-thu pair lands ONLY on the ops native row:
+  // driver_incidental_costs has no such columns and keeps its evidence_kind
+  // law, and trip_expenses writes its own pair directly in its lane.
+  if (input.sourceKind === 'OPS') {
+    await executor.update(s.opsExpenseEntries).set({
+      ...metadata,
+      isReceipt: input.isReceipt ?? before?.isReceipt ?? false,
+      receiptNumber: input.receiptNumber === undefined ? (before?.receiptNumber ?? null) : (input.receiptNumber?.trim() || null),
+    }).where(eq(s.opsExpenseEntries.id, input.sourceId));
+  }
   if (input.sourceKind === 'DRIVER') await executor.update(s.driverIncidentalCosts).set(metadata).where(eq(s.driverIncidentalCosts.id, input.sourceId));
   const values = { sourceKind: input.sourceKind, sourceId: input.sourceId, shipmentId: input.shipmentId,
     tripId: input.tripId ?? before?.tripId ?? null, linkedTripExpenseId: input.linkedTripExpenseId ?? before?.linkedTripExpenseId ?? null,

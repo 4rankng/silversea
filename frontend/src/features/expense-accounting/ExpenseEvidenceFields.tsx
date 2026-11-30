@@ -12,6 +12,10 @@ interface ExpenseEvidenceFieldsBase {
    *  law; the server still enforces the invoiced-catalog rule. */
   required?: boolean;
   disabled?: boolean;
+  /** SIL-1465 — the Phiếu-thu mode of the pair: the Số field reads
+   *  'Số phiếu thu (tùy chọn)' and never a required hint (the caller lifts
+   *  its invoice-number required rule while the flag is on). */
+  receipt?: boolean;
 }
 
 export type ExpenseEvidenceFieldsProps = ExpenseEvidenceFieldsBase & (
@@ -50,6 +54,7 @@ export function ExpenseEvidenceFields(props: ExpenseEvidenceFieldsProps) {
     onInvoiceDate,
     required = false,
     disabled = false,
+    receipt = false,
   } = props;
   const showPair = props.variant === 'invoice-pair' || props.kind === 'INVOICE';
   return (
@@ -70,12 +75,12 @@ export function ExpenseEvidenceFields(props: ExpenseEvidenceFieldsProps) {
         <>
           <TextField
             controlSize="sm"
-            label="Số hóa đơn"
+            label={receipt ? 'Số phiếu thu (tùy chọn)' : 'Số hóa đơn'}
             value={invoiceNumber}
             onChange={(event) => onInvoiceNumber(event.target.value)}
             maxLength={100}
             disabled={disabled}
-            placeholder={required ? 'Bắt buộc với khoản có hóa đơn' : 'Để trống nếu không có hóa đơn'}
+            placeholder={receipt ? 'Để trống nếu chưa có số' : (required ? 'Bắt buộc với khoản có hóa đơn' : 'Để trống nếu không có hóa đơn')}
           />
           <DateField
             controlSize="sm"

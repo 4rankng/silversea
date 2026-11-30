@@ -186,10 +186,13 @@ export const tripClient = {
   listTripExpenses: (tripId: number) =>
     api.get<{ items: TripExpense[] }>(TRIPS.EXPENSES(tripId)),
 
-  createTripExpense: (tripId: number, data: object) =>
+  // SIL-1465 — the phiếu-thu flag fields ride every create/update payload;
+  // the rest of the body keeps the lane's open shape (Record absorbs the
+  // existing untyped payloads without excess-property friction).
+  createTripExpense: (tripId: number, data: Record<string, unknown> & { isReceipt?: boolean; receiptNumber?: string | null }) =>
     api.post<TripExpense>(TRIPS.EXPENSES(tripId), data),
 
-  updateTripExpense: (tripId: number, eid: number, data: object) =>
+  updateTripExpense: (tripId: number, eid: number, data: Record<string, unknown> & { isReceipt?: boolean; receiptNumber?: string | null }) =>
     api.put<TripExpense>(TRIPS.EXPENSE(tripId, eid), data),
 
   deleteTripExpense: (tripId: number, eid: number) =>

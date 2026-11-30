@@ -16,7 +16,7 @@ import { watchPwaStandalone } from './lib/pwa-standalone';
 import { homeForRole, routes } from './lib/routes';
 import { canReadShipmentDebitRoutes, canReadShipmentRoutes } from './lib/role-access';
 import { getDisplayRole, getModernRole } from './lib/role-helpers';
-import { canViewInvoiceTracking } from './lib/app-access';
+import { canViewInvoiceTracking, canViewReceiptTracking } from './lib/app-access';
 
 export function legacyAdvanceSettlementsTarget(search: string): string {
   const params = new URLSearchParams(search);
@@ -218,6 +218,7 @@ const PhoiPhieuControlPage = lazy(() => import('./pages/accounting/PhoiPhieuCont
 const AccountingDebitClosePage = lazy(() => import('./pages/accounting/AccountingDebitClosePage'));
 const DebitMergePage = lazy(() => import('./pages/accounting/DebitMergePage'));
 const AccountingInvoiceTrackingPage = lazy(() => import('./pages/AccountingInvoiceTrackingPage'));
+const AccountingReceiptTrackingPage = lazy(() => import('./pages/accounting/AccountingReceiptTrackingPage'));
 const DepositRefundTrackerPage = lazy(() => import('./pages/accounting/DepositRefundTrackerPage'));
 // SIL-779 — /accounting/hoan-ung becomes the centralized cost reconciliation
 // table; the per-staff report itself moved into the /advances workspace tab
@@ -579,6 +580,13 @@ function AppRoutesInner() {
           <Route
             path="/accounting/deposit-tracker"
             element={isAdmin || currentRole === Role.MANAGER || currentRole === Role.ACCOUNTANT ? page(<DepositRefundTrackerPage />) : <DeniedRedirect to={homeRedirect} />}
+          />
+          {/* SIL-1465 (CR-012 CR12-04) — theo dõi phiếu thu, guarded by the
+              pinned RECEIPT_TRACKING_ROLES policy (app-access.ts), same
+              role-testable shape as the invoice-tracking gate above. */}
+          <Route
+            path="/accounting/receipt-tracking"
+            element={canViewReceiptTracking(currentRole) ? page(<AccountingReceiptTrackingPage />) : <DeniedRedirect to={homeRedirect} />}
           />
           {/* SIL-779 — Bảng đối soát chi phí tập trung & Quỹ cá nhân (spec
               REV2 IV.3.3.3). Same finance-only gate as the expense-accounting

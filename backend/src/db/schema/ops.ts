@@ -42,6 +42,15 @@ export const truckOpsAssignments = pgTable('truck_ops_assignments', {
 // settlement freezes its entries. Legacy review fields are historical only.
 export const opsExpenseEntries = pgTable('ops_expense_entries', {
   ...expenseMetadataColumns(),
+  // CR12-04 (SIL-1465) — the Phiếu-thu declaration: is_receipt marks a cash
+  // cost backed by a paper phiếu thu instead of an invoice; receipt_number
+  // holds that paper's số while invoice_number stays NULL until the
+  // [Đổi sang Hóa đơn] conversion overwrites it (V17 guard still applies to
+  // non-null numbers). Lives beside the helper columns because
+  // expense_metadata_columns also feeds driver_incidental_costs, whose
+  // phiếu-thu law stays evidence_kind = 'RECEIPT' (SIL-769) — never these.
+  isReceipt: boolean('is_receipt').notNull().default(false),
+  receiptNumber: text('receipt_number'),
   id: serial('id').primaryKey(),
   shipmentId: integer('shipment_id').notNull(),
   shipmentContainerId: integer('shipment_container_id'),

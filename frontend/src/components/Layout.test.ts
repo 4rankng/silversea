@@ -40,6 +40,7 @@ describe('getNavItems', () => {
       ['Đối soát chi phí', '/accounting/hoan-ung'],
       ['Theo dõi hóa đơn', '/accounting/invoice-tracking'],
       ['Theo dõi hoàn cược', '/accounting/deposit-tracker'],
+      ['Theo dõi phiếu thu', '/accounting/receipt-tracking'],
       ['Kiểm soát phơi phiếu', '/accounting/phoi-phieu'],
       ['Lương & Chấm công', '/salary'],
       ['Chấm công lái xe', '/timesheet'],
@@ -74,6 +75,7 @@ describe('getNavItems', () => {
       ['Chi phí phát sinh', '/expenses'],
       ['Tạm ứng & hoàn ứng', '/advances'],
       ['Đối soát chi phí', '/accounting/hoan-ung'],
+      ['Theo dõi phiếu thu', '/accounting/receipt-tracking'],
       ['Lương & Chấm công', '/salary'],
       ['Chấm công lái xe', '/timesheet'],
       ['Tổng hợp xếp lệnh tháng', '/timesheet/bao-cao'],
@@ -93,6 +95,7 @@ describe('getNavItems', () => {
       ['Tổng quan', '/accounting'],
       ['Theo dõi hóa đơn', '/accounting/invoice-tracking'],
       ['Theo dõi hoàn cược', '/accounting/deposit-tracker'],
+      ['Theo dõi phiếu thu', '/accounting/receipt-tracking'],
       ['Kiểm soát phơi phiếu', '/accounting/phoi-phieu'],
       ['Sổ quỹ / Ngân hàng', '/finance/treasury'],
       ['Kiểm soát lô hàng', '/accounting/chot-debit'],
@@ -266,7 +269,7 @@ describe('getNavItems', () => {
     // (/users left on KB §1.2.1, audit 24/11 — kế toán blocked). The
     // document-debt screen rides the shipment-reader gate (SIL-1073).
     expect(items.map((item) => item.path)).toEqual([
-      '/accounting', '/accounting/invoice-tracking', '/accounting/deposit-tracker', '/accounting/phoi-phieu', '/finance/treasury', '/accounting/chot-debit', '/accounting/ghep-bo-debit', '/debt', '/payables', '/expenses', '/advances', '/accounting/hoan-ung', '/salary', '/timesheet', '/timesheet/doi-chieu', '/timesheet/bao-cao',
+      '/accounting', '/accounting/invoice-tracking', '/accounting/deposit-tracker', '/accounting/receipt-tracking', '/accounting/phoi-phieu', '/finance/treasury', '/accounting/chot-debit', '/accounting/ghep-bo-debit', '/debt', '/payables', '/expenses', '/advances', '/accounting/hoan-ung', '/salary', '/timesheet', '/timesheet/doi-chieu', '/timesheet/bao-cao',
       '/config/fuel-price-periods', '/config/freight-rate-terms',
       '/finance', '/profit', '/trips', '/fleet', '/penalties', '/shipments', '/shipments/document-debt', '/audit-logs',
     ]);
@@ -432,7 +435,7 @@ describe('kế toán danh mục (spec 5.10)', () => {
 
   it('routes every spec screen to its spec danh mục', () => {
     expect(itemsFor(Role.ADMIN, PHƠI_PHIEU)).toEqual([
-      'expenses', 'advances', 'hoan-ung', 'invoice-tracking', 'deposit-tracker', 'phoi-phieu',
+      'expenses', 'advances', 'hoan-ung', 'invoice-tracking', 'deposit-tracker', 'receipt-tracking', 'phoi-phieu',
     ]);
     // Ticket 18/11 Task 2.1 — 'Kiểm soát lô hàng' TRÊN 'Công nợ phải thu'
     // (supersedes SIL-772's after-receivables order); Task 2.3 — 'Ghép bộ
@@ -444,7 +447,7 @@ describe('kế toán danh mục (spec 5.10)', () => {
     expect(itemsFor(Role.ADMIN, KHÁC)).toEqual([]);
     expect(itemsFor(Role.ADMIN, 'hr')).toEqual(['salary', 'timesheet', 'timesheet-report', 'hr-roster', 'penalties']);
 
-    expect(itemsFor(Role.MANAGER, PHƠI_PHIEU)).toEqual(['expenses', 'advances', 'hoan-ung']);
+    expect(itemsFor(Role.MANAGER, PHƠI_PHIEU)).toEqual(['expenses', 'advances', 'hoan-ung', 'receipt-tracking']);
     expect(itemsFor(Role.MANAGER, CÔNG_NỢ)).toEqual(['debt', 'payables']);
     expect(itemsFor(Role.MANAGER, QUỸ)).toEqual(['treasury']);
     expect(itemsFor(Role.MANAGER, KHÁC)).toEqual([]);
@@ -454,7 +457,7 @@ describe('kế toán danh mục (spec 5.10)', () => {
     expect(itemsFor(Role.ACCOUNTANT, 'hr')).toEqual(['salary', 'timesheet', 'timesheet-reconciliation', 'timesheet-report']);
 
     expect(itemsFor(Role.ACCOUNTANT, PHƠI_PHIEU)).toEqual([
-      'invoice-tracking', 'deposit-tracker', 'phoi-phieu',
+      'invoice-tracking', 'deposit-tracker', 'receipt-tracking', 'phoi-phieu',
       'expenses', 'advances', 'hoan-ung',
     ]);
     expect(itemsFor(Role.ACCOUNTANT, CÔNG_NỢ)).toEqual(['chot-debit', 'ghep-bo-debit', 'debt', 'payables']);
@@ -467,14 +470,14 @@ describe('kế toán danh mục (spec 5.10)', () => {
     // still exist exactly once somewhere for every role that can reach them.
     const expected: Record<string, string[]> = {
       [Role.ADMIN]: [
-        'phoi-phieu', 'expenses', 'invoice-tracking', 'deposit-tracker', 'advances',
+        'phoi-phieu', 'expenses', 'invoice-tracking', 'deposit-tracker', 'receipt-tracking', 'advances',
         'hoan-ung', 'chot-debit', 'ghep-bo-debit', 'debt', 'payables', 'treasury',
       ],
       [Role.MANAGER]: [
-        'expenses', 'advances', 'hoan-ung', 'debt', 'payables', 'treasury',
+        'expenses', 'advances', 'hoan-ung', 'receipt-tracking', 'debt', 'payables', 'treasury',
       ],
       [Role.ACCOUNTANT]: [
-        'phoi-phieu', 'expenses', 'invoice-tracking', 'deposit-tracker', 'advances',
+        'phoi-phieu', 'expenses', 'invoice-tracking', 'deposit-tracker', 'receipt-tracking', 'advances',
         'hoan-ung', 'chot-debit', 'ghep-bo-debit', 'debt', 'payables', 'treasury',
       ],
     };

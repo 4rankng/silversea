@@ -211,6 +211,11 @@ export interface PhoiPhieuRow {
    * their own cells; this is the composed cell the ticket adds.
    */
   ghiChu: string | null;
+  /** CR12-03 (SIL-1464) — the accountant's OWN note (trip_financial_state.
+   *  phoi_accountant_note). Fully separate data from `ghiChu`/cusDispatchNotes:
+   *  writing it never touches shipments.customer_notes / operational_notes.
+   *  Null = the trip has no note yet (or no financial-state row at all). */
+  accountantNote: string | null;
   confirmable: boolean;
   openSources: Array<{ sourceId: number; expectedVersion: number; remaining: number }>;
   /** SIL-783 (id 906) — the trip's chi-hộ rows in edit-ready shape so the
@@ -231,8 +236,17 @@ export interface PhoiPhieuRow {
     costType?: string | null;
     feeName: string | null;
     invoiceNumber: string | null;
+    /** CR12-04 (SIL-1465) — the Phiếu-thu declaration of OPS/TRIP entries
+     *  (DRIVER rows keep the evidence_kind law and carry neither field). */
+    isReceipt?: boolean;
+    receiptNumber?: string | null;
     confirmed: boolean;
   }>;
+  /** CR12-04 (SIL-1465) — row-level rollup over the lot's invoice-bearing
+   *  (OPS + TRIP) entries: isReceipt = OR of their flags, receiptNumber =
+   *  the first non-null paper số. Absent fields mean no entries declared. */
+  isReceipt?: boolean;
+  receiptNumber?: string | null;
   /** SIL-1085 (K2.71) — the per-direction disposition of this row's chi-hộ
    *  khoản: the ones the consolidated phiếu will carry, and the ones it
    *  leaves out, EACH WITH ITS REASON.
@@ -434,6 +448,10 @@ export async function listPhoiPhieuRows(query: {
     tripStatus: s.trips.status,
     phoiTakenDate: s.tripFinancialState.phoiTakenDate,
     phoiTakeStatus: s.tripFinancialState.phoiTakeStatus,
+    // CR12-03 (SIL-1464) — the accountant's own board note. The rows query
+    // already LEFT-JOINs trip_financial_state, so a trip without a financial
+    // row reads null — never drops the row.
+    phoiAccountantNote: s.tripFinancialState.phoiAccountantNote,
     tienDuong: s.tripFinancialState.totalRoadAllowance,
     roadAllowanceOverride: s.tripFinancialState.roadAllowanceOverride,
     carrierType: s.tripCarrierInfo.carrierType,
@@ -584,6 +602,9 @@ export async function listPhoiPhieuRows(query: {
     entryId: s.opsExpenseEntries.id,
     feeName: s.opsExpenseEntries.feeName,
     invoiceNumber: s.opsExpenseEntries.invoiceNumber,
+    // CR12-04 (SIL-1465) — the Phiếu-thu declaration behind the row.
+    isReceipt: s.opsExpenseEntries.isReceipt,
+    receiptNumber: s.opsExpenseEntries.receiptNumber,
     category: s.forwarderExpenseTypes.category,
   })
     .from(s.expenseAccountingSources)
@@ -611,6 +632,9 @@ export async function listPhoiPhieuRows(query: {
     entryId: s.tripExpenses.id,
     feeName: s.tripExpenses.feeName,
     invoiceNumber: s.tripExpenses.invoiceNumber,
+    // CR12-04 (SIL-1465) — the Phiếu-thu declaration behind the row.
+    isReceipt: s.tripExpenses.isReceipt,
+    receiptNumber: s.tripExpenses.receiptNumber,
   })
     .from(s.expenseAccountingSources)
     .innerJoin(s.tripExpenses, eq(s.tripExpenses.id, s.expenseAccountingSources.sourceId))
@@ -907,6 +931,9 @@ export async function listPhoiPhieuRows(query: {
       shipmentStatus: row.shipmentStatus,
       phoiTakenDate: row.phoiTakenDate,
       phoiTakeStatus: row.phoiTakeStatus,
+      // CR12-03 (SIL-1464) — null-safe: a trip with no trip_financial_state
+      // row reads null, the FE prints the house dash.
+      accountantNote: row.phoiAccountantNote ?? null,
       chiHoTra,
       chiHoThu,
       chiHoTripTra,
@@ -951,6 +978,8 @@ export async function listPhoiPhieuRows(query: {
           sourceKind: 'OPS' as const,
           feeName: source.feeName,
           invoiceNumber: source.invoiceNumber,
+          isReceipt: source.isReceipt,
+          receiptNumber: source.receiptNumber,
           confirmed: source.confirmedAt != null,
         })),
         ...(driverByTrip.get(row.tripId) ?? []).map((source) => ({
@@ -970,9 +999,19 @@ export async function listPhoiPhieuRows(query: {
           sourceKind: 'TRIP' as const,
           feeName: source.feeName,
           invoiceNumber: source.invoiceNumber,
+          isReceipt: source.isReceipt,
+          receiptNumber: source.receiptNumber,
           confirmed: source.confirmedAt != null,
         })),
       ],
+      // CR12-04 (SIL-1465) — the row-level rollup over the lot's OPS + TRIP
+      // entries: OR of their declaration flags; the first non-null paper số
+      // (OPS entries first, then TRIP — the chiHoRows order).
+      isReceipt: (opsByShipment.get(row.shipmentId) ?? []).some((source) => source.isReceipt)
+        || (tripByShipment.get(row.shipmentId) ?? []).some((source) => source.isReceipt),
+      receiptNumber: (opsByShipment.get(row.shipmentId) ?? []).map((source) => source.receiptNumber)
+        .concat((tripByShipment.get(row.shipmentId) ?? []).map((source) => source.receiptNumber))
+        .find((value) => value != null && value !== '') ?? null,
       voucherSources,
     });
   }
@@ -1041,6 +1080,9 @@ export async function listPhoiPhieuUnattachedTrips(query: {
     sellAmount: s.tripExpenses.sellAmount,
     note: s.tripExpenses.recoveryNote,
     invoiceNumber: s.tripExpenses.invoiceNumber,
+    // CR12-04 (SIL-1465) — the Phiếu-thu declaration behind the fee line.
+    isReceipt: s.tripExpenses.isReceipt,
+    receiptNumber: s.tripExpenses.receiptNumber,
   }).from(s.tripExpenses)
     .where(and(
       inArray(s.tripExpenses.tripId, tripRows.map((trip) => trip.id)),
@@ -1069,6 +1111,8 @@ export async function listPhoiPhieuUnattachedTrips(query: {
           : Number(expense.buyAmount),
         note: expense.note,
         invoiceNumber: expense.invoiceNumber,
+        isReceipt: expense.isReceipt,
+        receiptNumber: expense.receiptNumber,
       })),
       feeTotal: sumExcludingNegative(rows, (expense) => expense.buyAmount),
     };
@@ -1574,6 +1618,33 @@ export async function getPhoiPhieuChiHo(tripId: number, confirmation?: ChiHoConf
       tra: sumExcludingNegative(feeRows, (row) => row.amountTra),
     },
   };
+}
+
+/** CR12-03 (SIL-1464) — the accountant's OWN note for the phoi-phieu board.
+ *  Update-or-insert on trip_financial_state (modeled on updatePhoiPhieuMeta:
+ *  SELECT … FOR UPDATE, then update the row or insert the missing one), so a
+ *  trip without a financial-state row gains one instead of failing. It writes
+ *  ONLY `phoi_accountant_note` — never shipments.customer_notes /
+ *  operational_notes (the dispatch notes stay read-only everywhere on this
+ *  surface). */
+export async function updatePhoiPhieuAccountantNote(
+  tripId: number, note: string | null, outer?: Tx,
+): Promise<{ tripId: number; accountantNote: string | null; updatedAt: string }> {
+  const run = async (tx: Tx): Promise<{ tripId: number; accountantNote: string | null; updatedAt: string }> => {
+    const savedAt = new Date();
+    const [existing] = await tx.select({ id: s.tripFinancialState.id })
+      .from(s.tripFinancialState).where(eq(s.tripFinancialState.tripId, tripId)).limit(1).for('update');
+    if (existing) {
+      const [updated] = await tx.update(s.tripFinancialState)
+        .set({ phoiAccountantNote: note, updatedAt: savedAt })
+        .where(eq(s.tripFinancialState.id, existing.id))
+        .returning({ updatedAt: s.tripFinancialState.updatedAt });
+      return { tripId, accountantNote: note, updatedAt: (updated?.updatedAt ?? savedAt).toISOString() };
+    }
+    await tx.insert(s.tripFinancialState).values({ tripId, phoiAccountantNote: note, updatedAt: savedAt });
+    return { tripId, accountantNote: note, updatedAt: savedAt.toISOString() };
+  };
+  return outer ? run(outer) : db.transaction(run);
 }
 
 export async function updatePhoiPhieuMeta(tripId: number, input: {

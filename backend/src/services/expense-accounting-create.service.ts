@@ -93,12 +93,16 @@ export async function createAccountingExpense(tx: Tx, actor: ExpenseActor, input
       expenseTypeCode: input.expenseTypeCode, amount: String(input.amount), customerChargeAmount: String(input.customerChargeAmount),
       paidAt: input.expenseDate, paidById: payer.id, payerKind: 'USER', costGroup: input.costGroup,
       feeName: input.feeName, invoiceNumber, invoiceDate: input.invoiceDate,
+      // CR12-04 (SIL-1465) — the Phiếu-thu declaration rides the native row.
+      isReceipt: input.isReceipt ?? false, receiptNumber: input.receiptNumber?.trim() || null,
       recoveryNote: input.recoveryNote, approvalStatus: 'RECORDED', note: input.note }).returning());
     const source = await upsertExpenseAccountingSource(tx, { sourceKind: 'OPS', sourceId: entry.id,
       shipmentId, tripId: trip.id, customerId: trip.customerId,
       expenseTypeCode: input.expenseTypeCode, costGroup: input.costGroup, feeName: input.feeName,
       amount: input.amount, customerChargeAmount: input.customerChargeAmount, expenseDate: input.expenseDate,
-      invoiceNumber, invoiceDate: input.invoiceDate, payerKind: 'USER', payerUserId: payer.id,
+      invoiceNumber, invoiceDate: input.invoiceDate,
+      isReceipt: input.isReceipt ?? false, receiptNumber: input.receiptNumber?.trim() || null,
+      payerKind: 'USER', payerUserId: payer.id,
       payableEntityType: 'FORWARDER', payableEntityId: payer.id, recordedById: actor.userId,
       note: input.note, recoveryNote: input.recoveryNote });
     return syncExpenseBillingSource(tx, source, actor.userId);
@@ -108,6 +112,8 @@ export async function createAccountingExpense(tx: Tx, actor: ExpenseActor, input
     buyAmount: String(input.amount), sellAmount: String(input.customerChargeAmount),
     costGroup: input.costGroup, feeName: input.feeName, recoveryNote: input.recoveryNote,
     expenseDate: input.expenseDate, invoiceNumber, invoiceDate: input.invoiceDate,
+    // CR12-04 (SIL-1465) — the Phiếu-thu declaration rides the native row.
+    isReceipt: input.isReceipt ?? false, receiptNumber: input.receiptNumber?.trim() || null,
     settlementMethod: input.payerKind === 'USER' ? 'OPS_ADVANCE' : 'COMPANY_DIRECT',
     forwarderId: input.payerKind === 'USER' ? input.payerUserId : null,
     supplierId: input.payerKind === 'SUPPLIER' ? input.supplierId : null,
@@ -163,12 +169,15 @@ async function createShipmentLevelAccountingExpense(tx: Tx, actor: ExpenseActor,
     // (paidById stays NULL) and the supplier is named on the source below.
     payerKind: input.payerKind === 'SUPPLIER' ? null : input.payerKind,
     costGroup: input.costGroup, feeName: input.feeName, invoiceNumber, invoiceDate: input.invoiceDate,
+    // CR12-04 (SIL-1465) — the Phiếu-thu declaration rides the native row.
+    isReceipt: input.isReceipt ?? false, receiptNumber: input.receiptNumber?.trim() || null,
     recoveryNote: input.recoveryNote, approvalStatus: 'RECORDED', note: input.note }).returning());
   return upsertExpenseAccountingSource(tx, { sourceKind: 'OPS', sourceId: entry.id,
     shipmentId: input.shipmentId, shipmentContainerId: null, tripId: null,
     customerId: shipment.customerId, expenseTypeCode: entry.expenseTypeCode, costGroup: input.costGroup,
     feeName: input.feeName, amount: input.amount, customerChargeAmount: input.customerChargeAmount,
     expenseDate: input.expenseDate, invoiceNumber, invoiceDate: input.invoiceDate,
+    isReceipt: input.isReceipt ?? false, receiptNumber: input.receiptNumber?.trim() || null,
     payerKind: input.payerKind, payerUserId: paidUserId,
     payableEntityType: input.payerKind === 'USER' ? 'FORWARDER' : input.payerKind === 'SUPPLIER' ? 'VENDOR' : null,
     payableEntityId: input.payerKind === 'USER' ? paidUserId : input.payerKind === 'SUPPLIER' ? input.supplierId ?? null : null,

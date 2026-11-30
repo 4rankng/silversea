@@ -20,6 +20,10 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  // SIL-1465 — the '[ ] Phiếu thu' flag of the Số-hóa-đơn cell: on, the typed
+  // number rides the receipt lane (isReceipt + receiptNumber, invoiceNumber
+  // unset) and the label reads "tùy chọn"; off, the plain invoice payload.
+  const [isReceipt, setIsReceipt] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const formRef = useRef<HTMLDivElement>(null);
@@ -71,6 +75,10 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
   };
 
   const handleEdit = (fee: TripExpense) => {
+    // SIL-1465 — a saved phiếu-thu fee loads with the checkbox pre-checked and
+    // its receipt number in the field (the shared TripExpense type predates
+    // the flag, so the wire fields ride a local intersection).
+    const receiptFee = fee as TripExpense & { isReceipt?: boolean | null; receiptNumber?: string | null };
     setForm({
       expenseType: fee.expenseType as AncillaryExpenseType,
       buyAmount: fee.buyAmount ? String(fee.buyAmount) : '',
@@ -79,11 +87,12 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
       supplierId: fee.supplierId ? String(fee.supplierId) : '',
       forwarderId: fee.forwarderId ? String(fee.forwarderId) : '',
       containerNumber: fee.containerNumber || '',
-      invoiceNumber: fee.invoiceNumber || '',
+      invoiceNumber: receiptFee.isReceipt ? (receiptFee.receiptNumber || '') : (fee.invoiceNumber || ''),
       invoiceDate: fee.invoiceDate || '',
       declarationNumber: fee.declarationNumber || '',
       note: fee.note || '',
     });
+    setIsReceipt(Boolean(receiptFee.isReceipt));
     setEditingId(fee.id);
     setFormError('');
     setShowForm(true);
@@ -116,7 +125,12 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
         supplierId: form.supplierId ? Number(form.supplierId) : undefined,
         forwarderId: form.forwarderId ? Number(form.forwarderId) : undefined,
         containerNumber: form.containerNumber.trim() || undefined,
-        invoiceNumber: form.invoiceNumber.trim() || undefined,
+        // SIL-1465 — the flag owns the lane: a Phiếu-thu fee ships isReceipt +
+        // receiptNumber and no invoice number; unchecking restores the plain
+        // invoice payload exactly.
+        ...(isReceipt
+          ? { isReceipt: true, receiptNumber: form.invoiceNumber.trim() || undefined, invoiceNumber: undefined }
+          : { isReceipt: false, receiptNumber: undefined, invoiceNumber: form.invoiceNumber.trim() || undefined }),
         invoiceDate: form.invoiceDate || undefined,
         declarationNumber: form.declarationNumber.trim() || undefined,
         note: form.note.trim() || undefined,
@@ -130,6 +144,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
 
       await queryClient.invalidateQueries({ queryKey: qk.tripForm.tripExpenses(tripId) });
       setForm(EMPTY_FORM);
+      setIsReceipt(false);
       setEditingId(null);
       setShowForm(false);
     } catch (e: unknown) {
@@ -235,7 +250,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                     {!readOnly && !hideAddButton && !showForm && (
                       <tr
                         className="ancillary-fees__add-row"
-                        onClick={() => { setForm(EMPTY_FORM); setFormError(''); setEditingId(null); setShowForm(true); }}
+                        onClick={() => { setForm(EMPTY_FORM); setIsReceipt(false); setFormError(''); setEditingId(null); setShowForm(true); }}
                       >
                         <td colSpan={6}>
                           <Plus size={13} /> Thêm phí
@@ -314,7 +329,7 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                   <button
                     type="button"
                     className="ancillary-fees__mobile-add"
-                    onClick={() => { setForm(EMPTY_FORM); setFormError(''); setEditingId(null); setShowForm(true); }}
+                    onClick={() => { setForm(EMPTY_FORM); setIsReceipt(false); setFormError(''); setEditingId(null); setShowForm(true); }}
                   >
                     <Plus size={14} /> Thêm phí
                   </button>
@@ -419,11 +434,24 @@ export function AncillaryFeesCard({ tripId, readOnly = false, hideAddButton = fa
                   </div>
 
                   <div className="field">
-                    <label style={{ fontSize: 'var(--text-label-size)' }}>Số hóa đơn</label>
+                    {/* SIL-1465 — '[ ] Phiếu thu': the flag moves the typed
+                        number onto the receipt lane and reads the field as
+                        optional; unchecked it is the plain Số hóa đơn. */}
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--text-caption-size)' }}>
+                      <input
+                        type="checkbox"
+                        checked={isReceipt}
+                        disabled={submitting}
+                        onChange={(e) => setIsReceipt(e.target.checked)}
+                      />
+                      Phiếu thu
+                    </label>
+                    <label style={{ fontSize: 'var(--text-label-size)' }} htmlFor="ancillary-fee-invoice-number">{isReceipt ? 'Số phiếu thu (tùy chọn)' : 'Số hóa đơn'}</label>
                     <input
+                      id="ancillary-fee-invoice-number"
                       className="input mono"
                       type="text"
-                      placeholder="Ví dụ: HD-001"
+                      placeholder={isReceipt ? 'Để trống nếu chưa có số' : 'Ví dụ: HD-001'}
                       value={form.invoiceNumber}
                       onChange={(e) => setForm(f => ({ ...f, invoiceNumber: e.target.value }))}
                     />

@@ -143,6 +143,10 @@ export interface OpsExpenseRow {
   customerChargeAmount?: number | null;
   invoiceNumber?: string | null;
   invoiceDate?: string | null;
+  /** SIL-1465 — the phiếu-thu badge: true while the row carries a phiếu thu
+   *  still waiting for its invoice conversion (Chờ đổi HĐ). */
+  isReceipt?: boolean | null;
+  receiptNumber?: string | null;
   recoveryNote?: string | null;
 }
 
@@ -388,6 +392,10 @@ export const opsClient = {
     feeName?: string;
     invoiceNumber?: string | null;
     invoiceDate?: string | null;
+    /** SIL-1465 — the '[ ] Phiếu thu' flag: true ships the receipt number and
+     *  lets invoiceNumber ride null until the invoice conversion. */
+    isReceipt?: boolean;
+    receiptNumber?: string | null;
     recoveryNote?: string | null;
     /** Card 20260921_5 — the Thực-thu side of the no-invoice pair; the server
      *  route schema has always accepted it (invoice rows ignore the override). */

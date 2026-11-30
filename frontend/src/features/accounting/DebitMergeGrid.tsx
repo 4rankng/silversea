@@ -359,9 +359,13 @@ function pendingSavedAtSuffix(fee: { pending?: boolean; savedAt?: string | null 
 /** One stacked fee line per invoiced chi-hộ row (money stays lot-level;
  *  several HĐ render as stacked lines inside the cell). A pending fee line
  *  (SIL-883 3.1) wears the red + the shared tooltip until duyệt — and the
- *  Tên-phí line carries the fee's giờ lưu (SIL-1024, K6.24). */
+ *  Tên-phí line carries the fee's giờ lưu (SIL-1024, K6.24). SIL-1465 — the
+ *  hd mode names a phiếu-thu fee with the amber chip while its invoice is
+ *  still pending (Số HĐ empty = Chờ đổi HĐ); after the convert the number
+ *  reads normally and the chip disappears. The wire's isReceipt rides a
+ *  local intersection until the shared fee schema carries the field. */
 function FeeStack({ fees, mode }: {
-  fees: DebitMergeInvoiceFee[];
+  fees: Array<DebitMergeInvoiceFee & { isReceipt?: boolean | null }>;
   mode: 'hd' | 'amount' | 'actual' | 'name';
 }) {
   if (fees.length === 0) return <span className="debit-merge-cell" />;
@@ -373,7 +377,31 @@ function FeeStack({ fees, mode }: {
           key={`${fee.invoiceNumber ?? 'no-hd'}-${index}`}
           title={fee.pending ? PENDING_FEE_TIP : undefined}
         >
-          {mode === 'hd' && (fee.invoiceNumber ?? '—')}
+          {mode === 'hd' && (
+            <>
+              {fee.invoiceNumber ?? '—'}
+              {fee.isReceipt && !fee.invoiceNumber && (
+                <span
+                  title="Chờ đổi hóa đơn"
+                  style={{
+                    display: 'inline-block',
+                    marginLeft: 6,
+                    padding: '1px 6px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    lineHeight: '16px',
+                    whiteSpace: 'nowrap',
+                    background: '#fef3c7',
+                    color: '#92400e',
+                    border: '1px solid #fcd34d',
+                  }}
+                >
+                  Phiếu thu
+                </span>
+              )}
+            </>
+          )}
           {mode === 'amount' && formatCurrency(Number(fee.amount), { empty: '—' })}
           {mode === 'actual' && (fee.actualAmount == null ? '' : formatCurrency(Number(fee.actualAmount), { empty: '—' }))}
           {mode === 'name' && <>{fee.feeName ?? '—'}{pendingSavedAtSuffix(fee)}</>}

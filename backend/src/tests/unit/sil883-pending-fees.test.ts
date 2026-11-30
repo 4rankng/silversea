@@ -27,7 +27,7 @@ describe('SIL-883 — group-4 chi-hộ builder carries the duyệt axis', () => 
       { category: 'CSHT', charge: '1000000', paid: null, feeName: null, invoiceNumber: '360402', pending: true },
       { category: 'LIFT', charge: null, paid: '500000', feeName: null, invoiceNumber: null, pending: false },
     ]);
-    assert.deepEqual(chiHo.csht, [{ invoiceNumber: '360402', amount: '1000000', pending: true }]);
+    assert.deepEqual(chiHo.csht, [{ invoiceNumber: '360402', isReceipt: false, receiptNumber: null, amount: '1000000', pending: true }]);
     assert.equal(chiHo.lift.length, 1);
     assert.equal('pending' in chiHo.lift[0]!, false, 'approved line carries no pending key (black on the grid)');
   });

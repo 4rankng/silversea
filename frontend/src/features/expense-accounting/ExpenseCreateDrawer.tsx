@@ -33,6 +33,10 @@ interface ExpenseDraft {
   amount: number | ''; charge: number | ''; equal: boolean; date: string;
   payerKind: PayerKind; payer: string; supplier: string;
   invoice: string; invoiceDate: string; hasInvoice: boolean;
+  /** SIL-1465 — '[ ] Phiếu thu' next to 'Có hóa đơn': on, the invoice-number
+   *  required rule lifts (the pair reads the optional số phiếu thu) and the
+   *  wire ships isReceipt + receiptNumber; off, the plain invoice row. */
+  isReceipt: boolean; receipt: string;
 }
 
 /** One tickable row of the sub-table ("bảng con") — the mapped view over the
@@ -61,7 +65,7 @@ const DEFAULT_EXPENSE_AMOUNT = 1_000_000;
 
 function blankDraft(group: ExpenseCostGroup): ExpenseDraft {  return { group, driverOption: '', name: '', amount: DEFAULT_EXPENSE_AMOUNT, charge: group === 'DRIVER_ROAD' ? 0 : DEFAULT_EXPENSE_AMOUNT, equal: false,
     date: businessDateISO(), payerKind: 'COMPANY', payer: '', supplier: '',
-    invoice: '', invoiceDate: '', hasInvoice: false };
+    invoice: '', invoiceDate: '', hasInvoice: false, isReceipt: false, receipt: '' };
 }
 
 /** TC-COSTUX-04 (FB-097) — the post-save reset blanks the per-expense cells
@@ -246,11 +250,19 @@ function ExpenseGroupPanel({ group, label, existingTitle, work, catalog, entrySc
         </div>
         {/* KB §10.6.4 (K10.32, SIL-949) — ô "chứng từ" là cờ "Có hóa đơn":
             tắt thì cặp Số/Ngày hóa đơn ẩn hoàn toàn và dòng không mang số
-            hóa đơn; bật lên cặp hiện ra và Số hóa đơn bắt buộc. */}
+            hóa đơn; bật lên cặp hiện ra và Số hóa đơn bắt buộc. SIL-1465 —
+            cờ "Phiếu thu" đứng cạnh: bật lên thì luật bắt buộc số hóa đơn
+            nhường chỗ, cặp đọc số phiếu thu (tùy chọn) và wire ghi isReceipt
+            + receiptNumber. */}
         <label className="expense-accounting-check"><input type="checkbox" checked={draft.hasInvoice} disabled={busy} onChange={event => { const checked = event.target.checked; onPatch(index, checked ? { hasInvoice: true } : { hasInvoice: false, invoice: '', invoiceDate: '' }); }} /> Có hóa đơn</label>
+        <label className="expense-accounting-check"><input type="checkbox" checked={draft.isReceipt} disabled={busy} onChange={event => { const checked = event.target.checked; onPatch(index, checked ? { isReceipt: true } : { isReceipt: false, receipt: '' }); }} /> Phiếu thu</label>
         {draft.hasInvoice && <div className="expense-accounting-fields">
           <ExpenseEvidenceFields variant="invoice-pair"
-            invoiceNumber={draft.invoice} onInvoiceNumber={value => onPatch(index, { invoice: value })}
+            receipt={draft.isReceipt}
+            // SIL-1465 — while the Phiếu-thu flag is on, the pair edits the
+            // receipt number (its own draft field), never the invoice number.
+            invoiceNumber={draft.isReceipt ? draft.receipt : draft.invoice}
+            onInvoiceNumber={value => onPatch(index, draft.isReceipt ? { receipt: value } : { invoice: value })}
             invoiceDate={draft.invoiceDate} onInvoiceDate={value => onPatch(index, { invoiceDate: value })}
             required disabled={busy} />
         </div>}
@@ -399,13 +411,19 @@ export function ExpenseCreateDrawer({ work, catalog, initialGroup = 'DRIVER_SHIP
   async function save(event?: React.FormEvent) {
     event?.preventDefault();
     if (lock.current) return;
-    const items: ExpenseAccountingCreate[] = [];
+    // SIL-1465 — the receipt fields ride the wire OUTSIDE the strict shared
+    // create schema (the BE contract adds isReceipt/receiptNumber on the same
+    // entries create/update lanes; attaching post-parse keeps the schema the
+    // single validator of the known fields).
+    const items: Array<ExpenseAccountingCreate & { isReceipt?: boolean; receiptNumber?: string | null }> = [];
     for (const [index, draft] of drafts.entries()) {
       const row = (message: string) => `Dòng ${index + 1}: ${message}`;
       if (!draft.driverOption) { setError(row('Chọn loại chi phí lái xe.')); setErrorField({ index, field: 'driverOption' }); return; }
       // KB §10.6.4 (K10.32, SIL-949): ô "Có hóa đơn" là cờ có hóa đơn — bật lên
       // mới yêu cầu số hóa đơn; cờ tắt thì dòng không mang số/ngày hóa đơn.
-      if (draft.hasInvoice && !draft.invoice.trim()) { setError(row('Bật "Có hóa đơn" thì bắt buộc nhập số hóa đơn.')); return; }
+      // SIL-1465 — Phiếu thu đã tích: luật bắt buộc nhường chỗ (số phiếu thu
+      // là tùy chọn), số hóa đơn có thể để trống chờ đổi.
+      if (draft.hasInvoice && !draft.isReceipt && !draft.invoice.trim()) { setError(row('Bật "Có hóa đơn" thì bắt buộc nhập số hóa đơn.')); return; }
       const option = driverExpenseOption(draft.driverOption);
       const parsed = expenseAccountingCreateSchema.safeParse({ driverCostType: option.type, tripId: work.tripId, shipmentId: work.shipmentId,
         expenseTypeCode: option.type, amount: draft.amount, customerChargeAmount: draft.charge,
@@ -414,11 +432,16 @@ export function ExpenseCreateDrawer({ work, catalog, initialGroup = 'DRIVER_SHIP
         supplierId: draft.payerKind === 'SUPPLIER' ? Number(draft.supplier) || null : null,
         // SIL-949 (KB §10.6.4) — the flag owns the invoice: a flag-on row ships
         // its Số hóa đơn, a flag-off row ships null (no leftover text).
-        invoiceNumber: draft.hasInvoice ? draft.invoice.trim() || null : null,
-        invoiceDate: draft.hasInvoice ? (draft.invoiceDate || null) : null });
+        // SIL-1465 — a Phiếu-thu row ships invoiceNumber null (the invoice
+        // arrives via the convert action); its number rides receiptNumber.
+        invoiceNumber: draft.hasInvoice && !draft.isReceipt ? draft.invoice.trim() || null : null,
+        invoiceDate: draft.hasInvoice && !draft.isReceipt ? (draft.invoiceDate || null) : null });
       if (!parsed.success) { setError(row('Kiểm tra loại phí, tên, ngày, số tiền và số thực thu. Số thực thu có thể bằng 0 hoặc thấp hơn thực chi.')); return; }
       if ((draft.payerKind === 'USER' && !draft.payer) || (draft.payerKind === 'SUPPLIER' && !draft.supplier)) { setError(row('Chọn người chi hoặc nhà cung cấp.')); return; }
-      items.push(parsed.data);
+      // SIL-1465 — isReceipt + receiptNumber attach after the shared parse:
+      // a Phiếu-thu row ships the flag with its optional receipt number (an
+      // unchecked row ships isReceipt false and no receipt number).
+      items.push({ ...parsed.data, isReceipt: draft.isReceipt, receiptNumber: draft.isReceipt ? draft.receipt.trim() || null : null });
     }
     const payload = JSON.stringify([work.shipmentId, work.tripId, drafts]);
     if (request.current?.payload !== payload) request.current = { payload, key: crypto.randomUUID() };

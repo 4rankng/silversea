@@ -22,6 +22,10 @@ import {
   listInvoiceTracking,
   updateInvoiceTracking,
 } from '../services/invoice-tracking.service';
+import {
+  convertReceiptTrackingRow,
+  listReceiptTracking,
+} from '../services/receipt-tracking.service';
 import { requireRoles } from '../middleware/casbin';
 import { runIdempotent } from '../services/idempotency.service';
 import { declareMaterialWrite } from '../middleware/material-write';
@@ -111,6 +115,48 @@ accountingRoutes.delete('/invoice-tracking/:id', declareMaterialWrite('accountin
     },
   });
   res.status(outcome.statusCode).json(outcome.result);
+}));
+
+// ── CR12-04 (SIL-1465) — Theo dõi Phiếu thu ─────────────────────────────────
+// Read: every is_receipt=true cost row across the four stores (+ driver rows
+// whose evidence_kind='RECEIPT' IS the declaration). Write: the [Đổi sang
+// Hóa đơn] conversion — one in-place invoice overwrite behind the V17 guard.
+
+const receiptTrackingConvertSchema = z.object({
+  sourceKind: z.enum(['OPS', 'TRIP', 'EXPENSE', 'DRIVER']),
+  sourceId: z.number().int().positive(),
+  invoiceNumber: z.string().trim().min(1).max(100),
+  invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  note: z.string().max(500).nullable(),
+}).strict();
+
+accountingRoutes.get('/receipt-tracking', OFFICE_ROLES, asyncHandler(async (req: Request, res: Response) => {
+  const status = typeof req.query.status === 'string' && req.query.status !== ''
+    ? z.enum(['CHO_DOI', 'DA_DOI']).parse(req.query.status)
+    : undefined;
+  const result = await listReceiptTracking({
+    from: typeof req.query.from === 'string' && req.query.from !== '' ? req.query.from : undefined,
+    to: typeof req.query.to === 'string' && req.query.to !== '' ? req.query.to : undefined,
+    status,
+    customerId: req.query.customerId != null && req.query.customerId !== ''
+      ? parseId(String(req.query.customerId), 'Khách hàng')
+      : undefined,
+    q: typeof req.query.q === 'string' && req.query.q.trim() !== '' ? req.query.q : undefined,
+  });
+  res.json(result);
+}));
+
+accountingRoutes.put('/receipt-tracking/convert', declareMaterialWrite('accounting.receipt-tracking.convert', { method: 'PUT', path: '/api/accounting/receipt-tracking/convert' }),  OFFICE_ROLES, asyncHandler(async (req: Request, res: Response) => {
+  const user = getUser(req);
+  const parsed = receiptTrackingConvertSchema.parse(req.body);
+  const outcome = await runIdempotent({
+    endpoint: IDEMPOTENCY_ENDPOINTS.RECEIPT_TRACKING_CONVERT,
+    idempotencyKey: requireIdempotencyKey(req),
+    payload: { ...parsed, userId: user.userId },
+    createdBy: user.userId,
+    create: (tx) => convertReceiptTrackingRow(tx, user.userId, parsed),
+  });
+  res.status(outcome.statusCode).json({ row: outcome.result });
 }));
 
 export default accountingRoutes;

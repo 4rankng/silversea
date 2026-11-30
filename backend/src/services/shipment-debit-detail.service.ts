@@ -187,6 +187,8 @@ export async function getShipmentDebitDetail(shipmentId: number): Promise<Shipme
     sellAmount: s.tripExpenses.sellAmount,
     note: s.tripExpenses.recoveryNote,
     invoiceNumber: s.tripExpenses.invoiceNumber,
+    isReceipt: s.tripExpenses.isReceipt,
+    receiptNumber: s.tripExpenses.receiptNumber,
     readOnly: sql<boolean>`${s.expenseAccountingSources.id} is not null`,
   })
     .from(s.tripExpenses)
@@ -326,6 +328,9 @@ export async function getShipmentDebitDetail(shipmentId: number): Promise<Shipme
         // Bảng 2.2 (fidelity card): the invoice number renders italic under
         // the fee amount — "HD: 00123". Null = no invoice on the source row.
         invoiceNumber: expense.invoiceNumber,
+        // CR12-04 (SIL-1465) — the Phiếu-thu badge + paper số ride the line.
+        isReceipt: expense.isReceipt,
+        receiptNumber: expense.receiptNumber,
         readOnly: expense.readOnly,
       })),
       otherFees,
@@ -391,6 +396,8 @@ export async function getShipmentDebitDetail(shipmentId: number): Promise<Shipme
     sellAmount: s.tripExpenses.sellAmount,
     note: s.tripExpenses.recoveryNote,
     invoiceNumber: s.tripExpenses.invoiceNumber,
+    isReceipt: s.tripExpenses.isReceipt,
+    receiptNumber: s.tripExpenses.receiptNumber,
   })
     .from(s.tripExpenses)
     .where(and(
@@ -422,6 +429,8 @@ export async function getShipmentDebitDetail(shipmentId: number): Promise<Shipme
           : Number(expense.buyAmount),
         note: expense.note,
         invoiceNumber: expense.invoiceNumber,
+        isReceipt: expense.isReceipt,
+        receiptNumber: expense.receiptNumber,
       })),
       // Card 20260928_181 — a negative expense row behaves as if absent.
       feeTotal: sumExcludingNegative(rows, (expense) => expense.buyAmount),

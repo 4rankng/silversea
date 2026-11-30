@@ -264,6 +264,9 @@ type TripExpenseCreateInput = {
   payeeName?: string | null;
   invoiceNumber?: string | null;
   invoiceDate?: string | null;
+  /** CR12-04 (SIL-1465) — the Phiếu-thu declaration pair (trip_expenses). */
+  isReceipt?: boolean | null;
+  receiptNumber?: string | null;
   declarationNumber?: string | null;
   containerNumber?: string | null;
   tripContainerId?: number | null;
@@ -424,6 +427,9 @@ export async function createTripExpense(
     payeeName: data.payeeName?.trim() || null,
     invoiceNumber: data.invoiceNumber ?? null,
     invoiceDate: data.invoiceDate ?? null,
+    // CR12-04 (SIL-1465) — the Phiếu-thu declaration pair.
+    isReceipt: data.isReceipt ?? false,
+    receiptNumber: data.receiptNumber?.trim() || null,
     declarationNumber: data.declarationNumber ?? null,
     containerNumber: containerLabel,
     tripContainerId,
@@ -472,6 +478,10 @@ export async function updateTripExpense(
     payeeName?: string | null;
     invoiceNumber?: string | null;
     invoiceDate?: string | null;
+    /** CR12-04 (SIL-1465) — the Phiếu-thu declaration pair; the patch spread
+     *  carries them into the UPDATE set as-is (undefined = untouched). */
+    isReceipt?: boolean | null;
+    receiptNumber?: string | null;
     declarationNumber?: string | null;
     containerNumber?: string | null;
     /** B5: authoritative container FK; validated against the expense's trip. */
@@ -697,6 +707,9 @@ export async function getTripExpenses(executor: Executor, tripId: number) {
     payeeName: s.tripExpenses.payeeName,
     invoiceNumber: s.tripExpenses.invoiceNumber,
     invoiceDate: s.tripExpenses.invoiceDate,
+    // CR12-04 (SIL-1465) — the editor prefill reads the stored declaration.
+    isReceipt: s.tripExpenses.isReceipt,
+    receiptNumber: s.tripExpenses.receiptNumber,
     declarationNumber: s.tripExpenses.declarationNumber,
     containerNumber: s.tripExpenses.containerNumber,
     tripContainerId: s.tripExpenses.tripContainerId,

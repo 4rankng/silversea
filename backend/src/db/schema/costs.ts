@@ -62,6 +62,12 @@ export const expenses = pgTable('expenses', {
   validFrom: timestamp('valid_from'),
   validTo: timestamp('valid_to'),
   receiptId: varchar('receipt_id', { length: 100 }),
+  // CR12-04 (SIL-1465) — the Phiếu-thu declaration pair. The store carries no
+  // invoice columns of its own; receipt_id stays the paper reference ("Mã biên
+  // lai") and is the field the receipt-tracking [Đổi sang Hóa đơn] conversion
+  // overwrites (the audit trail names it Số hóa đơn — audit.service law).
+  isReceipt: boolean('is_receipt').notNull().default(false),
+  receiptNumber: text('receipt_number'),
   note: text('note'),
   // Valid authorized saves become RECORDED and post supplier debt directly.
   // Incomplete legacy rows remain DRAFT; VOIDED rows cannot post. Review
@@ -141,6 +147,11 @@ export const tripExpenses = pgTable('trip_expenses', {
   payeeName: varchar('payee_name', { length: 200 }),
   invoiceNumber: varchar('invoice_number', { length: 50 }),
   invoiceDate: date('invoice_date'),
+  // CR12-04 (SIL-1465) — the Phiếu-thu declaration pair (matching the
+  // ops_expense_entries columns): receipt_number holds the paper phiếu thu số
+  // while invoice_number stays NULL until the receipt-tracking conversion.
+  isReceipt: boolean('is_receipt').notNull().default(false),
+  receiptNumber: text('receipt_number'),
   declarationNumber: varchar('declaration_number', { length: 50 }),
   // Free-text container label (DEPRECATED for B5). Kept for back-compat with
   // rows written before the FK existed and as a denormalised mirror; new writes

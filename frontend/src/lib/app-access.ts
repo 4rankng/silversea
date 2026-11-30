@@ -37,3 +37,23 @@ export const INVOICE_TRACKING_ROLES: readonly Role[] = [
 export function canViewInvoiceTracking(role: string | null | undefined): boolean {
   return role != null && INVOICE_TRACKING_ROLES.includes(role as Role);
 }
+
+/**
+ * Which roles may REACH the phiếu-thu tracking page (SIL-1465, CR-012
+ * CR12-04). Same policy-pin shape as INVOICE_TRACKING_ROLES minus the CUS
+ * read-only seat: receipt/expense money is internal, customers never see it.
+ * ADMITTED = ADMIN/MANAGER/ACCOUNTANT; the route asks this function so a
+ * role test can pin the policy, not just the hidden menu item.
+ */
+export const RECEIPT_TRACKING_ROLES: readonly Role[] = [
+  Role.ADMIN,
+  Role.MANAGER,
+  Role.ACCOUNTANT,
+];
+
+/** True when `role` may open /accounting/receipt-tracking. Same string-role
+ *  shim awareness as canViewInvoiceTracking: getModernRole returns a plain
+ *  string, and Role is a string enum, so membership compares the same way. */
+export function canViewReceiptTracking(role: string | null | undefined): boolean {
+  return role != null && RECEIPT_TRACKING_ROLES.includes(role as Role);
+}

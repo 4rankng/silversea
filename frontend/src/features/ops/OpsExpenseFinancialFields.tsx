@@ -11,6 +11,11 @@ export interface OpsExpenseFinancialDraft {
   feeName: string;
   invoiceNumber: string;
   invoiceDate: string;
+  /** SIL-1465 — the '[ ] Phiếu thu' flag on an INVOICED_ row: the row waits
+   *  for its invoice conversion carrying the optional receipt number; the
+   *  Số-hóa-đơn field yields to 'Số phiếu thu (tùy chọn)' while it is on. */
+  isReceipt: boolean;
+  receiptNumber: string;
   recoveryNote: string;
   /** Card 20260921_5 — Thực-thu side of the no-invoice pair (display text;
    *  parsed server-side). Empty = not collected from the customer. */
@@ -45,6 +50,10 @@ export function useOpsExpenseFinancialDraft(initial?: Partial<OpsExpenseFinancia
     feeName: initial?.feeName ?? '',
     invoiceNumber: initial?.invoiceNumber ?? '',
     invoiceDate: initial?.invoiceDate ?? '',
+    // SIL-1465 — the edit modal seeds these from the wire so a saved phiếu-thu
+    // row loads with the checkbox pre-checked (badge flag persists on reload).
+    isReceipt: initial?.isReceipt ?? false,
+    receiptNumber: initial?.receiptNumber ?? '',
     recoveryNote: initial?.recoveryNote ?? '',
     customerChargeAmount: initial?.customerChargeAmount ?? '',
   });
@@ -55,8 +64,13 @@ export function opsFinancialPayload(draft: OpsExpenseFinancialDraft) {
   return {
     costGroup: draft.costGroup,
     feeName: draft.feeName.trim() || undefined,
-    invoiceNumber: invoiced ? draft.invoiceNumber.trim() || null : null,
-    invoiceDate: invoiced ? draft.invoiceDate || null : null,
+    // SIL-1465 — a Phiếu-thu row ships invoiceNumber null (the invoice comes
+    // later via the convert action) and carries the receipt fields instead;
+    // an unchecked row keeps the plain invoice payload exactly.
+    invoiceNumber: invoiced && !draft.isReceipt ? draft.invoiceNumber.trim() || null : null,
+    invoiceDate: invoiced && !draft.isReceipt ? draft.invoiceDate || null : null,
+    isReceipt: invoiced ? draft.isReceipt : false,
+    receiptNumber: invoiced && draft.isReceipt ? draft.receiptNumber.trim() || null : null,
     recoveryNote: draft.recoveryNote.trim() || null,
     customerChargeAmount: invoiced ? undefined : (draft.customerChargeAmount.trim() === '' ? undefined : draft.customerChargeAmount.trim()),
   };
@@ -83,9 +97,27 @@ export function OpsExpenseFinancialFields({ value, onChange, amount, disabled = 
         onChange={(event) => patch({ feeName: event.target.value })} maxLength={200}
         placeholder="Ví dụ: công nhân ngoài giờ" />
       {invoiced && <>
-        <TextField controlSize="sm" label="Số hóa đơn" value={value.invoiceNumber} disabled={disabled}
-          onChange={(event) => patch({ invoiceNumber: event.target.value })} maxLength={50}
-          helpText="Có thể bổ sung hóa đơn sau trên khoản đã lưu." />
+        {/* SIL-1465 — '[ ] Phiếu thu': on, the pair below reads the optional
+            số phiếu thu and the invoice fields yield; off, the plain optional
+            Số-hóa-đơn pair renders exactly as before. */}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--text-caption-size, 12px)' }}>
+          <input
+            type="checkbox"
+            checked={value.isReceipt}
+            disabled={disabled}
+            onChange={(event) => patch({ isReceipt: event.target.checked })}
+          />
+          Phiếu thu
+        </label>
+        {value.isReceipt ? (
+          <TextField controlSize="sm" label="Số phiếu thu (tùy chọn)" value={value.receiptNumber} disabled={disabled}
+            onChange={(event) => patch({ receiptNumber: event.target.value })} maxLength={50}
+            helpText="Để trống nếu chưa có số phiếu thu." />
+        ) : (
+          <TextField controlSize="sm" label="Số hóa đơn" value={value.invoiceNumber} disabled={disabled}
+            onChange={(event) => patch({ invoiceNumber: event.target.value })} maxLength={50}
+            helpText="Có thể bổ sung hóa đơn sau trên khoản đã lưu." />
+        )}
         <DateField controlSize="sm" label="Ngày hóa đơn" value={value.invoiceDate} disabled={disabled}
           onChange={(invoiceDate) => patch({ invoiceDate })} />
       </>}

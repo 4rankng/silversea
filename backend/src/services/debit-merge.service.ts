@@ -94,6 +94,11 @@ export interface RawChiHoFeeRow {
   paid: string | null;
   feeName: string | null;
   invoiceNumber: string | null;
+  /** CR12-04 (SIL-1465) — the Phiếu-thu declaration of the source row.
+   *  Optional in the raw seam (unit fixtures predate the pair); the builder
+   *  always emits both so the wire stays complete. */
+  isReceipt?: boolean;
+  receiptNumber?: string | null;
   pending: boolean;
   /** SIL-1024 (K6.24) — the entry's save stamp (ISO); rides pending rows
    *  only (absent/null on approved lines — no đối soát stamp needed). */
@@ -109,6 +114,9 @@ export function buildDebitMergeChiHo(rows: RawChiHoFeeRow[]): DebitMergeChiHo {
     const amount = paid ?? 0;
     const base: DebitMergeInvoiceFee = {
       invoiceNumber: row.invoiceNumber,
+      // CR12-04 (SIL-1465) — the Phiếu-thu badge + paper số ride the line.
+      isReceipt: row.isReceipt ?? false,
+      receiptNumber: row.receiptNumber ?? null,
       amount: String(row.charge != null ? toNumber(row.charge) : amount),
     };
     const fee: DebitMergeInvoiceFee = row.pending
@@ -637,6 +645,8 @@ export async function getDebitMergeBoard(query: {
     charge: s.opsExpenseEntries.customerChargeAmount,
     feeName: s.opsExpenseEntries.feeName,
     invoiceNumber: s.opsExpenseEntries.invoiceNumber,
+    isReceipt: s.opsExpenseEntries.isReceipt,
+    receiptNumber: s.opsExpenseEntries.receiptNumber,
     // SIL-883 (3.1) — the duyệt axis: the OPS accounting-source link's
     // confirm stamp decides chờ duyệt (null) vs đã duyệt, and the entry's
     // own approval_status decides từ chối (REJECTED — the row vanishes).
@@ -729,6 +739,8 @@ export async function getDebitMergeBoard(query: {
         paid: row.amount,
         feeName: debitMergeFeeNameOf({ feeName: row.feeName, typeName: row.typeName }),
         invoiceNumber: row.invoiceNumber,
+        isReceipt: row.isReceipt,
+        receiptNumber: row.receiptNumber,
         pending,
         savedAt,
       });
@@ -830,6 +842,8 @@ export async function getDebitMergeBoard(query: {
     sellAmount: s.tripExpenses.sellAmount,
     note: s.tripExpenses.recoveryNote,
     invoiceNumber: s.tripExpenses.invoiceNumber,
+    isReceipt: s.tripExpenses.isReceipt,
+    receiptNumber: s.tripExpenses.receiptNumber,
   }).from(s.tripExpenses)
     .where(and(
       inArray(s.tripExpenses.tripId, unattachedTripRows.map((trip) => trip.id)),
@@ -866,6 +880,8 @@ export async function getDebitMergeBoard(query: {
           : Number(expense.buyAmount),
         note: expense.note,
         invoiceNumber: expense.invoiceNumber,
+        isReceipt: expense.isReceipt,
+        receiptNumber: expense.receiptNumber,
       })),
       feeTotal: sumExcludingNegative(rows, (expense) => expense.buyAmount),
     };

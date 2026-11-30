@@ -19,6 +19,7 @@ describe('titleForPath destination labels and route precedence', () => {
     '/accounting/chot-debit': 'Kiểm soát lô hàng',
     '/accounting/ghep-bo-debit': 'Ghép bộ Debit',
     '/accounting/deposit-tracker': 'Theo dõi hoàn cược',
+    '/accounting/receipt-tracking': 'Theo dõi phiếu thu',
     '/accounting/hoan-ung': 'Đối soát chi phí',
     '/accounting/invoice-tracking': 'Theo dõi hóa đơn',
     '/accounting/phoi-phieu': 'Kiểm soát phơi phiếu',

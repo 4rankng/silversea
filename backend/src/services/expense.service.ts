@@ -868,6 +868,9 @@ export async function getExpense(dbOrTx: typeof db | Tx, id: number) {
     validFrom: s.expenses.validFrom,
     validTo: s.expenses.validTo,
     receiptId: s.expenses.receiptId,
+    // CR12-04 (SIL-1465) — the Phiếu-thu declaration pair.
+    isReceipt: s.expenses.isReceipt,
+    receiptNumber: s.expenses.receiptNumber,
     note: s.expenses.note,
     approvalStatus: s.expenses.approvalStatus,
     checkedBy: s.expenses.checkedBy,

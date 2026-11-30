@@ -44,6 +44,11 @@ export interface CreateOpsExpenseInput {
   feeName?: string | null;
   invoiceNumber?: string | null;
   invoiceDate?: string | null;
+  /** CR12-04 (SIL-1465) — the Phiếu-thu declaration: the cash cost is backed
+   *  by a paper phiếu thu (số in receiptNumber) instead of an invoice; the
+   *  invoice-number uniqueness guard keeps applying to any non-null number. */
+  isReceipt?: boolean | null;
+  receiptNumber?: string | null;
   recoveryNote?: string | null;
   /** Card 20260921_5 — the Thực-thu side of the no-invoice pair. Invoice
    *  rows ignore it (charge = amount invariant). */
@@ -56,8 +61,10 @@ export interface CreateOpsExpenseInput {
   duplicateConfirmed?: boolean;
 }
 type OpsExpenseWriteResult = typeof s.opsExpenseEntries.$inferSelect & {
-  version?: number; costGroup?: ExpenseCostGroup | null; feeName?: string | null; invoiceNumber?: string | null;
+  version?: number; costGroup?: ExpenseCostGroup | null; feeName?: string | null;
+  invoiceNumber?: string | null;
   invoiceDate?: string | null; customerChargeAmount?: string | null; recoveryNote?: string | null;
+  isReceipt?: boolean; receiptNumber?: string | null;
 };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -398,16 +405,18 @@ export async function createOpsExpense(
     amount: Number(entry.amount), customerChargeAmount: customerCharge,
     expenseDate: entry.paidAt, payerKind: 'USER', payerUserId: userId, payableEntityType: 'FORWARDER', payableEntityId: userId,
     recordedById: userId, invoiceNumber, invoiceDate: input.invoiceDate, note: entry.note,
+    isReceipt: input.isReceipt ?? false, receiptNumber: input.receiptNumber?.trim() || null,
     recoveryNote: input.recoveryNote, photoStorageKeys: input.photoStorageKeys });
   return { ...entry, version: source.version, costGroup, feeName: source.feeName, invoiceNumber: source.invoiceNumber,
-    invoiceDate: source.invoiceDate, customerChargeAmount: source.customerChargeAmount, recoveryNote: source.recoveryNote };
+    invoiceDate: source.invoiceDate, customerChargeAmount: source.customerChargeAmount, recoveryNote: source.recoveryNote,
+    isReceipt: source.isReceipt, receiptNumber: source.receiptNumber };
 }
 
 export async function updateOpsExpense(
   userId: number,
   expenseId: number,
   patch: Partial<Pick<CreateOpsExpenseInput,
-    'amount' | 'paidAt' | 'note' | 'shipmentContainerId' | 'shipmentContainerIds' | 'expenseTypeCode' | 'costGroup' | 'hasInvoice' | 'feeName' | 'invoiceNumber' | 'invoiceDate' | 'recoveryNote'>> & {
+    'amount' | 'paidAt' | 'note' | 'shipmentContainerId' | 'shipmentContainerIds' | 'expenseTypeCode' | 'costGroup' | 'hasInvoice' | 'feeName' | 'invoiceNumber' | 'invoiceDate' | 'isReceipt' | 'receiptNumber' | 'recoveryNote'>> & {
     shipmentContainerId?: number | null;
     shipmentContainerIds?: number[];
     customerChargeAmount?: string | number | null;
@@ -554,10 +563,13 @@ export async function updateOpsExpense(
       costGroup: effectiveGroup, feeName: patch.feeName ?? source.feeName,
       invoiceNumber,
       invoiceDate: patch.invoiceDate === undefined ? source.invoiceDate : patch.invoiceDate,
+      isReceipt: patch.isReceipt === undefined ? source.isReceipt : (patch.isReceipt ?? false),
+      receiptNumber: patch.receiptNumber === undefined ? source.receiptNumber : (patch.receiptNumber?.trim() || null),
       recoveryNote: patch.recoveryNote === undefined ? source.recoveryNote : patch.recoveryNote, note: updated.note });
     await executor.insert(s.auditLogs).values({ userId, message: 'EXPENSE_ACCOUNTING_UPDATED', entityType: 'expense_accounting_source', entityId: source.id,
       payload: { reason: patch.reason.trim(), before: source, after } });
-    return { ...updated, version: after.version, costGroup: after.costGroup, invoiceNumber: after.invoiceNumber, invoiceDate: after.invoiceDate };
+    return { ...updated, version: after.version, costGroup: after.costGroup, invoiceNumber: after.invoiceNumber, invoiceDate: after.invoiceDate,
+      isReceipt: after.isReceipt, receiptNumber: after.receiptNumber };
   }
   return updated;
 }
@@ -1091,6 +1103,9 @@ export interface OpsExpenseListRow {
   feeName: string | null;
   invoiceNumber: string | null;
   invoiceDate: string | null;
+  /** CR12-04 (SIL-1465) — the Phiếu-thu declaration riding the wallet rows. */
+  isReceipt: boolean;
+  receiptNumber: string | null;
   customerChargeAmount: string | null;
   recoveryNote: string | null;
   id: number;
@@ -1160,6 +1175,8 @@ export async function listOpsExpenses(filters: {
       feeName: s.opsExpenseEntries.feeName,
       invoiceNumber: s.opsExpenseEntries.invoiceNumber,
       invoiceDate: s.opsExpenseEntries.invoiceDate,
+      isReceipt: s.opsExpenseEntries.isReceipt,
+      receiptNumber: s.opsExpenseEntries.receiptNumber,
       customerChargeAmount: s.opsExpenseEntries.customerChargeAmount,
       recoveryNote: s.opsExpenseEntries.recoveryNote,
       shipmentId: s.opsExpenseEntries.shipmentId,

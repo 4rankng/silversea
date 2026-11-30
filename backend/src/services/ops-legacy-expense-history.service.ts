@@ -27,6 +27,7 @@ export async function listLegacyOpsExpenseHistory(userId: number, status?: strin
     containerNumbers: [],
     feeName: row.feeName && row.feeName !== row.expenseTypeCode ? row.feeName : null,
     invoiceNumber: effectiveOpsInvoiceNumber(row.invoiceNumber), invoiceDate: row.invoiceDate,
+    isReceipt: row.isReceipt, receiptNumber: row.receiptNumber,
     customerChargeAmount: row.customerChargeAmount == null ? null : String(row.customerChargeAmount), recoveryNote: row.recoveryNote,
     shipmentId: row.shipmentId, shipmentCode: row.shipmentCode, billRef: row.billRef, containerNumber: row.containerNumber,
     // SIL-858 — legacy TRIP-sourced rows carry no lot customer/factory/tờ khai

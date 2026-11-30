@@ -34,6 +34,33 @@ import { formatDate } from '../../lib/format';
  *  before → after rides the payload, so /audit-logs can replay the change. */
 const EDIT_REASON = 'Kế toán sửa trực tiếp trên bảng Chi phí Ops (CR-010 E2)';
 
+/** SIL-1465 — the Phiếu-thu chip (small amber badge, title 'Chờ đổi hóa
+ *  đơn'): an isReceipt row still waiting for its invoice conversion. Both
+ *  Số-HĐ display branches (edit-trigger button and plain text) wear it so
+ *  the state never depends on editability; once the convert lands, the real
+ *  invoice number shows and the chip disappears. */
+function ReceiptChip() {
+  return (
+    <span
+      title="Chờ đổi hóa đơn"
+      style={{
+        display: 'inline-block',
+        padding: '1px 6px',
+        borderRadius: 999,
+        fontSize: 11,
+        fontWeight: 600,
+        lineHeight: '16px',
+        whiteSpace: 'nowrap',
+        background: '#fef3c7',
+        color: '#92400e',
+        border: '1px solid #fcd34d',
+      }}
+    >
+      Phiếu thu
+    </span>
+  );
+}
+
 /**
  * "Chi phí Ops" tab in the advance workspace (OpsVanHanh §5.4): accounting
  * reviews field cash expenses (photos first) and closes settlement batches.
@@ -402,6 +429,7 @@ export function OpsAccountantTab() {
                         onClick={() => startEdit(row, 'invoiceNumber')}
                       >
                         {row.invoiceNumber?.trim() || 'X'}
+                        {row.isReceipt && !row.invoiceNumber?.trim() && <ReceiptChip />}
                       </button>
                     ) : isEditing(row, 'invoiceNumber') && edit ? (
                       /* Test 24/11 (SIL-904 check 4) — GỐC của lỗi nhân đôi
@@ -426,7 +454,10 @@ export function OpsAccountantTab() {
                         onBlur={() => void commitEdit()}
                       />
                     ) : (
-                      row.invoiceNumber?.trim() || 'X'
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        {row.invoiceNumber?.trim() || 'X'}
+                        {row.isReceipt && !row.invoiceNumber?.trim() && <ReceiptChip />}
+                      </span>
                     )}
                   </td>
                   <td className="ops-acc__cell--fee">{row.expenseTypeName ?? row.expenseTypeCode}</td>

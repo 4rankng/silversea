@@ -144,6 +144,14 @@ export const PAGE_CATALOG = {
     path: '/accounting/deposit-tracker',
     section: 'financials',
   },
+  // SIL-1465 (CR-012 CR12-04) — the phiếu-thu tracking board. Cluster law in
+  // the sidebar: Theo dõi hóa đơn → Theo dõi hoàn cược → Theo dõi phiếu thu
+  // → Kiểm soát phơi phiếu.
+  accountingReceiptTracking: {
+    title: 'Theo dõi phiếu thu',
+    path: '/accounting/receipt-tracking',
+    section: 'financials',
+  },
   accountingReconciliation: {
     // SIL-779 — the route is now the centralized cost reconciliation table;
     // the per-staff Báo cáo hoàn ứng lives in the /advances workspace tab.

@@ -60,6 +60,13 @@ export type ExpenseSourceRef = z.infer<typeof expenseSourceRefSchema>;
 export const expenseInputFields = {
   costGroup: z.enum(EXPENSE_COST_GROUPS).optional(), feeName: z.string().trim().min(1).max(200).optional(),
   invoiceNumber: z.string().trim().max(100).nullable().optional(), invoiceDate: expenseDateSchema.nullable().optional(),
+  // CR12-04 (SIL-1465) — the Phiếu-thu declaration: is_receipt marks a cash
+  // cost backed by a paper phiếu thu; receipt_number holds that paper's số
+  // while invoice_number stays empty until the receipt-tracking conversion.
+  // Declared here so the .strict() create/update entry schemas accept the
+  // fields instead of 400-ing the FE payload.
+  isReceipt: z.boolean().optional(),
+  receiptNumber: z.string().trim().max(100).nullable().optional(),
   recoveryNote: z.string().trim().max(1000).nullable().optional(),
 };
 export const expenseAccountingUpdateSchema = z.object({
@@ -101,6 +108,8 @@ export interface ExpenseAccountingEntry {
   customerId: number; shipmentCode: string; tripCode: string | null; truckPlate: string | null; customerName: string;
   containerNumber: string | null; costGroup: ExpenseCostGroup | null; expenseTypeCode: string; feeName: string;
   amount: number; customerChargeAmount: number | null; invoiceNumber: string | null; invoiceDate: string | null;
+  /** CR12-04 (SIL-1465) — the Phiếu-thu declaration of the source row. */
+  isReceipt: boolean; receiptNumber: string | null;
   expenseDate: string; payerKind: 'USER' | 'COMPANY' | 'SUPPLIER' | null; payerUserId: number | null;
   payerName: string | null; recordedById: number | null; confirmedById: number | null; confirmedAt: string | null;
   /** Card 20260928_168 AC1 — who approved, resolved for display. The write path
@@ -209,6 +218,10 @@ export const expenseAccountingCreateSchema = z.object({
   amount: signedExpenseVndSchema, customerChargeAmount: expenseVndSchema,
   expenseDate: expenseDateSchema, costGroup: z.enum(EXPENSE_COST_GROUPS), feeName: z.string().trim().min(1).max(200),
   invoiceNumber: z.string().trim().max(100).nullable().optional(), invoiceDate: expenseDateSchema.nullable().optional(),
+  // CR12-04 (SIL-1465) — Phiếu-thu declaration on the create lane (the
+  // update lane carries the pair through expenseInputFields above).
+  isReceipt: z.boolean().optional(),
+  receiptNumber: z.string().trim().max(100).nullable().optional(),
   payerKind: z.enum(['COMPANY', 'USER', 'SUPPLIER']), payerUserId: z.number().int().positive().nullable().optional(),
   supplierId: z.number().int().positive().nullable().optional(), note: z.string().max(2000).optional(), recoveryNote: z.string().max(1000).optional(),
   driverCostType: z.nativeEnum(DriverIncidentalCostType).optional(),
