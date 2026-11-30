@@ -431,6 +431,8 @@ export {
 } from './calculations/settlement-balance';
 export type { SettlementBalanceSummary } from './calculations/settlement-balance';
 export { statementClosingBalance } from './calculations/statement-closing-balance';
+export { statementReconciliation } from './calculations/statement-reconciliation';
+export type { StatementReconciliation } from './calculations/statement-reconciliation';
 export { vatForAmount, debitRoundVatTotals } from './calculations/vat';
 export type { DebitRoundVatInput, DebitPeriodVatTotals } from './calculations/vat';
 export { computeFuelSurcharge, computeFreightRate } from './calculations/fuelSurcharge';

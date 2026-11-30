@@ -16,6 +16,16 @@
 // and XLSX read that number; when a payload omits the period summary every
 // surface falls back to the SAME statement row metric (the table's own final
 // running balance) — never to the receivable snapshot.
+//
+// Round 3 (QA #13177): the reconciliation is a BRIDGE, not an identity —
+// "Dư nợ phải thu − Tiền thu chưa phân bổ = Số dư cuối kỳ" was arithmetically
+// false whenever the receivable snapshot and the ledger basis disagree (Long
+// Minh, staging ecb72b26: 312.265.482 − 2.673.000 ≠ 296.817.482, off by
+// 12.775.000 ₫). Every surface now prints the reconciling item "Chênh lệch
+// đối chiếu" (= debt − unapplied − closing, derived, signed) so the printed
+// equation is true by construction and snapshot drift stays visible as its
+// own number (pin g), never refitted into either metric.
+//
 // Pure unit tests only (no app boot, no DB — the 2026-10-19 owner ruling).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,6 +45,7 @@ import {
   buildStatementXlsx,
   buildStatementHtml,
   STATEMENT_RECONCILIATION,
+  STATEMENT_METRIC_DEFINITIONS,
   STATEMENT_XLSX_HEADERS,
 } from '../../services/statement-export-render.service';
 import type { StatementExportConfig } from '../../services/statement-export-render.service';
@@ -200,7 +211,9 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     assert.deepEqual(lines, [
       `Dư nợ phải thu: ${n(0)}`,
       `Tiền thu chưa phân bổ: ${n(35316)}`,
+      `Chênh lệch đối chiếu: ${n(0)}`,
       `${STATEMENT_RECONCILIATION}: ${n(-35316)}`,
+      STATEMENT_METRIC_DEFINITIONS,
     ]);
     // The ambiguous pre-fix summary label can never come back.
     for (const line of lines) assert.ok(!line.startsWith('Số dư: '), line);
@@ -232,6 +245,11 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     assert.ok(unappliedRow !== undefined, 'unapplied row present');
     assert.equal(unappliedRow, 35316);
 
+    const diffRow = scan.labels.get('CHÊNH LỆCH ĐỐI CHIẾU:');
+    assert.ok(diffRow !== undefined, 'reconciling difference row present');
+    // QA case reconciles cleanly: 0 − 35.316 − 0 = −35.316.
+    assert.equal(diffRow, 0);
+
     const closingRow = scan.labels.get(`${STATEMENT_RECONCILIATION.toLocaleUpperCase('vi-VN')}:`);
     assert.ok(closingRow !== undefined, 'reconciliation closing row present');
     // The ending total == the single closing metric == the table's final
@@ -252,6 +270,8 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
       assert.ok(!/VND|VNĐ/.test(header), `header "${header}" must not carry VND`);
     }
     for (const cell of scan.stringCells) assert.ok(!/VND|VNĐ/.test(cell), `cell "${cell}" must not carry VND`);
+    // AC "Định nghĩa rõ": the two metrics carry their definition on the file.
+    assert.ok(scan.stringCells.includes(STATEMENT_METRIC_DEFINITIONS), 'definitions caption on the sheet');
   });
 
   it('e — HTML letter carries the same labelled totals as the web band', async (t) => {
@@ -265,8 +285,10 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     const html = await buildStatementHtml(xlsxConfig(rows, summary.closingBalance, 0, 35316), '30/11/2026');
     assert.ok(html.includes('Tổng nợ (dư nợ phải thu): 0 ₫'), 'debt metric on the letter');
     assert.ok(html.includes('Tiền thu chưa phân bổ: 35.316 ₫'), 'unapplied metric on the letter');
+    assert.ok(html.includes('Chênh lệch đối chiếu: 0 ₫'), 'reconciling item on the letter');
     assert.ok(html.includes(STATEMENT_RECONCILIATION), 'reconciliation equation on the letter');
     assert.ok(html.includes('-35.316 ₫'), 'closing metric on the letter');
+    assert.ok(html.includes(STATEMENT_METRIC_DEFINITIONS), 'definitions caption on the letter');
   });
 
   it('f — before/after ALLOCATION: the receipt moves between the labelled metrics and the equation holds both times', () => {
@@ -275,7 +297,9 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     const before = computePeriodSummary(beforeRows, undefined, undefined, 'CUSTOMER');
     const beforeDebt = 0;
     const beforeUnapplied = 35316;
-    assert.equal(beforeDebt - beforeUnapplied, before.closingBalance); // 0 − 35.316 = −35.316
+    const beforeDiff = beforeDebt - beforeUnapplied - before.closingBalance;
+    assert.equal(beforeDiff, 0); // clean bridge — the QA case reconciles
+    assert.equal(beforeDebt - beforeUnapplied - beforeDiff, before.closingBalance); // 0 − 35.316 − 0 = −35.316
     assert.equal(before.closingBalance, Number(beforeRows[0].balance));
     const beforeLines = customerStatementPdfHeaderLines({
       totalOutstanding: beforeDebt,
@@ -283,7 +307,8 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
       periodSummary: before,
       ledgerRows: beforeRows,
     });
-    assert.equal(beforeLines[2], `${STATEMENT_RECONCILIATION}: ${n(-35316)}`);
+    assert.equal(beforeLines[2], `Chênh lệch đối chiếu: ${n(0)}`);
+    assert.equal(beforeLines[3], `${STATEMENT_RECONCILIATION}: ${n(-35316)}`);
 
     // AFTER: a 50.000 ₫ bill lands and QA-AUD/00862 (17.863 ₫) is allocated
     // to it; QA-PORTAL/000753 stays unallocated.
@@ -302,7 +327,9 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     const afterDebt = 50000 - 17863; // bill minus the allocated receipt
     const afterUnapplied = 35316 - 17863; // the allocated receipt LEFT the metric
     assert.equal(afterUnapplied, 17453);
-    assert.equal(afterDebt - afterUnapplied, after.closingBalance); // 32.137 − 17.453 = 14.684
+    const afterDiff = afterDebt - afterUnapplied - after.closingBalance;
+    assert.equal(afterDiff, 0); // clean bridge after allocation too
+    assert.equal(afterDebt - afterUnapplied - afterDiff, after.closingBalance); // 32.137 − 17.453 − 0 = 14.684
     assert.equal(after.closingBalance, 14684);
     assert.equal(after.openingBalance + after.periodActivity, after.closingBalance);
     assert.equal(after.closingBalance, Number(afterRows[0].balance));
@@ -313,7 +340,8 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
       ledgerRows: afterRows,
     });
     assert.equal(afterLines[1], `Tiền thu chưa phân bổ: ${n(17453)}`);
-    assert.equal(afterLines[2], `${STATEMENT_RECONCILIATION}: ${n(14684)}`);
+    assert.equal(afterLines[2], `Chênh lệch đối chiếu: ${n(0)}`);
+    assert.equal(afterLines[3], `${STATEMENT_RECONCILIATION}: ${n(14684)}`);
   });
 
   it('g — closing derives from computePeriodSummary even when the snapshot drifts (drift stays visible, never refitted)', async (t) => {
@@ -325,17 +353,20 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     const rows = withReceivableProjectionBalances(qaRows());
     const summary = computePeriodSummary(rows, undefined, undefined, 'CUSTOMER');
     // Snapshot metrics drifted (unapplied claims 40.000 while the rows sum
-    // to −35.316): the closing stays the row-sum metric and the equation's
-    // three real numbers expose the drift — round-1 doctrine.
+    // to −35.316): the closing stays the row-sum metric and the drift stays
+    // VISIBLE as the signed reconciling item (0 − 40.000 − (−4.684) =
+    // −35.316) — round-1 doctrine, bridge form.
     const lines = customerStatementPdfHeaderLines({
       totalOutstanding: 0,
       unappliedCash: 40000,
       periodSummary: summary,
       ledgerRows: rows,
     });
-    assert.equal(lines[2], `${STATEMENT_RECONCILIATION}: ${n(-35316)}`);
+    assert.equal(lines[2], `Chênh lệch đối chiếu: ${n(-4684)}`);
+    assert.equal(lines[3], `${STATEMENT_RECONCILIATION}: ${n(-35316)}`);
 
     const scan = await xlsxScan(xlsxConfig(rows, summary.closingBalance, 0, 40000));
+    assert.equal(scan.labels.get('CHÊNH LỆCH ĐỐI CHIẾU:'), -4684);
     const closingRow = scan.labels.get(`${STATEMENT_RECONCILIATION.toLocaleUpperCase('vi-VN')}:`);
     assert.equal(closingRow, -35316); // not the second source 0 − 40.000
   });
@@ -355,7 +386,8 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     });
     // The fallback law: the table's own final running balance (−35.316) —
     // same number the QA scenario's reconciliation identity happens to give.
-    assert.equal(lines[2], `${STATEMENT_RECONCILIATION}: ${n(-35316)}`);
+    assert.equal(lines[2], `Chênh lệch đối chiếu: ${n(0)}`);
+    assert.equal(lines[3], `${STATEMENT_RECONCILIATION}: ${n(-35316)}`);
 
     const scan = await xlsxScan(xlsxConfig(rows, undefined, 0, 35316));
     const closingRow = scan.labels.get(`${STATEMENT_RECONCILIATION.toLocaleUpperCase('vi-VN')}:`);
@@ -363,7 +395,8 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
 
     // Never parade the receivable snapshot as the ending total: debt on the
     // books with no statement rows stays 0 (round-1 law — PortalPages pin),
-    // while the debt figure keeps its own labelled line.
+    // while the debt figure keeps its own labelled line and the snapshot/rows
+    // gap surfaces as the reconciling item (obligations with no ledger rows).
     const emptyLines = customerStatementPdfHeaderLines({
       totalOutstanding: 1250000,
       unappliedCash: 0,
@@ -371,6 +404,92 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
       ledgerRows: [],
     });
     assert.equal(emptyLines[0], `Dư nợ phải thu: ${n(1250000)}`);
-    assert.equal(emptyLines[2], `${STATEMENT_RECONCILIATION}: ${n(0)}`);
+    assert.equal(emptyLines[2], `Chênh lệch đối chiếu: ${n(1250000)}`);
+    assert.equal(emptyLines[3], `${STATEMENT_RECONCILIATION}: ${n(0)}`);
+  });
+
+  it('h — Long Minh shape (QA #13177): the printed equation is true by construction — bridge carries the 12.775.000 ₫ gap', async (t) => {
+    const fakeSelect = (() => ({
+      from: () => ({ where: () => Promise.resolve([]) }),
+    })) as unknown as typeof db.select;
+    t.mock.method(db, 'select', fakeSelect);
+
+    // QA's exact API numbers (staging ecb72b26, portal qacust01 → Long Minh,
+    // full history): totalOutstanding 312.265.482, unappliedCash 2.673.000,
+    // periodSummary closing 296.817.482 = debitTotal 335.384.357 −
+    // creditTotal 38.566.875.
+    const rows = withReceivableProjectionBalances([
+      receiptRow({
+        id: 1,
+        timestamp: new Date('2026-11-02T09:00:00.000Z'),
+        createdAt: new Date('2026-11-02T09:00:00.000Z'),
+        txnType: TxnType.TRIP_REVENUE,
+        receiptId: null,
+        credit: '0',
+        debit: '200000000',
+        note: 'Doanh thu chuyến TRP-202610-0001',
+      }),
+      receiptRow({
+        id: 2,
+        timestamp: new Date('2026-11-10T09:00:00.000Z'),
+        createdAt: new Date('2026-11-10T09:00:00.000Z'),
+        txnType: TxnType.TRIP_REVENUE,
+        receiptId: null,
+        credit: '0',
+        debit: '135384357',
+        note: 'Doanh thu chuyến TRP-202610-0002',
+      }),
+      receiptRow({
+        id: 3,
+        timestamp: new Date('2026-11-15T09:00:00.000Z'),
+        createdAt: new Date('2026-11-15T09:00:00.000Z'),
+        receiptId: 'LM-PORTAL/000801',
+        credit: '20000000',
+        note: 'Thanh toán chuyến TRP-202610-0001',
+      }),
+      receiptRow({
+        id: 4,
+        timestamp: new Date('2026-11-20T09:00:00.000Z'),
+        createdAt: new Date('2026-11-20T09:00:00.000Z'),
+        receiptId: 'LM-PORTAL/000802',
+        credit: '15000000',
+        note: 'Thanh toán chuyến TRP-202610-0002',
+      }),
+      receiptRow({
+        id: 5,
+        timestamp: new Date('2026-11-25T09:00:00.000Z'),
+        createdAt: new Date('2026-11-25T09:00:00.000Z'),
+        receiptId: 'LM-PORTAL/000803',
+        credit: '3566875',
+        note: 'Thanh toán một phần — còn 12.775.000 ₫ ghi Có khác',
+      }),
+    ]);
+    const summary = computePeriodSummary(rows, undefined, undefined, 'CUSTOMER');
+    assert.equal(summary.debitTotal, 335384357);
+    assert.equal(summary.creditTotal, 38566875);
+    assert.equal(summary.closingBalance, 296817482);
+
+    const debt = 312265482;
+    const unapplied = 2673000;
+    const lines = customerStatementPdfHeaderLines({
+      totalOutstanding: debt,
+      unappliedCash: unapplied,
+      periodSummary: summary,
+      ledgerRows: rows,
+    });
+    // The bridge QA demanded — every printed number real, the equation TRUE:
+    // 312.265.482 − 2.673.000 − 12.775.000 = 296.817.482 (QA's "off by
+    // 12.775.000 ₫" is now a labelled reconciling item, not a false sum).
+    assert.equal(lines[2], `Chênh lệch đối chiếu: ${n(12775000)}`);
+    assert.equal(lines[3], `${STATEMENT_RECONCILIATION}: ${n(296817482)}`);
+    assert.equal(debt - unapplied - 12775000, 296817482);
+
+    const scan = await xlsxScan(xlsxConfig(rows, summary.closingBalance, debt, unapplied));
+    assert.equal(scan.labels.get('CHÊNH LỆCH ĐỐI CHIẾU:'), 12775000);
+    assert.equal(scan.labels.get(`${STATEMENT_RECONCILIATION.toLocaleUpperCase('vi-VN')}:`), 296817482);
+
+    const html = await buildStatementHtml(xlsxConfig(rows, summary.closingBalance, debt, unapplied), '30/11/2026');
+    assert.ok(html.includes('Chênh lệch đối chiếu: 12.775.000 ₫'), 'reconciling item on the letter');
+    assert.ok(html.includes('296.817.482 ₫'), 'closing metric on the letter');
   });
 });

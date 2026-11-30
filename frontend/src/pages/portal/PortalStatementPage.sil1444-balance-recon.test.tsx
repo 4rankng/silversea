@@ -103,6 +103,9 @@ describe('PortalStatementPage SIL-1444 balance reconciliation', () => {
     const reconBand = container.querySelector('.portal-balance-equation--recon');
     expect(reconBand?.getAttribute('aria-label')).toContain('Đối chiếu: dư nợ phải thu');
     expect(screen.getByText('Tiền thu chưa phân bổ')).toBeTruthy();
+    // Round 3: the bridge's reconciling item is its own labelled term.
+    expect(screen.getByText('Chênh lệch đối chiếu')).toBeTruthy();
+    expect(reconBand?.getAttribute('aria-label')).toContain('chênh lệch đối chiếu');
     expect(reconBand?.textContent).toContain(`${formatMoney(0)} ₫`);
     expect(reconBand?.textContent).toContain(`${formatMoney(17453)} ₫`);
   });
@@ -140,5 +143,44 @@ describe('PortalStatementPage SIL-1444 balance reconciliation', () => {
     );
     expect(closingBand?.textContent).toBe(`${formatMoney(60)} ₫`);
     expect(closingBand?.textContent).toBe(firstRowBalance());
+  });
+
+  it('Long Minh (QA #13177): the bridge carries the 12.775.000 ₫ gap — the equation is arithmetically true', async () => {
+    apiMock.get.mockResolvedValue({
+      customer: { id: 1, name: 'Long Minh' },
+      totalOutstanding: 312265482,
+      unappliedCash: 2673000,
+      periodSummary: {
+        openingBalance: 0,
+        closingBalance: 296817482,
+        periodActivity: 296817482,
+        debitTotal: 335384357,
+        creditTotal: 38566875,
+        dateFrom: null,
+        dateTo: null,
+      },
+      ledgerRows: [
+        row({
+          id: 2,
+          receiptId: 'LM-PORTAL/000803',
+          note: 'Thanh toán chuyến TRP-202610-0002',
+          credit: '3566875',
+          balance: '296817482',
+        }),
+      ],
+      unpaidTrips: [],
+    });
+    const { container } = render(<PortalStatementPage />);
+    await screen.findAllByText('Thanh toán chuyến TRP-202610-0002');
+
+    const reconBand = container.querySelector('.portal-balance-equation--recon');
+    // The reconciling item QA demanded as a labelled term: 312.265.482 −
+    // 2.673.000 − 12.775.000 = 296.817.482 (was a false sum before).
+    expect(screen.getByText('Chênh lệch đối chiếu')).toBeTruthy();
+    expect(reconBand?.textContent).toContain(`${formatMoney(12775000)} ₫`);
+    expect(reconBand?.textContent).toContain(`${formatMoney(296817482)} ₫`);
+    expect(reconBand?.getAttribute('aria-label')).toBe(
+      `Đối chiếu: dư nợ phải thu ${formatMoney(312265482)} đồng trừ tiền thu chưa phân bổ ${formatMoney(2673000)} đồng trừ chênh lệch đối chiếu ${formatMoney(12775000)} đồng bằng số dư cuối kỳ ${formatMoney(296817482)} đồng`,
+    );
   });
 });

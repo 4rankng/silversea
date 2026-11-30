@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import { TxnType, statementClosingBalance } from '@tingting/shared';
+import { TxnType, statementReconciliation } from '@tingting/shared';
 import type { CustomerStatement } from '@tingting/shared';
 import { api } from '../../lib/api';
 import { DateRangeFields, EmptyState, FilterBar } from '../../design-system';
@@ -111,16 +111,26 @@ export default function PortalStatementPage() {
   // as the table, so its closing IS the table's last balance.
   const debtOutstanding = Number(data?.totalOutstanding ?? 0);
   const unappliedCash = Number(data?.unappliedCash ?? 0);
-  // One computation for "Số dư cuối kỳ": computePeriodSummary's closingBalance
-  // (same rows as the table); statementClosingBalance keeps the absent-summary
-  // fallback identical on web, PDF and XLSX — the statement's own row metric —
-  // so no surface can fall back to a second metric.
-  const closingBalance = statementClosingBalance({
+  // One computation for "Số dư cuối kỳ" and its reconciliation bridge:
+  // computePeriodSummary's closingBalance (same rows as the table);
+  // statementClosingBalance keeps the absent-summary fallback identical on
+  // web, PDF and XLSX — the statement's own row metric — so no surface can
+  // fall back to a second metric. Round 3 (QA #13177): the receivable
+  // snapshot and the ledger closing can disagree, so the bridge carries the
+  // derived reconciling item "Chênh lệch đối chiếu" — the printed equation
+  // is true by construction and snapshot drift stays visible as its own
+  // number, never refitted into either metric.
+  const reconciliation = statementReconciliation({
+    totalOutstanding: debtOutstanding,
+    unappliedCash,
     closingBalance: summary?.closingBalance,
     ledgerRows: data?.ledgerRows,
   });
+  const closingBalance = reconciliation.closingBalance;
+  const reconcilingDifference = reconciliation.difference;
+  const differenceOperator = reconcilingDifference < 0 ? '+' : '−';
   const periodActivity = Number(summary?.periodActivity ?? (closingBalance - openingBalance));
-  const reconciliationLabel = `Đối chiếu: dư nợ phải thu ${formatMoney(debtOutstanding)} đồng trừ tiền thu chưa phân bổ ${formatMoney(unappliedCash)} đồng bằng số dư cuối kỳ ${formatMoney(closingBalance)} đồng`;
+  const reconciliationLabel = `Đối chiếu: dư nợ phải thu ${formatMoney(debtOutstanding)} đồng trừ tiền thu chưa phân bổ ${formatMoney(unappliedCash)} đồng ${reconcilingDifference < 0 ? 'cộng' : 'trừ'} chênh lệch đối chiếu ${formatMoney(Math.abs(reconcilingDifference))} đồng bằng số dư cuối kỳ ${formatMoney(closingBalance)} đồng`;
   const activityOperator = periodActivity < 0 ? '−' : '+';
   // SIL-1446 — the exports always follow the APPLIED period: state it exactly
   // next to the buttons and inside the blocking notice.
@@ -217,11 +227,13 @@ export default function PortalStatementPage() {
               <span className="portal-balance-equation__operator" aria-hidden="true">=</span>
               <div className="portal-balance-equation__result"><span>Số dư cuối kỳ</span><strong>{`${formatMoney(closingBalance)} ₫`}</strong></div>
             </div>
-            {/* SIL-1444 — phép đối chiếu: the two metrics, labelled apart, reconcile to the ending balance the table shows. */}
+            {/* SIL-1444 — phép đối chiếu: the two metrics, labelled apart, bridge to the ending balance the table shows. Round 3 (QA #13177): the derived "Chênh lệch đối chiếu" term keeps the equation true whenever the receivable snapshot and the ledger closing disagree. */}
             <div className="portal-balance-equation portal-balance-equation--recon" aria-label={reconciliationLabel}>
               <div><span>Dư nợ phải thu</span><strong>{`${formatMoney(debtOutstanding)} ₫`}</strong></div>
               <span className="portal-balance-equation__operator" aria-hidden="true">−</span>
               <div><span>Tiền thu chưa phân bổ</span><strong>{`${formatMoney(unappliedCash)} ₫`}</strong></div>
+              <span className="portal-balance-equation__operator" aria-hidden="true">{differenceOperator}</span>
+              <div><span>Chênh lệch đối chiếu</span><strong>{`${formatMoney(Math.abs(reconcilingDifference))} ₫`}</strong></div>
               <span className="portal-balance-equation__operator" aria-hidden="true">=</span>
               <div className="portal-balance-equation__result"><span>Số dư cuối kỳ</span><strong>{`${formatMoney(closingBalance)} ₫`}</strong></div>
             </div>

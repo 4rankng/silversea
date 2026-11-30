@@ -2,7 +2,7 @@
 // leaves: one export-config shape drives both the Segoe-UI-styled workbook and
 // the printable HTML letterhead. Extracted from statement.service.ts verbatim
 // (pure code movement).
-import { TxnType, statementClosingBalance } from '@tingting/shared';
+import { TxnType, statementClosingBalance, statementReconciliation } from '@tingting/shared';
 import { escapeHtml } from '../lib/format';
 import { getCompanyInfo } from './company-info.service';
 import { stampCompanyHeaderXlsx, companyHeaderHtml, loadLogoDataUrl } from './lib/export-company';
@@ -34,10 +34,16 @@ export function statementNoteHtml(row: Pick<EnrichedLedgerRow, 'txnType' | 'rece
 export const STATEMENT_XLSX_HEADERS = ['Ngày', 'Tuyến đường', 'Số Container', 'Loại giao dịch', 'Nợ (₫)', 'Có (₫)', 'Số dư (₫)', 'Ghi chú'] as const;
 
 // SIL-1444 — "dư nợ" and "tiền thu chưa phân bổ" are two distinct metrics
-// (Folio §6.2: phân biệt ghi nợ, thực thu và phân bổ). The ending balance
-// carries its reconciliation (phép đối chiếu) in its own label, so no output
-// can show two unlabelled "Số dư" meanings again.
-export const STATEMENT_RECONCILIATION = 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ';
+// (Folio §6.2: phân biệt ghi nợ, thực thu và phân bổ). The reconciliation is
+// a BRIDGE, not an identity claim (round 3, QA #13177): the receivable
+// snapshot basis and the ledger closing basis can disagree (Long Minh: off by
+// 12.775.000 ₫), so the printed equation carries the derived reconciling item
+// "Chênh lệch đối chiếu" and stays true by construction on every dataset.
+export const STATEMENT_RECONCILIATION = 'Số dư cuối kỳ = Dư nợ phải thu − Tiền thu chưa phân bổ − Chênh lệch đối chiếu';
+
+// AC "Định nghĩa rõ dư nợ và tiền có chưa phân bổ": the definitions ship
+// with every exported file (PDF / XLSX / HTML letter).
+export const STATEMENT_METRIC_DEFINITIONS = 'Định nghĩa: Dư nợ phải thu = tổng các khoản còn phải thu · Tiền thu chưa phân bổ = tiền đã thu chưa ghép vào khoản phải thu · Chênh lệch đối chiếu = phần chênh giữa nợ phải thu và số dư sổ cái';
 
 // SIL-1446 — every exported file states the period it covers ("ghi rõ khoảng
 // ngày trong file") so a file can never masquerade as another range. Date-only
@@ -178,6 +184,21 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
     sheet.getRow(unappliedRow).height = 22;
     currentOffset++;
 
+    // Round 3 (QA #13177) — the bridge's reconciling item is its own
+    // labelled row, so the printed equation is true by construction:
+    // debt − unapplied − difference = closing. Derived, never refitted.
+    const recon = statementReconciliation(config);
+    const diffRow = currentOffset;
+    sheet.getCell(`A${diffRow}`).value = 'CHÊNH LỆCH ĐỐI CHIẾU:';
+    sheet.getCell(`A${diffRow}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF374151' } };
+    sheet.mergeCells(`A${diffRow}:D${diffRow}`);
+    sheet.getCell(`E${diffRow}`).value = recon.difference;
+    sheet.getCell(`E${diffRow}`).font = { name: 'Segoe UI', size: 12, bold: true, color: { argb: 'FF374151' } };
+    sheet.getCell(`E${diffRow}`).numFmt = '#,##0" ₫"';
+    sheet.mergeCells(`E${diffRow}:H${diffRow}`);
+    sheet.getRow(diffRow).height = 22;
+    currentOffset++;
+
     const closingRow = currentOffset;
     sheet.getCell(`A${closingRow}`).value = `${STATEMENT_RECONCILIATION.toLocaleUpperCase('vi-VN')}:`;
     sheet.getCell(`A${closingRow}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF00702F' } };
@@ -191,6 +212,13 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
     sheet.getCell(`E${closingRow}`).numFmt = '#,##0" ₫"';
     sheet.mergeCells(`E${closingRow}:H${closingRow}`);
     sheet.getRow(closingRow).height = 22;
+    currentOffset++;
+
+    // AC "Định nghĩa rõ" — the two metrics carry their definition on the file.
+    const definitionsRow = currentOffset;
+    sheet.getCell(`A${definitionsRow}`).value = STATEMENT_METRIC_DEFINITIONS;
+    sheet.getCell(`A${definitionsRow}`).font = { name: 'Segoe UI', size: 9, italic: true, color: { argb: 'FF6B7280' } };
+    sheet.mergeCells(`A${definitionsRow}:H${definitionsRow}`);
     currentOffset++;
   }
 
@@ -457,7 +485,8 @@ ${header}
   ${config.period !== undefined ? `${escapeHtml(statementPeriodLabel(config.period))}<br>` : ''}Ngày xuất: ${dateStr}
 </div>
 <div class="total">Tổng nợ (dư nợ phải thu): ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
-${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${statementClosingBalance(config).toLocaleString('vi-VN')} ₫</div>` : ''}
+${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · Chênh lệch đối chiếu: ${statementReconciliation(config).difference.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${statementClosingBalance(config).toLocaleString('vi-VN')} ₫</div>
+<div class="total-sub">${escapeHtml(STATEMENT_METRIC_DEFINITIONS)}</div>` : ''}
 <table class="aging">${agingRows}</table>
 ${dueDateTable}
 <table>

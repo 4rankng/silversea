@@ -3,9 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import type { BillingDocument } from '@tingting/shared';
-import { statementClosingBalance } from '@tingting/shared';
+import { statementReconciliation } from '@tingting/shared';
 import type { CustomerStatementData } from './statement.service';
-import { statementReceiptCode, STATEMENT_RECONCILIATION, statementPeriodLabel } from './statement-export-render.service';
+import { statementReceiptCode, STATEMENT_RECONCILIATION, STATEMENT_METRIC_DEFINITIONS, statementPeriodLabel } from './statement-export-render.service';
 
 const serviceDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -70,14 +70,21 @@ export function customerStatementPdfHeaderLines(data: Pick<CustomerStatementData
   // SIL-1444 — one computation for "Số dư cuối kỳ" (computePeriodSummary's
   // closingBalance); statementClosingBalance keeps the absent-summary
   // fallback identical on web, PDF and XLSX — the statement's own row metric.
-  const closing = statementClosingBalance({
+  // Round 3 (QA #13177): the reconciliation is a bridge — the derived
+  // reconciling item "Chênh lệch đối chiếu" keeps the printed equation true
+  // by construction (debt − unapplied − difference = closing).
+  const recon = statementReconciliation({
+    totalOutstanding: data.totalOutstanding,
+    unappliedCash: data.unappliedCash,
     closingBalance: data.periodSummary?.closingBalance,
     ledgerRows: data.ledgerRows,
   });
   return [
-    `Dư nợ phải thu: ${money(data.totalOutstanding)}`,
-    `Tiền thu chưa phân bổ: ${money(data.unappliedCash ?? 0)}`,
-    `${STATEMENT_RECONCILIATION}: ${money(closing)}`,
+    `Dư nợ phải thu: ${money(recon.totalOutstanding)}`,
+    `Tiền thu chưa phân bổ: ${money(recon.unappliedCash)}`,
+    `Chênh lệch đối chiếu: ${money(recon.difference)}`,
+    `${STATEMENT_RECONCILIATION}: ${money(recon.closingBalance)}`,
+    STATEMENT_METRIC_DEFINITIONS,
   ];
 }
 

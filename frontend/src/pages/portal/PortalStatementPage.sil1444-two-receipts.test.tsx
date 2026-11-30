@@ -106,27 +106,30 @@ function closingBandValue(container: HTMLElement): string {
 }
 
 interface BandEquation {
-  opening: string;
-  activity: string;
-  closing: string;
-  operator: string;
+  strongs: string[];
+  operators: string[];
 }
 
 function bandEquation(root: Element): BandEquation {
-  const strongs = [...root.querySelectorAll('strong')].map((el) => el.textContent ?? '');
   return {
-    opening: strongs[0],
-    activity: strongs[1],
-    closing: strongs[2],
-    operator: root.querySelector('.portal-balance-equation__operator')?.textContent ?? '',
+    strongs: [...root.querySelectorAll('strong')].map((el) => el.textContent ?? ''),
+    operators: [...root.querySelectorAll('.portal-balance-equation__operator')].map((el) => el.textContent ?? ''),
   };
 }
 
+// Left fold over the DISPLAYED terms: each operator applies to the next
+// term, the trailing '=' separates the result (last strong). Holds for the
+// 3-term summary band and the 4-term reconciliation bridge alike, so a
+// future term cannot silently break the printed arithmetic.
 function equationHolds(equation: BandEquation): boolean {
-  const signed = equation.operator === '−' || equation.operator === '-'
-    ? -parseMoney(equation.activity)
-    : parseMoney(equation.activity);
-  return parseMoney(equation.opening) + signed === parseMoney(equation.closing);
+  const arithmeticOps = equation.operators.slice(0, -1); // drop the '='
+  const result = parseMoney(equation.strongs[equation.strongs.length - 1]);
+  let total = parseMoney(equation.strongs[0]);
+  for (let i = 0; i < arithmeticOps.length; i++) {
+    const value = parseMoney(equation.strongs[i + 1]);
+    total += arithmeticOps[i] === '−' || arithmeticOps[i] === '-' ? -value : value;
+  }
+  return total === result;
 }
 
 describe('PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ + 17.863 ₫)', () => {
@@ -160,10 +163,10 @@ describe('PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ +
     expect(band).toBeTruthy();
     const equation = bandEquation(band!);
     // 0 − 35.316 = −35.316: both receipts counted, not 0, not 17.453 alone.
-    expect(parseMoney(equation.opening)).toBe(0);
-    expect(parseMoney(equation.activity)).toBe(17453 + 17863);
-    expect(parseMoney(equation.closing)).toBe(-35316);
-    expect(equation.operator).toBe('−');
+    expect(parseMoney(equation.strongs[0])).toBe(0);
+    expect(parseMoney(equation.strongs[1])).toBe(17453 + 17863);
+    expect(parseMoney(equation.strongs[2])).toBe(-35316);
+    expect(equation.operators[0]).toBe('−');
     expect(equationHolds(equation)).toBe(true);
     // aria reads the equation itself.
     expect(band?.getAttribute('aria-label')).toBe(
@@ -193,7 +196,7 @@ describe('PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ +
     expect(equationHolds(bandEquation(band!))).toBe(true);
   });
 
-  it('c — distinct labels + reconciliation band with all three numbers; aria reads the equation', async () => {
+  it('c — distinct labels + reconciliation bridge with all four numbers; aria reads the equation', async () => {
     apiMock.get.mockResolvedValue(qaPayload({}));
     const { container } = render(<PortalStatementPage />);
     await screen.findAllByText('Thanh toán đối soát — giữ ở trạng thái chưa phân bổ');
@@ -205,13 +208,14 @@ describe('PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ +
     const recon = container.querySelector('.portal-balance-equation--recon');
     expect(recon).toBeTruthy();
     const equation = bandEquation(recon!);
-    // All three real measurements: 0 − 35.316 = −35.316.
-    expect(parseMoney(equation.opening)).toBe(0);
-    expect(parseMoney(equation.activity)).toBe(35316);
-    expect(parseMoney(equation.closing)).toBe(-35316);
+    // All four real measurements: 0 − 35.316 − 0 = −35.316.
+    expect(parseMoney(equation.strongs[0])).toBe(0);
+    expect(parseMoney(equation.strongs[1])).toBe(35316);
+    expect(parseMoney(equation.strongs[2])).toBe(0);
+    expect(parseMoney(equation.strongs[3])).toBe(-35316);
     expect(equationHolds(equation)).toBe(true);
     expect(recon?.getAttribute('aria-label')).toBe(
-      `Đối chiếu: dư nợ phải thu ${formatMoney(0)} đồng trừ tiền thu chưa phân bổ ${formatMoney(35316)} đồng bằng số dư cuối kỳ ${formatMoney(-35316)} đồng`,
+      `Đối chiếu: dư nợ phải thu ${formatMoney(0)} đồng trừ tiền thu chưa phân bổ ${formatMoney(35316)} đồng trừ chênh lệch đối chiếu ${formatMoney(0)} đồng bằng số dư cuối kỳ ${formatMoney(-35316)} đồng`,
     );
   });
 
@@ -221,7 +225,7 @@ describe('PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ +
     const before = render(<PortalStatementPage />);
     await screen.findAllByText('Thanh toán đối soát — giữ ở trạng thái chưa phân bổ');
     const beforeRecon = bandEquation(before.container.querySelector('.portal-balance-equation--recon')!);
-    expect(parseMoney(beforeRecon.activity)).toBe(35316); // tiền thu chưa phân bổ
+    expect(parseMoney(beforeRecon.strongs[1])).toBe(35316); // tiền thu chưa phân bổ
     expect(equationHolds(beforeRecon)).toBe(true);
     expect(closingBandValue(before.container)).toBe(rowBalanceCells()[0]);
     before.unmount();
@@ -260,9 +264,10 @@ describe('PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ +
     const afterRecon = bandEquation(after.container.querySelector('.portal-balance-equation--recon')!);
     // The allocated receipt LEFT "Tiền thu chưa phân bổ" (35.316 → 17.453)
     // and covers the debt instead (50.000 → 32.137).
-    expect(parseMoney(afterRecon.activity)).toBe(17453);
-    expect(parseMoney(afterRecon.opening)).toBe(50000 - 17863);
-    expect(parseMoney(afterRecon.closing)).toBe(14684);
+    expect(parseMoney(afterRecon.strongs[1])).toBe(17453);
+    expect(parseMoney(afterRecon.strongs[0])).toBe(50000 - 17863);
+    expect(parseMoney(afterRecon.strongs[2])).toBe(0); // clean bridge after allocation
+    expect(parseMoney(afterRecon.strongs[3])).toBe(14684);
     expect(equationHolds(afterRecon)).toBe(true);
     expect(closingBandValue(after.container)).toBe(rowBalanceCells()[0]);
     expect(closingBandValue(after.container)).toBe(`${formatMoney(14684)} ₫`);
@@ -291,5 +296,63 @@ describe('PortalStatementPage SIL-1444 round 2 — QA two receipts (17.453 ₫ +
     expect(closingBandValue(container)).toBe(rowBalanceCells()[0]);
     const band = container.querySelector('.portal-balance-equation:not(.portal-balance-equation--recon)');
     expect(equationHolds(bandEquation(band!))).toBe(true);
+  });
+
+  it('h — Long Minh shape (QA #13177): the recon bridge carries the 12.775.000 ₫ gap and the printed equation is true', async () => {
+    // QA's API numbers (staging ecb72b26): debt 312.265.482, unapplied
+    // 2.673.000, closing 296.817.482 — "off by 12.775.000 ₫" becomes a
+    // labelled reconciling item instead of a false sum.
+    apiMock.get.mockResolvedValue({
+      customer: { id: 76, name: 'Long Minh' },
+      totalOutstanding: 312265482,
+      unappliedCash: 2673000,
+      periodSummary: qaSummary({
+        openingBalance: 0,
+        closingBalance: 296817482,
+        periodActivity: 296817482,
+        debitTotal: 335384357,
+        creditTotal: 38566875,
+      }),
+      ledgerRows: [
+        row({
+          id: 2,
+          timestamp: '2026-11-25T09:00:00.000Z',
+          receiptId: 'LM-PORTAL/000803',
+          credit: '3566875',
+          balance: '296817482',
+          note: 'Thanh toán chuyến TRP-202610-0002',
+        }),
+      ],
+      unpaidTrips: [],
+    });
+    const { container } = render(<PortalStatementPage />);
+    await screen.findAllByText('Thanh toán chuyến TRP-202610-0002');
+
+    const recon = container.querySelector('.portal-balance-equation--recon');
+    const equation = bandEquation(recon!);
+    expect(parseMoney(equation.strongs[0])).toBe(312265482);
+    expect(parseMoney(equation.strongs[1])).toBe(2673000);
+    expect(parseMoney(equation.strongs[2])).toBe(12775000);
+    expect(parseMoney(equation.strongs[3])).toBe(296817482);
+    expect(equationHolds(equation)).toBe(true);
+    expect(recon?.textContent).toContain('Chênh lệch đối chiếu');
+    expect(recon?.getAttribute('aria-label')).toBe(
+      `Đối chiếu: dư nợ phải thu ${formatMoney(312265482)} đồng trừ tiền thu chưa phân bổ ${formatMoney(2673000)} đồng trừ chênh lệch đối chiếu ${formatMoney(12775000)} đồng bằng số dư cuối kỳ ${formatMoney(296817482)} đồng`,
+    );
+  });
+
+  it('h — snapshot drift shows as a SIGNED reconciling item with a matching operator (0 − 40.000 + 4.684 = −35.316)', async () => {
+    apiMock.get.mockResolvedValue(qaPayload({ unappliedCash: 40000 }));
+    const { container } = render(<PortalStatementPage />);
+    await screen.findAllByText('Thanh toán đối soát — giữ ở trạng thái chưa phân bổ');
+
+    const recon = container.querySelector('.portal-balance-equation--recon');
+    const equation = bandEquation(recon!);
+    expect(parseMoney(equation.strongs[2])).toBe(4684); // |−4.684| displayed…
+    expect(equation.operators[1]).toBe('+'); // …with the additive operator
+    expect(equationHolds(equation)).toBe(true);
+    expect(recon?.getAttribute('aria-label')).toBe(
+      `Đối chiếu: dư nợ phải thu ${formatMoney(0)} đồng trừ tiền thu chưa phân bổ ${formatMoney(40000)} đồng cộng chênh lệch đối chiếu ${formatMoney(4684)} đồng bằng số dư cuối kỳ ${formatMoney(-35316)} đồng`,
+    );
   });
 });

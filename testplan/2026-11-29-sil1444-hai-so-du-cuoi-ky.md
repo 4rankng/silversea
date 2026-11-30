@@ -106,6 +106,53 @@ dòng chạy −17.453 ₫ (sau phiếu 1) và −35.316 ₫ (sau phiếu 2).
 - "Misleads the user" là HIGH trigger — một từ "Số dư" hai nghĩa đã là bug
   nhãn; fix = nhãn riêng + phép đối chiếu, không dùng màu/hint vá.
 - Hai band dùng cùng primitive `.portal-balance-equation` (one pattern, one
-  shared implementation), modifier `--recon` chỉ thêm khoảng cách.
-- Phép đối chiếu hiển thị CẢ BA số đo thực (dư nợ, chưa phân bổ, cuối kỳ):
-  nếu dữ liệu lệch, phép trừ lộ ra đúng chỗ — bản chất của đối chiếu.
+  shared implementation); modifier `--recon` thêm khoảng cách + template 4 ô
+  riêng cho bridge (mobile: stack danh sách có nhãn, operator gói trong aria).
+- Phép đối chiếu hiển thị CẢ BỐN số đo thực (dư nợ, chưa phân bổ, chênh lệch
+  đối chiếu, cuối kỳ — round 3): nếu dữ liệu lệch, phép trừ lộ ra đúng chỗ —
+  bản chất của đối chiếu.
+
+## Vòng 3 — QA #13177 (build ecb72b26): phép đối chiếu phải là ĐỒNG ĐẰNG, bridge không phải identity
+
+**Bounce:** round 2 converge 4 bề mặt về một phép tính closing — đúng — nhưng
+band vẫn in `Dư nợ phải thu − Tiền thu chưa phân bổ = Số dư cuối kỳ` như một
+identity. Với Long Minh (API thật): 312.265.482 − 2.673.000 ≠ 296.817.482,
+lệch 12.775.000 ₫ → "Partial fix → FAIL". Hai cơ sở tính KHÁC nhau: snapshot
+nợ phải thu (obligations + payment_allocations) và số dư sổ cái (Σ ghi nợ −
+ghi Có của các dòng). Khoảng chênh đến từ dòng chỉ chạm một phía (thu neo trên
+bill còn dư chưa ghép, obligation bị clamp về 0, bút toán ngoài receivable
+authority…) — không gắn được một tên nghiệp vụ duy nhất.
+
+**Fix (bridge):** band/xuất in phép đối chiếu có hạng tử bù trừ được ghi nhãn
+riêng:
+
+```
+Dư nợ phải thu − Tiền thu chưa phân bổ − Chênh lệch đối chiếu = Số dư cuối kỳ
+```
+
+- `statementReconciliation` (shared/src/calculations/statement-reconciliation.ts):
+  `difference = totalOutstanding − unappliedCash − closingBalance` — DERIVED,
+  signed, true by construction trên MỌI dataset; không refit vào metric nào.
+  Closing vẫn một nguồn (`statementClosingBalance` như round 2).
+- 4 bề mặt cùng đọc một phép tính: web band (ô thứ 4 + operator ± theo dấu,
+  cùng idiom `activityOperator`), PDF (dòng `Chênh lệch đối chiếu:`), XLSX
+  (hàng `CHÊNH LỆCH ĐỐI CHIẾU:`), HTML letter (`.total-sub`).
+- Drift snapshot GIỮ NGUYÊN doctrine round 2: hiện thị là hạng tử có dấu
+  (pin g: unapplied 40.000 vs rows −35.316 → "Chênh lệch đối chiếu: −4.684 ₫";
+  web band đảo operator sang '+' + |4.684|).
+- Định nghĩa rõ (AC câu 1): caption `STATEMENT_METRIC_DEFINITIONS` in kèm
+  PDF/XLSX/HTML letter.
+
+**Pin vòng 3 (failing-first — RED trước khi sửa: FE 6 fail, BE 1 fail import):**
+- shared statement-reconciliation 5/5 (identity trên QA-1128, Long Minh,
+  drift, fallback, zero).
+- BE sil1444: 9/9 (gồm pin h Long Minh exact numbers: diff 12.775.000,
+  equation 312.265.482 − 2.673.000 − 12.775.000 = 296.817.482 trên PDF/XLSX/HTML).
+- BE sil1444-statement-balance-summary 2/2 (5 dòng bridge).
+- FE: band fold generic (mọi term ± term = kết quả cuối — equationHolds đọc
+  TOÀN BỘ ô hiển thị), 13/13 hai file; h Long Minh + h drift (operator '+').
+
+**RETEST (QA):** build chứa commit này. Verify Long Minh (qacust01 →
+/portal/statement): band có 'Chênh lệch đối chiếu 12.775.000 ₫', phép tính
+cộng dồn đúng từng số; PDF/XLSX cùng 4 số + caption định nghĩa; ca QA-1128
+(0 − 17.453 − 0 = −17.453) không đổi; trước/sau phân bổ như round 2.

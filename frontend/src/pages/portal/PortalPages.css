@@ -569,9 +569,12 @@ a.portal-list__row:focus-visible {
 }
 
 /* SIL-1444 — the reconciliation band sits under the period equation as its
-   own block (the two metrics' phép đối chiếu). */
+   own block (the two metrics' phép đối chiếu). Round 3: it is a four-term
+   bridge (debt − unapplied ± difference = closing), so it grows one
+   cell + operator pair past the summary band's template. */
 .portal-balance-equation--recon {
   margin-top: 12px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.15fr);
 }
 
 .portal-due-list {
@@ -826,6 +829,17 @@ a.portal-list__row:focus-visible {
   }
 
   .portal-balance-equation__operator:last-of-type {
+    display: none;
+  }
+
+  /* Round 3: the four-term bridge stacks as one labelled reconciliation
+     list on mobile (operators live in the aria equation, the result keeps
+     its own highlighted row) — no clipped cell pairs at 320px. */
+  .portal-balance-equation--recon {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-balance-equation--recon > .portal-balance-equation__operator {
     display: none;
   }
 
