@@ -552,15 +552,19 @@
   flex-direction: column;
   gap: 12px;
 }
-/* Ticket 18/11 Task 3.2 — 'Lô chưa thanh toán' opens at TWO THIRDS of the
-   screen (ticket: 2/3 màn hình) so Tiền nâng / Tiền hạ / PS khác / Ghi chú all
-   read at once; the shared Drawer ladder's 580px cap stays for every other
-   drawer. Two class selectors so the override wins the cascade regardless of
-   sheet order; :not() keeps the shared full-screen expanded state (SIL-483)
-   above this rule; phones keep the shared full-width band. */
+/* Ticket 18/11 Task 3.2 opened 'Lô chưa thanh toán' at TWO THIRDS of the
+   screen; SIL-1463/SIL-1469 (owner retest build ed2d0a1f, 1440×900) proved
+   66vw cannot hold the twelve fixed-layout columns — the money tracks measured
+   46–58px against 60–68px of digits, so '1.500.000' fractured to '1.500.0'.
+   The panel now claims FOUR FIFTHS of the screen (80vw, capped at 1240px) so
+   every money / date / plate token paints whole; the shared Drawer ladder's
+   580px cap stays for every other drawer. Two class selectors so the override
+   wins the cascade regardless of sheet order; :not() keeps the shared
+   full-screen expanded state (SIL-483) above this rule; phones keep the
+   shared full-width band. */
 .drawer.ppc-lots-drawer:not(.drawer--expanded) {
-  width: 66vw;
-  max-width: 1200px;
+  width: 80vw;
+  max-width: 1240px;
 }
 @media (max-width: 640px) {
   .drawer.ppc-lots-drawer:not(.drawer--expanded) { width: 100%; max-width: none; }
@@ -609,30 +613,27 @@
   word-break: keep-all;
 }
 .ppc-lots-bill-toggle[aria-pressed="true"] { font-weight: 600; }
-/* SIL-874 (CR-009.1 follow-up 21/11 → QA retest build 61999831) — the drawer
-   table chốt ladder under table-layout: fixed: % shares + measured px floors.
-   The retest proved the 21/11 rungs still cut content at 1440 (Ghi chú token
-   clipped 22px at the drawer's right edge, SỐ BILL / BOOKING · BIỂN KIỂM SOÁT ·
-   TIỀN NÂNG headers clipped, container tokens bleeding over the plate column),
-   so the rungs re-base on the WRAP-WINS law (directive 25/11, owner sweep
-   27/11): a value stays whole on one line whenever its track holds it and
-   wraps INSIDE its cell when it cannot — never a bleed, never a clip. The
-   floors carry the measured tokens with margin (th label font renders BIỂN
-   KIỂM at 65.9px, CONTAINER 74.7px, STT 24.8px; body font renders
-   'MBBU2000210' 85.4px, '18/11/2026' 61.4px, 'EBKG19248801' 87.9px — harness-
-   measured on the app's self-hosted faces, +7% env slack on top): the widest
-   header word pair fits two lines, dates and eleven-character container
-   tokens stay whole, and anything longer wraps instead of painting over the
-   neighbour cell. Shares sum 93.1% + the vendored 44px select column (w-11)
-   leave the fixed layout distributing the remainder as slack — the declared
-   widths never exceed 100% (over 100% the table phantom-scrolls). Ghi chú is
-   the reading column: widest share, and its free text breaks anywhere inside
-   the cell so every character stays visible (the retest's 'QA-E2E-1128-28265-M'
-   tail used to vanish past the clip). */
+/* SIL-874 wrap-wins ladder, re-based by SIL-1463/SIL-1469 (owner retest build
+   ed2d0a1f, 1440×900). The retired % + min-width ladder never held its floors:
+   Chrome's fixed table layout IGNORES min-width on th, so only the % shares
+   ruled and the money tracks came out 46–58px against 60–68px of digits —
+   every amount fractured mid-number ('1.500.0' / '1.900.' / '508.00' /
+   '3.908.') and the date sat 0.03px from wrapping ('07/09/202' + '6').
+   Harness-measured on the compiled 30/11 bundle at 1440×900: the cells render
+   the 12px tabular 'Inter Digits' face — '1.500.000' 60.05px, bold
+   '3.908.000' 64.75px, '07/09/2026' 67.78px, '15C-184.62' 70.73px. The rungs
+   are now pure px widths (no % to drift against the canvas, no min-width
+   fiction), each pinning its measured token + the 12px dense gutter + slack.
+   Ghi chú carries NO width: the fixed layout hands it the whole remainder as
+   the reading column, and the table floor guarantees it ≥ 74px — pinned
+   columns sum to 998px (44px vendored select + 42 + 132 + 104 + 88 + 84 +
+   6×84), so min-width = 998 + 74 = 1072px. The WRAP-WINS net is unchanged: a
+   value longer than its track wraps INSIDE its cell (global tbody td
+   overflow-wrap: anywhere) — never a bleed, never a clip, never an ellipsis. */
 .ppc-lots-drawer table:not(.record-table) {
   table-layout: fixed;
   width: 100%;
-  min-width: 886px;
+  min-width: 1072px;
 }
 .ppc-lots-drawer table th,
 .ppc-lots-drawer table td {
@@ -648,29 +649,32 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.ppc-lots-drawer th.ppc-lots-col--stt { width: 4.5%; min-width: 42px; }
-.ppc-lots-drawer th.ppc-lots-col--bill { width: 12%; min-width: 110px; }
-/* 104px floor = the measured 'MBBU2000210' token (85.4px) + the 12px dense
-   gutter + env slack — an eleven-character container stays whole; longer
-   codes wrap inside the cell. */
-.ppc-lots-drawer th.ppc-lots-col--container { width: 11.5%; min-width: 104px; }
-/* The BIỂN KIỂM SOÁT column: 86px holds 'BIỂN KIỂM' on one header line (65.9px
-   measured + slack) so the header reads in two lines, and the '15C-184.62'
-   plate token whole. */
-.ppc-lots-drawer th.ppc-lots-col--plate { width: 9.3%; min-width: 86px; }
-/* SIL-920 date atomicity: 'DD/MM/YYYY' measures 61.4px — the 80px floor holds
-   it whole on one line, never fractured mid-number. */
-.ppc-lots-drawer th.ppc-lots-col--date { width: 8.7%; min-width: 80px; }
-.ppc-lots-drawer th.ppc-lots-col--nang { width: 6.3%; min-width: 54px; }
-.ppc-lots-drawer th.ppc-lots-col--ha { width: 5.6%; min-width: 48px; }
-.ppc-lots-drawer th.ppc-lots-col--khac { width: 6.1%; min-width: 56px; }
-.ppc-lots-drawer th.ppc-lots-col--total { width: 6.1%; min-width: 52px; }
-.ppc-lots-drawer th.ppc-lots-col--paid { width: 5.4%; min-width: 48px; }
-.ppc-lots-drawer th.ppc-lots-col--remain { width: 5.6%; min-width: 48px; }
-/* Ghi chú: the reading column carries the widest share and wraps whole at
-   spaces; the anywhere net breaks a long code INSIDE the cell so the retest's
-   clipped tail can never recur. */
-.ppc-lots-drawer th.ppc-lots-col--ghichu { width: 12%; min-width: 74px; }
+.ppc-lots-drawer th.ppc-lots-col--stt { width: 42px; }
+/* 132px holds 'SHP-TR-2026-0001' (116.2px harness-measured at the 12px face)
+   whole on one line; longer BK codes wrap at their hyphens under the anywhere
+   net. */
+.ppc-lots-drawer th.ppc-lots-col--bill { width: 132px; }
+.ppc-lots-drawer th.ppc-lots-col--container { width: 104px; }
+/* The BIỂN KIỂM SOÁT column: 88px holds the '15C-184.62' plate token whole
+   (70.73px measured + gutter + slack) and 'BIỂN KIỂM' on its first header
+   line. */
+.ppc-lots-drawer th.ppc-lots-col--plate { width: 88px; }
+/* SIL-920 date atomicity: '07/09/2026' measures 67.78px at the 12px face —
+   84px holds it whole on one line with real margin (the retired 80px floor
+   left 0.03px and the owner's build fractured '07/09/202'). */
+.ppc-lots-drawer th.ppc-lots-col--date { width: 84px; }
+/* Money columns: every amount up to '99.999.999' (66px bold) paints whole on
+   one line; longer amounts wrap inside the cell under the anywhere net. */
+.ppc-lots-drawer th.ppc-lots-col--nang,
+.ppc-lots-drawer th.ppc-lots-col--ha,
+.ppc-lots-drawer th.ppc-lots-col--khac,
+.ppc-lots-drawer th.ppc-lots-col--total,
+.ppc-lots-drawer th.ppc-lots-col--paid,
+.ppc-lots-drawer th.ppc-lots-col--remain { width: 84px; }
+/* Ghi chú: NO width — the reading column absorbs the drawer's slack (≈122px
+   at 1440); its free text wraps at spaces with the anywhere net so every
+   character stays visible. The 74px guarantee lives in the table floor
+   arithmetic (fixed layout ignores min-width on th), not in a cell property. */
 .ppc-lots-drawer td.ppc-lots-note { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
 /* SIL-874 retest — the token cells (container, plate, date) used to pin
    white-space: nowrap and painted over their neighbours when live data
@@ -678,20 +682,11 @@
    stays one line while it fits and wraps INSIDE its cell when it cannot —
    the owner-sweep 27/11 identity law, same as .ppc-board .ppc-identity. */
 .ppc-lots-drawer td.ppc-lots-token { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
-.ppc-lots-drawer--batch table:not(.record-table) { min-width: 1018px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--stt { width: 3.1%; min-width: 42px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--party { width: 11.5%; min-width: 106px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--bill { width: 11%; min-width: 112px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--container { width: 8%; min-width: 104px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--plate { width: 7.5%; min-width: 88px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--date { width: 6.6%; min-width: 80px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--nang,
-.ppc-lots-drawer--batch th.ppc-lots-col--ha { width: 6.3%; min-width: 54px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--khac { width: 6.3%; min-width: 56px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--total { width: 6.6%; min-width: 52px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--paid { width: 5.7%; min-width: 48px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--remain { width: 6.6%; min-width: 48px; }
-.ppc-lots-drawer--batch th.ppc-lots-col--ghichu { width: 10.9%; min-width: 74px; }
+/* The batch worklist adds the Đối tác column on the same px rungs: pinned
+   columns sum to 1110px (998 + 112 party), so the floor is 1110 + 74 = 1184px.
+   Full canvas (drawer--expanded) at 1440 leaves ~298px of Ghi chú slack. */
+.ppc-lots-drawer--batch table:not(.record-table) { min-width: 1184px; }
+.ppc-lots-drawer--batch th.ppc-lots-col--party { width: 112px; }
 /* The party name wraps whole at spaces — no ellipsis; the anywhere net keeps a
    single-token name inside its cell instead of bleeding onto Bill. */
 .ppc-lots-drawer td.ppc-lots-party { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }

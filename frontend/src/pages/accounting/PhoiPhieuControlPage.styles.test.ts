@@ -366,15 +366,17 @@ describe('phôi phiếu filter strip contract (card 20260927_152)', () => {
   });
 });
 
-// Ticket 18/11 Task 3.2 — the 'Lô chưa thanh toán' party drill-down drawer
-// claims 2/3 of the screen so Tiền nâng / Tiền hạ / PS khác stay readable
-// beside the Ghi chú column; a later drawer refactor must not silently
-// shrink it back to the shared 580px ladder.
-describe('lô chưa thanh toán drawer width (ticket 18/11 Task 3.2)', () => {
-  it('the party lots drawer claims 2/3 of the screen — 66vw, capped at 1200px', () => {
+// Ticket 18/11 Task 3.2 opened the 'Lô chưa thanh toán' party drill-down
+// drawer at 2/3 of the screen; SIL-1463/SIL-1469 (owner retest build
+// ed2d0a1f, 1440×900) proved 66vw cannot hold the twelve fixed-layout
+// columns — the money tracks measured 46–58px against 60–68px of digits — so
+// the panel now claims four fifths of the screen. A later drawer refactor
+// must not shrink it back below the data-bearing floor.
+describe('lô chưa thanh toán drawer width (SIL-1463/SIL-1469)', () => {
+  it('the party lots drawer claims 4/5 of the screen — 80vw, capped at 1240px', () => {
     const block = css.match(/\.drawer\.ppc-lots-drawer:not\(\.drawer--expanded\)\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(block).toContain('width: 66vw');
-    expect(block).toContain('max-width: 1200px');
+    expect(block).toContain('width: 80vw');
+    expect(block).toContain('max-width: 1240px');
   });
 
   it('phones keep the shared full-width band', () => {
@@ -390,25 +392,26 @@ describe('lô chưa thanh toán drawer width (ticket 18/11 Task 3.2)', () => {
   });
 });
 
-// SIL-874 (CR-009.1 follow-up 21/11 → QA retest build 61999831) — the drawer's
-// Untitled UI table runs the chốt ladder. The 21/11 defect: table-layout auto
-// grew the columns to their nowrap content (961px measured), spilling the
-// table 28px past the 1440px viewport and clipping Ghi chú mid-word. The
-// retest proved the first ladder still cut content at 1440 — Ghi chú tail
-// '5-M' clipped 22px past the right edge, SỐ BILL / BOOKING · BIỂN KIỂM SOÁT ·
-// TIỀN NÂNG headers clipped, container tokens bleeding over the plate column —
-// so the rungs re-base on the WRAP-WINS law (directive 25/11, owner sweep
-// 27/11): every value stays whole while its track holds it and wraps INSIDE
-// its cell when it cannot — never a bleed, never a clip. The table must end
-// flush with its container (zero content overflow) at 1440.
-describe('lô chưa thanh toán drawer table ladder (SIL-874)', () => {
+// SIL-874 wrap-wins ladder, re-based by SIL-1463/SIL-1469 (owner retest build
+// ed2d0a1f) — the drawer's Untitled UI table runs the chốt ladder under
+// table-layout: fixed. History: the 21/11 defect was table-layout auto growing
+// nowrap columns past the viewport; the 27/11 re-base pinned % shares + px
+// floors — but the 30/11 owner retest STILL fractured every amount and the
+// harness proved why: Chrome's fixed layout ignores min-width on th, so only
+// the % shares ruled (plate measured 85.31px against its 86px "floor") and the
+// 14px-era share math left the money tracks at 46–58px against 60–68px of
+// 12px-face digits. The rungs are now pure px widths; Ghi chú takes no width
+// and absorbs the remainder; the wrap-wins law (a value wraps INSIDE its cell
+// when its track cannot hold it — never a bleed, never a clip, never an
+// ellipsis) is unchanged.
+describe('lô chưa thanh toán drawer table ladder (SIL-874 → SIL-1463/1469)', () => {
   const ladder = (col: string) =>
     css.match(new RegExp(`\\.ppc-lots-drawer th\\.ppc-lots-col--${col}(?:\\s*,[^{}]*)?\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
-  it('the drawer table is fixed-layout with an 886px floor — fits inside the 66vw drawer at 1440px without clipping Ghi chú', () => {
+  it('the drawer table is fixed-layout with a 1072px floor — 998px of pinned columns + the 74px Ghi chú reading floor', () => {
     const block = css.match(/\.ppc-lots-drawer table:not\(\.record-table\)\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(block).toContain('table-layout: fixed');
-    expect(block).toContain('min-width: 886px');
+    expect(block).toContain('min-width: 1072px');
   });
 
   it('the vendored 12px gutters trim to the 6px dense-family gutter inside this drawer', () => {
@@ -428,60 +431,45 @@ describe('lô chưa thanh toán drawer table ladder (SIL-874)', () => {
     expect(head).not.toMatch(/nowrap/);
   });
 
-  it('every data column carries its % share + px floor; shares sum 93.1% beside the vendored 44px select column', () => {
-    // Floors carry the harness-measured tokens with env margin on the app's
-    // self-hosted faces (th label font: BIỂN KIỂM 65.9px · CONTAINER 74.7px ·
-    // STT 24.8px; body font: 'MBBU2000210' 85.4px · '18/11/2026' 61.4px ·
-    // 'EBKG19248801' 87.9px): widest header word pair fits two lines, the
-    // date and an eleven-character container token stay whole — anything
-    // longer wraps inside its cell under the token law below.
-    const cols: Array<[string, string, number]> = [
-      ['stt', '4.5%', 42], ['bill', '12%', 110], ['container', '11.5%', 104],
-      ['plate', '9.3%', 86], ['date', '8.7%', 80], ['nang', '6.3%', 54],
-      ['ha', '5.6%', 48], ['khac', '6.1%', 56], ['total', '6.1%', 52],
-      ['paid', '5.4%', 48], ['remain', '5.6%', 48], ['ghichu', '12%', 74],
+  it('SIL-1463/1469 — every data column pins a px width (fixed layout ignores min-width floors; % shares drifted); Ghi chú takes no width and absorbs the slack', () => {
+    // Harness-measured on the compiled 30/11 bundle at 1440×900: the cells
+    // render the 12px tabular 'Inter Digits' face — '1.500.000' 60.05px, bold
+    // '3.908.000' 64.75px, '07/09/2026' 67.78px, '15C-184.62' 70.73px. Each
+    // pinned rung = its measured token + the 12px dense gutter + slack.
+    const widths: Array<[string, number]> = [
+      ['stt', 42], ['bill', 132], ['container', 104], ['plate', 88],
+      ['date', 84], ['nang', 84], ['ha', 84], ['khac', 84],
+      ['total', 84], ['paid', 84], ['remain', 84],
     ];
-    let shareSum = 0;
-    let floorSum = 0;
-    for (const [col, share, floor] of cols) {
+    let pinned = 44; // the vendored select column (w-11)
+    for (const [col, w] of widths) {
       const block = ladder(col);
-      expect(block, `${col} keeps its % share`).toContain(`width: ${share}`);
-      expect(block, `${col} keeps its px floor`).toContain(`min-width: ${floor}px`);
-      shareSum += Number(share.slice(0, -1));
-      floorSum += floor;
+      expect(block, `${col} pins its px width`).toContain(`width: ${w}px`);
+      expect(block, `${col} carries no min-width fiction (Chrome ignores it in fixed layout)`).not.toContain('min-width');
+      pinned += w;
     }
-    expect(shareSum).toBeCloseTo(93.1, 5);
-    expect(floorSum).toBe(802);
-    // The 886px table floor leaves the vendored select column (w-11 = 44px)
-    // and per-column rounding room below the sum — over 100% declared widths
-    // the fixed layout phantom-scrolls at every canvas.
-    expect(886 - floorSum).toBeGreaterThanOrEqual(36);
+    // Ghi chú: the reading column takes NO width — the fixed layout hands it
+    // the remainder — so its old % rung must be gone entirely.
+    expect(ladder('ghichu')).toBe('');
+    expect(css).not.toMatch(/th\.ppc-lots-col--ghichu\s*\{/);
+    expect(pinned).toBe(998);
+    expect(1072 - pinned).toBe(74);
+    // 80vw at 1440 = 1152px − the 32px drawer-body padding = 1120px of table:
+    // 122px of Ghi chú slack on top of the 74px arithmetic floor.
+    expect(1120 - pinned).toBeGreaterThanOrEqual(122);
   });
 
-  it('batch ladder adds the party column and still lands cleanly with collision-free floors', () => {
+  it('batch ladder adds the Đối tác column on the same px rungs', () => {
     const batchLadder = (col: string) =>
       css.match(new RegExp(`\\.ppc-lots-drawer--batch th\\.ppc-lots-col--${col}(?:\\s*,\\s*\\.ppc-lots-drawer--batch th\\.ppc-lots-col--[a-z]+)?\\s*\\{([^}]*)\\}`))?.[1] ?? '';
-    const cols: Array<[string, string, number]> = [
-      ['stt', '3.1%', 42], ['party', '11.5%', 106], ['bill', '11%', 112],
-      ['container', '8%', 104], ['plate', '7.5%', 88], ['date', '6.6%', 80],
-      ['nang', '6.3%', 54], ['ha', '6.3%', 54], ['khac', '6.3%', 56],
-      ['total', '6.6%', 52], ['paid', '5.7%', 48], ['remain', '6.6%', 48],
-      ['ghichu', '10.9%', 74],
-    ];
-    let shareSum = 0;
-    let floorSum = 0;
-    for (const [col, share, floor] of cols) {
-      const block = batchLadder(col);
-      expect(block, `${col} keeps its % share`).toContain(`width: ${share}`);
-      expect(block, `${col} keeps its px floor`).toContain(`min-width: ${floor}px`);
-      shareSum += Number(share.slice(0, -1));
-      floorSum += floor;
-    }
-    expect(shareSum).toBeCloseTo(96.4, 1);
-    expect(floorSum).toBe(918);
-    expect(1018 - floorSum).toBeGreaterThanOrEqual(44);
-    const table = css.match(/\.ppc-lots-drawer--batch table:not\(\.record-table\)\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(table).toContain('min-width: 1018px');
+    const party = batchLadder('party');
+    expect(party).toContain('width: 112px');
+    expect(party).not.toContain('min-width');
+    // Batch inherits every other px rung from the per-party ladder above; the
+    // only batch-specific rungs are the party column and the table floor:
+    // 998 + 112 party + 74 note = 1184px.
+    expect(css).toMatch(/\.ppc-lots-drawer--batch table:not\(\.record-table\)\s*\{\s*min-width: 1184px;\s*\}/);
+    expect(css.match(/\.ppc-lots-drawer--batch th\.ppc-lots-col--(stt|bill|container|plate|date|nang|ha|khac|total|paid|remain|ghichu)/)).toBeNull();
   });
 
   it('SIL-874 retest — Ghi chú renders whole: wraps at spaces with the anywhere net, never a clipped tail, no ellipsis', () => {
