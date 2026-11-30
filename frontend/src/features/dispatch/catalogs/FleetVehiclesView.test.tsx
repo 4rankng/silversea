@@ -250,9 +250,9 @@ describe('FleetVehiclesView (dispatcher read-only)', () => {
     apiGet.mockImplementation((url: string) => {
       const target = String(url);
       if (target.includes('resource=DRIVER') && !target.includes('cursor=')) {
-        // First page: 200 rows of other drivers, cursor continues.
+        // First page: a full 100-row page (the wire cap), cursor continues.
         return Promise.resolve({
-          items: Array.from({ length: 200 }, (_, index) => ({
+          items: Array.from({ length: 100 }, (_, index) => ({
             id: 1000 + index, name: `Tài xế trang một ${index}`, phone: null, status: 'ACTIVE',
             assignedTruckId: null, assignedTruckPlate: null, userId: null, linked: false,
           })),
@@ -276,5 +276,28 @@ describe('FleetVehiclesView (dispatcher read-only)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Phân công lái xe mới/ }));
     expect(await screen.findByRole('option', { name: 'QA UI paydriver 1128 — đang chạy 15C-99284 — chưa liên kết tài khoản' })).toBeTruthy();
     expect(apiGet).toHaveBeenCalledWith(expect.stringContaining('cursor=PAGE2'));
+  });
+
+  it('SIL-1403 — every DRIVER page request stays inside the server limit cap (limit=200 got 400 and starved the whole link map)', async () => {
+    apiGet.mockImplementation(() => Promise.resolve({ items: [], nextCursor: null }));
+    fleetState.data = {
+      trucks: [truck({ licensePlate: '15C-99284' })],
+      drivers: [driver({ name: 'QA UI paydriver 1128' })],
+    };
+    renderView();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Phân công lái xe' }));
+    fireEvent.click(screen.getByRole('button', { name: /Phân công lái xe mới/ }));
+    const driverUrls = apiGet.mock.calls
+      .map((call: unknown[]) => String(call[0]))
+      .filter((url: string) => url.includes('resource=DRIVER'));
+    expect(driverUrls.length).toBeGreaterThan(0);
+    for (const url of driverUrls) {
+      // normalizeLimit(raw, 100) throws 400 outside integer 1..100.
+      const limit = Number(new URLSearchParams(url.split('?')[1]).get('limit'));
+      expect(Number.isInteger(limit)).toBe(true);
+      expect(limit).toBeGreaterThanOrEqual(1);
+      expect(limit).toBeLessThanOrEqual(100);
+    }
   });
 });

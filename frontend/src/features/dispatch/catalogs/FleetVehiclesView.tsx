@@ -106,7 +106,11 @@ export function FleetVehiclesView() {
       let cursor: string | null = null;
       try {
         for (let page = 0; page < 20 && (page === 0 || cursor != null); page += 1) {
-          const response: DriverLinkedPage = await listDispatchFleetResources('DRIVER', { limit: 200, cursor });
+          // 100 is the wire's hard page cap — the server rejects a bigger
+          // limit with 400 and the catch below would drop the whole link map
+          // (QA 30/11: labels never rendered). Exhaustion comes from the
+          // cursor, never from a bigger page.
+          const response: DriverLinkedPage = await listDispatchFleetResources('DRIVER', { limit: 100, cursor });
           response.items.forEach((d) => linked.set(d.id, d.linked));
           cursor = response.nextCursor;
         }
