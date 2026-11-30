@@ -29,6 +29,7 @@ import {
   exportSupplierStatementHtml,
   attachmentDisposition,
   normalizeDateParam,
+  assertValidStatementRange,
 } from '../../services/statement.service';
 import { formatLocalDate } from '../../lib/format';
 import { invalidateReportCaches } from '../../lib/report-cache';
@@ -336,6 +337,9 @@ router.get('/ledger/suppliers/:id/statement/export', requireRoles(Role.ADMIN, Ro
   const supplierId = parseId(req.params.id, 'ID nhà cung cấp');
   const dateFrom = normalizeDateParam((req.query.dateFrom || req.query.date_from) as string | undefined);
   const dateTo = normalizeDateParam((req.query.dateTo || req.query.date_to) as string | undefined);
+  // SIL-1446 — same export contract as the customer statement: an inverted
+  // range is a business 400, never a file of the applied period.
+  assertValidStatementRange(dateFrom, dateTo);
   const format = (req.query.format as string) || 'xlsx';
   const data = await getSupplierStatement(supplierId, dateFrom, dateTo);
 

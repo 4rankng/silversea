@@ -4,7 +4,7 @@ import { asyncHandler } from '../../middleware/asyncHandler';
 import { ApiError } from '../../errors';
 import { LedgerService } from '../../services/ledger.service';
 import * as financialService from '../../services/financial.service';
-import { getStatementData, exportStatementXlsx, exportStatementHtml, attachmentDisposition, normalizeDateParam } from '../../services/statement.service';
+import { getStatementData, exportStatementXlsx, exportStatementHtml, attachmentDisposition, normalizeDateParam, assertValidStatementRange } from '../../services/statement.service';
 import { formatLocalDate } from '../../lib/format';
 import { parsePagination } from '../utils/pagination';
 
@@ -52,6 +52,9 @@ router.get('/ledger/customers/:id/statement/export', asyncHandler(async (req: Re
   const format = (req.query.format as string) || 'xlsx';
   const dateFrom = normalizeDateParam((req.query.dateFrom || req.query.date_from) as string | undefined);
   const dateTo = normalizeDateParam((req.query.dateTo || req.query.date_to) as string | undefined);
+  // SIL-1446 — inverted range answers a business 400 before any export data
+  // is read (QA #13095: "Expected: blocked"), for BOTH formats.
+  assertValidStatementRange(dateFrom, dateTo);
   const data = await getStatementData(customerId, dateFrom, dateTo);
   if (!data) throw new ApiError(404, 'Không tìm thấy khách hàng');
 

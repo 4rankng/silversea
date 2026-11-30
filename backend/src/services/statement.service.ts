@@ -17,6 +17,7 @@ export {
   safeFilename,
   attachmentDisposition,
   normalizeDateParam,
+  assertValidStatementRange,
   statementPeriodBounds,
   computePeriodSummary,
 } from './statement-shared.service';

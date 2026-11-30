@@ -24,6 +24,7 @@ import {
   exportStatementXlsx,
   getStatementData,
   normalizeDateParam,
+  assertValidStatementRange,
 } from '../../services/statement.service';
 import {
   downloadShipmentPodFile,
@@ -423,12 +424,13 @@ router.get('/statement', asyncHandler(async (req: Request, res: Response) => {
 }));
 
 router.get('/statement/export', asyncHandler(async (req: Request, res: Response) => {
+  const dateFrom = normalizeDateParam(req.query.dateFrom as string | undefined);
+  const dateTo = normalizeDateParam(req.query.dateTo as string | undefined);
+  // SIL-1446 — inverted range answers a business 400 before any export data
+  // is read (QA #13095: "Expected: blocked"), for BOTH formats.
+  assertValidStatementRange(dateFrom, dateTo);
   const customerId = resolveSelectedCustomerId(req);
-  const data = await getStatementData(
-    customerId,
-    normalizeDateParam(req.query.dateFrom as string | undefined),
-    normalizeDateParam(req.query.dateTo as string | undefined),
-  );
+  const data = await getStatementData(customerId, dateFrom, dateTo);
   if (!data) {
     throw new ApiError(409, 'Tài khoản khách hàng chưa được liên kết');
   }

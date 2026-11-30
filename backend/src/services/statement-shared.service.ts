@@ -6,6 +6,7 @@
 import * as s from '../db/schema';
 import { TxnType } from '@tingting/shared';
 import type { PeriodSummary } from '@tingting/shared';
+import { ApiError } from '../errors';
 import { resolveVietnamAsOfCutoff } from './customer-receivable-authority.service';
 
 export type LedgerRow = typeof s.ledger.$inferSelect;
@@ -239,6 +240,24 @@ function parseIsoDateParam(raw: string | undefined): string | undefined {
 
 export function normalizeDateParam(raw: string | undefined): string | undefined {
   return parseIsoDateParam(raw);
+}
+
+/**
+ * SIL-1446 — an inverted draft range (Từ 30/11 → Đến 01/11) must never
+ * export. The portal UI already gates the XLSX/PDF buttons on the draft's
+ * validity, but the export APIs are reachable directly and used to answer
+ * HTTP 200 with the APPLIED period's file (QA #12971/#13095: "not blocked").
+ * A statement export with `dateFrom > dateTo` is a business error naming the
+ * range and the recovery rule; equal or open-ended bounds stay valid. ISO
+ * YYYY-MM-DD compares lexicographically = chronologically.
+ */
+export function assertValidStatementRange(dateFrom?: string | null, dateTo?: string | null): void {
+  if (dateFrom && dateTo && dateFrom > dateTo) {
+    throw new ApiError(
+      400,
+      `Khoảng ngày không hợp lệ: Từ ${dateFrom.split('-').reverse().join('/')} đến ${dateTo.split('-').reverse().join('/')} — ngày bắt đầu phải trước hoặc bằng ngày kết thúc`,
+    );
+  }
 }
 
 /** Vietnam business-day bounds represented as UTC instants. */

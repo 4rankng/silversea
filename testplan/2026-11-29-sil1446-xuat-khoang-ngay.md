@@ -44,3 +44,38 @@ phạm vi. File cũng không ghi kỳ nào ("ghi rõ khoảng ngày trong file" 
   áp dụng: …") — trigger #11 "An error that names no way to recover" không
   được phép xuất hiện.
 - File phải tự khai kỳ (không ai nhớ file nào thuộc kỳ nào sau khi tải).
+
+## Vòng 3 — QA #13095 (build a795bca4): chặn PHẢI nằm ở API
+
+**Bounce:** vòng 1 chỉ gate UI (nút TẮT + notice) — QA #12971 test thẳng export
+API: `GET /api/ledger/customers/76/statement/export?dateFrom=2026-11-30&
+dateTo=2026-11-01` → HTTP 200 (file rỗng, đã ghi kỳ trong file) — "NOT
+blocked". Vòng 2 làm file tự khai kỳ + hết leak dữ liệu kỳ trước (đúng) NHƯNG
+API vẫn 200 → QA #13095: "Expected: blocked (the fix claim 'chặn date-range
+không hợp lệ')". UI-only fix không đủ — QA là judge trên API.
+
+**Fix:** `assertValidStatementRange` (statement-shared.service, re-export từ
+statement.service) — `dateFrom > dateTo` → `ApiError(400)` "Khoảng ngày không
+hợp lệ: Từ … đến … — ngày bắt đầu phải trước hoặc bằng ngày kết thúc" (message
+tên cả giá trị lẫn luật + đường sửa — trigger #11 uiux). Gọi TRƯỚC mọi đọc dữ
+liệu ở cả 3 route export cùng contract:
+- `GET /ledger/customers/:id/statement/export` (QA repro URL),
+- `GET /portal/statement/export` (parse + assert TRƯỚC resolveSelectedCustomerId),
+- `GET /ledger/suppliers/:id/statement/export` (cùng lỗ hổng lớp họ sao kê).
+Equal bounds (29–29), open-ended (một đầu) và absent vẫn hợp lệ. Kỳ hợp lệ
+29–29/11 xuất đúng ngày + file ghi kỳ: giữ nguyên vòng 2.
+
+**Pin (failing-first — 3 route pin RED trước khi wiring, xanh 7/7 sau):**
+`sil1446-export-range-block.test.ts` — law 4 pin (inverted QA-exact → 400 có
+message + luật; equal; open-ended; absent) + 3 route pin gọi ĐÚNG handler đã
+đăng ký của express router (fake req/res, next(ApiError) 400, không hề gửi
+file — assert nổ trước mọi data read nên không đụng DB) + valid-range
+pass-through (assert không bắn). Scoped: statement family 29/29 · FE
+sil1446-export-gate 3/3 (UI gate 4afc046d giữ nguyên — không đổi FE) ·
+BE tsc exit 0.
+
+**RETEST (QA):** build chứa commit này — đúng URL repro #13095 → HTTP 400 với
+message "Khoảng ngày không hợp lệ: Từ 30/11/2026 đến 01/11/2026 — ngày bắt
+đầu phải trước hoặc bằng ngày kết thúc" cho CẢ format=xlsx lẫn format=pdf;
+`/portal/statement/export` tương tự; kỳ hợp lệ 29–29/11 vẫn 200 + file ghi
+"Kỳ sao kê: Từ 29/11/2026 đến 29/11/2026".
