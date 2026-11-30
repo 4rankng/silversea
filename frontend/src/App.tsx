@@ -450,6 +450,10 @@ function AppRoutesInner() {
   // accounting, salary, penalties) — casbin grants ACCOUNTANT those resources.
   // User management has its own guard — see usersPageOnly below.
   const officeStaffOnly = (el: ReactElement) => (isAdmin || currentRole === Role.MANAGER || currentRole === Role.ACCOUNTANT ? el : <DeniedRedirect to={homeRedirect} />);
+  // Danh sách nhân sự — the personnel directory with PII columns. The
+  // /auth/users/roster API admits only ADMIN/MANAGER (casbin hr_roster), so
+  // the page guard matches: ACCOUNTANT is excluded.
+  const hrRosterOnly = (el: ReactElement) => (isAdmin || currentRole === Role.MANAGER ? el : <DeniedRedirect to={homeRedirect} />);
   // User management surface — /users hosts the users table AND the Nhóm CUS
   // manager. Mirrors the casbin `users` grants (guard and policy.csv move in
   // the same change): MANAGER holds users read/write, ADMIN the wildcard.
@@ -698,7 +702,7 @@ function AppRoutesInner() {
               /timesheet set) instead of the office-staff guard. */}
           <Route path="/timesheet/bao-cao" element={timesheetStaffOnly(page(<TimesheetMonthlyReportPage />))} />
           <Route path="/users" element={usersPageOnly(page(<UsersPage />))} />
-          <Route path="/hr/roster" element={officeStaffOnly(page(<HrRosterPage />))} />
+          <Route path="/hr/roster" element={hrRosterOnly(page(<HrRosterPage />))} />
           <Route path="/audit-logs" element={officeStaffOnly(page(<AuditLogPage />))} />
           <Route path="/audit-log" element={<Navigate to="/audit-logs" replace />} />
           <Route path="/admin/audit-logs" element={<Navigate to="/audit-logs" replace />} />

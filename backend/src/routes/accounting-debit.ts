@@ -57,7 +57,7 @@ const decisionSchema = z.object({
 // VND nguyên (numeric(15,0)); null = xoá giá trị (chưa nhập).
 const externalCostSchema = z.object({
   shipmentId: z.number().int().positive(),
-  chiPhiNgoai: z.number().int().min(0).max(999_999_999_999_999).nullable(),
+  chiPhiNgoai: z.number().int().min(0).max(999_999_999_999).nullable(),
 });
 
 // SIL-805 — kế toán sửa trực tiếp ô giá/chi phí trên dòng: mỗi key trong
@@ -73,14 +73,14 @@ export const rateOverrideSchema = z.object({
   // baseline row. The service validates the container belongs to the lot.
   containerId: z.number().int().positive().nullable().optional(),
   rates: z.object({
-    cuocThu: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
-    lachHuyen: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
-    phuPs: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
-    phatSinhCus: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
-    cuocTraDv: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
-    lachHuyenDv: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
-    phatSinhDv: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
-    phiRu: z.number().int().min(0).max(999_999_999_999_999).nullable().optional(),
+    cuocThu: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
+    lachHuyen: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
+    phuPs: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
+    phatSinhCus: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
+    cuocTraDv: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
+    lachHuyenDv: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
+    phatSinhDv: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
+    phiRu: z.number().int().min(0).max(999_999_999_999).nullable().optional(),
   }).strict().refine((rates) => Object.keys(rates).length > 0, {
     message: 'Vui lòng nhập ít nhất một ô giá/chi phí.',
   }),

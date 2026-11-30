@@ -254,7 +254,11 @@ export function DispatchPlanCardList({
           issued: row.taskStatus === 'DISPATCHED' && row.dispatch.tripId != null,
           completed: row.taskStatus === 'COMPLETED',
         });
-        const canQuickIssue = issueStatus === 'PLATED_NOT_ISSUED' || issueStatus === 'AWAITING_PLATE';
+        const issuedRow = row.taskStatus === 'DISPATCHED' && row.dispatch.tripId != null;
+        // An ISSUED row never quick-issues again — including the plate-less
+        // issued row that reads AWAITING_PLATE since the waiting chip outranks
+        // 'Đã phát lệnh' there (display state, not a second release).
+        const canQuickIssue = (issueStatus === 'PLATED_NOT_ISSUED' || issueStatus === 'AWAITING_PLATE') && !issuedRow;
         const canCompleteExternal = row.dispatch.carrierType === 'EXTERNAL'
           && row.dispatch.tripId != null
           && row.taskStatus === 'DISPATCHED';
@@ -267,7 +271,7 @@ export function DispatchPlanCardList({
         // desktop rail send arms, "Hoàn thành" where the desktop menu item arms.
         const quickIssueLockedReason = canQuickIssue
           ? null
-          : issueStatus === 'ISSUED' || issueStatus === 'ACCEPTED'
+          : issuedRow || issueStatus === 'ISSUED' || issueStatus === 'ACCEPTED'
             ? 'Đã phát lệnh — Hủy phân xe để phát lệnh mới.'
             // SIL-1157 (K4.71) — "Chưa phân xe" is the carrier-less state
             // only; an OWN carrier picked but no vehicle yet reads its own

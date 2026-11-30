@@ -21,11 +21,16 @@
    title attribute, never by clipping. SIL-1249 (1366×768, 5 container):
    the strip renders as that ONE muted line riding the topline row — the
    wrapped 4–6 line list used to push the container table down so row 1 ran
-   under the sticky action bar (TRỌNG LƯỢNG cắt, THỂ TÍCH che). The strip
-   scrolls horizontally for the full list (NO TRUNCATE — never ellipsis,
-   never clipped away; the title attribute carries it verbatim) and the
-   topline keeps ONE row at every container count, so a complete container
-   row always sits fully above the sticky action bar. */
+   under the sticky action bar (TRỌNG LƯỢNG cắt, THỂ TÍCH che). The topline
+   keeps ONE row at every container count, so a complete container row
+   always sits fully above the sticky action bar.
+   QA13-12 (audit 30/11): the old h-scroll strip (overflow-x: auto, 4px
+   scrollbar) read as a CLIPPED line — the tail sat behind an invisible
+   scroll edge and looked like lost characters. The strip now cuts with a
+   visible ellipsis at its flexed edge and the title attribute (SIL-1145,
+   already on the span) carries the FULL list verbatim — same law as the
+   factories .factory-name cell (SIL-467 owner directive): one line, a
+   visible cut cue, nothing lost. */
 .csc-topline__missing {
   color: var(--fg-2);
   font-size: var(--text-data-size);
@@ -33,12 +38,8 @@
   flex: 1 1 220px;
   min-width: 0;
   white-space: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-}
-.csc-topline__missing::-webkit-scrollbar {
-  height: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* SIL-1144 (KB Chương 3 §3.4): the "Tờ khai hải quan" register rows — a
    dense list (the lot usually carries few declarations), each row one

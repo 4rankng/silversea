@@ -135,7 +135,7 @@ table.ts-report thead th.ts-report__th--summary {
      first line — 'Số ngày nghỉ được' measured 125px on the live 11px
      header face — inside the content box. (120/128/152px cuts all left the
      lương label at 3 lines on the live build; the empirical threshold is
-     160px, hence 160.) The day cells keep their own 28–32px band and the
+     160px, hence 160.) The day cells keep their own 40px band and the
      body's numbers are narrower than the header, so table-layout: auto
      gives the width back to the label, never to the cell. */
   width: 160px;
@@ -198,13 +198,14 @@ table.ts-report thead th.ts-report__th--summary {
   box-shadow: inset -1px 0 0 var(--line-strong);
 }
 
-/* Ô ngày co trong dải 28–32px (mặc định record-table padding 10/12 làm ô
- * ngày ~40px — cả tháng trôi quá xa trước cột tổng). */
+/* Ô ngày 40px (QA 1366/1920 — bản 28–32px cắt chữ '100%' của dòng
+ * '% TỶ LỆ KẸP GHÉP TRONG NGÀY'; 40px vừa đủ 4 ký tự + padding ở cỡ chữ dữ
+ * liệu, cả tháng vẫn cuộn ngang trong wrap riêng). */
 .ts-report .ts-report__day,
 .ts-report .ts-report__cell {
-  width: 30px;
-  min-width: 28px;
-  max-width: 32px;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
   padding-inline: 2px;
 }
 

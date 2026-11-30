@@ -34,7 +34,13 @@ export function ShipmentCreateTopline({
     <div className="csc-topline">
       <h1 className="csc-topline__title">{view ? 'Chi tiết lô hàng' : mode === 'edit' ? 'Sửa lô hàng' : 'Tạo lô hàng'}</h1>
       {!view && (
-        <span className="csc-topline__progress">
+        // QA — the enumeration strip scrolls horizontally on narrow viewports,
+        // so the required chip itself carries the full list as a tooltip too:
+        // hovering the "Bắt buộc n/m" chip reads everything without scrolling.
+        <span
+          className="csc-topline__progress"
+          title={missingLabels.length > 0 ? `Còn thiếu: ${missingLabels.join(', ')}` : undefined}
+        >
           Bắt buộc: <strong>{requiredDone}/{requiredTotal}</strong>
         </span>
       )}

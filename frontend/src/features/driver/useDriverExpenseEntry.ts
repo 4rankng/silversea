@@ -145,7 +145,7 @@ export function useDriverExpenseEntry(tripId: number, readOnly: boolean) {
       // Ops modal exactly: a signed integer inside the money ceiling, with 0
       // still rejected — 0 is an empty row, not a signed one. (SIL-1042: the
       // driver screen no longer accepts the ÂM half; Ops keeps it.)
-      if (row.amount === '' || !Number.isSafeInteger(row.amount) || row.amount === 0 || Math.abs(row.amount) > 999_999_999_999_999) {
+      if (row.amount === '' || !Number.isSafeInteger(row.amount) || row.amount === 0 || Math.abs(row.amount) > 999_999_999_999) {
         setError(`Dòng ${index + 1}: Nhập số tiền nguyên, tối đa 999.999.999.999.999 ₫ (0 không dùng được).`); return;
       }
       const option = DRIVER_EXPENSE_OPTIONS.find(item => item.code === row.option);

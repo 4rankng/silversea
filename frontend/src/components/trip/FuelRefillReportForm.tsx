@@ -111,7 +111,7 @@ export function FuelRefillReportForm({ tripId }: FuelRefillReportFormProps) {
     // fuel line still has a correction case (a refill logged against the wrong
     // trip). Signed integer, 0 still rejected, ceiling unchanged. Mirrors
     // `signedExpenseVndSchema` and the Ops modal.
-    if (amount === '' || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 999_999_999_999_999) {
+    if (amount === '' || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 999_999_999_999) {
       setFormError('Vui lòng nhập số tiền hợp lệ (số nguyên, có thể âm; 0 không dùng được).');
       return;
     }
@@ -235,7 +235,7 @@ export function FuelRefillReportForm({ tripId }: FuelRefillReportFormProps) {
             label="Số tiền đổ dầu (₫)"
             value={amount}
             onChange={setAmount}
-            min={-999_999_999_999_999}
+            min={-999_999_999_999}
             step={1}
             grouped
             signed

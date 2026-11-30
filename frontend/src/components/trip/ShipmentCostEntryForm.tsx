@@ -130,7 +130,7 @@ function CostDraftRow({ index, row, options, disabled, uploading, pendingFile, o
       <div className="shipment-cost-entry__draft-line">
         <UuiSelectField label="Tên chi phí" value={row.option} disabled={disabled} onChange={(event) => onChooseOption(event.target.value)}
           options={options.filter(option => option.group === 'DRIVER_SHIPMENT').map(option => ({ value: option.code, label: option.label }))} />
-        <NumberField controlSize="sm" label="Số tiền" grouped signed value={row.amount} onChange={(amount) => onPatch({ amount })} min={-999_999_999_999_999} step={1} max={999_999_999_999_999} required disabled={disabled} />
+        <NumberField controlSize="sm" label="Số tiền" grouped signed value={row.amount} onChange={(amount) => onPatch({ amount })} min={-999_999_999_999} step={1} max={999_999_999_999} required disabled={disabled} />
         <div className="shipment-cost-entry__row-actions">
           {/* SIL-759 — the camera rides the money field as a small icon button
               (action icon, aria-labelled — house law §4), replacing the old

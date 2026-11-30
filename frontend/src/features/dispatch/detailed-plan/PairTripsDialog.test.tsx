@@ -1,10 +1,19 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
 import type { TripDetail } from '@tingting/shared';
 import type { DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient';
 
 import { PairTripsDialog } from './PairTripsDialog';
 import { KEP_WEIGHT_WARNING_MESSAGE, PAIR_CAPACITY_MISSING_MESSAGE } from './pairWeightWarning';
+
+/** The dialog reads the query client (cache invalidation after a saved
+ *  pair) — every render mounts under its own provider, like the app does. */
+function renderWithQueryClient(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 vi.mock('../../../api/tripClient', () => ({
   tripClient: {
@@ -64,6 +73,19 @@ const row = (tripId: number, overrides: Partial<DispatchDetailPlanRow> = {}): Di
   ...overrides,
 } as DispatchDetailPlanRow);
 
+/**
+ * The submit refetches BOTH trip details (base 900 + partner) instead of
+ * trusting the mounted useTripDetail cache — the mock dispatches by id so
+ * the two fetches resolve independently, exactly like the live API.
+ */
+function mockTripDetails(base: TripDetail, partner: TripDetail) {
+  vi.mocked(tripClient.getTrip).mockImplementation(async (id: number) => {
+    if (id === base.id) return base;
+    if (id === partner.id) return partner;
+    throw new Error(`unexpected trip detail fetch: ${id}`);
+  });
+}
+
 beforeEach(() => {
   vi.mocked(tripClient.createPair).mockReset();
   vi.mocked(tripClient.getTrip).mockReset();
@@ -75,14 +97,15 @@ beforeEach(() => {
 describe('PairTripsDialog', () => {
   it('submits the pair with stored-authority drafts, earlier start as leg 1, and the chosen kind', async () => {
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900 }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(
+    mockTripDetails(
+      tripDetail({ id: 900 }),
       tripDetail({ id: 901, version: 7, plannedStartAt: '2026-09-08T13:00:00.000Z', plannedEndAt: '2026-09-08T17:00:00.000Z', canonicalOrigin: 'Kho Bình Dương', canonicalDestination: 'Cảng Cát Lái' }),
     );
     vi.mocked(tripClient.createPair).mockResolvedValue({ id: 55, status: 'ACTIVE', pairKind: 'KET_HOP', warnings: [] } as never);
 
     const onPaired = vi.fn();
     const onClose = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -115,13 +138,13 @@ describe('PairTripsDialog', () => {
 
   it('surfaces the server rejection message instead of closing', async () => {
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900 }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(tripDetail({ id: 901 }));
+    mockTripDetails(tripDetail({ id: 900 }), tripDetail({ id: 901 }));
     vi.mocked(tripClient.createPair).mockRejectedValue(
       new Error('Cặp kẹp chỉ áp dụng cho đúng 02 container loại 20ft'),
     );
 
     const onPaired = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -145,7 +168,8 @@ describe('PairTripsDialog', () => {
   // confirmed advisory is moved, not repeated, after the save.
   it('submits a null-capacity trip with vehicleCapacityKg: null instead of blocking', async () => {
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900, vehicleCapacityKg: null }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(
+    mockTripDetails(
+      tripDetail({ id: 900, vehicleCapacityKg: null }),
       tripDetail({ id: 901, version: 7, plannedStartAt: '2026-09-08T13:00:00.000Z', plannedEndAt: '2026-09-08T17:00:00.000Z', canonicalOrigin: 'Kho Bình Dương', canonicalDestination: 'Cảng Cát Lái', vehicleCapacityKg: null }),
     );
     vi.mocked(tripClient.createPair).mockResolvedValue({
@@ -155,7 +179,7 @@ describe('PairTripsDialog', () => {
 
     const onPaired = vi.fn();
     const onClose = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -187,12 +211,13 @@ describe('PairTripsDialog', () => {
   it('declining the pre-save weight confirm keeps the pair unsaved (proven overload)', async () => {
     // 2×18.5t = 37t on a 20t rig proves overload (K3.52 trigger 1).
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900, cargoWeightKg: '18500.00', vehicleCapacityKg: '20000.00' }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(
+    mockTripDetails(
+      tripDetail({ id: 900, cargoWeightKg: '18500.00', vehicleCapacityKg: '20000.00' }),
       tripDetail({ id: 901, version: 7, cargoWeightKg: '18500.00', vehicleCapacityKg: '20000.00' }),
     );
 
     const onClose = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -218,10 +243,13 @@ describe('PairTripsDialog', () => {
   it('declining the pre-save capacity-missing confirm keeps the pair unsaved', async () => {
     // The SIL-969 repro: a rig with capacityKg null — "Hủy" must not save.
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900, vehicleCapacityKg: null }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(tripDetail({ id: 901, version: 7, vehicleCapacityKg: null }));
+    mockTripDetails(
+      tripDetail({ id: 900, vehicleCapacityKg: null }),
+      tripDetail({ id: 901, version: 7, vehicleCapacityKg: null }),
+    );
 
     const onClose = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -244,7 +272,8 @@ describe('PairTripsDialog', () => {
 
   it('a warning confirmed before the save is moved, not repeated, after it', async () => {
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900, cargoWeightKg: '18500.00', vehicleCapacityKg: '20000.00' }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(
+    mockTripDetails(
+      tripDetail({ id: 900, cargoWeightKg: '18500.00', vehicleCapacityKg: '20000.00' }),
       tripDetail({ id: 901, version: 7, cargoWeightKg: '18500.00', vehicleCapacityKg: '20000.00' }),
     );
     vi.mocked(tripClient.createPair).mockResolvedValue({
@@ -253,7 +282,7 @@ describe('PairTripsDialog', () => {
     } as never);
 
     const onClose = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -279,11 +308,11 @@ describe('PairTripsDialog', () => {
 
   it('pairs straight through when the total stays within capacity — no confirm dialog', async () => {
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900 }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(tripDetail({ id: 901, version: 7 }));
+    mockTripDetails(tripDetail({ id: 900 }), tripDetail({ id: 901, version: 7 }));
     vi.mocked(tripClient.createPair).mockResolvedValue({ id: 55, status: 'ACTIVE', pairKind: 'KET_HOP', warnings: [] } as never);
 
     const onClose = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -317,11 +346,12 @@ describe('PairTripsDialog — SIL-1148 declared-rating pre-save confirm', () => 
    *  20FT mooc bucket (18000) — the declared rating decides the dialog. */
   function renderFiveTonPair() {
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900, cargoWeightKg: '5000.00', vehicleCapacityKg: '18000.00', trailerId: 71 }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(
+    mockTripDetails(
+      tripDetail({ id: 900, cargoWeightKg: '5000.00', vehicleCapacityKg: '18000.00', trailerId: 71 }),
       tripDetail({ id: 901, version: 7, cargoWeightKg: '5000.00', vehicleCapacityKg: '18000.00', trailerId: 71 }),
     );
     vi.mocked(tripClient.createPair).mockResolvedValue({ id: 55, status: 'ACTIVE', pairKind: 'KEP', warnings: [] } as never);
-    return render(
+    return renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -387,7 +417,8 @@ describe('PairTripsDialog — SIL-1148 declared-rating pre-save confirm', () => 
   it('a resolved-catalog confirm absorbs its plain server twin post-save (no repeat)', async () => {
     trailersMock.mockReturnValue({ data: [trailerRow(71, 8)], isLoading: false });
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900, cargoWeightKg: '5000.00', vehicleCapacityKg: '18000.00', trailerId: 71 }), isLoading: false });
-    vi.mocked(tripClient.getTrip).mockResolvedValue(
+    mockTripDetails(
+      tripDetail({ id: 900, cargoWeightKg: '5000.00', vehicleCapacityKg: '18000.00', trailerId: 71 }),
       tripDetail({ id: 901, version: 7, cargoWeightKg: '5000.00', vehicleCapacityKg: '18000.00', trailerId: 71 }),
     );
     vi.mocked(tripClient.createPair).mockResolvedValue({
@@ -396,7 +427,7 @@ describe('PairTripsDialog — SIL-1148 declared-rating pre-save confirm', () => 
     } as never);
 
     const onClose = vi.fn();
-    render(
+    renderWithQueryClient(
       <PairTripsDialog
         row={row(900)}
         candidates={[row(901)]}
@@ -440,7 +471,7 @@ describe('PairTripsDialog — SIL-1047 partner size law', () => {
   function renderFor(base: DispatchDetailPlanRow, candidates: DispatchDetailPlanRow[]) {
     const baseTripId = base.dispatch.tripId ?? undefined;
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: baseTripId }), isLoading: false });
-    return render(
+    return renderWithQueryClient(
       <PairTripsDialog
         row={base}
         candidates={candidates}
@@ -496,7 +527,7 @@ describe('PairTripsDialog — SIL-1165 40ft Kẹp hard block', () => {
 
   function renderFor(base: DispatchDetailPlanRow, candidates: DispatchDetailPlanRow[]) {
     useTripDetailMock.mockReturnValue({ data: tripDetail({ id: base.dispatch.tripId ?? undefined }), isLoading: false });
-    return render(
+    return renderWithQueryClient(
       <PairTripsDialog
         row={base}
         candidates={candidates}
@@ -533,7 +564,8 @@ describe('PairTripsDialog — SIL-1165 40ft Kẹp hard block', () => {
   });
 
   it('the same 40ft row keeps saving on Kết hợp — the block keys on the Kẹp kind only', async () => {
-    vi.mocked(tripClient.getTrip).mockResolvedValue(
+    mockTripDetails(
+      tripDetail({ id: 900 }),
       tripDetail({ id: 901, version: 7, plannedStartAt: '2026-09-08T13:00:00.000Z', plannedEndAt: '2026-09-08T17:00:00.000Z', canonicalOrigin: 'Kho Bình Dương', canonicalDestination: 'Cảng Cát Lái' }),
     );
     vi.mocked(tripClient.createPair).mockResolvedValue({ id: 55, status: 'ACTIVE', pairKind: 'KET_HOP', warnings: [] } as never);
@@ -552,4 +584,49 @@ describe('PairTripsDialog — SIL-1165 40ft Kẹp hard block', () => {
     expect(reasonOf(submit)).toBe('Không thể ghép container 40FT vào cặp Kẹp');
     expect(tripClient.createPair).toHaveBeenCalledTimes(1);
   });
+});
+
+// The submit must NOT trust the mounted useTripDetail entry: a 5-minute
+// staleTime serves a cached trip whose `version` moved since the dialog last
+// opened (re-plate, plan save, a previous pair/unpair), and the backend's
+// stored-authority check refuses such drafts with the generic 'Dữ liệu
+// chuyến đi đã bị thay đổi' 409 — the modal silently did not complete. The
+// submit refetches BOTH legs, and a successful save invalidates the two
+// detail caches so the next open reads the fresh versions.
+describe('PairTripsDialog — submit refetches fresh trip details', () => {
+  it('a stale cached base trip still pairs: the payload carries the server-current version', async () => {
+    // The cache holds version 4; the server answers version 6 — the fresh
+    // fetch must win, otherwise the pair core 409s on the version guard.
+    useTripDetailMock.mockReturnValue({ data: tripDetail({ id: 900, version: 4 }), isLoading: false });
+    mockTripDetails(
+      tripDetail({ id: 900, version: 6 }),
+      tripDetail({ id: 901, version: 9 }),
+    );
+    vi.mocked(tripClient.createPair).mockResolvedValue({ id: 55, status: 'ACTIVE', pairKind: 'KEP', warnings: [] } as never);
+
+    const onPaired = vi.fn();
+    renderWithQueryClient(
+      <PairTripsDialog
+        row={row(900)}
+        candidates={[row(901)]}
+        onClose={vi.fn()}
+        onPaired={onPaired}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn lệnh ghép/i }));
+    fireEvent.click(await screen.findByRole('option', { name: /TGHU1111111/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ghép chuyến$/ }));
+
+    await waitFor(() => expect(tripClient.createPair).toHaveBeenCalledTimes(1));
+    // getTrip fetched BOTH legs (base refetch included), and the drafts ride
+    // the fresh versions — never the stale cache value 4.
+    const fetchedIds = vi.mocked(tripClient.getTrip).mock.calls.map(([id]) => id);
+    expect(fetchedIds).toContain(900);
+    expect(fetchedIds).toContain(901);
+    const payload = vi.mocked(tripClient.createPair).mock.calls[0]![0];
+    expect(payload.firstTrip.expectedVersion).toBe(6);
+    expect(payload.secondTrip.expectedVersion).toBe(9);
+    expect(onPaired).toHaveBeenCalled();
+  }, 20_000);
 });

@@ -3,7 +3,7 @@ import { UuiSelectField } from '../../../design-system/forms/UuiSelectField';
 import type { DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient';
 import {
   classificationHint,
-  classificationOptionsForRow,
+  classificationOptionsForRowWithFortyGate,
 } from './DispatchPlanCellValues';
 
 /**
@@ -42,7 +42,7 @@ export function DispatchClassificationField({
       width="content"
       wrapperClassName="dispatch-assignment-dialog__classification"
       value={classification}
-      options={classificationOptionsForRow(row.cargoMode)}
+      options={classificationOptionsForRowWithFortyGate(row)}
       onChange={(event) => {
         const next = event.target.value as DispatchClassification;
         // Card 20261005_362 (REQ-03): choosing Lấy Lẻ seeds NOTHING — the

@@ -334,7 +334,10 @@ export default function DepositRefundTrackerPage() {
                       .factory-name law). Below 768px the card face is
                       untouched (the span is inline passthrough). */}
                   <td data-label="Phân loại"><span className="deposit-col--cut" title={DEPOSIT_CATEGORY_LABELS[row.category]}>{DEPOSIT_CATEGORY_LABELS[row.category]}</span></td>
-                  <td data-label="Khách hàng" className="record-table__text"><span className="deposit-col--cut" title={row.customerName}>{row.customerName}</span></td>
+                  {/* QA — KHÁCH HÀNG hiển thị tên rút gọn (customerShortName
+                      từ backend), tên pháp nhân đầy đủ giữ nguyên trong title
+                      của ô; không có tên ngắn thì fallback customerName. */}
+                  <td data-label="Khách hàng" className="record-table__text"><span className="deposit-col--cut" title={row.customerName}>{row.customerShortName?.trim() || row.customerName}</span></td>
                   <td data-label="Hãng tàu"><span className="deposit-col--cut" title={row.carrierName?.trim() || '—'}>{row.carrierName?.trim() || '—'}</span></td>
                   <td data-label="Bill"><span className="record-table__reference">{row.billNumber}</span></td>
                   <td data-label="Số tiền cược" className="num deposit-col--token">

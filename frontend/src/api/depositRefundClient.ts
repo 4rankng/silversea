@@ -19,6 +19,10 @@ export interface DepositTrackerRow {
   shipmentId: number | null;
   billNumber: string;
   customerName: string;
+  /** Tên rút gọn của khách hàng (do backend cung cấp) — danh sách hiển thị
+   *  tên ngắn, title của ô giữ tên đầy đủ. Optional: backend bổ sung theo
+   *  từng đợt, client cũ vẫn chạy với fallback customerName. */
+  customerShortName?: string | null;
   carrierName: string;
   depositAmount: string;
   /** Ngày cược — intake pre-stamps the VN day the row landed; KT corrects. */

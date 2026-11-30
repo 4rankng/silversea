@@ -17,7 +17,7 @@ export function OpsAdvanceRequestModal({ onClose }: { onClose: () => void }) {
   const saving = useRef(false);
   const [reason, setReason] = useState('');
 
-  const amountValid = amount !== '' && Number.isSafeInteger(amount) && amount > 0 && amount <= 999_999_999_999_999;
+  const amountValid = amount !== '' && Number.isSafeInteger(amount) && amount > 0 && amount <= 999_999_999_999;
   const amountError = amount === '' || amountValid ? undefined
     : amount <= 0 ? 'Số tiền phải là số dương' : 'Nhập số tiền nguyên, tối đa 999.999.999.999.999 ₫';
   const canSubmit = amountValid && reason.trim().length > 0 && !createAdvance.isPending;
@@ -47,7 +47,7 @@ export function OpsAdvanceRequestModal({ onClose }: { onClose: () => void }) {
           <div className="ops-form-grid">
             <NumberField controlSize="sm" label="Số tiền (₫)" value={amount} onChange={setAmount}
               grouped
-              min={1} max={999_999_999_999_999} step={1} required error={amountError} disabled={createAdvance.isPending} />
+              min={1} max={999_999_999_999} step={1} required error={amountError} disabled={createAdvance.isPending} />
             {/* QA 28/11 — the date is server-set (today), not editable: a
                 readOnly <input> renders grayed-out and reads as broken. State
                 it as static metadata with a lock instead. */}

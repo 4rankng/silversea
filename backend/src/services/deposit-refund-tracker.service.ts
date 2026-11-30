@@ -227,6 +227,26 @@ export function resolveRefundTick(
   };
 }
 
+/** A tranche identical to the just-posted one inside this window is the SAME
+ *  refund action racing through a second time with a fresh Idempotency-Key
+ *  (double click, double client retry) — not a legitimate next installment.
+ *  The row-level lock serializes the two ticks; this check turns the second
+ *  one into a loud 409 instead of a duplicate fund-book posting. Legitimate
+ *  same-amount installments are separate Kế toán decisions minutes apart. */
+export const DUPLICATE_REFUND_TICK_WINDOW_MS = 10_000;
+
+export function assertNotDuplicateRefundTick(args: {
+  lastTranche: number | null;
+  lastPostedAt: Date | null;
+  tranche: number;
+  now: Date;
+}): void {
+  if (args.lastTranche == null || args.lastPostedAt == null) return;
+  if (args.lastTranche !== args.tranche) return;
+  if (args.now.getTime() - args.lastPostedAt.getTime() > DUPLICATE_REFUND_TICK_WINDOW_MS) return;
+  throw new ApiError(409, 'Vừa ghi nhận một đợt hoàn cược cùng số tiền trong giây lát trước đó. Tải lại dòng và kiểm tra số đã hoàn trước khi tích thêm.');
+}
+
 /** The exact ledger payload the tick posts — pinned by the regression test:
  *  refund money is a fund ADJUSTMENT (credit-only), NOT transport revenue,
  *  receipt-coded DEPOSIT_TRACKER:{id}. */
@@ -352,7 +372,7 @@ export const depositTrackerListOrder = [
 ];
 
 export async function listDepositTrackers(actor: ExpenseActor, filters: DepositTrackerFilters): Promise<{
-  items: Array<typeof s.depositRefundTrackers.$inferSelect>;
+  items: Array<typeof s.depositRefundTrackers.$inferSelect & { customerShortName: string | null }>;
   total: number;
   warnings: DepositTrackerWarningState;
 }> {
@@ -366,11 +386,24 @@ export async function listDepositTrackers(actor: ExpenseActor, filters: DepositT
     // SIL-764 — lọc theo phân loại (Cược container / Tạm thu sửa chữa).
     filters.category ? eq(s.depositRefundTrackers.category, filters.category) : undefined,
   ].filter(Boolean);
-  const rows = await db.select().from(s.depositRefundTrackers)
+  const rows = await db.select({
+    tracker: s.depositRefundTrackers,
+    // Tên ngắn khách hàng (CR-011 master data) for the tracker table's
+    // KHÁCH HÀNG column — legal names clip; the FE renders this short form
+    // with the full customerName as its tooltip. Null when the row has no
+    // linked lot (a hand-created row) or the lot has no customer yet.
+    customerShortName: s.customers.shortName,
+  }).from(s.depositRefundTrackers)
+    .leftJoin(s.shipments, eq(s.shipments.id, s.depositRefundTrackers.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
     .where(baseConditions.length ? and(...baseConditions) : undefined)
     .orderBy(...depositTrackerListOrder);
-  const warnings = buildWarnings(rows);
-  return { items: rows.map(toDepositTrackerApiRow), total: rows.reduce((sum, row) => sum + Number(row.depositAmount), 0), warnings };
+  const warnings = buildWarnings(rows.map((row) => row.tracker));
+  return {
+    items: rows.map((row) => ({ ...toDepositTrackerApiRow(row.tracker), customerShortName: row.customerShortName || null })),
+    total: rows.reduce((sum, row) => sum + Number(row.tracker.depositAmount), 0),
+    warnings,
+  };
 }
 
 /** The two standing warnings: (1) lots older than 7 days without a CV date
@@ -695,6 +728,19 @@ export async function markDepositRefunded(actor: ExpenseActor, trackerId: number
       .where(eq(s.depositRefundTrackers.id, trackerId)).limit(1).for('update');
     if (!row) throw new ApiError(404, 'Không tìm thấy dòng theo dõi hoàn cược.');
     const plan = resolveRefundTick(row, input, vnCalendarDate(new Date()));
+    // The FOR UPDATE lock above serialized the concurrent tick; this reads the
+    // just-posted tranche under the same lock so a same-amount resubmission
+    // (fresh Idempotency-Key) dies here instead of posting twice.
+    const [lastMovement] = row.refundPostedMovementId != null
+      ? await tx.select({ amount: s.treasuryMovements.amount }).from(s.treasuryMovements)
+        .where(eq(s.treasuryMovements.id, row.refundPostedMovementId)).limit(1)
+      : [];
+    assertNotDuplicateRefundTick({
+      lastTranche: lastMovement ? Number(lastMovement.amount) : null,
+      lastPostedAt: row.refundPostedAt,
+      tranche: plan.tranche,
+      now: new Date(),
+    });
     const account = await resolveCompanyAccount(tx);
     // SIL-1061 R4 — đợt hoàn thứ mấy: count the POSTED movement codes of THIS
     // tracker (base + `-n` suffixes) on the resolved account. The row above is

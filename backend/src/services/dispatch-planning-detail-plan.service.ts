@@ -37,7 +37,7 @@ import { canonicalShipmentStatus, localDateInBusinessZone, TripStatus, type Disp
 import { lclTruckInternalFleetRefusal } from './dispatch-lcl-sourcing';
 import * as s from '../db/schema';
 import { loadPlannedDrivers } from './dispatch-planning-detail-plan-read.service';
-import { assertKepIssuingContainerClass, countDateOnlyTripClaims } from './dispatch-resource-availability.service';
+import { assertKepClassificationContainerClass, assertKepIssuingContainerClass, countDateOnlyTripClaims } from './dispatch-resource-availability.service';
 import { busyDayClaimOverlaps, busyRigWarnMessage, CLASSIFICATION_MISMATCH_SHARE_BLOCK_MESSAGE, classificationMismatchShareBlockMessage, finishedTripSlotBlockedMessage, KEP_PAIR_SPLIT_WARNING_CODE, KEP_PAIR_SPLIT_WARNING_MESSAGE, MIXED_DECLARATION_KEP_WARN_MESSAGE, RIG_OVERLAP_FINISHED_TRIP_CODE, rigConflictBusyMessage, rigConflictRefsClause, sameDayRigOverlapWarnMessage, sameLotRigConflictWarnMessage, tripConflictRefs } from './trip-pair-rules.service';
 import { findActiveKepPairPartnerByFulfillment, propagateKepPairRigToPartner } from './trip-pair-rig-sync.service';
 import { isStorablePlanClassification, LCL_ROW_CLASSIFICATION_REFUSAL_MESSAGE } from './dispatch-plan-classification';
@@ -1659,6 +1659,21 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
   if (input.classification && fulfillment.fulfillmentType === 'LCL_SHIPMENT'
     && !isStorablePlanClassification(fulfillment.fulfillmentType, input.classification)) {
     throw new ApiError(409, LCL_ROW_CLASSIFICATION_REFUSAL_MESSAGE);
+  }
+
+  // The 40ft law is the classification's own gate, not the rig's: a save that
+  // stamps DOUBLE on a declared 40ft box must refuse even when the same
+  // payload assigns no plate — the assign-time guard only ran inside the
+  // plate branch, so a classification-only edit answered 200 and left an
+  // illegal Kẹp row. Explicit DOUBLE only: a payload that does not manage the
+  // field keeps editing the row it saved before. The refusal is the
+  // classification-write tier (400, message naming the container) — the
+  // pairing core keeps its TC6(1) 400 and the plate/issue paths their 409.
+  if (input.classification === 'DOUBLE') {
+    await assertKepClassificationContainerClass(tx, {
+      shipmentContainerId: fulfillment.shipmentContainerId,
+      classification: 'DOUBLE',
+    });
   }
 
   // SIL-718: When assigning or changing vehicle / classification on a Kẹp (DOUBLE) pair leg,

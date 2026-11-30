@@ -16,6 +16,7 @@ import {
   isMixedDeclarationKepCandidate,
   kepPairWeightVerdict,
   kepWeightGuardOutcome,
+  KEP_CLASSIFICATION_FORTY_BLOCK_MESSAGE,
   KEP_CONTAINER_SIZE_BLOCK_MESSAGE,
   KEP_FORMING_OVERLAP_WARN_MESSAGE,
   KEP_PAIR_LINK_MISSING_CODE,
@@ -200,6 +201,30 @@ export async function assertKepIssuingContainerClass(tx: Tx, args: {
   const foot = containerFootClass(container?.code ?? null);
   if (foot != null && foot !== '20') {
     throw new ApiError(409, KEP_CONTAINER_SIZE_BLOCK_MESSAGE);
+  }
+}
+
+/**
+ * Rule V09/§4.3.5 — the classification-WRITE half of the same law. Stamping
+ * Phân loại Kẹp (DOUBLE) on a proven 40ft box is refused at the write itself
+ * (HTTP 400, message naming the container) even when the save assigns no
+ * plate and no window — the assign-time guard above only runs inside the
+ * plate branch, which is exactly the gap a classification-only edit slipped
+ * through. Same proof law: an undeclared shell ("bổ sung sau") skips.
+ */
+export async function assertKepClassificationContainerClass(tx: Tx, args: {
+  shipmentContainerId: number | null;
+  classification: string | null | undefined;
+}): Promise<void> {
+  if (args.classification !== 'DOUBLE' || args.shipmentContainerId == null) return;
+  const [container] = await tx.select({ code: s.containerTypes.code })
+    .from(s.shipmentContainers)
+    .leftJoin(s.containerTypes, eq(s.containerTypes.id, s.shipmentContainers.containerTypeId))
+    .where(eq(s.shipmentContainers.id, args.shipmentContainerId))
+    .limit(1);
+  const foot = containerFootClass(container?.code ?? null);
+  if (foot != null && foot !== '20') {
+    throw new ApiError(400, KEP_CLASSIFICATION_FORTY_BLOCK_MESSAGE);
   }
 }
 

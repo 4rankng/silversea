@@ -147,7 +147,7 @@ const positiveWholeMoney = z.union([z.number(), z.string()]).transform((val, ctx
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Phải là số nguyên dương' });
     return z.NEVER;
   }
-  if (num > 999_999_999_999_999) {
+  if (num > 999_999_999_999) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Vượt quá giới hạn số tiền cho phép' });
     return z.NEVER;
   }
@@ -1726,7 +1726,7 @@ export const debtOffsetSchema = z.object({
 });
 
 export const createAdvanceRequestSchema = z.object({
-  amount: positiveNumeric,
+  amount: positiveWholeMoney,
   reason: z.string().min(1, 'Lý do tạm ứng không được để trống'),
 });
 
@@ -1741,9 +1741,17 @@ const uniquePositiveIdsMinOne = positiveIds
   .min(1, 'Phải chọn ít nhất 1 yêu cầu tạm ứng')
   .refine(ids => new Set(ids).size === ids.length, 'Danh sách không được chứa mục trùng lặp');
 
+// Phiếu tất toán hoàn ứng rides the money ceiling too: the signed refund
+// (hoàn lại dương / chi bù âm) may never exceed ±999.999.999.999 ₫ — a larger
+// magnitude is a data-entry accident, not a balance.
+const settlementRefundAmount = signedNumeric.optional().default(0)
+  .refine((value) => Math.abs(value) <= 999_999_999_999, 'Số tiền hoàn ứng vượt quá giới hạn cho phép (tối đa 999.999.999.999 ₫).');
+const requiredSettlementRefundAmount = signedNumeric
+  .refine((value) => Math.abs(value) <= 999_999_999_999, 'Số tiền hoàn ứng vượt quá giới hạn cho phép (tối đa 999.999.999.999 ₫).');
+
 export const createAdvanceSettlementSchema = z.object({
   totalExpenseAmount: nonNegNumeric.optional(),
-  refundAmount: signedNumeric.optional().default(0),
+  refundAmount: settlementRefundAmount,
   note: z.string().optional().nullable(),
   tripExpenseIds: uniquePositiveIds.optional(),
   advanceRequestIds: uniquePositiveIdsMinOne,
@@ -1754,7 +1762,7 @@ export const createAdvanceSettlementSchema = z.object({
 export const adminCreateAdvanceSettlementSchema = z.object({
   forwarderId: z.number().int().positive(),
   totalExpenseAmount: nonNegNumeric.optional(),
-  refundAmount: signedNumeric.optional().default(0),
+  refundAmount: settlementRefundAmount,
   note: z.string().optional().nullable(),
   tripExpenseIds: uniquePositiveIds.optional(),
   advanceRequestIds: uniquePositiveIds.optional().default([]),
@@ -1768,7 +1776,7 @@ export const adminCreateAdvanceSettlementSchema = z.object({
 
 export const updateAdvanceSettlementSchema = z.object({
   expectedVersion: z.coerce.number().int().positive(),
-  refundAmount: signedNumeric,
+  refundAmount: requiredSettlementRefundAmount,
   note: z.string().trim().max(2000).optional().nullable(),
   tripExpenseIds: uniquePositiveIds,
   advanceRequestIds: uniquePositiveIdsMinOne,

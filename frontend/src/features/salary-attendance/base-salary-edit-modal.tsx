@@ -94,7 +94,7 @@ export function BaseSalaryEditModal({
   }
 
   const parsed = Number(amount.replace(/[,.\s]/g, ''));
-  const valid = amount.trim() !== '' && Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 999_999_999_999_999;
+  const valid = amount.trim() !== '' && Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 999_999_999_999;
 
   const handleSave = async () => {
     if (saving || !valid || !versionToken) return;

@@ -309,6 +309,31 @@ describe('SIL-737 — marker nguồn ô lưới', () => {
     fireEvent.keyDown(cells[0], { key: 'q' });
     await waitFor(() => expect(screen.getAllByRole('textbox')[0]).toHaveAttribute('data-source', 'MANUAL'));
   });
+
+  it('QA13-11 — ô có dấu vân chỉnh tay (adjustedBy) hiện tooltip chỉnh tay và nhãn data-adjusted dù nguồn AUTO', async () => {
+    listMonths.mockReset().mockResolvedValue([{
+      ...month,
+      days: [day('2026-10-05', { symbol: 'Đ', trips: 1, source: 'AUTO', adjustedBy: 9, adjustedAt: '2026-10-06T08:00:00.000Z' })],
+    }]);
+    page();
+    const cells = await screen.findAllByRole('textbox');
+    // API trả adjustedBy về tới trang — ô phải hiện đúng marker, không còn
+    // bị đọc nhầm là ô hệ thống tự gợi ý.
+    expect(cells[0]).toHaveAttribute('data-adjusted', 'true');
+    expect(cells[0]).toHaveAttribute('title', 'Điều vận đã chỉnh tay');
+  });
+});
+
+// QA13-11 — dấu hiệu NHÌN THẤY của ô đã chỉnh tay: cùng luật viền cảnh báo
+// với ô chỉnh lệch (data-adjustment), không thêm màu mới ngoài token nhà.
+describe('QA13-11 — ô data-adjusted nhấn viền cảnh báo', () => {
+  const gridCss = readFileSync(resolve(process.cwd(), 'src/pages/TimesheetGridPage.css'), 'utf8');
+
+  it('stylesheet paints [data-adjusted] with the same warning border as the trip-adjustment cue', () => {
+    const rule = gridCss.match(/\.ts-grid \.ts-cell\[data-adjustment\]:not\(\[data-adjustment='0'\]\),[\s\S]*?\}\s*\n/)?.[0] ?? '';
+    expect(rule).toContain(".ts-grid .ts-cell[data-adjusted='true']");
+    expect(rule).toContain('border-color: var(--warning)');
+  });
 });
 
 // SIL-802 (KB Rev2 Epic 4 / SIL-781 AC): Q (Quay đầu) renders BLUE text — the

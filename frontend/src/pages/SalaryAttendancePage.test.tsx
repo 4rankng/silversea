@@ -366,3 +366,78 @@ describe('SalaryAttendancePage — office group removed (card 20261006_390)', ()
     expect(driverRow).toBeTruthy();
   });
 });
+
+// ── QA13-10 — 'Xuất Excel' trên /salary ─────────────────────────────────────
+// The workbook must mirror the roster the screen renders: same search filter,
+// same rows, the payroll figures the page's own SummaryRail sums. The exceljs
+// pipeline (lib/csv) is faked — the contract under test is the click path,
+// the month-scoped filename and the exact headers/rows.
+const downloadCSVMock = vi.hoisted(() => vi.fn());
+vi.mock('../lib/csv', () => ({
+  downloadCSV: (...args: unknown[]) => downloadCSVMock(...args),
+}));
+
+describe('SalaryAttendancePage — Xuất Excel bảng lương (QA13-10)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    downloadCSVMock.mockReset().mockResolvedValue(undefined);
+    salaryQueriesMock.useSalaryList.mockReturnValue({
+      data: {
+        items: [
+          {
+            id: 1, name: 'Nguyen Van A', code: 'NV001', baseSalary: '12000000',
+            status: 'ACTIVE', salaryMode: 'PER_TRIP', salary: { ...baseSalary },
+          },
+          {
+            id: 2, name: 'Tran Thi B', code: null, baseSalary: null,
+            status: 'ACTIVE', salaryMode: 'FLAT_MONTHLY', salary: null,
+          },
+        ],
+      },
+      isLoading: false,
+    });
+  });
+
+  it('exports the rendered roster under a month-scoped filename', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất Excel' }));
+    await waitFor(() => expect(downloadCSVMock).toHaveBeenCalledTimes(1));
+    const [filename, headers, rows] = downloadCSVMock.mock.calls[0];
+    expect(filename).toBe('bang-luong-thang-7-2026.xlsx');
+    expect(headers).toEqual([
+      'STT', 'Mã NV', 'Tên lái xe', 'Chế độ lương', 'Lương cứng (₫)',
+      'Ngày đi chuyến', 'Ngày chờ việc', 'Lương thực nhận (₫)', 'Xác nhận',
+    ]);
+    // Row = the roster line rendered: Mã NV/lương cứng trống đọc '—', lái xe
+    // chưa có kỳ lương đọc 0/'Chưa xác nhận'.
+    expect(rows).toEqual([
+      [1, 'NV001', 'Nguyen Van A', 'Lương theo chuyến (không trốn vé)', 12000000, 10, 4, 13200000, 'Đã xác nhận'],
+      [2, '—', 'Tran Thi B', 'Lương theo tháng (trốn vé)', '—', 0, 0, 0, 'Chưa xác nhận'],
+    ]);
+  });
+
+  it('exports exactly the rows the search filter leaves visible', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Tìm lái xe trong bảng lương'), { target: { value: 'Tran' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất Excel' }));
+    await waitFor(() => expect(downloadCSVMock).toHaveBeenCalledTimes(1));
+    const [, , rows] = downloadCSVMock.mock.calls[0];
+    expect(rows).toHaveLength(1);
+    expect(rows[0][2]).toBe('Tran Thi B');
+  });
+
+  it('shows the busy label while exporting and sits out on an empty roster', async () => {
+    renderPage();
+    const button = await screen.findByRole('button', { name: 'Xuất Excel' });
+    const { promise: exportInFlight, resolve: resolveExport } = Promise.withResolvers<void>();
+    downloadCSVMock.mockImplementationOnce(() => exportInFlight);
+    fireEvent.click(button);
+    expect(screen.getByRole('button', { name: 'Đang xuất…' })).toBeTruthy();
+    resolveExport();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeTruthy());
+
+    // Bộ lọc không còn lái xe nào → nút xuất tắt.
+    fireEvent.change(screen.getByLabelText('Tìm lái xe trong bảng lương'), { target: { value: 'không-có-ai' } });
+    expect((screen.getByRole('button', { name: 'Xuất Excel' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

@@ -155,7 +155,7 @@ export async function createExpenseVoucher(tx: Tx, actor: ExpenseActor, input: E
   if (items.some(({ source }) => input.direction === 'IN' ? source.customerId !== entityId
     : source.payableEntityType !== entityType || source.payableEntityId !== entityId)) throw new ApiError(400, 'Mỗi phiếu chỉ dành cho một đối tượng và một chiều thu/chi.');
   const amount = items.reduce((total, item) => total + item.amount, 0);
-  if (!Number.isSafeInteger(amount) || amount > 999_999_999_999_999) throw new ApiError(400, 'Tổng phiếu vượt giới hạn.');
+  if (!Number.isSafeInteger(amount) || amount > 999_999_999_999) throw new ApiError(400, 'Tổng phiếu vượt giới hạn.');
   await assertTreasuryFundAssigned(tx, input.treasuryAccountId);
   const treasury = await resolveTreasuryPaymentContract(tx, input, new Date());
   if (!treasury.treasuryAccountId || !treasury.valueDate || !treasury.physicalReference) throw new ApiError(400, 'Chọn quỹ, ngày và mã giao dịch thực tế.');

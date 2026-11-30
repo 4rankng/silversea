@@ -132,7 +132,7 @@ async function lockAndValidateExpenseReferences(tx: Tx, data: Pick<
 
 function validateExpenseAmount(value: string): void {
   const amount = Number(value);
-  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 999_999_999_999_999) {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 999_999_999_999) {
     throw new ApiError(400, 'Số tiền chi phí phải là số nguyên dương VND hợp lệ.');
   }
 }

@@ -68,8 +68,10 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  *  card-20260928_197 signed rule for the Ops create/update endpoints — the
  *  only callers of this parser — so a negative is refused by name instead of
  *  being read as a "xóa dòng" adjustment. 0 stays rejected: 0 is an empty row,
- *  not an amount. This is the BigInt mirror of the shared unsigned schema, so
- *  the value never touches a float. */
+ *  not an amount. The parse is BigInt — the value never touches a float. The
+ *  ceiling mirrors the declaration form's 999.999.999.999 ₫ cap (12 digits),
+ *  tighter than the shared unsigned schema whose 15-digit bound belongs to the
+ *  ledger surfaces. */
 export function parseOpsMoney(value: string | number, field = 'Số tiền'): bigint {
   const text = typeof value === 'string' ? value.trim() : String(value);
   const isNumericString = typeof value === 'string' && /^-?\d+$/.test(text);
@@ -83,7 +85,9 @@ export function parseOpsMoney(value: string | number, field = 'Số tiền'): bi
   const amount = BigInt(typeof value === 'number' ? value : text);
   if (amount < 0n) throw new ApiError(400, `${field} không được âm.`);
   if (amount === 0n) throw new ApiError(400, `${field} không được bằng 0.`);
-  if (amount > 999_999_999_999_999n) throw new ApiError(400, `${field} vượt quá giới hạn.`);
+  // 13+ digits is a paste error, not an Ops cash amount — the old 15-digit
+  // ceiling let a 1e12 ₫ declaration sail into the wallet with HTTP 201.
+  if (amount > 999_999_999_999n) throw new ApiError(400, `${field} vượt mức tối đa 999.999.999.999 ₫.`);
   return amount;
 }
 
@@ -108,7 +112,12 @@ export function receivableForCost(
     return receivableForDerivedCharge(Number(amount));
   }
   if (override == null || override === '') return 0;
-  return assertReceivableNotNegative(Number(override), field);
+  const charge = assertReceivableNotNegative(Number(override), field);
+  // Same 999.999.999.999 ₫ ceiling as the Số tiền cell: the no-invoice
+  // Thực-thu override is the same kind of cash figure and must never carry a
+  // 13-digit paste into the receivable.
+  if (charge > 999_999_999_999) throw new ApiError(400, `${field} vượt mức tối đa 999.999.999.999 ₫.`);
+  return charge;
 }
 
 export function assertValidPaidAt(value: string): void {

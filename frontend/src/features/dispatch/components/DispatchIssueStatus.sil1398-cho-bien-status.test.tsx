@@ -40,4 +40,20 @@ describe('SIL-1398 — trạng thái riêng khi thiếu biển số', () => {
     expect(container.textContent).not.toContain('Chờ biển');
     expect(container.textContent).not.toContain('Chờ bổ sung');
   });
+
+  it('lệnh xe ngoài đã phát khi còn thiếu biển giữ nhãn chờ cho tới khi có biển', () => {
+    // The 'Vẫn phát lệnh?' confirm let the order out without a plate — the
+    // row keeps reading 'Chờ bổ sung biển' (issued or not) until the plate
+    // lands; an OWN order (always plated) keeps reading 'Đã phát lệnh'.
+    expect(deriveDispatchIssueStatus({ vehicleAssigned: false, carrierAssigned: true, issued: true })).toBe('AWAITING_PLATE');
+    // Acceptance did happen: driver accepted the plate-less order stays in
+    // the waiting state too (external drivers don't use the app, so this is
+    // the defensive arm).
+    expect(deriveDispatchIssueStatus({ vehicleAssigned: false, carrierAssigned: true, issued: true, driverAccepted: true })).toBe('AWAITING_PLATE');
+    // A plate-less order with NO bound carrier (degenerate legacy shape)
+    // keeps the issued reading — the waiting chip needs the carrier fact.
+    expect(deriveDispatchIssueStatus({ vehicleAssigned: false, carrierAssigned: false, issued: true })).toBe('ISSUED');
+    // The summary chip ({vehicleAssigned, issued} only) is unchanged.
+    expect(deriveDispatchIssueStatus({ vehicleAssigned: true, issued: true })).toBe('ISSUED');
+  });
 });

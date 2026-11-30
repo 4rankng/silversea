@@ -14,7 +14,7 @@ import { declareMaterialWrite } from '../../middleware/material-write';
 const router = Router()
 const schema = z.object({
   expectedVersion: z.number().int().positive(), resolutionReason: z.string().trim().min(1).max(1000),
-  amount: z.number().int().positive().max(999_999_999_999_999).optional(),
+  amount: z.number().int().positive().max(999_999_999_999).optional(),
   reason: z.string().trim().min(1).max(1000).optional(),
 }).strict();
 

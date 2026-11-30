@@ -516,7 +516,11 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
     // lệnh prices the STORED weight, so an unsaved value must block it.
     || weightTouched;
   // Card 20261004_359 — a deferred-plate external assignment is issuable too.
-  const canIssue = (issueStatus === 'PLATED_NOT_ISSUED' || issueStatus === 'AWAITING_PLATE') && !planDirty;
+  // An ISSUED row never reissues here — including the plate-less issued row
+  // that now reads AWAITING_PLATE (the waiting chip is display state, not a
+  // second release; the plate update is its own act).
+  const issuedRow = row.taskStatus === 'DISPATCHED' && row.dispatch.tripId != null;
+  const canIssue = (issueStatus === 'PLATED_NOT_ISSUED' || issueStatus === 'AWAITING_PLATE') && !planDirty && !issuedRow;
   // K4.20 (SIL-956, QA 24/11): the 'Phát lệnh cho tài xế' fieldset and the
   // footer 'Phát lệnh' render on UNASSIGNED rows too — muted with the reason
   // until the dispatcher saves an assignment (the row refetch flips the
@@ -1123,9 +1127,11 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
       ? 'Đang phát lệnh…'
       : planDirty
         ? 'Lưu thay đổi điều phối trước khi phát lệnh.'
-        : issueStatus === 'UNASSIGNED'
-          ? 'Chưa phân xe — chọn nhà xe và lưu điều phối trước khi phát lệnh.'
-          : null;
+        : issuedRow
+          ? 'Đã phát lệnh — Hủy phân xe để phát lệnh mới.'
+          : issueStatus === 'UNASSIGNED'
+            ? 'Chưa phân xe — chọn nhà xe và lưu điều phối trước khi phát lệnh.'
+            : null;
   const completeDisabledReason = saving
     ? 'Đang lưu thay đổi — chưa hoàn thành được.'
     : issuing

@@ -278,7 +278,10 @@
   color: var(--ink);
 }
 
-.ts-grid .ts-cell[data-adjustment]:not([data-adjustment='0']) {
+.ts-grid .ts-cell[data-adjustment]:not([data-adjustment='0']),
+/* QA13-11 — ô đã có người chỉnh tay (adjustedBy) nhấn viền cảnh báo như ô
+   chỉnh lệch: nhìn là biết khác ô hệ thống, không cần rê chuột. */
+.ts-grid .ts-cell[data-adjusted='true'] {
   border-color: var(--warning);
 }
 

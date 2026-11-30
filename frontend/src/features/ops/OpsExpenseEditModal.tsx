@@ -89,7 +89,7 @@ export function OpsExpenseEditModal({ entry, onClose }: { entry: OpsExpenseRow; 
   // edit surface — the backend `parseOpsMoney` rejects a negative with the
   // same message, so an old "(-) chi phí tương đương xóa dòng" edit is no
   // longer enterable here.
-  const amountValid = amount !== '' && Number.isSafeInteger(amount) && amount > 0 && amount <= 999_999_999_999_999;
+  const amountValid = amount !== '' && Number.isSafeInteger(amount) && amount > 0 && amount <= 999_999_999_999;
   const amountError = amount === '' || amountValid ? undefined
     : amount === 0 ? 'Số tiền không được bằng 0'
     : amount < 0 ? 'Số tiền không được âm'
@@ -187,7 +187,7 @@ export function OpsExpenseEditModal({ entry, onClose }: { entry: OpsExpenseRow; 
               options={expenseTypeOptions}
             />
             <NumberField controlSize="sm" label="Thực chi (₫)" grouped value={amount} onChange={setAmount}
-              min={0} max={999_999_999_999_999} step={1} required error={amountError} />
+              min={0} max={999_999_999_999} step={1} required error={amountError} />
             <label>
               Ngày chi *
               <DateInput value={paidAt} onChange={setPaidAt} required />

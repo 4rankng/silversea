@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import '../design-system/forms/TextField.css';
-import { ChevronLeft, ChevronRight, Loader2, Info, CheckCircle2, Lock, Unlock, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Loader2, Info, CheckCircle2, Lock, Unlock, Wallet } from 'lucide-react';
 import { formatDateTimeVN, formatCurrency, formatViMonth } from '../lib/format';
+import { downloadCSV } from '../lib/csv';
+import { SALARY_MODE_LABELS } from '../features/timesheet/salary-modes';
 import { Panel } from '../components/UI';
 import { EmptyState, FilterBar, SummaryRail } from '../design-system';
 import { Breadcrumbs } from '../components/shared/Breadcrumbs';
@@ -43,6 +45,47 @@ export default function SalaryAttendancePage() {
     requestAdjustmentMutation,
   } = useSalaryAttendancePage(searchTerm);
   const [showBaseSalaryEdit, setShowBaseSalaryEdit] = useState(false);
+
+  // Xuất Excel — bảng lương đang hiển thị (cùng bộ lọc tìm lái xe), theo hợp
+  // đồng phản hồi của xuất báo cáo (FinancePage/card 20261026_391): bấm xong
+  // phải có thông báo, lỗi hiện rõ thay vì im lặng.
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExportExcel() {
+    if (exporting || filteredDrivers.length === 0) return;
+    setExporting(true);
+    try {
+      const headers = [
+        'STT', 'Mã NV', 'Tên lái xe', 'Chế độ lương', 'Lương cứng (₫)',
+        'Ngày đi chuyến', 'Ngày chờ việc', 'Lương thực nhận (₫)', 'Xác nhận',
+      ];
+      const rows = filteredDrivers.map((driver, index) => [
+        index + 1,
+        driver.code ?? '—',
+        driver.name,
+        SALARY_MODE_LABELS[driver.salaryMode],
+        // Lương cứng from the list row is a numeric string; null → not set yet.
+        driver.baseSalary != null && driver.baseSalary !== '' ? Number(driver.baseSalary) : '—',
+        driver.salary?.tripDays ?? 0,
+        driver.salary?.standbyDays ?? 0,
+        driver.salary?.netSalary ?? 0,
+        driver.salary?.confirmationStatus === 'CONFIRMED' ? 'Đã xác nhận' : 'Chưa xác nhận',
+      ]);
+      await downloadCSV(`bang-luong-thang-${month}-${year}.xlsx`, headers, rows, {
+        title: 'BẢNG LƯƠNG',
+        subtitle: `Tháng ${String(month).padStart(2, '0')}/${year}`,
+        columnTypes: ['number', 'text', 'text', 'text', 'currency', 'number', 'number', 'currency', 'text'],
+        // The three sums the page's own SummaryRail prints: ngày đi chuyến,
+        // ngày chờ việc, tổng quỹ lương.
+        totalsColumns: [5, 6, 7],
+      });
+      toast({ kind: 'success', message: 'Đã xuất bảng lương ra tệp Excel.' });
+    } catch {
+      toast({ kind: 'error', message: 'Chưa xuất được tệp Excel — vui lòng thử lại.' });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <div ref={rootRef} className="salary-page">
@@ -97,6 +140,14 @@ export default function SalaryAttendancePage() {
                 Ghi thanh toán
               </button>
             )}
+            <button
+              className="btn btn--secondary btn--sm"
+              onClick={handleExportExcel}
+              disabled={filteredDrivers.length === 0 || exporting}
+            >
+              <Download size={14} className="salary-attendance__icon-spacer" aria-hidden="true" />
+              {exporting ? 'Đang xuất…' : 'Xuất Excel'}
+            </button>
             <button className="btn btn--secondary btn--icon" onClick={goPrev} aria-label="Tháng trước"><ChevronLeft size={15} /></button>
             <span className="hero-month-label">Tháng {month}</span>
             <button className="btn btn--secondary btn--icon" onClick={goNext} aria-label="Tháng sau"><ChevronRight size={15} /></button>

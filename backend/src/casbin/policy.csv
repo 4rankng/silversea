@@ -26,7 +26,8 @@ p, MANAGER, upload, write
 p, MANAGER, photos, read
 p, ACCOUNTANT, trips, read
 p, ACCOUNTANT, trips, write
-p, ACCOUNTANT, hr_roster, read
+// The HR roster (Danh sách nhân sự) is personnel PII: MANAGER+ only. The
+// accountant seat reads no personnel directory.
 p, ACCOUNTANT, config, read
 p, ACCOUNTANT, config, write
 p, ACCOUNTANT, config, delete

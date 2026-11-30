@@ -31,7 +31,7 @@ import { billBookingReference } from '../../../lib/business-reference';
 import { displayNote } from '../../shipments/cus/cusUtils';
 import { isNoteLong } from '../master-plan/MasterPlanNoteModal';
 import { DispatchDriverNote } from './DispatchDriverNote';
-import { detailRowKey, detailedScheduleLine, detailedDemandLine, lclCargoLine, lclMeasureLine, classificationOptionsForRow } from './DispatchPlanCellValues';
+import { detailRowKey, detailedScheduleLine, detailedDemandLine, lclCargoLine, lclMeasureLine, classificationOptionsForRowWithFortyGate } from './DispatchPlanCellValues';
 import { ENSURE_FULFILLMENT_FAILED_MESSAGE } from './ensureFulfillment';
 import { resolveLiftDropPoints } from '../../shipments/liftDropPoints';
 import { useDispatchTaskTags } from './useDispatchTaskTags';
@@ -949,7 +949,11 @@ export function DetailedPlanGrid({
                 });
                 // Card 20261004_359 — deferred-plate external rows quick-issue
                 // exactly like plated ones (the issue body ships no plate).
-                const canQuickIssue = issueStatus === 'PLATED_NOT_ISSUED' || issueStatus === 'AWAITING_PLATE';
+                // An ISSUED row never quick-issues again — including the
+                // plate-less issued row that now reads AWAITING_PLATE (the
+                // waiting chip is display state, not a second release).
+                const canQuickIssue = (issueStatus === 'PLATED_NOT_ISSUED' || issueStatus === 'AWAITING_PLATE')
+                  && !(row.taskStatus === 'DISPATCHED' && row.dispatch.tripId != null);
                 // SIL-957 (K4.35) — the batch-release gate hoisted to ROW
                 // scope: a row the batch cannot release dims as a whole and
                 // prints its reason as text on the row (the checkbox tooltip
@@ -1265,7 +1269,7 @@ export function DetailedPlanGrid({
                     <div className="detailed-plan-grid__cell-body detailed-plan-grid__cell-body--row">
                       {(() => {
                         const rowKey = detailRowKey(row);
-                        const classificationOptions = classificationOptionsForRow(row.cargoMode)
+                        const classificationOptions = classificationOptionsForRowWithFortyGate(row)
                           .filter((opt) => opt.value === 'SINGLE' || opt.value === 'DOUBLE' || opt.value === 'COMBINED');
                         const canEdit = row.taskStatus !== 'COMPLETED' && classificationOptions.length > 1;
                         const isEditing = editingClassificationKey === rowKey;

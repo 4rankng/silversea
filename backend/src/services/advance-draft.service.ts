@@ -47,7 +47,7 @@ export async function resolveAdvanceDraft(tx: Tx, input: {
   if (!resolutionReason || resolutionReason.length > 1000) throw new ApiError(400, 'Nhập lý do xử lý từ 1 đến 1.000 ký tự.');
   const values = input.action === 'record'
     ? createAdvanceRequestSchema.parse({ amount: input.amount, reason: input.reason?.trim() }) : null;
-  if (values && (!Number.isSafeInteger(values.amount) || values.amount > 999_999_999_999_999 || values.reason.length > 1000)) {
+  if (values && (!Number.isSafeInteger(values.amount) || values.amount > 999_999_999_999 || values.reason.length > 1000)) {
     throw new ApiError(400, 'Số tiền phải là số nguyên dương hợp lệ; nội dung tối đa 1.000 ký tự.');
   }
   const [after] = await tx.update(s.advanceRequests).set({

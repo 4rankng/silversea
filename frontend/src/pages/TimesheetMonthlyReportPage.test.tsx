@@ -10,21 +10,34 @@
 // ("Tổng lệnh kẹp/ngày" + "% Tỷ lệ kẹp ghép trong ngày"), 10 cột tổng hợp cuối
 // dòng, màu K đậm / Chủ nhật vàng, lái xe INACTIVE có cả chuỗi ngày nền đỏ đậm.
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as SharedModule from '../components/shared';
 import type { TimesheetDayCell, TimesheetDriverRow, TimesheetMonth } from '../api/timesheetClient';
 
-const { listDrivers, listMonths } = vi.hoisted(() => ({ listDrivers: vi.fn(), listMonths: vi.fn() }));
+const { listDrivers, listMonths, exportReport } = vi.hoisted(() => ({
+  listDrivers: vi.fn(),
+  listMonths: vi.fn(),
+  exportReport: vi.fn(),
+}));
 
 vi.mock('../api/timesheetClient', () => ({
   listTimesheetDrivers: (...args: unknown[]) => listDrivers(...args),
   listTimesheetMonths: (...args: unknown[]) => listMonths(...args),
 }));
+vi.mock('../features/timesheet/monthly-report-export', () => ({
+  exportTimesheetMonthlyReport: (...args: unknown[]) => exportReport(...args),
+}));
 vi.mock('../design-system/hooks/useMonthRoute', () => ({
   useMonthRoute: () => ({ month: 9, year: 2026, goPrev: vi.fn(), goNext: vi.fn() }),
+}));
+// Xuất Excel reports through useToast — the harness has no ToastProvider.
+vi.mock('../components/shared', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedModule>()),
+  useToast: () => ({ toast: vi.fn(), dismiss: vi.fn() }),
 }));
 
 import TimesheetMonthlyReportPage from './TimesheetMonthlyReportPage';
@@ -246,5 +259,44 @@ describe('SIL-841 — legend workday annotations trên báo cáo đội xe', () 
     await screen.findByText('Tài xế A');
     expect(screen.getAllByText(/· \+ngày công/).length).toBe(2);
     expect(screen.getAllByText(/· −1 ngày phép \(sau ngày đầu\)/).length).toBe(1);
+  });
+});
+
+// Xuất Excel — nút toolbar tải .xlsx của tháng đang xem; nội dung workbook
+// đi qua buildMonthlyReportWorkbook (monthly-report-export.test.ts pin hợp
+// đồng 1:1 với lưới), trang chỉ phải truyền đúng dữ liệu lưới đang hiển thị.
+describe('Xuất Excel trên Tổng hợp xếp lệnh tháng', () => {
+  it('nút toolbar xuất đúng tháng đang xem, khóa khi đang xuất', async () => {
+    // Đợi dữ liệu tháng về — nút khóa khi lưới còn trống (đang tải).
+    exportReport.mockReset().mockImplementation(() => new Promise(() => {}));
+    page();
+    await screen.findByText('Tài xế A');
+    const button = screen.getByRole('button', { name: 'Xuất Excel' });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(button);
+    await screen.findByRole('button', { name: 'Đang xuất…' });
+    expect((screen.getByRole('button', { name: 'Đang xuất…' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(exportReport).toHaveBeenCalledTimes(1);
+    const input = exportReport.mock.calls[0][0] as { month: number; year: number };
+    expect(input.month).toBe(9);
+    expect(input.year).toBe(2026);
+  });
+
+  it('tháng trống: nút xuất bị khóa', async () => {
+    listMonths.mockResolvedValue([]);
+    page();
+    await screen.findByText('Chưa có bảng chấm công trong tháng này.');
+    expect((screen.getByRole('button', { name: 'Xuất Excel' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('lỗi xuất hiện cảnh báo thay vì im lặng', async () => {
+    exportReport.mockReset().mockRejectedValue(new Error('boom'));
+    page();
+    await screen.findByText('Tài xế A');
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('alert').textContent).toContain('Không xuất được');
+    // Hết phiên xuất, nút trở lại nhãn thường.
+    expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeTruthy();
   });
 });

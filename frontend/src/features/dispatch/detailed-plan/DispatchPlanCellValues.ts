@@ -83,6 +83,32 @@ export function vehiclePlateKey(value: string, options: SearchableSelectOption[]
   return label ? plateCompareKey(label.split(' — ')[0]) : value;
 }
 
+/** Proven 40ft shell on a plan row — mirrors the backend's containerFootClass
+ *  proof law: a type code starting '40' (40DC/40HC/40OT/40RF…) PROVES the
+ *  length; blank or unknown codes stay unprovable and keep "bổ sung sau". */
+export function rowHasProvenFortyFootContainer(row: Pick<DispatchDetailPlanRow, 'pricing'>): boolean {
+  return (row.pricing?.containerTypeCode ?? '').trim().startsWith('40');
+}
+
+/** Reason a proven 40ft row may never pick Kẹp — Rule V09/§4.3.5: the clamp
+ *  carries exactly two 20ft boxes. Same container-facing sentence the
+ *  classification-write API refuses with. */
+export const KEP_FORTY_OPTION_BLOCK_TEXT = 'Không thể ghép Kẹp cho container 40 feet — Kẹp chỉ ghép 2 cont 20ft';
+
+/** The row's classification choices with the 40ft Kẹp gate applied: a proven
+ *  40ft shell renders Kẹp disabled (never selectable) instead of letting the
+ *  save die on the server's 400. The stored value is untouched — a legacy
+ *  DOUBLE row still renders its label and must be unwound by un-pairing. */
+export function classificationOptionsForRowWithFortyGate(
+  row: Pick<DispatchDetailPlanRow, 'cargoMode' | 'pricing'>,
+): Array<{ value: DispatchClassification; label: string; disabled?: boolean; supportingText?: string }> {
+  const options = classificationOptionsForRow(row.cargoMode);
+  if (!rowHasProvenFortyFootContainer(row)) return options;
+  return options.map((option) => option.value === 'DOUBLE'
+    ? { ...option, disabled: true, supportingText: KEP_FORTY_OPTION_BLOCK_TEXT }
+    : option);
+}
+
 /** Classification choices for one plan row, keyed on the row's CARGO MODE —
  *  never on its stored classification. Once a dispatcher picks `LCL_PICKUP`
  *  the stored value is no longer `LCL`, so a classification-keyed lookup

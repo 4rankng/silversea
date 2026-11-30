@@ -64,7 +64,7 @@ describe('money-format sweep (card 191026160000 §1)', () => {
     const cases: Array<[string, RegExp]> = [
       ['features/ops/OpsAdvanceRequestModal.tsx', /<NumberField[^>]*label="Số tiền \(₫\)"[^>]*grouped/],
       ['features/treasury/TreasuryAccountDrawer.tsx', /<NumberField[^>]*label="Số dư đầu kỳ \(₫\)"[^>]*grouped/],
-      ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực chi \(₫\)"[^>]*min=\{-999_999_999_999_999\}[^>]*grouped signed/],
+      ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực chi \(₫\)"[^>]*min=\{-999_999_999_999\}[^>]*grouped signed/],
       ['features/expense-accounting/ExpenseEntryDrawer.tsx', /<NumberField[^>]*label="Thực thu — thu khách \(₫\)"[^>]*grouped/],
       ['features/expense-accounting/ExpenseCreateDrawer.tsx', /<NumberField[^>]*label="Thực chi \(₫\)"[^>]*grouped signed/],
       ['features/expense-accounting/ExpenseCreateDrawer.tsx', /<NumberField[^>]*label="Thực thu — thu khách \(₫\)"[^>]*grouped/],

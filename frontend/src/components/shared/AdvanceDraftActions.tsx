@@ -49,7 +49,7 @@ function DraftActions({ request, voidOnly = false }: { request: AdvanceDraft; vo
   // owner's own action, so `voidOnly` never renders for an office actor.
   if ((!office && !owner) || (voidOnly && !owner) || !Number.isInteger(request.version)) return null;
   const amountValid = typeof amount === 'number' && Number.isSafeInteger(amount)
-    && amount > 0 && amount <= 999_999_999_999_999;
+    && amount > 0 && amount <= 999_999_999_999;
   const valid = resolutionReason.trim().length > 0 && resolutionReason.length <= 1000
     && (action === 'void' || (amountValid && reason.trim().length > 0 && reason.length <= 1000));
   function open(next: 'record' | 'void') {

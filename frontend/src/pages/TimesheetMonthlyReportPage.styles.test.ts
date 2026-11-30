@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const css = readFileSync(resolve(process.cwd(), 'src/pages/TimesheetMonthlyReportPage.css'), 'utf8');
 
 /* SIL-810 (AC 2) — Bảng Tổng Hợp Xếp Lệnh tháng: sticky cột trái, ô ngày
- * 28–32px, wrap tự cuộn ngang đủ 31 ngày + 10 cột tổng (cũ: overflow visible
+ * 40px, wrap tự cuộn ngang đủ 31 ngày + 10 cột tổng (cũ: overflow visible
  * để thead ghim scrollport app-body → shell cắt bảng ở ngày ~19).
  *
  * @media/@container behavior isn't reliably testable through jsdom, so this
@@ -26,13 +26,17 @@ describe('SIL-810 — monthly dispatch table sticky/scroll contract', () => {
     expect(css).toMatch(/\.record-table-wrap\.ts-report-wrap \.ts-report thead th \{\s*top:\s*0;\s*\}/);
   });
 
-  it('day cells stay in the 28–32px band', () => {
+  it('day cells hold the 40px band — the "100%" stat cell never clips', () => {
     const dayBlock = css.slice(
       css.indexOf('.ts-report .ts-report__day,\n.ts-report .ts-report__cell'),
       css.indexOf('/* Bề rộng tường minh'),
     );
-    expect(dayBlock).toMatch(/min-width:\s*28px/);
-    expect(dayBlock).toMatch(/max-width:\s*32px/);
+    // QA 1366/1920 — the old 28–32px band clipped '100%' in the
+    // '% TỶ LỆ KẸP GHÉP TRONG NGÀY' stat row; every day cell is ≥40px.
+    expect(dayBlock).toMatch(/width:\s*40px/);
+    expect(dayBlock).toMatch(/min-width:\s*40px/);
+    expect(dayBlock).toMatch(/max-width:\s*40px/);
+    expect(dayBlock).not.toMatch(/min-width:\s*28px/);
   });
 
   it('five lead columns pin left on an explicit 0/44/120/236/346 chain', () => {

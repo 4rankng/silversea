@@ -65,7 +65,12 @@ const EMPTY_CELL_HELP = 'Nhập một ký tự: K Kẹp 2 cont · Q Quay đầu 
 export function TimesheetGridCell({ day, readOnly, onEnter, onMove, registerRef }: TimesheetCellProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const isAuto = day.source === 'AUTO';
+  // A cell stamped with a hand correction (adjustedBy from the API payload)
+  // is a human edit even when the row still says AUTO — it must never read as
+  // a system suggestion. The title falls back to the row's own source only
+  // when nobody has corrected the cell.
+  const isAdjusted = day.adjustedBy != null;
+  const isAuto = day.source === 'AUTO' && !isAdjusted;
   // The Sunday rule and the write-source marker are two independent facts
   // about the same cell, so the title carries all that apply. The MANUAL
   // cell now states its override explicitly (SIL-884 5.2) — the same tooltip
@@ -89,6 +94,9 @@ export function TimesheetGridCell({ day, readOnly, onEnter, onMove, registerRef 
       data-symbol={day.symbol ?? undefined}
       data-sunday={day.isSunday ? 'true' : undefined}
       data-adjustment={day.tripAdjustment !== 0 ? String(day.tripAdjustment) : undefined}
+      // Subtle cue for a hand-corrected cell — the same bordered treatment the
+      // trip-adjustment cue uses (TimesheetGridPage.css).
+      data-adjusted={isAdjusted ? 'true' : undefined}
       // Always present, so the grid can be read without hovering any cell.
       data-source={day.source}
       aria-label={`Ngày ${day.workDate}${day.symbol ? ` — ${TIMESHEET_SYMBOL_RULES[day.symbol].label}` : ' — chưa nhập'}${day.isSunday ? ' (Chủ nhật)' : ''} — ${isAuto ? AUTO_SOURCE_LABEL : MANUAL_OVERRIDE_LABEL}${day.symbol ? '' : ' — nhập K/Q/Đ/L/N/P'}`}

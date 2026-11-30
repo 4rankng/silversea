@@ -11,7 +11,7 @@ test('KT-16: invoice value and supplier fee remain distinct facts', () => {
   assert.equal(value.supplierFeeAmount, 50_000);
 });
 test('KT-19: reject fractional, negative, non-finite and oversized money', () => {
-  for (const value of [-1, 0, 0.5, Infinity, NaN, 1_000_000_000_000_000]) {
+  for (const value of [-1, 0, 0.5, Infinity, NaN, 1_000_000_000_000, 1_000_000_000_000_000]) {
     assert.equal(shipmentInvoiceRecordSchema.safeParse({ ...invoice, supplierFeeAmount: value }).success, false);
     assert.equal(containerDepositSchema.safeParse({ ...deposit, amount: value }).success, false);
   }

@@ -38,7 +38,7 @@ export const OPS_EXPENSE_SUGGESTIONS: ReadonlyArray<{ group: ExpenseCostGroup; n
   { group: 'OPS_REGULAR', names: ['Làm hàng luồng xanh', 'Làm hàng luồng vàng', 'Làm hàng luồng đỏ', 'Chọn vỏ', 'Chi hải quan'] },
   { group: 'OPS_INCIDENTAL', names: ['Sửa tờ khai', 'Vận chuyển phát sinh', 'Chi công nhân', 'Ngoài giờ', 'Nợ phơi', 'Xe nâng', 'Kẹp chì hải quan', 'Bóc tem nguy hiểm'] },
 ];
-export const expenseVndSchema = z.number().finite().int().min(0).max(999_999_999_999_999);
+export const expenseVndSchema = z.number().finite().int().min(0).max(999_999_999_999);
 /**
  * Card 20260928_181 — a SIGNED expense amount. The PM rule lets an expense row
  * carry a negative number, and such a row is then excluded from every total
@@ -49,7 +49,7 @@ export const expenseVndSchema = z.number().finite().int().min(0).max(999_999_999
  * revenue, deposits, advances and voucher/treasury amounts keep `expenseVndSchema`.
  */
 export const signedExpenseVndSchema = z.number().finite().int()
-  .min(-999_999_999_999_999).max(999_999_999_999_999)
+  .min(-999_999_999_999).max(999_999_999_999)
   .refine(value => value !== 0, 'Số tiền không được bằng 0.');
 export const expenseDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const date = new Date(`${value}T00:00:00Z`);

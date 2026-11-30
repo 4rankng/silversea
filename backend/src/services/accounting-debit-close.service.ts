@@ -11,8 +11,10 @@
 //         Phát sinh cus = OTHER trip_expenses sellAmount;
 //         Tổng thu = sum of the knowns when ANY is known (debit-summary
 //         precedent) — null only when nothing is known.
-//   trả:  Cước trả ĐV = trip_carrier_info.external_freight_cost (known iff
-//         every active trip has one); Lạch huyện ĐV = ops ZONE_SURCHARGE cost
+//   trả:  Cước trả ĐV = trip_carrier_info.external_freight_cost — the KNOWN
+//         rows sum (QA13-09, deriveDebitCarrierPayableCell); a lot with no
+//         known trip row reads the FIN-04 cost-group fallback (Lô 1 manual →
+//         mirrored plan cost, members 0₫); Lạch huyện ĐV = ops ZONE_SURCHARGE cost
 //         amount; Phát sinh ĐV = other ops-expense cost; Tổng trả = their sum —
 //         PHÍ RU EXCLUDED (own column after Tổng trả, per P1).
 //   Lợi nhuận = Tổng thu − Tổng trả − Chi phí ngoài (SIL-771, khách chốt
@@ -41,7 +43,7 @@ import { operationalName } from '../db/master-data-name';
 import { ROUTE_DISPLAY_NAME } from './cus-workspace-sql.service';
 import { intakeFreezeCountsForLot, loadLotTripPresence, loadRevenueOverrideByLot } from './revenue-override-read.service';
 import { effectiveLclFreight } from './lcl-effective-freight';
-import { lotCarrierKeys } from './debit-settlement-shared';
+import { lotCarrierKeys, deriveDebitCarrierPayableCell } from './debit-settlement-shared';
 import { loadDispatchExpenseNotes } from './dispatch-expense-notes.service';
 import { assertShipmentAccountingUnlocked } from './shipment-accounting-lock-reads.service';
 import { assertShipmentCostUnlocked } from './shipment-cost-lock.service';
@@ -753,25 +755,27 @@ export async function getAccountingDebitBoard(query: {
     }
   }
 
-  // Cước trả ĐV: carrier cost known iff every active trip has one
-  // (debit-summary precedent).
-  const carrierRows = await executor.select({
+  // Cước trả ĐV — QA13-09: the raw per-trip vendor-money stamps (the payable
+  // law itself lives in deriveDebitCarrierPayableCell, shared with the Chọn
+  // Debit settlement facts). Known rows sum; a lot whose every trip is
+  // unpriced falls to the cost-group fallback below.
+  const carrierTripRows = lotIds.length > 0 ? await executor.select({
     shipmentId: s.trips.shipmentId,
-    total: sql<string>`coalesce(sum(${s.tripCarrierInfo.externalFreightCost}), 0)::text`,
-    known: sql<number>`count(${s.tripCarrierInfo.externalFreightCost})::int`,
-    trips: sql<number>`count(*)::int`,
+    externalFreightCost: s.tripCarrierInfo.externalFreightCost,
   }).from(s.trips)
     .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
     .where(and(
       inArray(s.trips.shipmentId, lotIds),
       isNull(s.trips.deletedAt),
       ne(s.trips.status, 'CANCELED'),
-    ))
-    .groupBy(s.trips.shipmentId);
-  const carrierByLot = new Map(carrierRows.map((row) => [row.shipmentId, {
-    known: row.trips > 0 && row.known === row.trips,
-    total: toNumber(row.total),
-  }]));
+    )) : [];
+  const tripMoneyByLot = new Map<number, Array<{ externalFreightCost: string | null }>>();
+  for (const row of carrierTripRows) {
+    if (row.shipmentId == null) continue;
+    const list = tripMoneyByLot.get(row.shipmentId) ?? [];
+    list.push({ externalFreightCost: row.externalFreightCost });
+    tripMoneyByLot.set(row.shipmentId, list);
+  }
 
   // Phân xe labels: a trip's truck shows the OWNING carrier customer's name
   // when subcontracted (trucks.carrierId); an own-fleet trip names the fixed
@@ -847,10 +851,19 @@ export async function getAccountingDebitBoard(query: {
     .where(and(
       inArray(s.shipmentFulfillments.shipmentId, lotIds),
       isNull(s.shipmentFulfillments.canceledAt),
-    )) : [];
+    ))
+    .orderBy(asc(s.shipmentFulfillments.id)) : [];
   const plannedCarrierByLot = new Map<number, { carrierType: string | null; externalCarrierId: number | null; plate: string | null; plannedCost: string | null }>();
+  // QA13-09 — the payable fallback scans ALL active fulfillments for the
+  // first non-null planned cost (fulfillment-id order), so a fulfillment
+  // re-created after the mirror cannot shadow the stamped group rate.
+  const plannedCostsByLot = new Map<number, Array<string | null>>();
   for (const row of plannedCarrierRows) {
-    if (row.shipmentId == null || plannedCarrierByLot.has(row.shipmentId)) continue;
+    if (row.shipmentId == null) continue;
+    const costs = plannedCostsByLot.get(row.shipmentId) ?? [];
+    costs.push(row.plannedCost);
+    plannedCostsByLot.set(row.shipmentId, costs);
+    if (plannedCarrierByLot.has(row.shipmentId)) continue;
     plannedCarrierByLot.set(row.shipmentId, {
       carrierType: row.carrierType,
       externalCarrierId: row.externalCarrierId,
@@ -1090,28 +1103,23 @@ export async function getAccountingDebitBoard(query: {
     const otherSellTotal = (otherSell ?? 0) + (opsCharge?.known ? opsCharge.total : 0);
     const zoneCost = zoneCostByLot.get(lot.id);
     const otherOps = otherOpsByLot.get(lot.id);
-    const carrier = carrierByLot.get(lot.id);
     const adj = adjByLot.get(lot.id);
-    // FIN-04 — "giữ nguyên nhà xe từ điều phối": when the trips carry no
-    // vendor money (Gán xe nhóm saves the rate on the cost group, not on the
-    // trip), the payable side reads the saved group — Lô 1 = the group's
-    // Cước trả ĐVVC (manual override, else the mirrored plan cost), members
-    // 2..N = 0 ₫ ("nhảy tiền": the group pays the vendor once). An absent
-    // group rate is never a fabricated 0 ₫ — the cell stays unknown.
-    let cuocTraDv = carrier?.known ? money(carrier.total) : null;
-    let cuocTraDvKnown = carrier?.known ?? false;
-    if (!cuocTraDvKnown && lot.costGroupId != null) {
-      if ((lot.costGroupOrder ?? 1) > 1) {
-        cuocTraDv = money(0);
-        cuocTraDvKnown = true;
-      } else {
-        const groupRate = lot.costGroupFreightManual ?? plannedCarrierByLot.get(lot.id)?.plannedCost ?? null;
-        if (groupRate != null) {
-          cuocTraDv = money(toNumber(groupRate));
-          cuocTraDvKnown = true;
-        }
-      }
-    }
+    // QA13-09 — the Cước trả ĐV cell reads ONE shared law
+    // (deriveDebitCarrierPayableCell): the trips' KNOWN vendor-money rows
+    // sum; with no known trip row the FIN-04 cost-group fallback applies
+    // (Lô 1 = the group's Cước trả ĐVVC manual override, else the mirrored
+    // plan cost — first non-null across the active fulfillments; members
+    // 2..N = 0 ₫ "nhảy tiền"). An absent rate is never a fabricated 0 ₫ —
+    // the cell stays unknown ("Thiếu cước trả ĐV").
+    const payable = deriveDebitCarrierPayableCell({
+      trips: tripMoneyByLot.get(lot.id) ?? [],
+      costGroupId: lot.costGroupId,
+      costGroupOrder: lot.costGroupOrder,
+      costGroupFreightManual: lot.costGroupFreightManual,
+      plannedCosts: plannedCostsByLot.get(lot.id) ?? [],
+    });
+    const cuocTraDv = payable.value;
+    const cuocTraDvKnown = payable.known;
     // SIL-864 — the DERIVED channels are lot facts (freight snapshot, zone
     // surcharge, trip expenses): one input feeds the lot cells AND every
     // per-container row below.

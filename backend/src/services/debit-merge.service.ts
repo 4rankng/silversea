@@ -35,7 +35,7 @@ import * as s from '../db/schema';
 import { db } from '../db';
 import { liveDebitOpsExpense, liveDebitTripExpense, standaloneDebitTripRevenue } from './live-debit-expense-scope';
 import { Role, sumExcludingNegative, OWN_FLEET_CARRIER_LABEL } from '@tingting/shared';
-import { lotCarrierKeys, type CarrierDerivationEntry, type PlannedCarrierIdentity } from './debit-settlement-shared';
+import { lotCarrierKeys, deriveDebitCarrierPayableCell, type CarrierDerivationEntry, type PlannedCarrierIdentity } from './debit-settlement-shared';
 import type {
   DebitMergeChiHo,
   DebitMergeInvoiceFee,
@@ -901,7 +901,7 @@ export async function getDebitMergeBoard(query: {
     ));
   const carrierEntriesByLot = new Map<number, CarrierDerivationEntry[]>();
   const carrierNameIds = new Set<number>();
-  const freightByLot = new Map<number, { total: number; known: number; trips: number }>();
+  const tripMoneyByLot = new Map<number, Array<{ externalFreightCost: string | null }>>();
   for (const row of carrierTripRows) {
     if (row.shipmentId == null) continue;
     const entries = carrierEntriesByLot.get(row.shipmentId) ?? [];
@@ -914,13 +914,9 @@ export async function getDebitMergeBoard(query: {
     carrierEntriesByLot.set(row.shipmentId, entries);
     if (row.truckCarrierId != null) carrierNameIds.add(row.truckCarrierId);
     if (row.externalEntityType === 'CUSTOMER' && row.externalEntityId != null) carrierNameIds.add(row.externalEntityId);
-    const freight = freightByLot.get(row.shipmentId) ?? { total: 0, known: 0, trips: 0 };
-    freight.trips += 1;
-    if (row.externalFreightCost != null) {
-      freight.known += 1;
-      freight.total += toNumber(row.externalFreightCost);
-    }
-    freightByLot.set(row.shipmentId, freight);
+    const list = tripMoneyByLot.get(row.shipmentId) ?? [];
+    list.push({ externalFreightCost: row.externalFreightCost });
+    tripMoneyByLot.set(row.shipmentId, list);
   }
   const plannedCarrierRows = await db.select({
     shipmentId: s.shipmentFulfillments.shipmentId,
@@ -935,8 +931,16 @@ export async function getDebitMergeBoard(query: {
     ))
     .orderBy(asc(s.shipmentFulfillments.id));
   const plannedByLot = new Map<number, PlannedCarrierIdentity & { plate: string | null; plannedCost: string | null }>();
+  // QA13-09 — the payable fallback scans ALL active fulfillments for the
+  // first non-null planned cost (fulfillment-id order), same scan as the
+  // chot-debit board.
+  const plannedCostsByLot = new Map<number, Array<string | null>>();
   for (const row of plannedCarrierRows) {
-    if (row.shipmentId == null || plannedByLot.has(row.shipmentId)) continue;
+    if (row.shipmentId == null) continue;
+    const costs = plannedCostsByLot.get(row.shipmentId) ?? [];
+    costs.push(row.plannedCost);
+    plannedCostsByLot.set(row.shipmentId, costs);
+    if (plannedByLot.has(row.shipmentId)) continue;
     plannedByLot.set(row.shipmentId, {
       carrierType: row.carrierType,
       externalCarrierId: row.externalCarrierId,
@@ -982,27 +986,23 @@ export async function getDebitMergeBoard(query: {
         labels.push(planned.plate);
       }
     }
-    // The payable fallback — the chốt board's Phải trả law (FIN-04): the
-    // trips' vendor money when EVERY trip carries it, else the saved group
-    // (Lô 1 = the group's Cước trả ĐVVC manual else the mirrored plan cost,
-    // members 0₫ — the group pays the vendor once). Unknown stays null —
-    // never a fabricated 0₫.
-    const freight = freightByLot.get(lot.id);
-    let carrierPayable: number | null = null;
-    if (freight != null && freight.trips > 0 && freight.known === freight.trips) {
-      carrierPayable = freight.total;
-    } else if (lot.costGroupId != null) {
-      if ((lot.costGroupOrder ?? 1) > 1) {
-        carrierPayable = 0;
-      } else {
-        const groupRate = lot.costGroupFreightManual ?? planned?.plannedCost ?? null;
-        carrierPayable = groupRate != null ? toNumber(groupRate) : null;
-      }
-    }
+    // The payable fallback — QA13-09, the chốt board's Phải trả law, ONE
+    // shared derivation with the board (deriveDebitCarrierPayableCell): the
+    // trips' KNOWN vendor-money rows sum, else the saved group (Lô 1 = the
+    // group's Cước trả ĐVVC manual else the mirrored plan cost, members 0₫ —
+    // the group pays the vendor once). Unknown stays null — never a
+    // fabricated 0₫.
+    const payable = deriveDebitCarrierPayableCell({
+      trips: tripMoneyByLot.get(lot.id) ?? [],
+      costGroupId: lot.costGroupId,
+      costGroupOrder: lot.costGroupOrder,
+      costGroupFreightManual: lot.costGroupFreightManual,
+      plannedCosts: plannedCostsByLot.get(lot.id) ?? [],
+    });
     settlementFactsByLot.set(lot.id, {
       carrierKeys,
       phanXe: [...new Set(labels)],
-      carrierPayable: carrierPayable == null ? null : String(carrierPayable),
+      carrierPayable: payable.value,
     });
   }
 

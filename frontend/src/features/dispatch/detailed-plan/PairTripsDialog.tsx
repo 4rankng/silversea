@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link2, Loader2 } from 'lucide-react';
 import type { TripDetail } from '@tingting/shared';
 
+import { qk } from '../../../api/keys';
 import { tripClient } from '../../../api/tripClient';
 import { useTripDetail } from '../../../hooks/useTripQueries';
 import { useTrailers } from '../../../hooks/useCatalogQueries';
@@ -53,6 +55,7 @@ export function PairTripsDialog({ row, candidates, onClose, onPaired }: PairTrip
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
+  const queryClient = useQueryClient();
   const { confirm, dialog: weightConfirmDialog } = useConfirm();
   // SIL-1148 (KB Ch.3 §3.6 K3.52 + Ch.4 K4.59) — the pre-save weight confirm
   // keys on the rig's DECLARED 'Tải trọng tối đa' (trailers.max_payload_tons),
@@ -144,8 +147,20 @@ export function PairTripsDialog({ row, candidates, onClose, onPaired }: PairTrip
     setError('');
     setWarnings([]);
     try {
-      const partnerDetail = await tripClient.getTrip(Number(partnerTripId));
-      const baseDraft = draftFor(baseTrip);
+      // BOTH trip details are refetched at submit, never read from the
+      // mounted cache: useTripDetail serves a 5-minute-stale entry, and a
+      // trip whose version moved since the dialog opened (a re-plated leg, a
+      // saved plan edit, a previous pair/unpair) made the stored-authority
+      // check refuse the drafts with the generic 'Dữ liệu chuyến đi đã bị
+      // thay đổi' 409 — the modal silently "did not complete" even though a
+      // fresh fetch would have paired fine. Stale data may still lose a REAL
+      // concurrent edit between this fetch and the save; the server's
+      // version guard stays the authority for that race.
+      const [baseDetail, partnerDetail] = await Promise.all([
+        tripClient.getTrip(baseTripId),
+        tripClient.getTrip(Number(partnerTripId)),
+      ]);
+      const baseDraft = draftFor(baseDetail);
       const partnerDraft = draftFor(partnerDetail);
       if (!baseDraft || !partnerDraft) {
         setError('Chuyến thiếu lịch kế hoạch / điểm đi đến / khối lượng — bổ sung trước khi ghép.');
@@ -169,12 +184,12 @@ export function PairTripsDialog({ row, candidates, onClose, onPaired }: PairTrip
         {
           cargoWeightKg: first.cargoWeightKg,
           vehicleCapacityKg: first.vehicleCapacityKg,
-          declaredCapacityKg: baseFirst ? declaredCapacityFor(baseTrip) : declaredCapacityFor(partnerDetail),
+          declaredCapacityKg: baseFirst ? declaredCapacityFor(baseDetail) : declaredCapacityFor(partnerDetail),
         },
         {
           cargoWeightKg: second.cargoWeightKg,
           vehicleCapacityKg: second.vehicleCapacityKg,
-          declaredCapacityKg: baseFirst ? declaredCapacityFor(partnerDetail) : declaredCapacityFor(baseTrip),
+          declaredCapacityKg: baseFirst ? declaredCapacityFor(partnerDetail) : declaredCapacityFor(baseDetail),
         },
       );
       if (preSaveWarning != null) {
@@ -197,6 +212,12 @@ export function PairTripsDialog({ row, candidates, onClose, onPaired }: PairTrip
       const remainingWarnings = (result.warnings ?? [])
         .filter((warning) => preSaveWarning == null || !preSaveWarning.startsWith(warning));
       setWarnings(remainingWarnings);
+      // The saved pair bumped both trips' versions — drop the detail cache so
+      // a reopened dialog (or the trip pages) reads the fresh versions
+      // instead of serving the stale 5-minute entry that made this submit
+      // refuse its own drafts.
+      queryClient.invalidateQueries({ queryKey: qk.trips.detail(baseTripId) });
+      queryClient.invalidateQueries({ queryKey: qk.trips.detail(Number(partnerTripId)) });
       onPaired();
       if (!remainingWarnings.length) onClose();
     } catch (err) {

@@ -67,6 +67,24 @@ describe('deposit tracker workflows', () => {
     expect(cell).not.toHaveTextContent('Chưa hoàn cược');
   });
 
+  it('KHÁCH HÀNG shows the short name with the full legal name as the cell tooltip', async () => {
+    api.listDepositTrackers.mockResolvedValue({
+      items: [
+        { ...row, id: 1, customerName: 'CÔNG TY TNHH MTV VẬN TẢI LONG MINH MỸ THO', customerShortName: 'Long Minh' },
+        { ...row, id: 2, customerName: 'CÔNG TY TNHH GIAO NHẬN KHO VẬN NGOẠI', customerShortName: null },
+      ],
+      total: 0,
+      warnings: { cvOverdueCount: 0, unrefundedTotal: 0 },
+    });
+    const { container } = page();
+    const shortCell = (await screen.findByText('Long Minh')).closest('td')!;
+    expect(shortCell.querySelector('.deposit-col--cut')).toHaveAttribute('title', 'CÔNG TY TNHH MTV VẬN TẢI LONG MINH MỸ THO');
+    // No short name from the backend → the row falls back to the full name.
+    const fallbackCell = screen.getByText('CÔNG TY TNHH GIAO NHẬN KHO VẬN NGOẠI').closest('td')!;
+    expect(fallbackCell.querySelector('.deposit-col--cut')).toHaveAttribute('title', 'CÔNG TY TNHH GIAO NHẬN KHO VẬN NGOẠI');
+    expect(container).toBeTruthy();
+  });
+
   it('keeps the date action icon beside its complete label and closes its unsaved draft without writes (UI73)', async () => {
     page(); await screen.findByText('QA-BILL');
     const action = screen.getByRole('button', { name: 'Ngày CV / số tiền' });

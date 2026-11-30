@@ -106,7 +106,7 @@ export function validateExpenseForm(
   // amount is the PM's "(−) chi phí tương đương xóa dòng" — the row leaves
   // every total via `sumExcludingNegative` rather than netting it out.
   const buyAmountInvalid = Number.isNaN(buyAmount) || buyAmount === 0
-    || Math.abs(buyAmount) > 999_999_999_999_999;
+    || Math.abs(buyAmount) > 999_999_999_999;
   if (buyAmountInvalid && !errors.buyAmount) errors.buyAmount = 'Giá mua vào phải là số nguyên khác 0, tối đa 999.999.999.999.999 ₫';
   if (form.expenseType === 'CUSTOMS' && !form.declarationNumber.trim()) {
     errors.declarationNumber = 'Số tờ khai hải quan là bắt buộc cho phí hải quan';

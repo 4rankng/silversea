@@ -16,17 +16,19 @@
 // đầu (chú thích lưới "Q Quay đầu (2 chuyến)"); Tổng số chuyến = Đ + K + 2·Q
 // (ngày); Tỷ lệ kẹp ghép / ngày = Tổng lệnh kẹp / Tổng số chuyến × 100%.
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { TIMESHEET_SYMBOL_RULES, type TimesheetSymbol } from '@tingting/shared';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 
-import { PageHeader } from '../components/UI';
+import { Btn, PageHeader } from '../components/UI';
 import { EmptyState } from '../design-system';
 import { useMonthRoute } from '../design-system/hooks/useMonthRoute';
 import { SALARY_MODE_LABELS } from '../features/timesheet/salary-modes';
+import { exportTimesheetMonthlyReport } from '../features/timesheet/monthly-report-export';
 import { qk } from '../api/keys';
 import { listTimesheetDrivers, listTimesheetMonths } from '../api/timesheetClient';
+import { useToast } from '../components/shared';
 import '../styles/record-table.css';
 import '../styles/operational-table-typography.css';
 import './TimesheetMonthlyReportPage.css';
@@ -134,6 +136,26 @@ export default function TimesheetMonthlyReportPage() {
     return { dayNumber, kep, pct: commands === 0 ? null : Math.round((kep / commands) * 1000) / 10 };
   }), [rows, dayNumbers]);
 
+  // Xuất Excel — cùng hợp đồng phản hồi với xuất báo cáo năng suất (card
+  // 20261026_391): bấm xong phải có thông báo, lỗi hiện rõ thay vì im lặng.
+  const { toast } = useToast();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function handleExportExcel() {
+    if (exporting || rows.length === 0) return;
+    setExportError(null);
+    setExporting(true);
+    try {
+      await exportTimesheetMonthlyReport({ month, year, dayNumbers, perDay, rows });
+      toast({ kind: 'success', message: 'Đã xuất tổng hợp xếp lệnh tháng ra tệp Excel.' });
+    } catch {
+      setExportError('Không xuất được tổng hợp xếp lệnh tháng. Vui lòng thử lại.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="ts-page">
       <PageHeader title="Tổng hợp xếp lệnh tháng" />
@@ -148,7 +170,15 @@ export default function TimesheetMonthlyReportPage() {
             <ChevronRight size={16} />
           </button>
         </div>
+        <Btn variant="secondary" onClick={handleExportExcel} disabled={rows.length === 0 || exporting}>
+          <Download size={14} style={{ marginRight: 6 }} aria-hidden="true" />
+          {exporting ? 'Đang xuất…' : 'Xuất Excel'}
+        </Btn>
       </div>
+
+      {exportError && (
+        <div role="alert" style={{ margin: '8px 0', color: 'var(--danger)' }}>{exportError}</div>
+      )}
 
       <h2 className="ts-report__title">{`TỔNG HỢP XẾP LỆNH THÁNG ${String(month).padStart(2, '0')}/${year}`}</h2>
 

@@ -15,6 +15,13 @@ export type ContainerFootClass = '20' | '40';
 /** DOC TC6(1) — verbatim refusal text for a non-20ft kẹp pair. */
 export const KEP_CONTAINER_SIZE_BLOCK_MESSAGE = 'Cặp kẹp chỉ áp dụng cho đúng 02 container loại 20ft';
 
+/** Rule V09/§4.3.5 — the classification-write refusal: stamping Phân loại
+ * Kẹp (DOUBLE) on a proven 40ft box (40DC/40HC/40OT/40RF) is its own gate,
+ * distinct from the pairing-core TC6(1) block above — a classification-only
+ * save never pairs anything, so the message names the container, not the
+ * pair. */
+export const KEP_CLASSIFICATION_FORTY_BLOCK_MESSAGE = 'Không thể ghép Kẹp cho container 40 feet';
+
 /** DOC TC7(1) — verbatim refusal text for mismatched kết hợp sizes. */
 export const COMBINED_CONTAINER_SIZE_BLOCK_MESSAGE =
   "Hàng kết hợp yêu cầu 2 lệnh phải có cùng kích cỡ container (cùng 20' hoặc cùng 40')";

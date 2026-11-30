@@ -76,6 +76,75 @@ export function lotCarrierKeys(
   return planKey != null ? [planKey] : [];
 }
 
+// ─── QA13-09 — the board's Cước trả ĐV cell law (ONE law: board + Chọn Debit)
+
+/** One active trip's vendor-money stamp
+ *  (trip_carrier_info.external_freight_cost as the wire returns it). */
+export interface DebitCarrierTripMoney {
+  externalFreightCost: string | number | null;
+}
+
+export interface DebitCarrierPayableCell {
+  /** VND wire string (money fields string|null); null = Chưa xác định. */
+  value: string | null;
+  known: boolean;
+}
+
+/**
+ * Cước trả ĐV law, pure — ONE derivation for the Kiểm soát lô hàng board
+ * and the Chọn Debit settlement facts (each used to carry a private copy,
+ * and both dropped a REAL carrier stamp the LCL grouping flow had stamped).
+ *
+ * Reading order:
+ *   1. The trips' vendor money: the KNOWN rows sum. A row is known when its
+ *      external_freight_cost carries a finite number — a stamped 0₫ counts
+ *      (the member-zero law stamps exactly that). The previous all-or-nothing
+ *      law (`known === trip count`) discarded a real stamp whenever the lot
+ *      carried a second active trip the money seams never priced (the LCL
+ *      seams price ONE trip per lot — loadLiveTripFactsByShipment, first hit
+ *      wins), so a Lô 1 with 120.000₫ stamped on its run rendered an EMPTY
+ *      cell while the Lớp-2 summary (composeLotPayableCosts, K2.74 "tổng
+ *      phải trả tính từ cả hai bảng của lô", unit-pinned) showed the same
+ *      money. One payable law now: known rows sum, unknown rows contribute
+ *      nothing — the summary's own rule.
+ *   2. No known trip row → the cost-group fallback (FIN-04): member 2..N
+ *      reads 0₫ ("nhảy tiền" — the group pays the vendor once); Lô 1 reads
+ *      the group's manual Cước trả ĐVVC, else the mirrored plan cost — the
+ *      FIRST non-null value across the lot's active fulfillments (the mirror
+ *      keeps them equal; a fulfillment re-created after the mirror starts
+ *      null and must not shadow the stamped rate).
+ *   3. Nothing known anywhere → unknown (null) — the honest "Thiếu cước trả
+ *      ĐV" state; an absent price is never a fabricated 0₫.
+ */
+export function deriveDebitCarrierPayableCell(args: {
+  trips: ReadonlyArray<DebitCarrierTripMoney>;
+  costGroupId: string | null;
+  costGroupOrder: number | null;
+  costGroupFreightManual: string | null;
+  /** The lot's active fulfillments' planned_carrier_cost values, in
+   *  fulfillment-id order. */
+  plannedCosts: ReadonlyArray<string | null>;
+}): DebitCarrierPayableCell {
+  let knownTrips = 0;
+  let tripSum = 0;
+  for (const trip of args.trips) {
+    const raw = trip.externalFreightCost;
+    const value = Number(raw);
+    if (raw != null && raw !== '' && Number.isFinite(value)) {
+      knownTrips += 1;
+      tripSum += value;
+    }
+  }
+  if (knownTrips > 0) return { value: String(tripSum), known: true };
+  if (args.costGroupId != null) {
+    if ((args.costGroupOrder ?? 1) > 1) return { value: String(0), known: true };
+    const plannedCost = args.plannedCosts.find((cost) => cost != null && cost !== '') ?? null;
+    const groupRate = args.costGroupFreightManual ?? plannedCost;
+    if (groupRate != null) return { value: String(Number(groupRate)), known: true };
+  }
+  return { value: null, known: false };
+}
+
 // ─── Ticket 18/11 Task 2.4 (SIL-855) — Debit Note ↔ đợt chốt ───────────────
 
 /** A Debit Note (công nợ phải thu khách) may only attach a THU round of the

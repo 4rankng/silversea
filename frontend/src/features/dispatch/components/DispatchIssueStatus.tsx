@@ -47,7 +47,14 @@ export function deriveDispatchIssueStatus(input: {
   driverAccepted?: boolean;
 }): DispatchIssueStatus {
   if (input.completed) return 'COMPLETED';
-  if (input.issued) return input.driverAccepted ? 'ACCEPTED' : 'ISSUED';
+  // An issued order keeps its issued state EXCEPT the deferred-plate shape:
+  // an external order that issued while its plate was still missing ("Vẫn
+  // phát lệnh?" confirmed) keeps the waiting chip — the state that confirm
+  // promised — until the plate lands (a bound carrier without a plate is
+  // exactly AWAITING_PLATE, issued or not).
+  if (input.issued && (input.vehicleAssigned || !input.carrierAssigned)) {
+    return input.driverAccepted ? 'ACCEPTED' : 'ISSUED';
+  }
   if (input.vehicleAssigned) return 'PLATED_NOT_ISSUED';
   if (input.carrierAssigned) return 'AWAITING_PLATE';
   return 'UNASSIGNED';

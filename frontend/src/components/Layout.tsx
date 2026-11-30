@@ -301,7 +301,9 @@ function buildNavItems(
         { key: 'timesheet', path: routes.timesheet, icon: CalendarDays, section: 'hr' as SectionName },
         { key: 'timesheet-reconciliation', path: routes.timesheetReconciliation, icon: ClipboardCheck, section: 'hr' as SectionName },
         { key: 'timesheet-report', path: routes.timesheetReport, icon: FileSpreadsheet, section: 'hr' as SectionName },
-        { key: 'hr-roster', path: routes.hrRoster, icon: Contact, section: 'hr' as SectionName },
+        // Danh sách nhân sự stays MANAGER+: the roster is personnel PII and
+        // /api/auth/users/roster refuses the accountant seat — a sidebar entry
+        // here would be a dead link.
 
         // Pricing config entry points (docx §5-1): accountant fuel-price entry + per-customer×route rate terms.
         // Master data, not one of the 4 spec danh mục — they live in the

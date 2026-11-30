@@ -106,7 +106,6 @@ describe('getNavItems', () => {
       ['Chấm công lái xe', '/timesheet'],
       ['Đối chiếu chấm công', '/timesheet/doi-chieu'],
       ['Tổng hợp xếp lệnh tháng', '/timesheet/bao-cao'],
-      ['Danh sách nhân sự', '/hr/roster'],
       ['Giá dầu theo kỳ', '/config/fuel-price-periods'],
       ['Điều khoản cước theo tuyến', '/config/freight-rate-terms'],
       ['Báo cáo lãi lỗ', '/finance'],
@@ -267,7 +266,7 @@ describe('getNavItems', () => {
     // (/users left on KB §1.2.1, audit 24/11 — kế toán blocked). The
     // document-debt screen rides the shipment-reader gate (SIL-1073).
     expect(items.map((item) => item.path)).toEqual([
-      '/accounting', '/accounting/invoice-tracking', '/accounting/deposit-tracker', '/accounting/phoi-phieu', '/finance/treasury', '/accounting/chot-debit', '/accounting/ghep-bo-debit', '/debt', '/payables', '/expenses', '/advances', '/accounting/hoan-ung', '/salary', '/timesheet', '/timesheet/doi-chieu', '/timesheet/bao-cao', '/hr/roster',
+      '/accounting', '/accounting/invoice-tracking', '/accounting/deposit-tracker', '/accounting/phoi-phieu', '/finance/treasury', '/accounting/chot-debit', '/accounting/ghep-bo-debit', '/debt', '/payables', '/expenses', '/advances', '/accounting/hoan-ung', '/salary', '/timesheet', '/timesheet/doi-chieu', '/timesheet/bao-cao',
       '/config/fuel-price-periods', '/config/freight-rate-terms',
       '/finance', '/profit', '/trips', '/fleet', '/penalties', '/shipments', '/shipments/document-debt', '/audit-logs',
     ]);
@@ -452,7 +451,7 @@ describe('kế toán danh mục (spec 5.10)', () => {
     expect(itemsFor(Role.MANAGER, 'hr')).toEqual(['salary', 'timesheet', 'timesheet-report', 'hr-roster', 'penalties']);
 
     expect(itemsFor(Role.ACCOUNTANT, KHÁC)).toEqual([]);
-    expect(itemsFor(Role.ACCOUNTANT, 'hr')).toEqual(['salary', 'timesheet', 'timesheet-reconciliation', 'timesheet-report', 'hr-roster']);
+    expect(itemsFor(Role.ACCOUNTANT, 'hr')).toEqual(['salary', 'timesheet', 'timesheet-reconciliation', 'timesheet-report']);
 
     expect(itemsFor(Role.ACCOUNTANT, PHƠI_PHIEU)).toEqual([
       'invoice-tracking', 'deposit-tracker', 'phoi-phieu',
@@ -485,8 +484,9 @@ describe('kế toán danh mục (spec 5.10)', () => {
       // No screen may be counted twice (or thrice) by the split.
       expect(new Set(union).size, role).toBe(union.length);
       const allKeys = getNavItems(role as Role).map((item) => item.key);
+      // The HR roster left the accountant seat — personnel PII is MANAGER+.
       expect(allKeys.filter(k => k === 'salary' || k === 'hr-roster').sort(), role)
-        .toEqual(['hr-roster', 'salary']);
+        .toEqual(role === Role.ACCOUNTANT ? ['salary'] : ['hr-roster', 'salary']);
     }
   });
 
@@ -535,9 +535,10 @@ describe('kế toán danh mục (spec 5.10)', () => {
     // Spec §5.10 puts bảng chấm công + bảng lương in KHÁC. /salary is guarded
     // by `officeStaffOnly` in App.tsx, which admits ACCOUNTANT, so the entry is
     // a real destination and the danh mục must not render empty for them.
-    // /hr/roster joins it with the same guard (card 385 rework).
+    // Danh sách nhân sự left the accountant seat — the roster is personnel PII
+    // (MANAGER+ only; the API refuses the accountant read).
     expect(itemsFor(Role.ACCOUNTANT, KHÁC)).toEqual([]);
-    expect(itemsFor(Role.ACCOUNTANT, 'hr')).toEqual(['salary', 'timesheet', 'timesheet-reconciliation', 'timesheet-report', 'hr-roster']);
+    expect(itemsFor(Role.ACCOUNTANT, 'hr')).toEqual(['salary', 'timesheet', 'timesheet-reconciliation', 'timesheet-report']);
     expect(getNavSections(Role.ACCOUNTANT).map((section) => section.key)).toContain(KHÁC);
   });
 });

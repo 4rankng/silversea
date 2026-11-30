@@ -25,7 +25,7 @@ import {
 
 const MAX_PAYMENT_INSTRUCTIONS = 200;
 const MAX_DEFAULT_AUTO_ALLOCATIONS = 200;
-const MAX_WHOLE_VND = 999_999_999_999_999;
+const MAX_WHOLE_VND = 999_999_999_999;
 
 export interface PaymentInstruction {
   tripId: number;

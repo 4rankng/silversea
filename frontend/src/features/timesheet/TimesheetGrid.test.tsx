@@ -163,3 +163,30 @@ describe('TimesheetGridCell empty-cell affordance (SIL-1430)', () => {
     expect(cell.getAttribute('aria-label')).not.toContain('nhập K/Q/Đ/L/N/P');
   });
 });
+
+// QA13-11 — a cell carrying a stamped hand correction (adjustedBy from the API
+// payload) must be distinguishable from a system suggestion: the tooltip says
+// the manual override EVEN when the row source still says AUTO (the correction
+// landed on a system-suggested cell), and the cell carries the subtle
+// data-adjusted cue the stylesheet paints with the warning border.
+describe('TimesheetGridCell adjusted-cell marker (QA13-11)', () => {
+  it('an adjusted cell reads as the manual override, not the system suggestion', () => {
+    const { cell } = renderCell({
+      day: day({ symbol: 'K', source: 'AUTO', adjustedBy: 7, adjustedAt: '2026-11-29T10:00:00.000Z' }),
+    });
+    expect(cell.getAttribute('title')).toBe('Điều vận đã chỉnh tay');
+    expect(cell.getAttribute('aria-label')).toContain('điều vận đã chỉnh tay');
+    expect(cell.getAttribute('aria-label')).not.toContain('hệ thống tự gợi ý');
+    // The write-source attribute stays truthful (the row says AUTO); the
+    // correction marker rides its own attribute.
+    expect(cell.getAttribute('data-source')).toBe('AUTO');
+    expect(cell.getAttribute('data-adjusted')).toBe('true');
+  });
+
+  it('a system cell without a correction stamp stays the system suggestion', () => {
+    const { cell } = renderCell({ day: day({ symbol: 'K', source: 'AUTO', adjustedBy: null }) });
+    expect(cell.getAttribute('title')).toContain('Hệ thống tự gợi ý');
+    expect(cell.getAttribute('aria-label')).not.toContain('điều vận đã chỉnh tay');
+    expect(cell.getAttribute('data-adjusted')).toBeNull();
+  });
+});

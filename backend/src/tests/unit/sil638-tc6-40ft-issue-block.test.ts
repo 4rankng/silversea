@@ -20,6 +20,7 @@ import * as path from 'node:path';
 
 import {
   containerFootClass,
+  KEP_CLASSIFICATION_FORTY_BLOCK_MESSAGE,
   KEP_CONTAINER_SIZE_BLOCK_MESSAGE,
 } from '../../services/trip-pair-rules.service';
 
@@ -64,6 +65,32 @@ describe('TC6(1) — every dispatch-write path stamps the 20ft law', () => {
       source,
       /classification: input\.classification \?\? fulfillment\.dispatchClassification,\s*\n\s*\}\);\s*\n\s*await assertPlanRowRigAvailable/,
     );
+  });
+
+  it('a classification-only save refuses the 40ft DOUBLE leg — no plate required', () => {
+    // The 29/11 repro: stamping Phân loại Kẹp on a 40HC row without a vehicle
+    // in the same payload skipped the assign-time guard (it only ran inside
+    // the plate branch) and answered 200. Every save that sets DOUBLE now
+    // runs the classification-write guard before the rig guards.
+    const source = read('dispatch-planning-detail-plan.service.ts');
+    assert.match(
+      source,
+      /if \(input\.classification === 'DOUBLE'\) \{\s*\n\s*await assertKepClassificationContainerClass\(tx, \{\s*\n\s*shipmentContainerId: fulfillment\.shipmentContainerId,\s*\n\s*classification: 'DOUBLE',\s*\n\s*\}\);\s*\n\s*\}/,
+    );
+  });
+
+  it('the classification-write tier answers 400 naming the container (not the pair)', () => {
+    const source = read('dispatch-resource-availability.service.ts');
+    assert.match(source, /export async function assertKepClassificationContainerClass/);
+    assert.match(
+      source,
+      /throw new ApiError\(400, KEP_CLASSIFICATION_FORTY_BLOCK_MESSAGE\)/,
+      'the classification-write refusal is a 400 — distinct tier from the assign-time 409',
+    );
+    assert.match(source, /args\.classification !== 'DOUBLE' \|\| args\.shipmentContainerId == null/);
+    assert.match(source, /if \(foot != null && foot !== '20'\)/);
+    // The verbatim refusal text lives on the pure-rules module.
+    assert.equal(KEP_CLASSIFICATION_FORTY_BLOCK_MESSAGE, 'Không thể ghép Kẹp cho container 40 feet');
   });
 
   it('the legacy plate endpoint runs the guard too', () => {

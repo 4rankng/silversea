@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const amount = z.number().int('Số tiền phải là VND nguyên.').min(0).max(999_999_999_999_999);
+const amount = z.number().int('Số tiền phải là VND nguyên.').min(0).max(999_999_999_999);
 const positiveAmount = amount.refine((value) => value > 0, 'Số tiền phải lớn hơn 0.');
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không hợp lệ.').refine((value) => {
   const parsed = new Date(`${value}T00:00:00Z`);
