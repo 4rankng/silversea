@@ -237,9 +237,12 @@ describe('PairTripsDialog (card 20261008_1 sweep)', () => {
     taskStatus: 'DISPATCHED',
     dispatch: { carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '51D-123', tripId, tripStatus: 'CREATED', pairKind: null },
   });
-  const renderPair = () => render(
-    <PairTripsDialog row={pairRow(900)} candidates={[pairRow(901)]} onClose={vi.fn()} onPaired={vi.fn()} />,
-  );
+  const renderPair = () =>
+    render(
+      wrap(
+        <PairTripsDialog row={pairRow(900)} candidates={[pairRow(901)]} onClose={vi.fn()} onPaired={vi.fn()} />,
+      ),
+    );
 
   beforeEach(() => {
     vi.mocked(tripClient.createPair).mockReset();
@@ -299,7 +302,7 @@ describe('PairTripsDialog (card 20261008_1 sweep)', () => {
     vi.mocked(tripClient.createPair).mockResolvedValue({ id: 55, status: 'ACTIVE', pairKind: 'KET_HOP', warnings: ['Có phát sinh phí chờ.'] } as never);
 
     const onClose = vi.fn();
-    render(<PairTripsDialog row={pairRow(900)} candidates={[pairRow(901)]} onClose={onClose} onPaired={vi.fn()} />);
+    render(wrap(<PairTripsDialog row={pairRow(900)} candidates={[pairRow(901)]} onClose={onClose} onPaired={vi.fn()} />));
     fireEvent.click(screen.getByRole('button', { name: /Chọn lệnh ghép/i }));
     fireEvent.click(await screen.findByRole('option', { name: /TGHU1111111/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Ghép chuyến$/ }));
@@ -320,7 +323,7 @@ describe('PairTripsDialog (card 20261008_1 sweep)', () => {
     vi.mocked(tripClient.createPair).mockResolvedValue({ id: 55, status: 'ACTIVE', pairKind: 'KET_HOP', warnings: ['Có phát sinh phí chờ.'] } as never);
 
     const onClose = vi.fn();
-    render(<PairTripsDialog row={pairRow(900)} candidates={[pairRow(901)]} onClose={onClose} onPaired={vi.fn()} />);
+    render(wrap(<PairTripsDialog row={pairRow(900)} candidates={[pairRow(901)]} onClose={onClose} onPaired={vi.fn()} />));
     fireEvent.click(screen.getByRole('button', { name: /Chọn lệnh ghép/i }));
     fireEvent.click(await screen.findByRole('option', { name: /TGHU1111111/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Ghép chuyến$/ }));

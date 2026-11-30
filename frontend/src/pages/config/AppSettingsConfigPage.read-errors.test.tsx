@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -229,7 +229,16 @@ describe('AppSettingsConfigPage read failure error states (card 20261004_337 Gro
     pairSalaryMock.mockRejectedValueOnce(new Error('boom'));
     renderPage();
     expect(await screen.findByText('Không tải được cài đặt phụ phí ghép chuyến.', undefined, { timeout: 3000 })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    // Two retry Alerts can be on screen at once (the email-settings error
+    // state set by the sibling test persists in this suite) — click the
+    // retry INSIDE this Alert, never the first 'Thử lại' on the page.
+    let alertHost: HTMLElement | null = screen
+      .getByText('Không tải được cài đặt phụ phí ghép chuyến.')
+      .parentElement;
+    while (alertHost && !within(alertHost).queryAllByRole('button', { name: 'Thử lại' }).length) {
+      alertHost = alertHost.parentElement;
+    }
+    fireEvent.click(within(alertHost!).getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(pairSalaryMock).toHaveBeenCalledTimes(2));
   });
 

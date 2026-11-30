@@ -65,7 +65,12 @@ describe('QA-AUDIT-UI-22 numeric identity values', () => {
           // amount cell, not the value itself — it wraps like every other data
           // line (built law mirrors the source contract above; nowrap here was
           // the min-content engine clipping Tiến độ xử lý at 1440). Never clipped.
-          if (/white-space:\s*nowrap/.test(body) || /ellipsis|overflow:\s*hidden|max-width/.test(body)) {
+          // SUPERSEDED for the D1 dense recipe (b901792f SIL-1412, owner-verified
+          // firsthand 30/11): the dense one-line cell pins primary+sub inline
+          // TOGETHER as one combined selector and the dense cell ellipsizes with
+          // title — a rule re-pinning __sub ALONE is still the defect class.
+          const isDenseOneLinePair = /ivt-stack__primary[^{}]*,\s*[^{}]*ivt-stack__sub/.test(selector);
+          if (!isDenseOneLinePair && (/white-space:\s*nowrap/.test(body) || /ellipsis|overflow:\s*hidden|max-width/.test(body))) {
             throw new Error(`built rule re-pins .ivt-stack__sub against the SIL-873 wrap law in ${chunk}: ${selector.trim()} { ${body.slice(0, 140)} }`);
           }
         }
