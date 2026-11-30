@@ -34,9 +34,8 @@ export function ShipmentCreateTopline({
     <div className="csc-topline">
       <h1 className="csc-topline__title">{view ? 'Chi tiết lô hàng' : mode === 'edit' ? 'Sửa lô hàng' : 'Tạo lô hàng'}</h1>
       {!view && (
-        // QA — the enumeration strip scrolls horizontally on narrow viewports,
-        // so the required chip itself carries the full list as a tooltip too:
-        // hovering the "Bắt buộc n/m" chip reads everything without scrolling.
+        // The required chip also carries the full missing list in its title —
+        // a hover extra on top of the wrapping enumeration below (SIL-1458).
         <span
           className="csc-topline__progress"
           title={missingLabels.length > 0 ? `Còn thiếu: ${missingLabels.join(', ')}` : undefined}
@@ -47,7 +46,7 @@ export function ShipmentCreateTopline({
       {!view && missingLabels.length > 0 && (
         // SIL-1145: the enumeration rides beside the chip as a muted hint —
         // NOT the retired "Cần bổ sung N thông tin" panel (SIL-627 keeps it
-        // gone); this is one line naming the missing fields.
+        // gone). SIL-1458: the list wraps to full height, never cut.
         <span className="csc-topline__missing" title={`Còn thiếu: ${missingLabels.join(', ')}`}>
           Còn thiếu: {missingLabels.join(', ')}
         </span>

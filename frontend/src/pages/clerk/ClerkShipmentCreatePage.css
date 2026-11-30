@@ -17,29 +17,21 @@
 .csc-topline__progress { color: var(--fg-3); font-size: var(--text-data-size); }
 .csc-topline__progress strong { color: var(--accent-ink); font-weight: 700; }
 /* SIL-1145 (QA-Retest4): the missing-fields enumeration beside the chip —
-   one muted line naming what is still missing; truncation is carried by the
-   title attribute, never by clipping. SIL-1249 (1366×768, 5 container):
-   the strip renders as that ONE muted line riding the topline row — the
-   wrapped 4–6 line list used to push the container table down so row 1 ran
-   under the sticky action bar (TRỌNG LƯỢNG cắt, THỂ TÍCH che). The topline
-   keeps ONE row at every container count, so a complete container row
-   always sits fully above the sticky action bar.
-   QA13-12 (audit 30/11): the old h-scroll strip (overflow-x: auto, 4px
-   scrollbar) read as a CLIPPED line — the tail sat behind an invisible
-   scroll edge and looked like lost characters. The strip now cuts with a
-   visible ellipsis at its flexed edge and the title attribute (SIL-1145,
-   already on the span) carries the FULL list verbatim — same law as the
-   factories .factory-name cell (SIL-467 owner directive): one line, a
-   visible cut cue, nothing lost. */
+   a muted list naming what is still missing; the title attribute keeps a
+   hover copy. SIL-1458 (QA 30/11) supersedes SIL-1249's one-line strip and
+   the QA13-12 ellipsis cut: the list WRAPS so every item is readable at
+   1440 and 390 (design law §4 no-truncation — clip/ellipsis on the
+   enumeration are banned; owner 29/11). Trade-off on the ticket: a
+   many-container list grows the topline to its real height instead of
+   hiding items behind a cut cue. */
 .csc-topline__missing {
   color: var(--fg-2);
   font-size: var(--text-data-size);
   line-height: 18px;
   flex: 1 1 220px;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 /* SIL-1144 (KB Chương 3 §3.4): the "Tờ khai hải quan" register rows — a
    dense list (the lot usually carries few declarations), each row one
