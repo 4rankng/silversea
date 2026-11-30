@@ -100,7 +100,9 @@
       …" sentence (~200px) on partially-refunded lots. It is a secondary
       annotation, not an identity token: it wraps at word boundaries below
       768px — at ≥768px it STACKS as its own second line below the total and
-      cuts with its title (the one-line law below). */
+      WRAPS to full height (SIL-1456 supersedes CR12-01's cut clause here —
+      PM rule §4.4.3: the cell height grows, money components are never
+      compressed away; the one-line law below covers the OTHER long facts). */
 .deposit-tracker-page .record-table td.record-table__text {
   min-width: 10ch;
 }
@@ -147,15 +149,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     vertical-align: middle;
-  }
-  /* CR12-01 (SIL-1462) — the partial-refund annotation stacks: its own
-     block line BELOW the bold total (the inline "·" merge and the margin-left
-     trick are gone with SIL-1412's clause). The .deposit-col--cut part of
-     the selector still owns nowrap + ellipsis + title; the block override
-     lets the line span the cell instead of the 22ch cap. */
-  .deposit-tracker-page .record-table .deposit-col--recovery.deposit-col--cut {
-    display: block;
-    max-width: 100%;
   }
   /* CR12-01 (SIL-1462) — Thao tác pins RIGHT so the two triggers survive the
      1366×768 / 1440×900 canvases without the board losing a column. Mirror

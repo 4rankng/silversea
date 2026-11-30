@@ -419,12 +419,13 @@ export default function DepositRefundTrackerPage() {
                           </button>
                           {/* SIL-1061 — dòng hoàn từng phần: đã hoàn/còn lại.
                               CR12-01 (SIL-1462) — the annotation STACKS as
-                              its own second line below the total (customer-
-                              confirmed, supersedes the SIL-1412 inline
-                              merge); the line still cuts with ellipsis and
-                              the title carries the full value. */}
+                              its own second line below the total. SIL-1456
+                              (QA 30/11) supersedes CR12-01's cut clause on
+                              this ONE line: it WRAPS to full height (PM rule
+                              §4.4.3 — the cell height grows), the title
+                              stays as a hover extra. */}
                           {depositRecovered(row) > 0 && (
-                            <div className="deposit-col--recovery deposit-col--cut" title={depositRecoveryLabel(row)}>
+                            <div className="deposit-col--recovery" title={depositRecoveryLabel(row)}>
                               {depositRecoveryLabel(row)}
                             </div>
                           )}

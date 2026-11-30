@@ -237,12 +237,16 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(tsx).toContain("title={row.note ?? '—'}");
     expect(tsx).toContain('title={depositRecoveryLabel(row)}');
     // CR12-01 (SIL-1462) supersedes the SIL-1412 inline merge: the
-    // annotation STACKS as its own block line below the total — no "·"
-    // content, no margin-left trick. The .deposit-col--cut part of the
-    // selector still owns nowrap + ellipsis + the title.
-    const stacked = ruleFor('\\.deposit-tracker-page \\.record-table \\.deposit-col--recovery\\.deposit-col--cut');
-    expect(stacked).toMatch(/display:\s*block/);
-    expect(stacked).not.toMatch(/margin-left|margin:\s*0 0 0 6px/);
+    // annotation STACKS as its own line below the total — no "·" content,
+    // no margin-left trick. SIL-1456 (QA 30/11) then supersedes CR12-01's
+    // CUT clause on this ONE annotation: it WRAPS to full height (PM rule
+    // §4.4.3 — the cell height grows); the title stays a hover extra and
+    // the one-line cut law keeps the other long facts.
+    const recovery = ruleFor('\\.deposit-col--recovery');
+    expect(recovery).toMatch(/white-space:\s*normal/);
+    expect(recovery).not.toMatch(/text-overflow:\s*ellipsis/);
+    expect(tsx).not.toContain('deposit-col--recovery deposit-col--cut');
+    expect(css).not.toMatch(/\.deposit-col--recovery\.deposit-col--cut/);
     expect(css).not.toMatch(/\.deposit-col--recovery::before/);
     // The Bill is an atomic business reference: nowrap-whole, never cut.
     const bill = ruleFor('\\.deposit-tracker-page \\.record-table \\.record-table__reference');

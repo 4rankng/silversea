@@ -368,7 +368,11 @@ describe('table data cells never truncate (card 20260922_37)', () => {
 
   it('deposit-tracker long facts cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {
     const css = read('src/pages/accounting/DepositRefundTrackerPage.css');
-    expect(css).toMatch(/\.deposit-tracker-page \.record-table \.deposit-col--cut\s*\{[^}]*max-width:\s*30ch;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    // CR12-01 (SIL-1462) narrows the cap 30ch → 22ch; SIL-1456 exempts the
+    // partial-refund annotation from the cut law entirely (it WRAPS — PM
+    // rule §4.4.3 'the cell height grows') while the other long facts keep
+    // the one-line ellipsis + title.
+    expect(css).toMatch(/\.deposit-tracker-page \.record-table \.deposit-col--cut\s*\{[^}]*max-width:\s*22ch;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
     const src = read('src/pages/accounting/DepositRefundTrackerPage.tsx');
     for (const title of [
       'title={DEPOSIT_CATEGORY_LABELS[row.category]}',
@@ -379,6 +383,8 @@ describe('table data cells never truncate (card 20260922_37)', () => {
     ]) {
       expect(src, `${title} on the cut fact`).toContain(title);
     }
+    // SIL-1456: the recovery line is NOT a cut fact — it wraps to full height.
+    expect(src).not.toContain('deposit-col--recovery deposit-col--cut');
   });
 
   it('hoan-ung merged value lines cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {

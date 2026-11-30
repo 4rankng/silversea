@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, gte, isNull, like, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db';
 import * as s from '../db/schema';
 import { insertTreasuryMovement } from './treasury.service';
@@ -371,6 +372,20 @@ export const depositTrackerListOrder = [
   asc(s.depositRefundTrackers.id),
 ];
 
+const depositCustomerByName = alias(s.customers, 'deposit_customer_by_name');
+
+/** SIL-1456 — KHÁCH HÀNG display short name for the tracker table: the linked
+ *  lot's customer short name first (canonical), then a catalog customer whose
+ *  legal name equals the stored snapshot (hand-created rows snapshot the full
+ *  legal name — the name hop restores their short name). Null lets the FE
+ *  fall back to the stored customerName. */
+export function resolveCustomerShortName(
+  shipmentCustomerShortName: string | null,
+  nameCustomerShortName: string | null,
+): string | null {
+  return shipmentCustomerShortName?.trim() || nameCustomerShortName?.trim() || null;
+}
+
 export async function listDepositTrackers(actor: ExpenseActor, filters: DepositTrackerFilters): Promise<{
   items: Array<typeof s.depositRefundTrackers.$inferSelect & { customerShortName: string | null }>;
   total: number;
@@ -390,17 +405,25 @@ export async function listDepositTrackers(actor: ExpenseActor, filters: DepositT
     tracker: s.depositRefundTrackers,
     // Tên ngắn khách hàng (CR-011 master data) for the tracker table's
     // KHÁCH HÀNG column — legal names clip; the FE renders this short form
-    // with the full customerName as its tooltip. Null when the row has no
-    // linked lot (a hand-created row) or the lot has no customer yet.
-    customerShortName: s.customers.shortName,
+    // with the full customerName as its tooltip (SIL-1456). Two hops: the
+    // linked lot's customer first, then a catalog customer whose legal name
+    // equals the stored snapshot (hand-created rows keep the full legal
+    // name — the name hop restores their short name). Null when neither
+    // hop resolves a catalog customer.
+    shipmentCustomerShortName: s.customers.shortName,
+    nameCustomerShortName: depositCustomerByName.shortName,
   }).from(s.depositRefundTrackers)
     .leftJoin(s.shipments, eq(s.shipments.id, s.depositRefundTrackers.shipmentId))
     .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
+    .leftJoin(depositCustomerByName, eq(depositCustomerByName.name, s.depositRefundTrackers.customerName))
     .where(baseConditions.length ? and(...baseConditions) : undefined)
     .orderBy(...depositTrackerListOrder);
   const warnings = buildWarnings(rows.map((row) => row.tracker));
   return {
-    items: rows.map((row) => ({ ...toDepositTrackerApiRow(row.tracker), customerShortName: row.customerShortName || null })),
+    items: rows.map((row) => ({
+      ...toDepositTrackerApiRow(row.tracker),
+      customerShortName: resolveCustomerShortName(row.shipmentCustomerShortName, row.nameCustomerShortName),
+    })),
     total: rows.reduce((sum, row) => sum + Number(row.tracker.depositAmount), 0),
     warnings,
   };
