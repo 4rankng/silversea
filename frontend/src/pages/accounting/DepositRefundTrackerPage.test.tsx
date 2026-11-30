@@ -57,6 +57,44 @@ describe('deposit tracker workflows', () => {
     expect(api.listDepositTrackers).toHaveBeenCalledWith(periodWindow.from, periodWindow.to, undefined, undefined);
   });
 
+  // CR12-01 (SIL-1462) — nợ kỳ trước: outstanding rows BEFORE the from-bound
+  // are invisible in the default window yet counted by the /accounting home
+  // alert, so the board offers the one-click escape hatch under the banner.
+  it('CR12-01: offers the prior-period control when old unpaid rows exist and Hiện tất cả clears the from-bound', async () => {
+    api.listDepositTrackers.mockImplementation((probeFrom?: string, probeTo?: string, probeStatus?: string) => {
+      if (probeStatus === 'CHUA_HOAN_CUOC') {
+        return Promise.resolve({
+          items: [
+            { ...row, id: 11, depositDate: '2026-08-01' },      // trước from — outside, counts
+            { ...row, id: 12, depositDate: periodWindow.from }, // trong kỳ — never counts
+          ],
+          total: 0,
+          warnings: { cvOverdueCount: 0, unrefundedTotal: 0 },
+        });
+      }
+      return Promise.resolve({ items: [row], total: 0, warnings: { cvOverdueCount: 0, unrefundedTotal: 0 } });
+    });
+    page(); await screen.findByText('QA-BILL');
+    const control = await screen.findByRole('button', { name: 'Còn 1 khoản chưa hoàn cược từ kỳ trước — Hiện tất cả' });
+    fireEvent.click(control);
+    // The from-bound clears: the board re-reads without `from`, the full set
+    // returns, and the banner follows the visible rows (consistency law).
+    await waitFor(() => expect(api.listDepositTrackers).toHaveBeenCalledWith(undefined, periodWindow.to, undefined, undefined));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /từ kỳ trước/ })).not.toBeInTheDocument());
+  });
+
+  it('CR12-01: no prior-period control while every unpaid row sits inside the window', async () => {
+    api.listDepositTrackers.mockImplementation((probeFrom?: string, probeTo?: string, probeStatus?: string) => {
+      if (probeStatus === 'CHUA_HOAN_CUOC') {
+        return Promise.resolve({ items: [{ ...row, id: 12, depositDate: periodWindow.from }], total: 0, warnings: { cvOverdueCount: 0, unrefundedTotal: 0 } });
+      }
+      return Promise.resolve({ items: [row], total: 0, warnings: { cvOverdueCount: 0, unrefundedTotal: 0 } });
+    });
+    page(); await screen.findByText('QA-BILL');
+    await waitFor(() => expect(api.listDepositTrackers).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('button', { name: /từ kỳ trước/ })).not.toBeInTheDocument();
+  });
+
   it('SIL-1298 — the status cell reads the short label (never the 3-line stack)', async () => {
     page();
     await screen.findByText('QA-BILL');
@@ -85,14 +123,20 @@ describe('deposit tracker workflows', () => {
     expect(container).toBeTruthy();
   });
 
-  it('keeps the date action icon beside its complete label and closes its unsaved draft without writes (UI73)', async () => {
+  it('CR12-01: the date action is icon-only with its complete accessible name and closes its unsaved draft without writes (UI73)', async () => {
     page(); await screen.findByText('QA-BILL');
     const action = screen.getByRole('button', { name: 'Ngày CV / số tiền' });
-    const icon = action.querySelector('svg[data-icon="leading"]');
+    // Icon-only at the 1366 fit budget: the calendar icon is the whole
+    // visible trigger; the accessible name stays EXACTLY the old label
+    // (aria-label, mirrored by the title tooltip) so screen readers and
+    // every name-based pin read the same button.
+    expect(action).toHaveAttribute('aria-label', 'Ngày CV / số tiền');
+    expect(action).toHaveAttribute('title', 'Ngày CV / số tiền');
+    expect(action).not.toHaveAttribute('data-text');
+    const icon = action.querySelector('svg');
     expect(icon).not.toBeNull();
     expect(icon?.parentElement).toBe(action);
-    expect(action.querySelector('[data-text]')).toHaveTextContent('Ngày CV / số tiền');
-    expect(action.querySelector('[data-text] svg')).toBeNull();
+    expect(action.querySelector('[data-text]')).toBeNull();
     fireEvent.click(action);
     let form = within(await screen.findByRole('dialog', { name: 'Cập nhật hoàn cược - Bill QA-BILL' }));
     expect(form.getByLabelText('Ngày nộp CV')).toHaveValue('');
@@ -127,7 +171,10 @@ describe('deposit tracker workflows', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Xác nhận đã hoàn cược' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền cược đã thay đổi');
     expect(api.markDepositRefunded).toHaveBeenCalledExactlyOnceWith(1, { expectedDepositAmount: 4000000, recoveredAmount: 4000000, refundReceivedDate: todayIso });
-    await waitFor(() => expect(api.listDepositTrackers).toHaveBeenCalledTimes(2));
+    // CR12-01 (SIL-1462): the mount-time prior-outstanding probe rides the
+    // same client fn — the 409 invalidation refetches BOTH reads (2 mount
+    // calls + 2 refetches).
+    await waitFor(() => expect(api.listDepositTrackers).toHaveBeenCalledTimes(4));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ghi nhận hoàn cược - Bill QA-BILL' })).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('QA-BILL').closest('tr')).toHaveTextContent('5.000.000'));
     fireEvent.click(screen.getByRole('button', { name: 'Đã hoàn cược' }));
@@ -447,7 +494,10 @@ describe('deposit tracker workflows', () => {
       await screen.findByText('QA-BILL');
       fireEvent.click(screen.getByRole('button', { name: /Phân loại/ }));
       fireEvent.click(await screen.findByRole('option', { name: 'Tạm thu sửa chữa' }));
-      await waitFor(() => expect(api.listDepositTrackers).toHaveBeenLastCalledWith(periodWindow.from, periodWindow.to, undefined, 'TAM_THU_SUA_CHUA'));
+      // CR12-01 (SIL-1462): a second lightweight read (the prior-outstanding
+      // probe) rides the same client fn, so the main call is asserted by
+      // membership, not by being the last invocation.
+      await waitFor(() => expect(api.listDepositTrackers).toHaveBeenCalledWith(periodWindow.from, periodWindow.to, undefined, 'TAM_THU_SUA_CHUA'));
     });
 
     it('creates a Tạm thu sửa chữa row on the same board', async () => {

@@ -4,8 +4,10 @@ import { depositRecovered, depositRemaining, nextExpectedRefundDefault, parseDep
 describe('card 20260921_19 - deposit tracker FE helpers', () => {
   test('money parser preserves whole VND and rejects signs, decimals and malformed grouping', () => {
     for (const value of ['4000000', '4.000.000', '4,000,000']) expect(parseDepositAmount(value)).toBe(4000000);
-    expect(parseDepositAmount('999999999999999')).toBe(999999999999999);
-    for (const value of ['', '0', '-4000000', '1.5', '1,50', '1e6', '4.000,000', '9007199994740992', '1000000000000000']) {
+    // HEAD 4b7ffa7a (QA sweep 29/11) capped expenseVndSchema at 999_999_999_999 —
+    // the board's parse rides that law; the old 1e15−1 pass-through is gone.
+    expect(parseDepositAmount('999999999999')).toBe(999999999999);
+    for (const value of ['', '0', '-4000000', '1.5', '1,50', '1e6', '4.000,000', '999999999999999', '9007199994740992', '1000000000000000']) {
       expect(() => parseDepositAmount(value)).toThrow('Số tiền cược phải là số nguyên dương.');
     }
   });

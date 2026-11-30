@@ -99,9 +99,16 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     // ride the shared inline run on ONE compact row (the dense recipe
     // re-anchors btn--sm to 28px so the row lands at 40px). The money
     // quick-edit popover trigger/behaviour is untouched.
-    expect(tsx).toContain('<td data-label="Thao tác" className="record-table__action">');
-    expect(tsx).toContain('<th>Thao tác</th>');
-    expect(tsx).toMatch(/<Btn variant="secondary" size="sm" icon=\{<CalendarClock size=\{14\} \/>}/);
+    // CR12-01 (SIL-1462): the column carries the .deposit-col--action hook —
+    // the ≥768px right-pin law binds BOTH the th and the td through the
+    // class (no :last-child selector may exist — the styles-test ban below
+    // and the fit law both need a class hook, not a position).
+    expect(tsx).toContain('<td data-label="Thao tác" className="record-table__action deposit-col--action">');
+    expect(tsx).toContain('<th className="deposit-col--action">Thao tác</th>');
+    // CR12-01 (SIL-1462): the date trigger is ICON-ONLY — a raw .btn--secondary
+    // .btn--sm (the money quick-edit idiom) because RAC Button drops the
+    // title DOM prop; name + tooltip stay exactly 'Ngày CV / số tiền'.
+    expect(tsx).toMatch(/<button\s+type="button"\s+className="btn btn--secondary btn--sm"\s+title="Ngày CV \/ số tiền"\s+aria-label="Ngày CV \/ số tiền"/);
     expect(tsx).toMatch(/variant="primary"\s+size="sm"\s+disabled=\{Number\(row\.depositAmount\)/);
     expect(decls).not.toMatch(/min-width:\s*164px/);
     expect(decls).not.toMatch(/(?:th|td):last-child/);
@@ -181,6 +188,33 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(tsx).toContain("CHUA_HOAN_CUOC: 'Chưa hoàn'");
   });
 
+  it('CR12-01 (SIL-1462) — Thao tác pins right on BOTH th and td through the class, ≥768px only', () => {
+    // The 1366×768 / 1440×900 acceptance: the two action triggers survive by
+    // DOCKING, not by truncation. The DebitMergeGrid [data-sticky] idiom
+    // mirrored for a right dock: opaque background, explicit z, and the
+    // device-pixel seam plug (outer 1px + inset 1px in the separator color).
+    const stickyTd = ruleFor('\\.deposit-tracker-page \\.record-table td\\.deposit-col--action');
+    expect(stickyTd).toMatch(/position:\s*sticky/);
+    expect(stickyTd).toMatch(/right:\s*0/);
+    expect(stickyTd).toMatch(/z-index:\s*1/);
+    expect(stickyTd).toMatch(/background:\s*var\(--surface\)/);
+    expect(stickyTd).toMatch(/box-shadow:\s*1px 0 0 0 var\(--border-1\), inset 1px 0 0 var\(--border-1\)/);
+    const stickyTh = ruleFor('\\.deposit-tracker-page \\.record-table th\\.deposit-col--action');
+    expect(stickyTh).toMatch(/position:\s*sticky/);
+    expect(stickyTh).toMatch(/right:\s*0/);
+    // At the thead law (shared thead th z-index 3); top is never re-declared
+    // — the shared sticky-top value must survive.
+    expect(stickyTh).toMatch(/z-index:\s*3/);
+    expect(stickyTh).toMatch(/background:\s*var\(--surface-2\)/);
+    expect(stickyTh).not.toMatch(/top:/);
+    // The whole law lives inside the ≥768px gate — the <768px card face
+    // (and record-table.css's :empty action rule there) stays untouched.
+    expect(css).toMatch(/@media \(min-width: 768px\)[\s\S]*?td\.deposit-col--action\s*\{[^}]*position:\s*sticky/);
+    expect(css).toMatch(/@media \(min-width: 768px\)[\s\S]*?th\.deposit-col--action\s*\{[^}]*position:\s*sticky/);
+    // No positional selector may carry the pin — the class is the hook.
+    expect(decls).not.toMatch(/(?:th|td):last-child/);
+  });
+
   it('SIL-1412 — cut cells ellipsize at ≥768px and carry their full value in title', () => {
     // The one-line law's long-text clause (the factories .factory-name
     // pattern, SIL-467 owner directive): ONE line, ellipsis, the FULL value
@@ -192,17 +226,24 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(cut).toMatch(/overflow:\s*hidden/);
     expect(cut).toMatch(/text-overflow:\s*ellipsis/);
     expect(cut).toMatch(/max-width:\s*\d+ch/);
+    // CR12-01 (SIL-1462): the cap narrows to 22ch — customerShortName makes
+    // the short names whole, and the narrower cap funds the right-pinned
+    // action dock at 1366.
+    expect(cut).toMatch(/max-width:\s*22ch/);
     // Every cut element carries its full value in title.
     expect(tsx).toContain('title={DEPOSIT_CATEGORY_LABELS[row.category]}');
     expect(tsx).toContain('title={row.customerName}');
     expect(tsx).toContain("title={row.carrierName?.trim() || '—'}");
     expect(tsx).toContain("title={row.note ?? '—'}");
     expect(tsx).toContain('title={depositRecoveryLabel(row)}');
-    // The money cell merges "primary · secondary" on ONE baseline at ≥768px
-    // (the stacked recovery line made partial-refund rows 48px).
-    const merge = ruleFor('\\.deposit-tracker-page \\.record-table \\.deposit-col--recovery\\.deposit-col--cut');
-    expect(merge).toMatch(/margin:\s*0 0 0 6px/);
-    expect(css).toMatch(/\.deposit-col--recovery::before\s*\{\s*content:\s*'·'/);
+    // CR12-01 (SIL-1462) supersedes the SIL-1412 inline merge: the
+    // annotation STACKS as its own block line below the total — no "·"
+    // content, no margin-left trick. The .deposit-col--cut part of the
+    // selector still owns nowrap + ellipsis + the title.
+    const stacked = ruleFor('\\.deposit-tracker-page \\.record-table \\.deposit-col--recovery\\.deposit-col--cut');
+    expect(stacked).toMatch(/display:\s*block/);
+    expect(stacked).not.toMatch(/margin-left|margin:\s*0 0 0 6px/);
+    expect(css).not.toMatch(/\.deposit-col--recovery::before/);
     // The Bill is an atomic business reference: nowrap-whole, never cut.
     const bill = ruleFor('\\.deposit-tracker-page \\.record-table \\.record-table__reference');
     expect(bill).toMatch(/white-space:\s*nowrap/);
@@ -277,6 +318,12 @@ describe('deposit tracker filter strip (card 20260927_152)', () => {
   });
 
   it('the filter surface stays flat — no shadow, gradient or 3D (§3)', () => {
-    expect(css).not.toMatch(/box-shadow|gradient|perspective|rotate3d/);
+    // CR12-01 (SIL-1462) exception: the sheet's ONLY box-shadow is the sticky
+    // action dock's 1px seam plug (the DebitMergeGrid [data-sticky] idiom) —
+    // no depth cue may touch the filter strip or any other surface.
+    expect(css).not.toMatch(/gradient|perspective|rotate3d/);
+    expect(decls.match(/box-shadow/g)?.length).toBe(2);
+    expect(decls).toMatch(/td\.deposit-col--action\s*\{[^}]*box-shadow/);
+    expect(decls).toMatch(/th\.deposit-col--action\s*\{[^}]*box-shadow/);
   });
 });

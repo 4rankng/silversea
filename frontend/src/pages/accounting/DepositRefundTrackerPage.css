@@ -18,6 +18,11 @@
 .deposit-tracker-warnings__dismiss { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0; border: none; background: transparent; color: var(--danger-text); border-radius: 8px; cursor: pointer; }
 .deposit-tracker-warnings__dismiss:hover { background: rgba(127, 45, 55, 0.08); }
 @media (pointer: coarse) { .deposit-tracker-warnings__dismiss { min-width: var(--control-max-h); min-height: var(--control-max-h); } }
+/* CR12-01 (SIL-1462) — the prior-period outstanding control sits directly
+   under the warnings banner: one quiet bordered button (not a second alert
+   surface — no role="alert", no red ink) that clears the from-bound. */
+.deposit-tracker-prior { align-self: flex-start; margin: 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--warning-text); font: inherit; font-size: 0.85rem; cursor: pointer; text-align: left; }
+.deposit-tracker-prior:hover { background: var(--surface-hover); }
 /* The summary strip is the shared `SummaryRail` (recipe #4) — the hand-rolled
    totals tile (border/background/radius/type ramp of its own) is deleted with
    it. See DepositRefundTrackerPage.styles.test.ts. */
@@ -94,8 +99,8 @@
       inflated the Số tiền cược min-content to the whole "Đã hoàn … · Còn lại
       …" sentence (~200px) on partially-refunded lots. It is a secondary
       annotation, not an identity token: it wraps at word boundaries below
-      768px — at ≥768px it merges inline on the money baseline and cuts with
-      its title (the one-line law below). */
+      768px — at ≥768px it STACKS as its own second line below the total and
+      cuts with its title (the one-line law below). */
 .deposit-tracker-page .record-table td.record-table__text {
   min-width: 10ch;
 }
@@ -107,10 +112,13 @@
    dates, money, the Bill reference) stay nowrap-whole and an over-wide
    token rides the shared --scroll boundary; long free text cuts with an
    ellipsis and the FULL value in the element's title (the factories
-   .factory-name law, SIL-467 owner directive); the money cell's
-   partial-refund annotation merges inline on the money baseline
-   ("primary · secondary"). Below 768px the labelled card face is untouched
-   (the cut spans are plain inline passthrough there). */
+   .factory-name law, SIL-467 owner directive). CR12-01 (SIL-1462,
+   customer-confirmed 2026-11-30) supersedes ONE clause: the money cell's
+   partial-refund annotation no longer merges inline ("primary ·
+   secondary") — it STACKS as its own second line below the total (money
+   components are never compressed away, PM rule §4.4.3: the cell height
+   grows). Below 768px the labelled card face is untouched (the cut spans
+   are plain inline passthrough there). */
 @media (min-width: 768px) {
   /* Atomic tokens stay whole — and the pill cell keeps its one-line label:
      the shared card band relaxes white-space in narrow containers and must
@@ -128,24 +136,50 @@
     overflow-wrap: normal;
     max-inline-size: none;
   }
-  /* Long text: ONE line, ellipsis, the FULL value in the element's title. */
+  /* Long text: ONE line, ellipsis, the FULL value in the element's title.
+     CR12-01: 22ch (was 30ch at SIL-1412) — with customerShortName shipped
+     the short names display whole, and the narrower cap buys back the width
+     the right-pinned action dock needs at 1366. */
   .deposit-tracker-page .record-table .deposit-col--cut {
     display: inline-block;
-    max-width: 30ch;
+    max-width: 22ch;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     vertical-align: middle;
   }
-  /* The "primary · secondary" merge: the annotation joins the money baseline
-     inline (its stacked second line made partial-refund rows 48px) and keeps
-     its cut + title through .deposit-col--cut. */
+  /* CR12-01 (SIL-1462) — the partial-refund annotation stacks: its own
+     block line BELOW the bold total (the inline "·" merge and the margin-left
+     trick are gone with SIL-1412's clause). The .deposit-col--cut part of
+     the selector still owns nowrap + ellipsis + title; the block override
+     lets the line span the cell instead of the 22ch cap. */
   .deposit-tracker-page .record-table .deposit-col--recovery.deposit-col--cut {
-    margin: 0 0 0 6px;
+    display: block;
+    max-width: 100%;
   }
-  .deposit-tracker-page .record-table .deposit-col--recovery::before {
-    content: '·';
-    margin-right: 4px;
+  /* CR12-01 (SIL-1462) — Thao tác pins RIGHT so the two triggers survive the
+     1366×768 / 1440×900 canvases without the board losing a column. Mirror
+     of the DebitMergeGrid [data-sticky] law (SIL-891/897): opaque dock
+     background (a transparent dock lets scrolled cells bleed through),
+     explicit z (the td sits above plain cells but below the thead law's 3;
+     the th rides AT the thead law and keeps the shared sticky top), and the
+     device-pixel seam plug — a separator-colored 1px strip painted from the
+     dock's own layer over the contested boundary pixel. Page-scoped and
+     ≥768px-gated: the ≤1100px card band (whose :empty action rule lives in
+     record-table.css) and every other route stay untouched. */
+  .deposit-tracker-page .record-table td.deposit-col--action {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 1px 0 0 0 var(--border-1), inset 1px 0 0 var(--border-1);
+  }
+  .deposit-tracker-page .record-table th.deposit-col--action {
+    position: sticky;
+    right: 0;
+    z-index: 3;
+    background: var(--surface-2);
+    box-shadow: 1px 0 0 0 var(--border-1), inset 1px 0 0 var(--border-1);
   }
   /* Compact ONE-row actions: restore the shared 6px breathing room between
      the two btn--sm buttons where the card band zeroes it. */

@@ -4,7 +4,7 @@
 // two standing warnings always run. Display keys are BILL + names — never a
 // bare internal id.
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { expenseVndSchema } from '@tingting/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -130,6 +130,26 @@ export default function DepositRefundTrackerPage() {
   const rows = query.data?.items ?? [];
   const warnings = query.data?.warnings;
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: qk.depositTracker.all });
+
+  // CR12-01 (SIL-1462) — nợ kỳ trước: the default work-period window hides
+  // older outstanding rows (one clear away), while the /accounting home alert
+  // counts ALL of them, so the banner and the home surface can disagree. One
+  // lightweight second read (same client fn, dates cleared, status pinned to
+  // CHUA_HOAN_CUOC) runs only while the from-bound is active; the count is
+  // computed FE-side against the visible window so it never duplicates a row
+  // the table already shows. BE filter semantics stay untouched.
+  const priorOutstandingQuery = useQuery({
+    queryKey: qk.depositTracker.list('', '', 'CHUA_HOAN_CUOC', category),
+    queryFn: () => listDepositTrackers(undefined, undefined, 'CHUA_HOAN_CUOC', category || undefined),
+    enabled: from !== '',
+  });
+  const priorOutstandingCount = useMemo(() => {
+    if (from === '' || !priorOutstandingQuery.data) return 0;
+    return priorOutstandingQuery.data.items.filter((item) => {
+      const day = (item.depositDate ?? item.createdAt).slice(0, 10);
+      return day < from || (to !== '' && day > to);
+    }).length;
+  }, [from, to, priorOutstandingQuery.data]);
 
   // Card 20260923_14: the overdue-CV alert is dismissible per session; the
   // unrefunded-total line runs continuously (work order c12 _14 line 2).
@@ -285,6 +305,22 @@ export default function DepositRefundTrackerPage() {
         </section>
       )}
 
+      {/* CR12-01 (SIL-1462) — the window's escape hatch, directly under the
+          banner: N outstanding rows live BEFORE the from-bound (the home
+          alert counts them, this board hides them). One click clears the
+          from-bound; the list re-reads the full set and the banner follows
+          the visible rows. No dismissal state — the control disappears once
+          the bound is gone. */}
+      {priorOutstandingCount > 0 && (
+        <button
+          type="button"
+          className="deposit-tracker-prior"
+          onClick={() => setFrom('')}
+        >
+          Còn {priorOutstandingCount} khoản chưa hoàn cược từ kỳ trước — Hiện tất cả
+        </button>
+      )}
+
       {/* Recipe #4: the summary strip is the ONE shared rail — a hand-rolled
           KPI/tile block is exactly the page-local variant the rails ban. */}
       <SummaryRail
@@ -318,7 +354,7 @@ export default function DepositRefundTrackerPage() {
               <tr>
                 <th>STT</th><th>Ngày</th><th>Phân loại</th><th>Khách hàng</th><th>Hãng tàu</th><th>Bill</th>
                 <th className="num">Số tiền cược</th><th>Ngày nộp CV</th><th>Ngày dự kiến hoàn cược</th>
-                <th>Trạng thái</th><th>Ghi chú</th><th>Thao tác</th>
+                <th>Trạng thái</th><th>Ghi chú</th><th className="deposit-col--action">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -382,10 +418,11 @@ export default function DepositRefundTrackerPage() {
                             <Money value={Number(row.depositAmount)} />
                           </button>
                           {/* SIL-1061 — dòng hoàn từng phần: đã hoàn/còn lại.
-                              SIL-1412 one-line law (≥768px): the annotation
-                              merges INLINE on the money baseline ("primary ·
-                              secondary") and, if the line cuts, the title
-                              carries the full value. */}
+                              CR12-01 (SIL-1462) — the annotation STACKS as
+                              its own second line below the total (customer-
+                              confirmed, supersedes the SIL-1412 inline
+                              merge); the line still cuts with ellipsis and
+                              the title carries the full value. */}
                           {depositRecovered(row) > 0 && (
                             <div className="deposit-col--recovery deposit-col--cut" title={depositRecoveryLabel(row)}>
                               {depositRecoveryLabel(row)}
@@ -405,12 +442,27 @@ export default function DepositRefundTrackerPage() {
                     </StatusText>
                   </td>
                   <td data-label="Ghi chú" className="record-table__text"><span className="deposit-col--cut" title={row.note ?? '—'}>{row.note ?? '—'}</span></td>
-                  <td data-label="Thao tác" className="record-table__action">
+                  <td data-label="Thao tác" className="record-table__action deposit-col--action">
                     {row.status === 'CHUA_HOAN_CUOC' && (
                       <>
-                        <Btn variant="secondary" size="sm" icon={<CalendarClock size={14} />} onClick={() => setDateModal(row)}>
-                          Ngày CV / số tiền
-                        </Btn>
+                        {/* CR12-01 (SIL-1462) — icon-only at the 1366 fit
+                            budget: the 12-column dense board overflowed the
+                            ~1070px canvas with the labelled trigger. A raw
+                            .btn (the money quick-edit idiom in this same
+                            cell) because RAC Button drops the title DOM prop
+                            and lucide rejects it — the hover tooltip and the
+                            accessible name stay EXACTLY 'Ngày CV / số tiền',
+                            so every name-based behavior pin and screen
+                            reader read the same button. */}
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          title="Ngày CV / số tiền"
+                          aria-label="Ngày CV / số tiền"
+                          onClick={() => setDateModal(row)}
+                        >
+                          <CalendarClock size={14} aria-hidden="true" />
+                        </button>
                         <Btn
                           variant="primary"
                           size="sm"
