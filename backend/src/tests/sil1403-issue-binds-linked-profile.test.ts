@@ -30,6 +30,10 @@ let truckId: number;
 let shipmentId: number;
 let fulfillmentId: number;
 let fulfillmentVersion: number;
+// The QA pair shape: TWO remaining rows of one lot (QATU1297227/QATU1297232)
+// — the second container's fulfillment rides the batch loop's body shape.
+let fulfillment2Id: number;
+let firstTripId: number;
 
 before(async () => {
   const admin = postgres('postgres://postgres:postgres@localhost:5441/postgres');
@@ -95,6 +99,19 @@ before(async () => {
   fulfillmentId = fulfillment.id;
   fulfillmentVersion = 1;
 
+  // Second row of the SAME lot — the QA pair QATU1297227/QATU1297232 shape:
+  // the grid's per-container fulfillments, issued back-to-back like the
+  // [Phát lệnh hàng loạt] loop does.
+  const [container2] = await sql`
+    insert into shipment_containers (shipment_id, container_type_id, container_number, route_id, cargo_weight_kg)
+    values (${shipmentId}, ${containerType.id}, 'QATU1403-B', ${route.id}, 5000)
+    returning id`;
+  const [fulfillment2] = await sql`
+    insert into shipment_fulfillments (shipment_id, fulfillment_type, cargo_mode, dispatch_classification, source_shipment_version, shipment_container_id)
+    values (${shipmentId}, 'FCL_CONTAINER', 'FCL', 'SINGLE', 1, ${container2.id})
+    returning id`;
+  fulfillment2Id = fulfillment2.id;
+
   // Dynamic import is REQUIRED: ../db binds DATABASE_URL at module init.
   const { coreRoutes } = await import('../routes/shipments/core.routes');
 
@@ -159,10 +176,25 @@ describe('SIL-1403 — the issued order binds to the LINKED same-name record', (
 
     // The inbox contract: the account's notification names the created trip.
     const tripId = body.trip.id;
+    firstTripId = tripId;
     const notifications = await sql`
       select user_id, type, related_entity_id from notifications
       where user_id = ${linkedUserId} and type = 'TRIP_DISPATCHED' and related_entity_id = ${tripId}`;
     assert.equal(notifications.length, 1, 'the linked account must receive the dispatch notification');
+
+    // /my-trips contract: the route resolves account → profile then reads the
+    // journey board, so the board of the LINKED profile must list the order.
+    // Dynamic import REQUIRED (same as ../routes/shipments/core.routes above):
+    // these services transitively bind ../db to DATABASE_URL at module init,
+    // which this file only sets at its own module top — hoisted static imports
+    // would bind the wrong database before that line runs.
+    const { getDriverByUserId } = await import('../services/driver.service');
+    const { getDriverJourneyBoard } = await import('../services/driver-journey-board.service');
+    const mailboxProfile = await getDriverByUserId(linkedUserId);
+    assert.equal(mailboxProfile.id, linkedDriverId, 'the account must resolve to the linked twin profile');
+    const board = await getDriverJourneyBoard(mailboxProfile.id);
+    assert.ok(board.items.some((card) => card.tripId === tripId),
+      'the linked account\'s journey board must contain the new order (QA 30/11: /my-trips showed only the old trip)');
 
     // The roster is NOT rewritten: the truck still sits on the unlinked
     // record; only the issued order moved to the person's linked profile.
@@ -171,5 +203,46 @@ describe('SIL-1403 — the issued order binds to the LINKED same-name record', (
       where truck_id = ${truckId} and ends_at is null and role = 'PRIMARY'`;
     assert.equal(assignment.length, 1);
     assert.equal(assignment[0].driver_id, unlinkedDriverId);
+  });
+
+  test('the batch-release body shape (Phát lệnh hàng loạt row 2) binds the linked record too', async () => {
+    // Exact body field set of the FE batch runner (bulkIssueOrders.issueBodyFor):
+    // ISO planned times, endTimeConfirmed, carrierType + the fleet wire's
+    // truck/assignedDriverId — bulkIssueRows calls the SAME
+    // POST /api/shipments/:id/dispatch per row, so this second row is the
+    // QA orphan 884/885 twin proving the loop can no longer strand an order.
+    const response = await fetch(`${baseUrl}/api/shipments/${shipmentId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'sil1403-bind-2' },
+      body: JSON.stringify({
+        fulfillmentId: fulfillment2Id,
+        expectedVersion: 1,
+        plannedStartAt: new Date('2026-12-01T08:00:00+07:00').toISOString(),
+        plannedEndAt: new Date('2026-12-01T12:00:00+07:00').toISOString(),
+        endTimeConfirmed: true,
+        carrierType: 'OWN',
+        truckId,
+        driverId: unlinkedDriverId,
+        // Same-lot sibling containers share the rig and window (QA's two rows):
+        // the warn-once same-lot overlap fires and the bulk loop's confirmed
+        // retry rides this flag (RIG_OVERLAP_COMPLETED → rigOverlapCompletedConfirmed).
+        rigOverlapCompletedConfirmed: true,
+      }),
+    });
+    const body = await response.json() as { error?: string; trip?: { id: number; driverId: number | null } };
+    assert.equal(response.status, 201, `batch-shape issue failed: ${body.error ?? response.status}`);
+    assert.ok(body.trip);
+    assert.equal(body.trip.driverId, linkedDriverId,
+      'the batch loop\'s row must bind the LINKED record exactly like the single issue');
+    const notifications = await sql`
+      select user_id, related_entity_id from notifications
+      where user_id = ${linkedUserId} and type = 'TRIP_DISPATCHED' and related_entity_id = ${body.trip.id}`;
+    assert.equal(notifications.length, 1, 'row 2 must notify the linked account like row 1');
+
+    const { getDriverJourneyBoard } = await import('../services/driver-journey-board.service');
+    const board = await getDriverJourneyBoard(linkedDriverId);
+    const boardTripIds = board.items.map((card) => card.tripId);
+    assert.ok(boardTripIds.includes(firstTripId) && boardTripIds.includes(body.trip.id),
+      'both issued rows must reach the same mailbox — the QA orphan pair 884/885 never recurs');
   });
 });
