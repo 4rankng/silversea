@@ -17,7 +17,6 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import postgres from 'postgres';
-import type { Database } from '../db';
 import type { batchUpsertWorkDays as BatchUpsertWorkDaysFn } from '../services/attendance.service';
 
 const TMP_DB = `personal_leave_persist_${Date.now().toString(36)}`;
@@ -25,7 +24,6 @@ const TMP_URL = 'postgres://postgres:postgres@localhost:5441/' + TMP_DB;
 process.env.DATABASE_URL = TMP_URL;
 
 let sql: postgres.Sql;
-let db: Database;
 let batchUpsert: typeof BatchUpsertWorkDaysFn;
 let driverId: number;
 let userId: number;
@@ -46,7 +44,7 @@ before(async () => {
   sql = postgres(TMP_URL);
   // Dynamic imports are REQUIRED here (module-loading boundary test): ../db
   // builds its drizzle client from process.env at module load.
-  ({ db } = await import('../db'));
+  await import('../db');
   ({ batchUpsertWorkDays: batchUpsert } = await import('../services/attendance.service'));
 
   const [driver] = await sql`insert into drivers (name, status) values ('Tài Xế Nghỉ Riêng', 'ACTIVE') returning id`;

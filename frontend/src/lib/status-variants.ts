@@ -10,9 +10,6 @@ export function advanceRequestStatusVariant(status: AdvanceRequestStatus): Statu
     case 'PENDING': return 'warn';
     case 'RECORDED': return 'success';
     case 'VOIDED': return 'danger';
-    // SIL-1394 (UX-20, Folio §6.3): 'Chờ phê duyệt' is an OUTSTANDING
-    // financial state — the yellow warning treatment, never neutral grey.
-    case 'PENDING': return 'warn';
     default: return 'neutral';
   }
 }

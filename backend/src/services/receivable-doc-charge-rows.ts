@@ -8,7 +8,7 @@
 // receipt allocation and the monthly statement read ONE authority set —
 // "đồng bộ theo cùng bút toán".
 import { TxnType } from '@tingting/shared';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import * as s from '../db/schema';
 import { billOrBookNumberFor } from './cus-workspace-mapping.service';

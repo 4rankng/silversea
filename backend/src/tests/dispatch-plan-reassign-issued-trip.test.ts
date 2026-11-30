@@ -27,8 +27,6 @@ process.env.DATABASE_URL = TMP_URL;
 let sql: postgres.Sql;
 let server: Server;
 let baseUrl: string;
-let customerAId: number;
-let routeId: number;
 let truckAId: number;
 let truckBId: number;
 let trailerAId: number;
@@ -97,11 +95,9 @@ before(async () => {
   sql = postgres(TMP_URL);
 
   const [customer] = await sql`insert into customers (name, status) values ('Khách SIL-1236', 'ACTIVE') returning id`;
-  customerAId = customer.id;
   const [carrier] = await sql`insert into customers (name, status, is_carrier) values ('Nhà thầu SIL-1236', 'ACTIVE', true) returning id`;
   externalCarrierId = carrier.id;
   const [route] = await sql`insert into routes (name) values ('Tuyến SIL-1236') returning id`;
-  routeId = route.id;
 
   const [trailerA] = await sql`insert into trailers (license_plate) values ('15R-1236A') returning id`;
   trailerAId = trailerA.id;

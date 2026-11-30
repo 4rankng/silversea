@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -122,9 +124,8 @@ describe('MonthlyProductivityView export success feedback (card 20261006_391)', 
 // fleet-wide export.
 describe('MonthlyProductivityView export respects the selected tractor', () => {
   it('wires the selected tractor into the export call (source pin — UuiSelectField is react-aria, not scriptably a native select)', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const src = require('node:fs').readFileSync(
-      require('node:path').resolve(__dirname, 'MonthlyProductivityView.tsx'),
+    const src = readFileSync(
+      resolve(process.cwd(), 'src/features/fleet-productivity/MonthlyProductivityView.tsx'),
       'utf8',
     );
     expect(src).toMatch(

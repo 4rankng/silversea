@@ -7,7 +7,6 @@ import {
   Receipt,
   AlertTriangle,
   Settings,
-  Users,
   ScrollText,
   Route,
   DollarSign,

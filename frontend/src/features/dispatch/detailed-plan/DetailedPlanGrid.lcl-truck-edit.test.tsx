@@ -12,7 +12,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, beforeEach, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MonthProvider } from '../../../hooks/useMonth';
 import type { DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient';
 
@@ -35,7 +35,6 @@ const listFleetResourcesMock = vi.hoisted(() => vi.fn(async () => ({
   nextCursor: null,
 })));
 const toastMock = vi.hoisted(() => vi.fn());
-const fleetMock = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../api/dispatchPlanningClient', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

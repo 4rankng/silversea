@@ -174,7 +174,7 @@ export function usePostDriverPayout() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.salary.listAll });
       qc.invalidateQueries({ queryKey: qk.salary.driverSalaryAll });
-      qc.invalidateQueries({ queryKey: ['driver-ledger-entries'] });
+      qc.invalidateQueries({ queryKey: qk.financial.driverLedgerEntriesAll });
     },
   });
 }

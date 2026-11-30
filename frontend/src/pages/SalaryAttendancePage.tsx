@@ -32,7 +32,7 @@ export default function SalaryAttendancePage() {
     toast, canPostPayout, canReopenCompanyPeriod,
     periodKey, lifecycle, periodOverviewLoading, periodAdjustments,
     drivers, filteredDrivers, aggregates, workdayEditLocked, isConfirmed,
-    periodClosed, workdayLockReason,
+    periodClosed,
     adjustmentModalOpen, setAdjustmentModalOpen,
     payoutOpen, setPayoutOpen,
     reopenReason, setReopenReason, reopenReasonError, setReopenReasonError,

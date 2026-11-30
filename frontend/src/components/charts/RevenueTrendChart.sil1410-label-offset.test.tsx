@@ -17,7 +17,7 @@ import {
 // centered on the pair, and edge months clamp into the text-safe band at
 // EVERY width.
 
-const mL = 46, mR = 18;
+const mL = 46;
 /** The y-axis caption band: end-anchored at x = mL − 10. */
 const CAPTION_BAND_END = mL - 10;
 

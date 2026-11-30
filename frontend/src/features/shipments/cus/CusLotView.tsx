@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, CopyPlus, Loader2, Trash2 } from 'lucide-react';
-import { Button as UUIButton } from '../../../components/untitled-ui/base/buttons/button';
 import { UuiSelectField } from '../../../design-system';
 import { useClickOutside } from '../../../hooks/useClickOutside';
 import { usePopoverPosition } from '../../../hooks/usePopoverPosition';

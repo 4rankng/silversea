@@ -16,7 +16,6 @@ import {
   type ShipmentCusWorkspaceContainerLine,
   type ShipmentCusWorkspaceFieldAccess,
   type ShipmentCusMissingField,
-  type ShipmentCusMissingFieldCode,
 } from '@tingting/shared';
 
 import { CARGO_MODE } from '../db/schema';

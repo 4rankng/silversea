@@ -40,7 +40,7 @@ vi.mock('../../../hooks/useCatalogQueries', () => ({
 }));
 
 import { listDispatchFleetResources } from '../../../api/dispatchPlanningClient';
-import { DispatchPlanEditorCell, type AtomicPlanSaveResult } from './DispatchPlanEditorCell';
+import { DispatchPlanEditorCell } from './DispatchPlanEditorCell';
 import { detailRowKey } from './DispatchPlanCellValues';
 
 vi.mock('./useDispatchTaskTags', () => ({

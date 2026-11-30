@@ -113,7 +113,6 @@ export default function TreasuryPositionPage() {
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [ledgerDateFrom, setLedgerDateFrom] = useState('');
   const [ledgerDateTo, setLedgerDateTo] = useState('');
-  const hasLedgerFilters = ledgerSearch.trim() !== '' || ledgerDateFrom !== '' || ledgerDateTo !== '';
 
   const load = useCallback(async () => {
     setLoading(true);
