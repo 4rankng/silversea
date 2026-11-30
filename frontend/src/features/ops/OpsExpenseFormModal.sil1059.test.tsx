@@ -3,9 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/shared/Toast';
-import type { OpsOrderItem } from '../../api/opsClient';
+import type { OpsOrderItem, OpsExpenseRow } from '../../api/opsClient';
 import { ApiError } from '../../lib/api/errors';
 import { OpsExpenseFormModal } from './OpsExpenseFormModal';
+import { OpsExpenseEditModal } from './OpsExpenseEditModal';
 
 // SIL-1059 — the FE defects on the "Khai báo chi phí" popup that /ops/orders
 // opens (ops hoangnh/duongtt, bookings YMJAW492344960 / EGLV149607019417 /
@@ -448,6 +449,34 @@ describe('SIL-1059 r3 — the pre-save probe opens the yellow panel before any s
 // it must print the inline red message NEXT TO the field (the footer stays
 // silent — HOT-07) and keep [Lưu] locked. The old cap
 // 999.999.999.999.999 accepted a 1e12 ₫ save with no message at all.
+// SIL-1453 — the SAME law on the edit modal (PATCH /api/ops/expenses/:id):
+// its message family used to claim a 15-digit cap while enforcing 12.
+
+/** An editable own-expense row — no settlement/void lock. */
+const editEntry: OpsExpenseRow = {
+  id: 7, shipmentId: 8, shipmentCode: 'SHP-20260923-0028', billRef: 'YMLU8923410', containerNumber: null,
+  expenseTypeCode: 'NANG_VO', expenseTypeName: 'Phí nâng vỏ', requiresInvoice: false,
+  amount: '20000', paidAt: '2026-11-24', note: null, approvalStatus: 'RECORDED', rejectionReason: null,
+  opsSettlementId: null, hasPhoto: false, paidById: 12, paidByName: 'Giao nhận',
+  createdAt: '2026-11-24T00:00:00Z', version: 1,
+};
+
+async function showEdit() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const close = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <ToastProvider>
+          <OpsExpenseEditModal entry={editEntry} onClose={close} />
+        </ToastProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByLabelText(/Thực chi \(₫\)/);
+  return { client, close };
+}
+
 describe('QA 28/11 F-A — amount above the storage cap blocks [Lưu]', { timeout: 20_000 }, () => {
   it('typing 1.000.000.000.000 ₫ shows the cap error and keeps [Lưu] locked', async () => {
     await show();
@@ -471,6 +500,27 @@ describe('QA 28/11 F-A — amount above the storage cap blocks [Lưu]', { timeou
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.submit(save.form!);
     await waitFor(() => expect(api.createExpense).toHaveBeenCalledTimes(1));
+  });
+
+  it('edit modal — typing 1.000.000.000.000 ₫ shows the cap error and keeps [Lưu] locked', async () => {
+    await showEdit();
+    fireEvent.change(screen.getByLabelText(/Thực chi \(₫\)/), { target: { value: '1000000000000' } });
+    expect(await screen.findByText('Số tiền vượt mức tối đa 999.999.999.999 ₫')).toBeVisible();
+    const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
+    expect(save).toBeDisabled();
+    fireEvent.submit(save.form!);
+    expect(api.updateExpense).not.toHaveBeenCalled();
+  });
+
+  it('edit modal — 999.999.999.999 ₫ is the last accepted amount', async () => {
+    await showEdit();
+    fireEvent.change(screen.getByLabelText(/Thực chi \(₫\)/), { target: { value: '999999999999' } });
+    fireEvent.change(screen.getByLabelText(/Lý do điều chỉnh/), { target: { value: 'Sửa số tiền theo chứng từ' } });
+    expect(screen.queryByText(/vượt mức tối đa/)).toBeNull();
+    const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.submit(save.form!);
+    await waitFor(() => expect(api.updateExpense).toHaveBeenCalledTimes(1));
   });
 });
 

@@ -18,6 +18,7 @@ import { Role } from '@tingting/shared';
 import './ops-modal.css';
 import { OpsModalBackdrop } from './OpsModalBackdrop';
 import { OpsExpenseFinancialFields, opsFinancialPayload, opsGroupForType, useOpsExpenseFinancialDraft, type OpsCostGroup } from './OpsExpenseFinancialFields';
+import { AMOUNT_MAX, AMOUNT_MAX_MSG, AMOUNT_INPUT_MSG } from './OpsExpenseFormModal';
 /**
  * Author correction of an editable own expense. Server-side source/version
  * checks remain authoritative; the container scope stays fixed after create.
@@ -53,6 +54,9 @@ export function OpsExpenseEditModal({ entry, onClose }: { entry: OpsExpenseRow; 
         ?? { requiresInvoice: entry.requiresInvoice, category: null }),
     feeName: entry.feeName ?? '', invoiceNumber: entry.invoiceNumber ?? '',
     invoiceDate: entry.invoiceDate ?? '', recoveryNote: entry.recoveryNote ?? '',
+    // SIL-1465 — the phiếu-thu badge flag persists on edit loads: a row saved
+    // with Phiếu thu opens the modal with the checkbox pre-checked.
+    isReceipt: entry.isReceipt ?? false, receiptNumber: entry.receiptNumber ?? '',
   });
   const savingRef = useRef(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -89,11 +93,12 @@ export function OpsExpenseEditModal({ entry, onClose }: { entry: OpsExpenseRow; 
   // edit surface — the backend `parseOpsMoney` rejects a negative with the
   // same message, so an old "(-) chi phí tương đương xóa dòng" edit is no
   // longer enterable here.
-  const amountValid = amount !== '' && Number.isSafeInteger(amount) && amount > 0 && amount <= 999_999_999_999;
+  const amountValid = amount !== '' && Number.isSafeInteger(amount) && amount > 0 && amount <= AMOUNT_MAX;
   const amountError = amount === '' || amountValid ? undefined
     : amount === 0 ? 'Số tiền không được bằng 0'
     : amount < 0 ? 'Số tiền không được âm'
-    : 'Nhập số tiền nguyên, tối đa 999.999.999.999.999 ₫';
+    : amount > AMOUNT_MAX ? AMOUNT_MAX_MSG
+    : AMOUNT_INPUT_MSG;
   const typesReady = typesQuery.isSuccess && Boolean(typesData?.items.length);
   // Server-side photo count via readback (reactively updates through cache
   // invalidation from useAttachOpsExpensePhoto → useOpsExpensePhotos).
@@ -187,7 +192,7 @@ export function OpsExpenseEditModal({ entry, onClose }: { entry: OpsExpenseRow; 
               options={expenseTypeOptions}
             />
             <NumberField controlSize="sm" label="Thực chi (₫)" grouped value={amount} onChange={setAmount}
-              min={0} max={999_999_999_999} step={1} required error={amountError} />
+              min={0} max={AMOUNT_MAX} step={1} required error={amountError} />
             <label>
               Ngày chi *
               <DateInput value={paidAt} onChange={setPaidAt} required />

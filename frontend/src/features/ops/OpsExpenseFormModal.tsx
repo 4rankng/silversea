@@ -140,6 +140,12 @@ interface FeeDraft {
    *  False on a fresh row; true the moment the operator types or edits the
    *  amount (typing the default value counts as data). */
   amountTouched: boolean;
+  /** SIL-1465 — the '[ ] Phiếu thu' flag on an invoice-tab row: the row
+   *  carries a phiếu thu instead of (or ahead of) its hóa đơn, so the Số-hóa-
+   *  đơn required law and the duplicate-number check stand down and the wire
+   *  ships isReceipt + receiptNumber with invoiceNumber null. Unchecking
+   *  restores the plain invoice row exactly. */
+  isReceipt: boolean;
   /** Thực thu — thu khách (no-invoice block). Display text, parsed server-side. */
   charge: string;
   invoiceNumber: string;
@@ -159,7 +165,7 @@ function blankFeeDraft(key: number): FeeDraft {
   // stored until the operator types (amountTouched below), so the untouched
   // default can never save, move the total or open Lưu.
   return {
-    key, typeCode: '', amount: '', amountTouched: false, charge: '', invoiceNumber: '',
+    key, typeCode: '', amount: '', amountTouched: false, isReceipt: false, charge: '', invoiceNumber: '',
     note: '', recoveryNote: '', photos: [], pendingFiles: [],
   };
 }
@@ -181,8 +187,11 @@ const DEFAULT_FEE_AMOUNT_HINT = formatMoney(DEFAULT_FEE_AMOUNT);
 /** QA 28/11 F-A — the storage cap is 999.999.999.999 ₫: an amount typed
  *  above it must show the inline red message AND keep [Lưu] locked (the old
  *  cap 999.999.999.999.999 let a 1e12 ₫ save sail through with no message). */
-const AMOUNT_MAX = 999_999_999_999;
-const AMOUNT_MAX_MSG = 'Số tiền vượt mức tối đa 999.999.999.999 ₫';
+export const AMOUNT_MAX = 999_999_999_999;
+export const AMOUNT_MAX_MSG = 'Số tiền vượt mức tối đa 999.999.999.999 ₫';
+/** SIL-1453 — one amount law across both ops-expense modals (khai mới + sửa):
+ *  12 digits max, one message family, ₫ as the only VND symbol. */
+export const AMOUNT_INPUT_MSG = 'Nhập số tiền nguyên, tối đa 999.999.999.999 ₫';
 
 function amountValidOf(amount: number | ''): boolean {
   return amount !== '' && Number.isSafeInteger(amount) && amount > 0 && amount <= AMOUNT_MAX;
@@ -224,15 +233,18 @@ function draftErrors(block: 'noInvoice' | 'invoice', draft: FeeDraft): string | 
   const valid = amountValidOf(draft.amount);
   if (!draft.typeCode) return 'Chọn "Loại phí".';
   if (!valid) return draft.amount === ''
-    ? 'Nhập số tiền nguyên, tối đa 999.999.999.999 ₫'
+    ? AMOUNT_INPUT_MSG
     : draft.amount === 0 ? 'Số tiền không được bằng 0'
     : draft.amount < 0 ? 'Số tiền không được âm'
     : draft.amount > AMOUNT_MAX ? AMOUNT_MAX_MSG
-    : 'Nhập số tiền nguyên, tối đa 999.999.999.999 ₫';
+    : AMOUNT_INPUT_MSG;
   const charge = chargeOf(block, draft, valid);
   if (Number.isNaN(charge) || charge < 0) return '"Thực thu (thu khách)" phải là số không âm.';
   // Tab determines invoice status exclusively: only the 'invoice' tab requires Số hóa đơn.
-  if (block === 'invoice') {
+  // SIL-1465 — a Phiếu-thu row stands the required law down entirely: the
+  // number field reads "tùy chọn" and may stay empty while the paper receipt
+  // waits for its invoice conversion.
+  if (block === 'invoice' && !draft.isReceipt) {
     const invoice = draft.invoiceNumber.trim();
     if (invoice === '' || !/\d/.test(invoice)) return INVOICE_REQUIRED_MSG;
   }
@@ -491,7 +503,9 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   const invoiceNumbersByType = useMemo(() => {
     const byType = new Map<string, Set<string>>();
     for (const draft of invoiceRows) {
-      if (isEmptyDraft(draft) || !draft.typeCode) continue;
+      // SIL-1465 — receipt rows carry no invoice identity: their typed number
+      // is the phiếu-thu paper, never a Số hóa đơn the probe compares.
+      if (isEmptyDraft(draft) || !draft.typeCode || draft.isReceipt) continue;
       const key = foldInvoiceKey(draft.invoiceNumber);
       if (key === '') continue;
       const keys = byType.get(draft.typeCode) ?? new Set<string>();
@@ -592,7 +606,9 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   const invoiceDuplicateNumbers = useMemo(() => {
     const counts = new Map<string, number>();
     for (const draft of invoiceRows) {
-      if (isEmptyDraft(draft)) continue;
+      // SIL-1465 — a Phiếu-thu row never participates: the in-form duplicate
+      // check is an invoice-number law, and the receipt number stays optional.
+      if (isEmptyDraft(draft) || draft.isReceipt) continue;
       const invoiceNo = draft.invoiceNumber.trim();
       if (invoiceNo === '') continue;
       counts.set(invoiceNo, (counts.get(invoiceNo) ?? 0) + 1);
@@ -800,8 +816,14 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
             ? opsGroupForType(typesData?.items.find((type) => type.code === draft.typeCode))
             : 'OPS_REGULAR') as ExpenseCostGroup,
           hasInvoice: task.block === 'invoice',
-          invoiceNumber: task.block === 'invoice' ? draft.invoiceNumber.trim() || null : null,
+          // SIL-1465 — a Phiếu-thu row ships isReceipt + receiptNumber and
+          // invoiceNumber null (the number typed in the cell IS the receipt
+          // number while the flag is on); an unchecked row restores the plain
+          // invoice payload exactly.
+          invoiceNumber: task.block === 'invoice' && !draft.isReceipt ? draft.invoiceNumber.trim() || null : null,
           invoiceDate: null,
+          isReceipt: task.block === 'invoice' ? draft.isReceipt : false,
+          receiptNumber: task.block === 'invoice' && draft.isReceipt ? draft.invoiceNumber.trim() || null : null,
           recoveryNote: task.block === 'noInvoice' ? draft.recoveryNote.trim() || null : null,
           customerChargeAmount: task.block === 'noInvoice'
             ? (draft.charge.trim() === '' ? undefined : draft.charge.trim())
@@ -1177,7 +1199,7 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
   const duplicateTypeError = block === 'noInvoice' && noInvoiceDuplicateTypes.has(draft.typeCode)
     ? 'Trùng loại phí trên cùng số cont — không lưu dòng trùng.'
     : null;
-  const duplicateInvoiceError = invoiced && invoiceDuplicateNumbers.has(draft.invoiceNumber.trim())
+  const duplicateInvoiceError = invoiced && !draft.isReceipt && invoiceDuplicateNumbers.has(draft.invoiceNumber.trim())
     ? INVOICE_DUPLICATE_MSG
     : null;
   const invoiceInvalid = invoiced
@@ -1240,16 +1262,31 @@ const { typesReady, busy, customerFields, patch: patchDraft, upload: uploadRowPh
               : 'Nhập số tiền nguyên'} />
         </div>
         {invoiced && (
-          <label className="ops-fee-row__field ops-fee-row__cell--invoice-no">
-            Số hóa đơn *
-            <input
-              value={draft.invoiceNumber}
-              disabled={busy}
-              maxLength={50}
-              aria-invalid={invoiceInvalid || undefined}
-              onChange={(event) => patchDraft(block, draft.key, { invoiceNumber: event.target.value })}
-            />
-          </label>
+          <div className="ops-fee-row__field ops-fee-row__cell--invoice-no">
+            {/* SIL-1465 — '[ ] Phiếu thu': the row carries the paper receipt;
+                the number below turns into the OPTIONAL số phiếu thu and the
+                required Số-hóa-đơn law (plus the duplicate check) stands down
+                while it is empty. Unchecking restores the invoice row. */}
+            <label className="ops-fee-row__receipt-flag" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--text-caption-size, 12px)' }}>
+              <input
+                type="checkbox"
+                checked={draft.isReceipt}
+                disabled={busy}
+                onChange={(event) => patchDraft(block, draft.key, { isReceipt: event.target.checked })}
+              />
+              Phiếu thu
+            </label>
+            <label>
+              {draft.isReceipt ? 'Số phiếu thu (tùy chọn)' : 'Số hóa đơn *'}
+              <input
+                value={draft.invoiceNumber}
+                disabled={busy}
+                maxLength={50}
+                aria-invalid={invoiceInvalid || undefined}
+                onChange={(event) => patchDraft(block, draft.key, { invoiceNumber: event.target.value })}
+              />
+            </label>
+          </div>
         )}
         {!invoiced && customerFields && <>
           <label className="ops-fee-row__field ops-fee-row__cell--charge">
