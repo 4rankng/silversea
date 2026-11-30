@@ -86,6 +86,22 @@ export function FleetVehiclesView() {
     }
   }, [assignTruck, queryClient]);
 
+  // SIL-1403 — the Phân công picker must reveal WHICH same-name profile
+  // holds the login link (the truck can sit on the unlinked twin while
+  // /users links the other): the dispatch-fleet DRIVER wire computes the
+  // DSP-01 tuple server-side and the options below label `linked: false`
+  // drivers. Absent wire data (fetch failed, older build) labels nothing —
+  // a missing signal never invents one.
+  const [driverLinkedById, setDriverLinkedById] = useState<Map<number, boolean>>(new Map());
+  useEffect(() => {
+    let cancelled = false;
+    listDispatchFleetResources('DRIVER', { limit: 200 }).then((response) => {
+      if (cancelled) return;
+      setDriverLinkedById(new Map(response.items.map((d) => [d.id, d.linked])));
+    }).catch(() => { if (!cancelled) setDriverLinkedById(new Map()); });
+    return () => { cancelled = true; };
+  }, []);
+
   // Driver picker options — show each driver's current pairing so picking a
   // driver already on another truck is an informed choice (the backend moves
   // them: one active assignment per driver, one per truck).
@@ -93,13 +109,14 @@ export function FleetVehiclesView() {
     const plateByTruckId = new Map(trucks.map((t) => [t.id, t.licensePlate]));
     return drivers
       .filter((d) => d.status === 'ACTIVE')
-      .map((d) => ({
-        value: String(d.id),
-        label: d.assignedTruckId && plateByTruckId.get(d.assignedTruckId)
-          ? `${d.name} — đang chạy ${plateByTruckId.get(d.assignedTruckId)}`
-          : d.name,
-      }));
-  }, [drivers, trucks]);
+      .map((d) => {
+        const running = d.assignedTruckId && plateByTruckId.get(d.assignedTruckId)
+          ? ` — đang chạy ${plateByTruckId.get(d.assignedTruckId)}`
+          : '';
+        const unlinked = driverLinkedById.get(d.id) === false ? ' — chưa liên kết tài khoản' : '';
+        return { value: String(d.id), label: `${d.name}${running}${unlinked}` };
+      });
+  }, [drivers, trucks, driverLinkedById]);
 
   const { driverByTruck, trailerById, active, down } = useMemo(() => {
     const driverByTruck = new Map<number, string>();

@@ -10,6 +10,7 @@ import { ApiError } from '../errors';
 
 
 import { getActiveAssignmentsByTruckIds, getActiveTruckIdByDriverIds } from './truck-driver-assignment.service';
+import { driverDeliveryEligibility } from './driver-delivery-eligibility';
 
 import { assertActorCanAccessShipment } from './shipment-coordination.service';
 
@@ -750,7 +751,11 @@ export async function listDispatchFleet(input: ListDispatchFleetInput) {
           phone: s.drivers.phone,
           status: s.drivers.status,
           userId: s.drivers.userId,
+          accountDeletedAt: s.users.deletedAt,
+          accountStatus: s.users.status,
+          accountRole: s.users.role,
         }).from(s.drivers)
+          .leftJoin(s.users, eq(s.users.id, s.drivers.userId))
           .where(driverWhere)
           .orderBy(asc(s.drivers.name), asc(s.drivers.id))
           .limit(limit + 1),
@@ -776,6 +781,16 @@ export async function listDispatchFleet(input: ListDispatchFleetInput) {
             : null,
           status: row.status,
           userId: row.userId,
+          // SIL-1403 — the picker must reveal WHICH same-name profile holds
+          // the login link: the DSP-01 tuple computed server-side, never
+          // `userId != null` alone (the partial check that mislabeled the
+          // dupe trap).
+          linked: driverDeliveryEligibility(
+            { deletedAt: null, status: row.status, userId: row.userId },
+            row.userId != null
+              ? { deletedAt: row.accountDeletedAt, status: row.accountStatus, role: row.accountRole ?? '' }
+              : null,
+          ).ok,
         })),
         total: Number(driverTotals[0]?.value ?? 0),
         limit,

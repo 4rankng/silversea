@@ -70,13 +70,16 @@ export function driverDeliveryEligibility(
  * the PERSON: exactly one same-name linked record whose own tuple passes the
  * law above IS that person's link and its account receives the orders;
  * otherwise the refusal names the dupe situation. Phone evidence decides
- * identity only when both records carry one; the fallback never fires for a
- * record that has a link of its own. */
+ * identity only when both records carry one; SIL-1403 — matching non-empty
+ * driver codes (mã lái xe, the identifier the /users account link matches
+ * on) outrank it and identify the person even when the phones contradict;
+ * the fallback never fires for a record that has a link of its own. */
 
 export interface SameNameLinkedCandidate extends DriverProfileLink {
   driverId: number;
   name: string | null;
   phone: string | null;
+  code: string | null;
   userId: number;
   user: DriverAccountLink;
 }
@@ -91,7 +94,7 @@ export function normalizeDriverName(name: string | null | undefined): string {
  *  that receives issue orders — the record's own link, or the unique
  *  same-name linked person's account. */
 export function resolveDriverDeliveryLink(
-  driver: (DriverProfileLink & { name?: string | null; phone?: string | null }) | undefined,
+  driver: (DriverProfileLink & { name?: string | null; phone?: string | null; code?: string | null }) | undefined,
   user: DriverAccountLink | null | undefined,
   sameNameLinked: readonly SameNameLinkedCandidate[] = [],
 ): { verdict: DriverDeliveryEligibility; resolvedUserId: number | null } {
@@ -104,12 +107,17 @@ export function resolveDriverDeliveryLink(
   }
   const assignedName = normalizeDriverName(driver.name);
   const assignedPhone = (driver.phone ?? '').replace(/[\s.\-()]/g, '');
+  const assignedCode = (driver.code ?? '').trim();
   const samePerson = assignedName === ''
     ? []
     : sameNameLinked.filter((candidate) => {
       if (normalizeDriverName(candidate.name) !== assignedName) return false;
+      // SIL-1403 — matching non-empty codes are the same person even when
+      // the phones contradict (code outranks); phone evidence stays the
+      // decider for codeless catalogs, and only when both records carry one.
+      const candidateCode = (candidate.code ?? '').trim();
+      if (assignedCode !== '' && assignedCode === candidateCode) return true;
       const candidatePhone = (candidate.phone ?? '').replace(/[\s.\-()]/g, '');
-      // Phone evidence decides identity only when both records carry one.
       return assignedPhone === '' || candidatePhone === '' || assignedPhone === candidatePhone;
     });
   if (samePerson.length === 1) {
@@ -127,7 +135,7 @@ export function resolveDriverDeliveryLink(
       verdict: {
         ok: false,
         label: 'Tài xế chưa liên kết',
-        message: `Tài xế chưa được liên kết tài khoản đăng nhập nên không nhận được lệnh vào hộp thư — Danh mục Tài xế có ${sameNameLinked.length} hồ sơ trùng tên đã liên kết tài khoản nhưng chưa xác định được hồ sơ nào là cùng người (đối chiếu số điện thoại); gán xe cho hồ sơ đã liên kết hoặc liên kết tài khoản cho hồ sơ này trong Quản trị người dùng.`,
+        message: `Tài xế chưa được liên kết tài khoản đăng nhập nên không nhận được lệnh vào hộp thư — Danh mục Tài xế có ${sameNameLinked.length} hồ sơ trùng tên đã liên kết tài khoản nhưng chưa xác định được hồ sơ nào là cùng người (đối chiếu số điện thoại/mã lái xe); gán xe cho hồ sơ đã liên kết hoặc liên kết tài khoản cho hồ sơ này trong Quản trị người dùng.`,
       },
       resolvedUserId: null,
     };

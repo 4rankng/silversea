@@ -478,6 +478,7 @@ export async function issueOrderCreateOrUpdate(
       deletedAt: s.drivers.deletedAt,
       name: s.drivers.name,
       phone: s.drivers.phone,
+      code: s.drivers.code,
     }).from(s.drivers)
       .where(eq(s.drivers.id, input.driverId))
       .limit(1)

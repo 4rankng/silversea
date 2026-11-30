@@ -71,7 +71,7 @@ export async function getActiveAssignment(client: DbClient, truckId: number): Pr
 export async function getActiveAssignmentsByTruckIds(
   client: DbClient,
   truckIds: number[],
-): Promise<Map<number, { driverId: number; driverUserId: number | null; driverName: string; driverPhone: string | null; driverProfileStatus: string | null; driverUser: DriverAccountLink | null }>> {
+): Promise<Map<number, { driverId: number; driverUserId: number | null; driverName: string; driverPhone: string | null; driverCode: string | null; driverProfileStatus: string | null; driverUser: DriverAccountLink | null }>> {
   const unique = [...new Set(truckIds)];
   if (unique.length === 0) return new Map();
   const rows = await client.select({
@@ -86,6 +86,7 @@ export async function getActiveAssignmentsByTruckIds(
     driverStatus: s.drivers.status,
     driverName: s.drivers.name,
     driverPhone: s.drivers.phone,
+    driverCode: s.drivers.code,
     accountUserId: s.users.id,
     accountDeletedAt: s.users.deletedAt,
     accountStatus: s.users.status,
@@ -103,6 +104,7 @@ export async function getActiveAssignmentsByTruckIds(
     driverUserId: row.driverUserId,
     driverName: row.driverName,
     driverPhone: row.driverPhone,
+    driverCode: row.driverCode,
     driverProfileStatus: row.driverStatus,
     driverUser: row.accountUserId != null
       ? { deletedAt: row.accountDeletedAt, status: row.accountStatus, role: row.accountRole ?? '' }
@@ -125,6 +127,7 @@ export async function loadSameNameLinkedDriverAccounts(
     driverId: s.drivers.id,
     name: s.drivers.name,
     phone: s.drivers.phone,
+    code: s.drivers.code,
     deletedAt: s.drivers.deletedAt,
     status: s.drivers.status,
     userId: s.drivers.userId,
@@ -143,6 +146,7 @@ export async function loadSameNameLinkedDriverAccounts(
       driverId: row.driverId,
       name: row.name,
       phone: row.phone,
+      code: row.code,
       deletedAt: row.deletedAt,
       status: row.status,
       userId: row.userId as number,

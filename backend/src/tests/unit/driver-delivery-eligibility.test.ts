@@ -65,7 +65,7 @@ describe('driverDeliveryEligibility — one verdict for Admin, Dispatch and the 
 describe('resolveDriverDeliveryLink — the same-name linked profile receives the orders', () => {
   const unlinkedDupe = { deletedAt: null, status: 'ACTIVE', userId: null, name: 'QA UI paydriver 1128', phone: null };
   const linkedTwin: SameNameLinkedCandidate = {
-    driverId: 43, name: 'QA UI paydriver 1128', phone: '0987 278 910',
+    driverId: 43, name: 'QA UI paydriver 1128', phone: '0987 278 910', code: 'QAPAY1128',
     deletedAt: null, status: 'ACTIVE', userId: 1128,
     user: { deletedAt: null, status: 'ACTIVE', role: 'DRIVER' },
   };
@@ -94,6 +94,39 @@ describe('resolveDriverDeliveryLink — the same-name linked profile receives th
     assert.equal(resolvedUserId, null);
     assert.match(verdict.ok === false ? verdict.message : '', /trùng tên/);
     assert.match(verdict.ok === false ? verdict.message : '', /Danh mục Tài xế/);
+  });
+
+  // SIL-1403 — the QA 29/11 shape: profile 42 carries the truck and matches
+  // its linked twin (profile 43, userId 74) on the driver code while the
+  // phones are absent. Mã lái xe is the identifier the /users link matches
+  // on — the linked twin's account must receive the orders.
+  test('matching driver codes identify the person even with no phones (the SIL-1403 shape)', () => {
+    const assigned = { ...unlinkedDupe, code: 'QAPAY1128' };
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+      assigned, null,
+      [{ ...linkedTwin, userId: 74, phone: null, code: 'QAPAY1128' }],
+    );
+    assert.deepEqual(verdict, { ok: true });
+    assert.equal(resolvedUserId, 74);
+  });
+
+  test('matching codes outrank contradicting phones', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+      { ...unlinkedDupe, code: 'QAPAY1128', phone: '0911 111 111' }, null,
+      [{ ...linkedTwin, userId: 74, phone: '0922 222 222', code: 'QAPAY1128' }],
+    );
+    assert.deepEqual(verdict, { ok: true });
+    assert.equal(resolvedUserId, 74);
+  });
+
+  test('contradicting phones with different codes still refuse — the refusal names both evidence kinds', () => {
+    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+      { ...unlinkedDupe, code: 'QAPAY1128', phone: '0911 111 111' }, null,
+      [{ ...linkedTwin, userId: 74, phone: '0922 222 222', code: 'OTHER-777' }],
+    );
+    assert.equal(verdict.ok, false);
+    assert.equal(resolvedUserId, null);
+    assert.match(verdict.ok === false ? verdict.message : '', /đối chiếu số điện thoại\/mã lái xe/);
   });
 
   test('two same-name linked profiles stay ambiguous and say so', () => {

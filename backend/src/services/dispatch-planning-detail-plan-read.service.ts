@@ -66,6 +66,7 @@ export async function loadPlannedDrivers(tx: Tx, plates: string[]): Promise<Map<
         userId: assignment.driverUserId,
         name: assignment.driverName,
         phone: assignment.driverPhone,
+        code: assignment.driverCode,
       },
       assignment.driverUser,
       sameNameLinked.get(normalizeDriverName(assignment.driverName)) ?? [],
@@ -572,6 +573,7 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
         trailerId: s.tripsComposite.trailerId,
         driverName: s.drivers.name,
         driverPhone: s.drivers.phone,
+        driverCode: s.drivers.code,
         // QA 28/11 F-E — the fleet driver's account link. DSP-01 — the WHOLE
         // eligibility tuple (profile status + account row) so the trip branch
         // computes the SAME verdict the plan branch and the issue guard use.
@@ -617,6 +619,7 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
           userId: trip.driverUserId,
           name: trip.driverName,
           phone: trip.driverPhone,
+          code: trip.driverCode,
         },
         trip.accountUserId != null
           ? { deletedAt: trip.accountDeletedAt, status: trip.accountStatus, role: trip.accountRole ?? '' }

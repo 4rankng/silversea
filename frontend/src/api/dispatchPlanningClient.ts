@@ -27,6 +27,11 @@ export interface DispatchDriver {
   assignedTruckId: number | null;
   assignedTruckPlate: string | null;
   userId: number | null;
+  /** SIL-1403 — the DSP-01 tuple computed server-side (profile + its own
+   *  account): can this profile receive issue orders through its OWN link.
+   *  The Phân công picker labels `linked: false` drivers so duplicate-name
+   *  profiles are distinguishable. */
+  linked: boolean;
 }
 
 export interface DispatchExternalCarrier {
