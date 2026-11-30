@@ -7,14 +7,17 @@ export const OPS_SHIPMENT_STATUS: Record<string, { label: string; color: string 
   PENDING_DATE: { label: 'Chờ ngày giao', color: 'var(--fg-3, #6b7280)' },
   READY_FOR_DISPATCH: { label: 'Sẵn sàng phát lệnh', color: 'var(--info, #2563eb)' },
   DISPATCHED: { label: 'Đã phát lệnh', color: 'var(--warn, #d97706)' },
-  // SIL-1377 (UX-13) — ruling (comment 12109 + QA R2 29/11): #00361B
-  // (var(--accent-ink)) is the token RESERVED for IN_TRANSIT — the interim
-  // --info switch was a misread of the ruling and must not come back. READY
-  // ("đủ điều kiện") rides the teal in-progress token (--info #2E675E);
-  // COMPLETED keeps the success green (--ok #155B39, terminal state only).
-  // Status is TEXT color, never a row fill (10.207); labels distinguish the
-  // states (Folio 4.134), never color alone.
-  IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--accent-ink, #00361B)' },
+  // SIL-1377 (UX-13) — ruling chain: the interim "reserved #00361B" reading
+  // (comment 12109 + QA R2 29/11) is SUPERSEDED by the newest QA fail
+  // (30/11 02:47Z, staging ecb72b26 — IN_TRANSIT measured rgb(0,54,27),
+  // demanded teal): Folio 10.207 puts the in-progress states on the teal
+  // --info token ("đang mở/đủ điều kiện = teal/xanh dương, không xanh lá") —
+  // #00361B is the accent-ink GREEN family the spec forbids for in-progress.
+  // READY ("đủ điều kiện") rides the same teal --info; COMPLETED keeps the
+  // success green (--ok, terminal state only). Status is TEXT color, never a
+  // row fill (10.207); labels distinguish the states (Folio 4.134), never
+  // color alone.
+  IN_TRANSIT: { label: 'Đang vận chuyển', color: 'var(--info, #2E675E)' },
   COMPLETED: { label: 'Hoàn thành', color: 'var(--ok, #16a34a)' },
   CANCELED: { label: 'Đã hủy', color: 'var(--err, #dc2626)' },
 };
