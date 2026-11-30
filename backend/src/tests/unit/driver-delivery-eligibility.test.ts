@@ -99,15 +99,18 @@ describe('resolveDriverDeliveryLink — the same-name linked profile receives th
   // SIL-1403 — the QA 29/11 shape: profile 42 carries the truck and matches
   // its linked twin (profile 43, userId 74) on the driver code while the
   // phones are absent. Mã lái xe is the identifier the /users link matches
-  // on — the linked twin's account must receive the orders.
+  // on — the linked twin's account must receive the orders, and the issue
+  // path must bind the trip to the twin's record (QA 30/11: the trip keyed
+  // on the raw unlinked record reached no inbox).
   test('matching driver codes identify the person even with no phones (the SIL-1403 shape)', () => {
-    const assigned = { ...unlinkedDupe, code: 'QAPAY1128' };
-    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+    const assigned = { ...unlinkedDupe, code: 'QAPAY1128', id: 42 };
+    const { verdict, resolvedUserId, resolvedDriverId } = resolveDriverDeliveryLink(
       assigned, null,
       [{ ...linkedTwin, userId: 74, phone: null, code: 'QAPAY1128' }],
     );
     assert.deepEqual(verdict, { ok: true });
     assert.equal(resolvedUserId, 74);
+    assert.equal(resolvedDriverId, 43);
   });
 
   test('matching codes outrank contradicting phones', () => {
@@ -120,12 +123,13 @@ describe('resolveDriverDeliveryLink — the same-name linked profile receives th
   });
 
   test('contradicting phones with different codes still refuse — the refusal names both evidence kinds', () => {
-    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
+    const { verdict, resolvedUserId, resolvedDriverId } = resolveDriverDeliveryLink(
       { ...unlinkedDupe, code: 'QAPAY1128', phone: '0911 111 111' }, null,
       [{ ...linkedTwin, userId: 74, phone: '0922 222 222', code: 'OTHER-777' }],
     );
     assert.equal(verdict.ok, false);
     assert.equal(resolvedUserId, null);
+    assert.equal(resolvedDriverId, null);
     assert.match(verdict.ok === false ? verdict.message : '', /đối chiếu số điện thoại\/mã lái xe/);
   });
 
@@ -169,13 +173,14 @@ describe('resolveDriverDeliveryLink — the same-name linked profile receives th
     assert.doesNotMatch(verdict.ok === false ? verdict.message : '', /trùng tên/);
   });
 
-  test('a healthy own link resolves to its own account regardless of same-name records', () => {
-    const { verdict, resolvedUserId } = resolveDriverDeliveryLink(
-      { ...linkedDriver, name: linkedTwin.name },
+  test('a healthy own link resolves to its own account and record regardless of same-name records', () => {
+    const { verdict, resolvedUserId, resolvedDriverId } = resolveDriverDeliveryLink(
+      { ...linkedDriver, name: linkedTwin.name, id: 42 },
       linkedUser,
       [linkedTwin],
     );
     assert.deepEqual(verdict, { ok: true });
     assert.equal(resolvedUserId, linkedDriver.userId);
+    assert.equal(resolvedDriverId, 42);
   });
 });

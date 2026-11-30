@@ -12,7 +12,7 @@ import { useTrucksAndDrivers, useTrailers } from '../../../hooks/useCatalogQueri
 import { useQueryClient } from '@tanstack/react-query';
 import { usePageAnimations } from '../../../hooks/animations';
 import { invalidateAllCatalogs, qk } from '../../../api/keys';
-import { listDispatchFleetResources, reassignTruckDriver } from '../../../api/dispatchPlanningClient';
+import { listDispatchFleetResources, reassignTruckDriver, type DispatchDriver } from '../../../api/dispatchPlanningClient';
 import { Tabs, type TabItem } from '../../../design-system';
 import { UuiSelectField } from '../../../design-system/forms/UuiSelectField';
 import { FilterDropdown } from '../../../components/FilterDropdown';
@@ -90,15 +90,31 @@ export function FleetVehiclesView() {
   // holds the login link (the truck can sit on the unlinked twin while
   // /users links the other): the dispatch-fleet DRIVER wire computes the
   // DSP-01 tuple server-side and the options below label `linked: false`
-  // drivers. Absent wire data (fetch failed, older build) labels nothing —
-  // a missing signal never invents one.
+  // drivers. The wire is a cursor page, so read it to exhaustion — a single
+  // first page silently starved options that sort past the cap (QA 30/11:
+  // the unlinked QA profile rendered bare) — and a failed page labels
+  // nothing rather than inventing a link.
   const [driverLinkedById, setDriverLinkedById] = useState<Map<number, boolean>>(new Map());
   useEffect(() => {
     let cancelled = false;
-    listDispatchFleetResources('DRIVER', { limit: 200 }).then((response) => {
-      if (cancelled) return;
-      setDriverLinkedById(new Map(response.items.map((d) => [d.id, d.linked])));
-    }).catch(() => { if (!cancelled) setDriverLinkedById(new Map()); });
+    // Explicit page type — the loop's cursor/response pair otherwise trips
+    // TS7022 (each side of the assignment narrows the other). Same shape the
+    // wire declares for the DRIVER resource.
+    type DriverLinkedPage = { items: DispatchDriver[]; nextCursor: string | null };
+    (async () => {
+      const linked = new Map<number, boolean>();
+      let cursor: string | null = null;
+      try {
+        for (let page = 0; page < 20 && (page === 0 || cursor != null); page += 1) {
+          const response: DriverLinkedPage = await listDispatchFleetResources('DRIVER', { limit: 200, cursor });
+          response.items.forEach((d) => linked.set(d.id, d.linked));
+          cursor = response.nextCursor;
+        }
+      } catch {
+        // keep whatever pages landed; a missing signal never invents one
+      }
+      if (!cancelled) setDriverLinkedById(linked);
+    })();
     return () => { cancelled = true; };
   }, []);
 

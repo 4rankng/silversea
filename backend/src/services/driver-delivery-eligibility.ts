@@ -13,8 +13,11 @@
  * dùng). Internal enum codes never reach the screen.
  */
 
-/** The drivers-table side of the link (soft-delete + status + account key). */
+/** The drivers-table side of the link (soft-delete + status + account key).
+ *  `id` rides along when the caller loaded a real record, so
+ *  `resolveDriverDeliveryLink` can echo the winning record back. */
 export interface DriverProfileLink {
+  id?: number;
   deletedAt: unknown;
   status: string | null;
   userId: number | null;
@@ -92,18 +95,24 @@ export function normalizeDriverName(name: string | null | undefined): string {
  *  guard, batch) and the Admin panel: the tuple law first, then the dupe
  *  fallback in the unlinked-profile shape. `resolvedUserId` is the account
  *  that receives issue orders — the record's own link, or the unique
- *  same-name linked person's account. */
+ *  same-name linked person's account. `resolvedDriverId` is the drivers
+ *  record that carries that link — the record itself, or the linked twin —
+ *  so the issue path can bind the trip to THIS record (SIL-1403 QA 30/11: a
+ *  trip keyed on the raw unlinked record produced an order no account could
+ *  see). Null when no usable link was found. */
 export function resolveDriverDeliveryLink(
   driver: (DriverProfileLink & { name?: string | null; phone?: string | null; code?: string | null }) | undefined,
   user: DriverAccountLink | null | undefined,
   sameNameLinked: readonly SameNameLinkedCandidate[] = [],
-): { verdict: DriverDeliveryEligibility; resolvedUserId: number | null } {
+): { verdict: DriverDeliveryEligibility; resolvedUserId: number | null; resolvedDriverId: number | null } {
   const verdict = driverDeliveryEligibility(driver, user);
-  if (verdict.ok) return { verdict, resolvedUserId: driver?.userId ?? null };
+  if (verdict.ok) {
+    return { verdict, resolvedUserId: driver?.userId ?? null, resolvedDriverId: driver?.id ?? null };
+  }
   // Only the unlinked-profile shape opens the fallback — every other failing
   // shape already names ITS repair and stays untouched.
   if (!driver || driver.userId != null || driver.deletedAt || driver.status !== 'ACTIVE') {
-    return { verdict, resolvedUserId: null };
+    return { verdict, resolvedUserId: null, resolvedDriverId: null };
   }
   const assignedName = normalizeDriverName(driver.name);
   const assignedPhone = (driver.phone ?? '').replace(/[\s.\-()]/g, '');
@@ -128,7 +137,11 @@ export function resolveDriverDeliveryLink(
     );
     // The one same-person record is identified — its account's real state
     // decides, and a broken link names ITS repair, never a generic refusal.
-    return { verdict: candidateVerdict, resolvedUserId: candidateVerdict.ok ? candidate.userId : null };
+    return {
+      verdict: candidateVerdict,
+      resolvedUserId: candidateVerdict.ok ? candidate.userId : null,
+      resolvedDriverId: candidateVerdict.ok ? candidate.driverId : null,
+    };
   }
   if (sameNameLinked.length > 0) {
     return {
@@ -138,7 +151,8 @@ export function resolveDriverDeliveryLink(
         message: `Tài xế chưa được liên kết tài khoản đăng nhập nên không nhận được lệnh vào hộp thư — Danh mục Tài xế có ${sameNameLinked.length} hồ sơ trùng tên đã liên kết tài khoản nhưng chưa xác định được hồ sơ nào là cùng người (đối chiếu số điện thoại/mã lái xe); gán xe cho hồ sơ đã liên kết hoặc liên kết tài khoản cho hồ sơ này trong Quản trị người dùng.`,
       },
       resolvedUserId: null,
+      resolvedDriverId: null,
     };
   }
-  return { verdict, resolvedUserId: null };
+  return { verdict, resolvedUserId: null, resolvedDriverId: null };
 }

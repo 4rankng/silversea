@@ -499,7 +499,7 @@ export async function issueOrderCreateOrUpdate(
     // not a generic "không còn hiệu lực".
     const sameNameLinked = await loadSameNameLinkedDriverAccounts(tx,
       driver != null && driver.userId == null ? [driver.name] : []);
-    const { verdict: eligibility, resolvedUserId } = resolveDriverDeliveryLink(
+    const { verdict: eligibility, resolvedUserId, resolvedDriverId } = resolveDriverDeliveryLink(
       driver,
       driverUser,
       sameNameLinked.get(normalizeDriverName(driver?.name)) ?? [],
@@ -594,6 +594,17 @@ export async function issueOrderCreateOrUpdate(
     truckId = truck.id;
     trailerId = trailer.id;
     driverId = driver.id;
+    // SIL-1403 — when the DSP-01 fallback identified the person's LINKED
+    // twin, bind the issued order to THAT record: createTrip, the availability
+    // gate, the notification target and the /my-trips journey board all key on
+    // trips.driverId, so keeping the raw unlinked record here produced an
+    // order no account could see (QA 30/11: trips issued to the unlinked
+    // profile, userId null, orphaned from the driver's inbox while the gate
+    // reported success). Same person, one record — the one Admin shows as
+    // linked. External-carrier issues never reach this branch.
+    if (resolvedDriverId != null && resolvedDriverId !== input.driverId) {
+      driverId = resolvedDriverId;
+    }
   } else {
     // Input-first partner resolution: an explicit externalCarrierId in the
     // issue/reissue payload wins over the CUS-planned partner; the planned id

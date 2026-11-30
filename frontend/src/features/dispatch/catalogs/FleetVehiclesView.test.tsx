@@ -245,4 +245,36 @@ describe('FleetVehiclesView (dispatcher read-only)', () => {
     expect(await screen.findByRole('option', { name: 'QA UI paydriver 1128 — đang chạy 15C-99284 — chưa liên kết tài khoản' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'QA UI paydriver 1128' })).toBeTruthy();
   });
+
+  it('SIL-1403 — the linked map follows the DRIVER cursor so options past the first page still get labeled', async () => {
+    apiGet.mockImplementation((url: string) => {
+      const target = String(url);
+      if (target.includes('resource=DRIVER') && !target.includes('cursor=')) {
+        // First page: 200 rows of other drivers, cursor continues.
+        return Promise.resolve({
+          items: Array.from({ length: 200 }, (_, index) => ({
+            id: 1000 + index, name: `Tài xế trang một ${index}`, phone: null, status: 'ACTIVE',
+            assignedTruckId: null, assignedTruckPlate: null, userId: null, linked: false,
+          })),
+          nextCursor: 'PAGE2',
+        });
+      }
+      if (target.includes('resource=DRIVER')) {
+        return Promise.resolve({ items: [
+          { id: 10, name: 'QA UI paydriver 1128', phone: null, status: 'ACTIVE', assignedTruckId: 1, assignedTruckPlate: '15C-99284', userId: null, linked: false },
+        ], nextCursor: null });
+      }
+      return Promise.resolve({ items: [], nextCursor: null });
+    });
+    fleetState.data = {
+      trucks: [truck({ licensePlate: '15C-99284' })],
+      drivers: [driver({ name: 'QA UI paydriver 1128' })],
+    };
+    renderView();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Phân công lái xe' }));
+    fireEvent.click(screen.getByRole('button', { name: /Phân công lái xe mới/ }));
+    expect(await screen.findByRole('option', { name: 'QA UI paydriver 1128 — đang chạy 15C-99284 — chưa liên kết tài khoản' })).toBeTruthy();
+    expect(apiGet).toHaveBeenCalledWith(expect.stringContaining('cursor=PAGE2'));
+  });
 });
