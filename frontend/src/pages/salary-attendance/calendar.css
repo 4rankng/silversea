@@ -154,6 +154,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* SIL-1448 — dòng định danh panel chi tiết (cùng bộ nhận diện với dòng danh
+   sách): nhỏ, tĩnh, nằm ngay dưới period header. */
+.salary-attendance__driver-identity {
+  font-size: var(--fs-2xs);
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .salary-master-list__state {
   display: flex;
   align-items: center;

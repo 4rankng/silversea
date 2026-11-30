@@ -141,12 +141,14 @@ describe('selection-state contract', () => {
     );
     // SIL-828 — selection moved into the master driver list (240px left
     // column): a real <button> per driver, the labelled accessible name
-    // ("Xem bảng công của …"), aria-current on the selected item, and a
+    // ("Xem bảng công của …", composed by the shared identity helper since
+    // SIL-1448 round 3), aria-current on the selected item, and a
     // visible focus ring (owner law: retain all labels, values and keyboard
     // access — the control never degrades to a mouse-only row).
     const masterList = read('src/pages/SalaryAttendancePage.tsx');
-    expect(masterList).toMatch(/<button[\s\S]{0,300}Xem bảng công/);
+    expect(masterList).toMatch(/<button[\s\S]{0,300}aria-label={driverListAriaLabel/);
     expect(masterList).toContain("aria-current={isSelected ? 'true' : undefined}");
+    expect(read('src/features/salary-attendance/driver-identity.ts')).toContain('Xem bảng công của');
     expect(read('src/pages/salary-attendance/calendar.css')).toContain('.salary-master-list__item:focus-visible');
   });
 });

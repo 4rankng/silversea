@@ -24,4 +24,46 @@ Feature: /salary — danh sách lái xe (SalaryAttendancePage) + DriverPayoutMod
 
 ## Not covered bởi hồ sơ này
 - UI DRIVEN rung 3 staging: lane không deploy — QA retest trên build chứa fe47436d: tìm 'QA UI paydriver' → 2 dòng mang 'Mã NV: …' riêng; accessible name nút mang mã; hộp Ghi thanh toán: options + field sau chọn đều 'Tên · Mã'.
-- Định danh nghiệp vụ khác (SĐT/xe) không hiển thị — scope ticket chọn mã nhân viên; bổ sung thêm là ticket riêng nếu owner duyệt.
+- ~~Định danh nghiệp vụ khác (SĐT/xe) không hiển thị~~ — SUPERSEDED bởi round 3 (QA #13141: hai người khác nhau mang CÙNG một mã → mã đơn lẻ không phân biệt được).
+
+## Round 3 — QA #13141 (build a795bca4): mã không phân biệt thì bộ nhận diện nghiệp vụ phải phân biệt
+
+**Bounce:** round 2 hiện mã nhân viên — đúng hướng NHƯNG QA xác minh API: hai
+driver KHÁC nhau mang cùng code 'QAPAY1128' (id 42 userId null / id 43 userId
+74, truck 50) và 'QR101129' (44/45) → hai dòng vẫn giống hệt nhau. "The fix
+adds the code but the code is not distinguishing."
+
+**Fix (bộ nhận diện mở rộng, cùng một luật cho 3 bề mặt — `driver-identity.ts`):**
+- Roster có tên-trùng + mã-không-phân-biệt-hết-nhóm → MỌI dòng trong nhóm mang
+  bộ: `Mã NV · SĐT · GPLX · Xe (biển số)` — hai người khác nhau lệch nhau ở
+  thuộc tính nghiệp vụ đầu tiên (42/43: 'Xe: —' vs 'Xe: 51D-…'); CÙNG một
+  người liệt kê 2 lần → 2 dòng giống hệt (không bịa định danh — pin round 2
+  giữ). Tên duy nhất → dòng gọn 'Mã NV' (không noise).
+- 3 bề mặt cùng `driverIdentityParts`: dòng danh sách (meta + aria), option
+  VÀ field 'Lái xe *' của hộp Ghi thanh toán (`Tên · Mã · SĐT · GPLX · Xe`),
+  dòng nhận diện panel chi tiết (QA #12882: panel mở ra không biết đang xem
+  bản ghi nào).
+- BE `computeAllDriverSalaries` mang `phone`, `licenseNumber`, `assignedTruckPlate`
+  (batch join bảng trucks — biển số, KHÔNG truckId). Không lộ khóa dòng
+  kỹ thuật (id/userId/truckId) — pin regex trên mọi dòng + mọi option.
+- Ruling 29/11: không floor 16px/44px (dòng nhận diện dùng --fs-2xs có sẵn).
+
+**Pin (failing-first — 5/6 RED trước khi implement → 6/6 GREEN):** driver-identity
+6 pin — (1) hai người cùng tên cùng mã phân biệt bằng SĐT/GPLX/Xe + aria đủ
+bộ; (2) nhóm round-2 trio: mã giữ nguyên + cả nhóm mang bộ nhận diện; (3) cùng
+người 2 lần: giống hệt, không id; (4) tên duy nhất: gọn, không SĐT/GPLX/Xe;
+(5) options combobox (type-to-open, luật 20260921_1) 'Tên · Mã · …' + không
+id; (6) field sau khi chọn hiện đủ định danh (toHaveDisplayValue). selection-
+state-contract styles pin theo aria về helper (luật giữ nguyên). Salary family
+69/69 · FE tsc exit 0 · BE tsc exit 0.
+
+**RETEST (QA):** build chứa commit này. /salary tháng 11 —
+(1) tìm 'QA UI paydriver': 2 dòng KHÁC mã → phân biệt bằng mã như round 2;
+(2) tìm 'QA R10 Shift Driver' (cặp cùng mã QR101129): từng dòng mang
+'Mã NV · SĐT · GPLX · Xe' — lệch nhau ở SĐT/Xe, chọn đúng người;
+(3) hộp Ghi thanh toán lương: options và field sau chọn đều 'Tên · Mã · SĐT ·
+GPLX · Xe' của đúng người; (4) panel chi tiết mang dòng định danh của bản ghi
+đang xem; (5) không đâu lộ id/userId/truckId. Lưu ý ranh hiển thị: hai bản
+ghi giống hệt NHAU ở cả mã + SĐT + GPLX + xe sẽ hiển thị giống hệt nhau — đó
+là tín hiệu "cùng một người bị liệt kê hai lần", không bịa định danh bằng khóa
+kỹ thuật (đúng AC).

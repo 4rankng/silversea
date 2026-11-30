@@ -67,6 +67,11 @@ export interface DriverSalarySummary {
   /** Mã nhân viên — định danh nghiệp vụ phân biệt lái xe trùng tên
    *  (danh sách lương + hộp ghi thanh toán); null khi chưa có dữ liệu. */
   code: string | null;
+  /** SIL-1448 round 3 — bộ nhận diện nghiệp vụ mở rộng cho nhóm trùng tên
+   *  mà mã không phân biệt hết (hai người khác nhau có thể cùng mã). */
+  phone: string | null;
+  licenseNumber: string | null;
+  assignedTruckPlate: string | null;
   baseSalary: string | null;
   status: string;
   salary: AttendanceSalary | null;

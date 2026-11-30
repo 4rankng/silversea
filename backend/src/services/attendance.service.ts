@@ -392,6 +392,13 @@ export async function computeAllDriverSalaries(year: number, month: number) {
     // Mã nhân viên (business identifier) — phân biệt lái xe trùng tên trong
     // danh sách lương và hộp ghi thanh toán; thiếu thì hiển thị "—".
     code: s.drivers.code,
+    // SIL-1448 round 3 — hai người KHÁC nhau có thể mang cùng một mã
+    // (QAPAY1128 trên cả driver 42 lẫn 43): SĐT + GPLX + biển số xe được
+    // phân công là bộ nhận diện nghiệp vụ phân biệt — không bao giờ lộ khóa
+    // dòng kỹ thuật (id/userId/truckId) ra màn hình.
+    phone: s.drivers.phone,
+    licenseNumber: s.drivers.licenseNumber,
+    assignedTruckId: s.drivers.assignedTruckId,
     baseSalary: s.drivers.baseSalary,
     status: s.drivers.status,
     // FB-103 (ticket 171026215600) — hiển thị "Hình thức lương" trên card
@@ -400,6 +407,19 @@ export async function computeAllDriverSalaries(year: number, month: number) {
   }).from(s.drivers)
     .where(and(isNull(s.drivers.deletedAt), eq(s.drivers.status, 'ACTIVE')))
     .orderBy(s.drivers.name);
+
+  // Batch-lookup biển số xe cho các lái xe được phân công (định danh nghiệp
+  // vụ "Xe: 51D-…" thay vì khóa kỹ thuật truckId).
+  const truckIds = [...new Set(drivers.map((driver) => driver.assignedTruckId).filter((id): id is number => id !== null))];
+  const plateByTruckId = truckIds.length > 0
+    ? new Map((await db.select({ id: s.trucks.id, licensePlate: s.trucks.licensePlate })
+      .from(s.trucks)
+      .where(inArray(s.trucks.id, truckIds))).map((truck) => [truck.id, truck.licensePlate]))
+    : new Map<number, string>();
+  const roster = drivers.map((driver) => ({
+    ...driver,
+    assignedTruckPlate: driver.assignedTruckId === null ? null : plateByTruckId.get(driver.assignedTruckId) ?? null,
+  }));
 
   // Batch-fetch all confirmations for this month (eliminates N+1)
   const confirmations = await db.select({
@@ -419,7 +439,7 @@ export async function computeAllDriverSalaries(year: number, month: number) {
   );
 
   const summaries = await Promise.all(
-    drivers.map(async (driver) => {
+    roster.map(async (driver) => {
       try {
         const salary = await computeSalary(driver.id, year, month, confirmationMap);
         return { ...driver, salary };

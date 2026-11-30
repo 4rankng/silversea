@@ -19,6 +19,7 @@ import {
   WorkDayNoteModal,
 } from '../features/salary-attendance/salary-attendance-components';
 import { DOW_LABELS, STATUS_CONFIG } from '../features/salary-attendance/salary-attendance-constants';
+import { driverIdentityLine, driverIdentityParts, driverListAriaLabel } from '../features/salary-attendance/driver-identity';
 import './SalaryAttendancePage.css';
 import { useSalaryAttendancePage } from '../features/salary-attendance/useSalaryAttendancePage';
 import { BaseSalaryEditModal } from '../features/salary-attendance/base-salary-edit-modal';
@@ -182,7 +183,7 @@ export default function SalaryAttendancePage() {
                     <button
                       type="button"
                       className={`salary-master-list__item${isSelected ? ' is-active' : ''}`}
-                      aria-label={`Xem bảng công của ${driver.name}, mã nhân viên ${driver.code ?? '—'}`}
+                      aria-label={driverListAriaLabel(driver, drivers)}
                       aria-current={isSelected ? 'true' : undefined}
                       onClick={() => {
                         setSelectedDriverId(driver.id);
@@ -197,7 +198,9 @@ export default function SalaryAttendancePage() {
                     >
                       <span className="salary-master-list__name">{driver.name}</span>
                       <span className="salary-master-list__meta">
-                        <span className="salary-master-list__code">Mã NV: {driver.code ?? '—'}</span>
+                        {driverIdentityParts(driver, drivers).map((part) => (
+                          <span key={part.label} className="salary-master-list__code">{`${part.label}: ${part.value}`}</span>
+                        ))}
                         <span className={`salary-master-list__badge${confirmed ? ' is-confirmed' : ''}`}>
                           {confirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
                         </span>
@@ -216,6 +219,12 @@ export default function SalaryAttendancePage() {
           <aside className="salary-page-layout__sidebar">
             <Panel>
               <div className="salary-attendance__sidebar-content">
+                {/* SIL-1448 — panel chi tiết mang bộ nhận diện của ĐÚNG người
+                    đang xem (QA #12882: hai dòng trùng tên mở ra panel giống
+                    hệt nhau, không biết đang xem bản ghi nào). */}
+                <div className="salary-attendance__driver-identity">
+                  {driverIdentityLine(drivers.find((d) => d.id === selectedDriverId) ?? { id: selectedDriverId, name: '' }, drivers)}
+                </div>
                 <div className="salary-attendance__period-header">
                   <div>
                     <div className="salary-attendance__period-label">
@@ -685,7 +694,7 @@ export default function SalaryAttendancePage() {
           isOpen={payoutOpen}
           onClose={() => setPayoutOpen(false)}
           initialDriverId={selectedDriverId}
-          drivers={drivers.map(d => ({ id: d.id, name: d.name, code: d.code, salary: d.salary }))}
+          drivers={drivers.map(d => ({ id: d.id, name: d.name, code: d.code, phone: d.phone, licenseNumber: d.licenseNumber, assignedTruckPlate: d.assignedTruckPlate, salary: d.salary }))}
           periodLabel={`${String(month).padStart(2, '0')}/${year}`}
         />
       )}

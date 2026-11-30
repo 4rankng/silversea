@@ -18,6 +18,7 @@ import { formatCurrency } from '../../lib/format';
 import { TxnType, type TimesheetSalaryMode } from '@tingting/shared';
 import { DateInput } from '../../design-system/forms/DateInput';
 import { NumberField, UuiSelectField } from '../../design-system';
+import { driverOptionLabel } from './driver-identity';
 import { DOW_LABELS, STATUS_CONFIG } from './salary-attendance-constants';
 import { salaryModeLabel } from '../timesheet/salary-modes';
 import '../../pages/SalaryAttendancePage.css';
@@ -536,6 +537,11 @@ export function DriverPayoutModal({
     id: number;
     name: string;
     code?: string | null;
+    /** SIL-1448 round 3 — bộ nhận diện nghiệp vụ phân biệt người trùng tên
+     *  (SĐT / GPLX / biển số xe) — không bao giờ khóa dòng kỹ thuật. */
+    phone?: string | null;
+    licenseNumber?: string | null;
+    assignedTruckPlate?: string | null;
     /** SIL-1419 — exactly the salary fields the breakdown reads. */
     salary?: {
       netSalary?: number;
@@ -670,7 +676,7 @@ export function DriverPayoutModal({
           required
           value={form.driverId === null || form.driverId === undefined ? '' : String(form.driverId)}
           onChange={e => setForm(f => ({ ...f, driverId: e.target.value === '' ? '' : Number(e.target.value) }))}
-          options={[{ value: '', label: '— Chọn lái xe —' }, ...sortedDrivers.map(d => ({ value: String(d.id), label: `${d.name} · ${d.code ?? '—'}` }))]}
+          options={[{ value: '', label: '— Chọn lái xe —' }, ...sortedDrivers.map(d => ({ value: String(d.id), label: driverOptionLabel(d, sortedDrivers) }))]}
           wrapperClassName="field commission-form__field--full"
         />
         {selectedDriverId !== null && (
