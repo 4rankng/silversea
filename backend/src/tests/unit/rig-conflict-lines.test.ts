@@ -30,6 +30,21 @@ const holder = (overrides: Partial<RigConflictRowRef> = {}): RigConflictRowRef =
   ...overrides,
 });
 
+/** The QA 30/11 busy-holder shape: one container trip of lot QA-R29-NEXT5
+ *  (SHP-2611-01039), claimed window 17:27–19:27 on 30-11. Three of these
+ *  (distinct tripIds, one lot, one window) must read ONE line. */
+const holderTrip = (overrides: Partial<RigConflictTripRef> & { tripId: number }): RigConflictTripRef => ({
+  tripCode: `TRP-${overrides.tripId}`,
+  plannedStartAt: '2026-11-30 17:27',
+  plannedEndAt: '2026-11-30 19:27',
+  shipmentId: 39,
+  shipmentCode: 'SHP-2611-01039',
+  blNumber: 'QA-R29-NEXT5',
+  bookingRef: null,
+  customerName: 'Long Minh',
+  ...overrides,
+});
+
 describe('rigConflictRefLabel — business reference first, internal code secondary', () => {
   test('Bill + internal code read as "Lô <bill> (<internal>)"', () => {
     assert.equal(rigConflictRefLabel(holder()), 'Lô BL-QA-BIZ29-A (SHP-2611-01039)');
@@ -189,5 +204,63 @@ describe('busyRigWarnMessage — the "đang bận" variant carries the lines too
       busyRigWarnMessage('15H-061.14'),
       'Đầu xe 15H-061.14 đang bận thực hiện lệnh chưa hoàn tất. Vẫn lưu?',
     );
+  });
+
+  test('three plan-row holders of ONE lot and window collapse to one line — never ×3', () => {
+    const claim = holder({
+      blNumber: 'QA-R29-NEXT5',
+      customerName: 'Long Minh',
+      slotAt: '2026-11-30 17:27',
+      slotEndAt: '2026-11-30 19:27',
+    });
+    const msg = busyRigWarnMessage('15H-061.14', [claim, claim, claim], []);
+    assert.equal(msg.split('\n').length, 1, 'gộp trùng — one line, never ×3');
+    assert.equal(
+      msg,
+      'Đầu xe 15H-061.14 đang bận thực hiện lệnh chưa hoàn tất: Lô QA-R29-NEXT5 (SHP-2611-01039) · Long Minh · 17:27 30-11–19:27 30-11. Vẫn lưu?',
+    );
+  });
+
+  test('three container TRIPS of ONE lot and window collapse to one line — the QA busy shape, never ×3', () => {
+    const needle = 'Lô QA-R29-NEXT5 (SHP-2611-01039) · Long Minh · 17:27 30-11–19:27 30-11';
+    const msg = busyRigWarnMessage('15H-061.14', [], [
+      holderTrip({ tripId: 3 }),
+      holderTrip({ tripId: 4 }),
+      holderTrip({ tripId: 6 }),
+    ]);
+    assert.equal(
+      msg,
+      `Đầu xe 15H-061.14 đang bận thực hiện lệnh chưa hoàn tất: ${needle}. Vẫn lưu?`,
+    );
+    assert.equal(msg.split(needle).length - 1, 1, 'the lot line appears exactly once');
+    assert.equal(msg.split('\n').length, 1);
+  });
+
+  test('the QA six-claim list (four distinct lots, one lot ×3 interleaved) reads four lines', () => {
+    const msg = busyRigWarnMessage('15H-061.14', [], [
+      holderTrip({ tripId: 1, blNumber: 'QA-R29-ALPHA', shipmentCode: 'SHP-2611-01036', shipmentId: 36 }),
+      holderTrip({ tripId: 2, blNumber: 'QA-R29-BETA', shipmentCode: 'SHP-2611-01037', shipmentId: 37 }),
+      holderTrip({ tripId: 3 }),
+      holderTrip({ tripId: 4 }),
+      holderTrip({ tripId: 5, blNumber: 'QA-R29-GAMMA', shipmentCode: 'SHP-2611-01040', shipmentId: 40 }),
+      holderTrip({ tripId: 6 }),
+    ]);
+    const lines = msg.split('\n');
+    assert.equal(lines.length, 4, '6 claims / 4 distinct lots → 4 lines, first-occurrence order kept');
+    assert.match(lines[0]!, /QA-R29-ALPHA/);
+    assert.match(lines[1]!, /QA-R29-BETA/);
+    assert.match(lines[2]!, /QA-R29-NEXT5/);
+    assert.match(lines[3]!, /QA-R29-GAMMA/);
+    assert.equal(msg.split('QA-R29-NEXT5').length - 1, 1, 'the repeated lot reads exactly once');
+  });
+
+  test('different windows of the same lot still read separate lines in the busy variant', () => {
+    const msg = busyRigWarnMessage('15H-061.14', [], [
+      holderTrip({ tripId: 3 }),
+      holderTrip({ tripId: 4, plannedStartAt: '2026-11-30 13:00', plannedEndAt: '2026-11-30 15:00' }),
+    ]);
+    assert.equal(msg.split('\n').length, 2, 'window riêng vẫn tách dòng');
+    assert.match(msg, /17:27 30-11–19:27 30-11/);
+    assert.match(msg, /13:00 30-11–15:00 30-11/);
   });
 });

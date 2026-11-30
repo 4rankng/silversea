@@ -1174,9 +1174,14 @@ export function rigConflictRefLabel(ref: {
 /** DSP-03 (SS29) — one line per DISTINCT conflict carrying the business
  *  record the dispatcher decides on (ngày-giờ, số Bill/Booking, khách); the
  *  internal code stays as secondary detail. Repeated claims of the same
- *  holder + window collapse into one line ("gộp trùng" — QA saw
+ *  lot + window collapse into one line ("gộp trùng" — QA saw
  *  "Lô SHP-2611-01039 ×5 lần" from one lot's five container rows while the
- *  real conflict set listed five distinct facts). SIL-1032 wording sweep
+ *  real conflict set listed five distinct facts). The dedupe identity is
+ *  (rendered lot/command label, claimed window) — ONE law for both conflict
+ *  sources and every variant: keying trips per tripId repeated one lot's
+ *  line once per container trip in the busy holder list ("Lô QA-R29-NEXT5
+ *  … ×3"), and different windows of the same lot always keep their own
+ *  line. SIL-1032 wording sweep
  *  kept: one physical claim holding the rig through BOTH its plan row and
  *  its issued trip must not read twice — a trip whose lot already rides a
  *  plan-row line is dropped (same shipmentId); fulfillment-less trips (BULK
@@ -1193,12 +1198,18 @@ export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: 
     const parts = [refLabel, name ?? '', windowSegment].filter((part) => part !== '');
     lines.push(parts.join(' · '));
   };
+  // The shared claim identity: what the dispatcher reads (the lot/command
+  // label) plus the claimed window. Window unparseable = no window suffix,
+  // so the key carries the same empty window the line renders.
+  const claimKey = (refLabel: string, start: Date | null, end: Date | null): string =>
+    `${refLabel}|${start?.toISOString() ?? ''}|${end?.toISOString() ?? ''}`;
   for (const holder of rows) {
     const start = rigConflictSlotDate(holder.slotAt);
     const end = rigConflictSlotDate(holder.slotEndAt ?? null);
+    const refLabel = rigConflictRefLabel(holder);
     push(
-      `s${holder.shipmentId}|${start?.toISOString() ?? ''}|${end?.toISOString() ?? ''}`,
-      rigConflictRefLabel(holder),
+      claimKey(refLabel, start, end),
+      refLabel,
       rigHolderSlotSegment(holder.slotAt, holder.slotEndAt),
       holder.customerName,
     );
@@ -1208,11 +1219,12 @@ export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: 
     if (trip.shipmentId != null && rowClaimedShipments.has(trip.shipmentId)) continue;
     const start = rigConflictSlotDate(trip.plannedStartAt);
     const end = rigConflictSlotDate(trip.plannedEndAt ?? null);
+    const refLabel = trip.shipmentId != null || trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim()
+      ? rigConflictRefLabel(trip)
+      : (trip.tripCode?.trim() ? `Lệnh ${trip.tripCode.trim()}` : `Lệnh #${trip.tripId}`);
     push(
-      `t${trip.tripId}|${start?.toISOString() ?? ''}|${end?.toISOString() ?? ''}`,
-      trip.shipmentId != null || trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim()
-        ? rigConflictRefLabel(trip)
-        : (trip.tripCode?.trim() ? `Lệnh ${trip.tripCode.trim()}` : `Lệnh #${trip.tripId}`),
+      claimKey(refLabel, start, end),
+      refLabel,
       rigHolderSlotSegment(trip.plannedStartAt, trip.plannedEndAt),
       trip.customerName,
     );
