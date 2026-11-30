@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettlementPrintPage from './SettlementPrintPage';
 import type { LinkedExpense } from '../api/forwarderClient';
 
-const { state, getBlob, recordSettlement } = vi.hoisted(() => ({ state: { role: 'ACCOUNTANT', status: 'RECORDED', checkedBy: null as number | null, checkedAt: null as string | null, checkerName: null as string | null, approvedAt: '2026-10-16T02:00:00.000Z' as string | null, approverName: 'Người Lập Test' as string | null, refundAmount: '0' as string, linkedExpenses: [] as LinkedExpense[], linkedRequests: [] as Array<{ id: number; amount: string; allocatedAmount?: string; reason: string; status: string; createdAt: string }> }, getBlob: vi.fn(), recordSettlement: vi.fn() }));
+const { state, getBlob, recordSettlement } = vi.hoisted(() => ({ state: { role: 'ACCOUNTANT', status: 'RECORDED', checkedBy: null as number | null, checkedAt: null as string | null, checkerName: null as string | null, approvedAt: '2026-10-16T02:00:00.000Z' as string | null, approverName: 'Người Lập Test' as string | null, refundAmount: '0' as string, totalExpenseAmount: '0' as string, linkedExpenses: [] as LinkedExpense[], linkedRequests: [] as Array<{ id: number; amount: string; allocatedAmount?: string; reason: string; status: string; createdAt: string }> }, getBlob: vi.fn(), recordSettlement: vi.fn() }));
 vi.mock('../lib/api', () => ({ api: { getBlob } }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { userId: 7, role: state.role } }) }));
 vi.mock('../hooks/animations', () => ({ usePageAnimations: () => ({ rootRef: { current: null } }) }));
@@ -12,7 +12,7 @@ vi.mock('../hooks/useBackShortcut', () => ({ useBackShortcut: vi.fn() }));
 vi.mock('../hooks/useForwarderQueries', () => {
   const detail = () => ({ data: {
     id: 11, version: 1, code: 'HU-11', status: state.status, forwarderId: 7,
-    forwarderName: 'OPS Test', totalExpenseAmount: '0', refundAmount: state.refundAmount,
+    forwarderName: 'OPS Test', totalExpenseAmount: state.totalExpenseAmount, refundAmount: state.refundAmount,
     checkedBy: state.checkedBy, checkedAt: state.checkedAt, checkerName: state.checkerName,
     approvedBy: 7, approvedAt: state.approvedAt, approverName: state.approverName, note: null, createdAt: '2026-09-17T00:00:00.000Z',
     linkedRequests: state.linkedRequests, linkedExpenses: state.linkedExpenses,
@@ -266,5 +266,50 @@ describe('settlement read-only exports', () => {
     const creatorStamp = screen.getByText(/Xác nhận hoàn ứng \(người lập\):/);
     expect(creatorStamp).toHaveTextContent('Người Lập Test');
     expect(creatorStamp).toHaveTextContent('16/10/2026');
+  });
+});
+
+/** SIL-1420 (QA F31 #12673) — the phiếu's 'Tổng chi phí' must be the REAL
+ *  expense sum it records, never 0₫: expense rows sum when the API projects
+ *  the frozen ops links, and the API-derived total (|refund|) fills in for
+ *  legacy chi-bù phiếu whose rows were never stored. */
+describe('SIL-1420 — Tổng chi phí của phiếu vượt ứng là số chi phí thật', () => {
+  beforeEach(() => {
+    state.role = 'ACCOUNTANT';
+    state.status = 'RECORDED';
+    state.checkedBy = null;
+    state.checkedAt = null;
+    state.checkerName = null;
+    state.refundAmount = '0';
+    state.linkedRequests = [];
+    state.linkedExpenses = [];
+  });
+
+  it('phiếu có khoản chi liên kết (links mới): Tổng chi phí = tổng các dòng, không 0₫', () => {
+    state.refundAmount = '-43648';
+    state.linkedExpenses = [
+      { id: 1, tripId: 10, expenseType: 'FUEL', buyAmount: '24329', departureDate: '2026-11-30', customerName: 'Khách A', containerNumber: null, invoiceNumber: null, note: null, tripCode: null },
+      { id: 2, tripId: 10, expenseType: 'LIFT', buyAmount: '19319', departureDate: '2026-11-30', customerName: 'Khách A', containerNumber: null, invoiceNumber: null, note: null, tripCode: null },
+    ];
+    const { container } = page();
+    const cards = container.querySelectorAll('.settlement-detail__summary-card');
+    const expenseCard = [...cards].find(card => card.textContent?.includes('Tổng chi phí'));
+    expect(expenseCard).toHaveTextContent('43.648 ₫');
+    // Ai nợ ai vẫn là công ty trả.
+    expect(screen.getByText('Chiều tiền:').parentElement).toHaveTextContent('Công ty trả — Nhân viên nhận');
+    // Phiếu cân đối: tổng chi phí + hoàn lại âm về đúng 0.
+    const balanceCard = container.querySelector('.settlement-detail__summary-card--balance');
+    expect(balanceCard).toHaveTextContent('0 ₫');
+  });
+
+  it('phiếu CŨ không có dòng chi (pre-link-table): Tổng chi phí tự lành theo tổng API suy ra (|refund|)', () => {
+    state.refundAmount = '-24329';
+    state.totalExpenseAmount = '24329';
+    const { container } = page();
+    const cards = container.querySelectorAll('.settlement-detail__summary-card');
+    const expenseCard = [...cards].find(card => card.textContent?.includes('Tổng chi phí'));
+    expect(expenseCard).toHaveTextContent('24.329 ₫');
+    expect(expenseCard).not.toHaveTextContent('0 ₫');
+    expect(screen.getByText('Chiều tiền:').parentElement).toHaveTextContent('Công ty trả — Nhân viên nhận');
   });
 });

@@ -32,6 +32,136 @@ export type ExpenseSnapshotSource = Pick<typeof s.tripExpenses.$inferSelect,
   'expenseType' | 'buyAmount' | 'sellAmount' | 'containerNumber' |
   'invoiceNumber' | 'invoiceDate' | 'declarationNumber' | 'note'>;
 
+// ─── SIL-1420 (QA F31 #12673) — the chi-bù phiếu's expense story ────────────
+//
+// A VƯỢT ỨNG phiếu hoàn ứng (balance-only: no linked tạm ứng, no linked trip
+// expenses, refundAmount < 0) settles the staff's over-spend — the company
+// pays the employee back. The report ('Báo cáo hoàn ứng') reads that same
+// overspend from the staff's confirmed employee-paid ops expense entries, so
+// the phiếu must tell the SAME story: it carries those entries as frozen
+// provenance links (advance_settlement_ops_expenses) and its 'Tổng chi phí'
+// is the overspend it settles — |refundAmount| — never 0₫.
+//
+// Two layers, one law:
+//   • WRITE (new phiếu): createAdvanceSettlement freezes the constituting
+//     entries + their allocated slices at creation.
+//   • READ (every phiếu, old and new): the projections below derive the total
+//     and project the links, so EXISTING rows (RECORDED and REVERSED) render
+//     the right direction and total with no data migration. The stored
+//     totalExpenseAmount column and the ledger stay untouched — the reversal
+//     netting (creation credit |refund| ↔ Hoàn tác counter-entry) QA verified
+//     keeps restoring the balance exactly as before.
+
+/** Pure law pin: this phiếu is a balance-only VƯỢT ỨNG settlement. */
+export function isBalanceOnlyOverspendSettlement(
+  row: { refundAmount: string | number },
+  linkedRequests: ReadonlyArray<unknown> | undefined,
+  linkedExpenses: ReadonlyArray<unknown> | undefined,
+): boolean {
+  return Number(row.refundAmount) < 0
+    && (linkedRequests?.length ?? 0) === 0
+    && (linkedExpenses?.length ?? 0) === 0;
+}
+
+/** The expense sum that shape of phiếu records: the overspend it settles. */
+export function balanceOnlyOverspendExpenseTotal(refundAmount: string | number): number {
+  return round2dp(Math.abs(Number(refundAmount)));
+}
+
+/** The `linkedExpenses` wire row projected from a frozen ops-expense link.
+ *  Same structural shape the ops-settlement rows already ride into the
+ *  unified list (SIL-811 projection) so list grouping, slip and print render
+ *  them unchanged; `buyAmount` is the phiếu's allocated SLICE of the entry,
+ *  so the rows sum exactly to the derived expense total and the phiếu
+ *  balances to 0. */
+export interface SettlementOpsExpenseWire {
+  id: number;
+  tripId: number;
+  shipmentId: number;
+  expenseType: string;
+  expenseTypeName: string | null;
+  buyAmount: string;
+  sellAmount: string;
+  containerNumber: string | null;
+  customerName: string | null;
+  billRef: string | null;
+  tradeDirection: string | null;
+  tripCode: string | null;
+  departureDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  invoiceNumber: string | null;
+  note: string | null;
+  settlementMethod: string;
+  approvalStatus: string;
+  declarationNumber: string | null;
+  lotContainerNumbers: string[];
+  lotDeclarationNumbers: string[];
+  cargoMode: 'FCL' | 'LCL' | null;
+  routeName: string | null;
+  tripContainerCount: number | null;
+  /** The slice of the entry THIS phiếu records (provenance, FE chips). */
+  allocatedAmount: string;
+  isReceipt: boolean;
+}
+
+/** Frozen ops-expense links of the given settlements, projected to the wire.
+ *  Pure read from the link snapshot — corrected/voided entries later cannot
+ *  rewrite what a recorded phiếu settled. */
+export async function getSettlementOpsExpenseLinks(
+  settlementIds: number[],
+  executor: DbLike = db,
+): Promise<Map<number, SettlementOpsExpenseWire[]>> {
+  const ids = [...new Set(settlementIds)];
+  const map = new Map<number, SettlementOpsExpenseWire[]>();
+  if (ids.length === 0) return map;
+  const rows = await executor.select()
+    .from(s.advanceSettlementOpsExpenses)
+    .where(inArray(s.advanceSettlementOpsExpenses.settlementId, ids))
+    .orderBy(s.advanceSettlementOpsExpenses.id);
+  for (const row of rows) {
+    const snap = (row.snapshot ?? {}) as Record<string, unknown>;
+    const shipmentId = Number(snap.shipmentId ?? 0) || 0;
+    const paidAt = typeof snap.paidAt === 'string' ? snap.paidAt : row.createdAt.toISOString();
+    const containers = Array.isArray(snap.containerNumbers)
+      ? (snap.containerNumbers as unknown[]).filter((n): n is string => typeof n === 'string' && n.trim() !== '')
+      : [];
+    const wire: SettlementOpsExpenseWire = {
+      id: row.opsExpenseEntryId,
+      tripId: shipmentId,
+      shipmentId,
+      expenseType: typeof snap.expenseTypeCode === 'string' ? snap.expenseTypeCode : '',
+      expenseTypeName: typeof snap.expenseTypeName === 'string' ? snap.expenseTypeName : null,
+      buyAmount: String(row.allocatedAmount),
+      sellAmount: '0',
+      containerNumber: containers[0] ?? null,
+      customerName: typeof snap.customerName === 'string' ? snap.customerName : null,
+      billRef: typeof snap.billRef === 'string' ? snap.billRef : null,
+      tradeDirection: typeof snap.tradeDirection === 'string' ? snap.tradeDirection : null,
+      tripCode: typeof snap.billRef === 'string' ? snap.billRef : null,
+      departureDate: paidAt.slice(0, 10),
+      createdAt: paidAt,
+      updatedAt: paidAt,
+      invoiceNumber: typeof snap.invoiceNumber === 'string' ? snap.invoiceNumber : null,
+      note: typeof snap.note === 'string' ? snap.note : null,
+      settlementMethod: 'DIRECT',
+      approvalStatus: 'RECORDED',
+      declarationNumber: null,
+      lotContainerNumbers: containers,
+      lotDeclarationNumbers: [],
+      cargoMode: snap.cargoMode === 'LCL' ? 'LCL' : snap.cargoMode === 'FCL' ? 'FCL' : null,
+      routeName: null,
+      tripContainerCount: null,
+      allocatedAmount: String(row.allocatedAmount),
+      isReceipt: snap.isReceipt === true,
+    };
+    const arr = map.get(row.settlementId);
+    if (arr) arr.push(wire);
+    else map.set(row.settlementId, [wire]);
+  }
+  return map;
+}
+
 export function expenseSnapshot(expense: ExpenseSnapshotSource): Record<string, unknown> {
   return {
     expenseType: expense.expenseType,
@@ -198,6 +328,33 @@ export async function enrichSettlementWithRequests<T extends typeof s.advanceSet
     });
   }
 
+  return finalizeSettlementEnrichment(settlement, linkedRequests, linkedExpenses, executor);
+}
+
+/** SIL-1420 — the LAST step of every settlement read that renders linked
+ *  content: a chi-bù phiếu cân đối số dư (no tạm ứng, no trip expenses,
+ *  refund < 0) swaps in its frozen ops-expense links and derives its expense
+ *  total (|refund|), so the phiếu and Báo cáo hoàn ứng tell one story. Rows
+ *  created before the link table keep the derived total and the direction
+ *  pill; their links were never stored and are not retro-derivable, so those
+ *  render the direction chip instead of expense chips. */
+async function finalizeSettlementEnrichment<T extends typeof s.advanceSettlements.$inferSelect & Record<string, unknown>, L extends Record<string, unknown>>(
+  settlement: T,
+  linkedRequests: Array<typeof s.advanceRequests.$inferSelect & { allocatedAmount: string }>,
+  linkedExpenses: L[],
+  executor: DbLike,
+): Promise<T & { linkedRequests: Array<typeof s.advanceRequests.$inferSelect & { allocatedAmount: string }>; linkedExpenses: L[] }> {
+  if (isBalanceOnlyOverspendSettlement(settlement, linkedRequests, linkedExpenses)) {
+    const opsLinks = await getSettlementOpsExpenseLinks([settlement.id], executor);
+    // One boundary cast, named: the ops wire row is a structural SUPERSET
+    // built for the same linkedExpenses slot the trip-projection rows ride
+    // (list grouping / slip / export read the shared fields), so the caller's
+    // element type survives unchanged.
+    const wireRows = opsLinks.get(settlement.id) ?? [];
+    const projected = wireRows as unknown as L[];
+    settlement = { ...settlement, totalExpenseAmount: String(balanceOnlyOverspendExpenseTotal(settlement.refundAmount)) };
+    return { ...settlement, linkedRequests, linkedExpenses: projected };
+  }
   return { ...settlement, linkedRequests, linkedExpenses };
 }
 

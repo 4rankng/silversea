@@ -226,8 +226,16 @@ export default function SettlementPrintPage() {
   const expenses = s.linkedExpenses || [];
   const requests = s.linkedRequests || [];
   const totalAdvance = requests.reduce((sum, r) => sum + Number(r.allocatedAmount ?? r.amount), 0);
-  const totalExpense = expenses.reduce((sum, e) => sum + Number(e.buyAmount), 0);
   const refund = Number(s.refundAmount || 0);
+  // SIL-1420 — a chi-bù phiếu cân đối số dư (no tạm ứng, no expense rows,
+  // refund < 0) records the overspend it settles: the API derives that total
+  // (|refund|) on every read, legacy rows included. 'Tổng chi phí 0 ₫' on an
+  // overspend phiếu is the QA-defect this page must never render.
+  const totalExpense = expenses.length > 0
+    ? expenses.reduce((sum, e) => sum + Number(e.buyAmount), 0)
+    : requests.length === 0 && refund < 0
+      ? Number(s.totalExpenseAmount || 0)
+      : 0;
   const { balance, label: balanceLabel, notice: settlementNotice } = settlementBalanceSummary(totalAdvance, totalExpense, refund);
 
   const expenseGroups = buildPrintGroups(expenses);

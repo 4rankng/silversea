@@ -91,6 +91,64 @@ const settlementRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** SIL-1420 (QA F31 #12673) — the phiếu LIST must state the same money
+ *  direction Báo cáo hoàn ứng states for the same person: an overspend
+ *  (chi-bù, refund âm) phiếu reads 'Công ty chi bù vượt ứng −X ₫' with its
+ *  REAL expense total, never 'Hoàn lại tạm ứng' âm + 'Tổng chi phí 0 ₫'. */
+describe('AdminAdvanceSettlementsPage — SIL-1420 hướng tiền phiếu vượt ứng', () => {
+  const renderRows = (items: Array<Record<string, unknown>>) => {
+    settlementsQuery.mockReturnValue({
+      data: { ...response, items, totalPages: 1, statusCounts: {}, statusAmounts: {} },
+      isLoading: false,
+    });
+    return renderPage();
+  };
+
+  it('phiếu vượt ứng CŨ (không liên kết, REVERSED gồm): chip công ty chi bù, Tổng chi phí tự lành, không chip hoàn lại âm', () => {
+    renderRows([
+      settlementRow({ id: 77, code: 'PT-2611-0034', totalExpenseAmount: '24329', refundAmount: '-24329', status: 'REVERSED' }),
+    ]);
+    // The direction chip replaces the old 'Hoàn lại tạm ứng' negative label —
+    // desktop row and mobile card both render it.
+    expect(screen.getAllByText('Công ty chi bù vượt ứng').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('Hoàn lại tạm ứng')).toBeNull();
+    // 'Tổng chi phí' never reads 0₫ for an overspend phiếu (desktop column +
+    // mobile card show the API-derived total).
+    expect(screen.getAllByText('24.329 ₫').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('phiếu vượt ứng MỚI (frozen links): chi phí nhóm theo chuyến, chip khoản chi + số tiền thật', () => {
+    const { container } = renderRows([
+      settlementRow({
+        id: 78, code: 'PT-2611-0035', totalExpenseAmount: '43648', refundAmount: '-43648',
+        linkedExpenses: [{
+          id: 5, tripId: 10, expenseType: 'FUEL', expenseTypeName: 'Nhiên liệu', buyAmount: '43648',
+          tripCode: 'TRIP-10', departureDate: '2026-11-30', customerName: 'Khách A', containerNumber: 'CSQU3054383',
+        }],
+      }),
+    ]);
+    // The linked expense renders as its own chip with its amount — the phiếu
+    // tells WHAT it settles, not just how much. The desktop breakdown carries
+    // the expense chips, NOT the balance-only direction chip.
+    const breakdowns = container.querySelectorAll('.as-expense-breakdown');
+    expect(breakdowns.length).toBeGreaterThanOrEqual(1);
+    expect(breakdowns[0]).toHaveTextContent('Nhiên liệu');
+    expect(breakdowns[0]).toHaveTextContent('43.648 ₫');
+    expect(breakdowns[0]).not.toHaveTextContent('Công ty chi bù vượt ứng');
+    expect(breakdowns[0]).not.toHaveTextContent('Hoàn lại tạm ứng');
+    // The mobile card still names the direction on its refund line.
+    expect(screen.getAllByText('Công ty chi bù vượt ứng').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('nhánh dư tạm ứng giữ nguyên: balance-only refund dương vẫn chip Hoàn lại tạm ứng, Tổng chi phí 0₫', () => {
+    renderRows([
+      settlementRow({ id: 79, code: 'PT-2611-0036', totalExpenseAmount: '0', refundAmount: '100000' }),
+    ]);
+    expect(screen.getAllByText('Hoàn lại tạm ứng').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Công ty chi bù vượt ứng')).toBeNull();
+  });
+});
+
 describe('AdminAdvanceSettlementsPage — DUYỆT PHIẾU HOÀN ỨNG (card 191026160000 §3b)', () => {
   it('CP2-A2: a RECORDED phiếu without an accountant check offers the duyệt button; clicking posts the check', async () => {
     settlementsQuery.mockReturnValue({

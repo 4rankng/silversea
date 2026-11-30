@@ -574,6 +574,28 @@ export const settlementExpenses = pgTable('settlement_expenses', {
 // settlement expense. The current effective snapshot remains on
 // settlement_expenses for approval/reporting, while these child rows preserve
 // every before/after transition and its eventual approval authority.
+/** SIL-1420 — provenance links of a VƯỢT ỨNG (chi-bù) phiếu hoàn ứng: which
+ *  confirmed employee-paid ops expense entries the phiếu settles, and the slice
+ *  of each it records. `snapshot` keeps the phiếu describing what it settled
+ *  after the entry is corrected/voided later. Reversal keeps the rows — a
+ *  REVERSED phiếu releases its slices through its status alone, so Hoàn tác
+ *  restores the balance exactly as before (QA-verified behavior, pinned by
+ *  the live-phiếu claim checks excluding VOIDED/REVERSED). */
+export const advanceSettlementOpsExpenses = pgTable('advance_settlement_ops_expenses', {
+  id: serial('id').primaryKey(),
+  settlementId: integer('settlement_id').notNull(),
+  opsExpenseEntryId: integer('ops_expense_entry_id').notNull(),
+  // The consumed slice of this expense — the phiếu's own recorded amount for
+  // the row, so the wire `buyAmount` sums exactly to the phiếu's derived
+  // expense total (|refundAmount|) and the phiếu balances to 0.
+  allocatedAmount: numeric('allocated_amount', { precision: 15, scale: 0 }).default('0').notNull(),
+  snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('advance_settlement_ops_expense_uniq').on(table.settlementId, table.opsExpenseEntryId),
+  index('adv_settlement_ops_expense_entry_idx').on(table.opsExpenseEntryId),
+]);
+
 export const settlementExpenseAdjustments = pgTable('settlement_expense_adjustments', {
   id: serial('id').primaryKey(),
   settlementId: integer('settlement_id')

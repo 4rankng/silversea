@@ -630,6 +630,14 @@
   font-family: var(--font-data);
   font-size: var(--fs-sm);
 }
+/* SIL-1420 — chi-bù refund reads in the warn direction: company pays the
+   staff, not the staff returning money. */
+.as-page .as-mcard__refund--negative span {
+  color: var(--warning, #b45309);
+}
+.as-page .as-mcard__refund--negative strong {
+  color: var(--warning, #b45309);
+}
 .as-page .as-mcard__scope {
   padding: 14px 0 16px;
 }

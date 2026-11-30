@@ -250,6 +250,14 @@ export default function ForwarderSettlementsPage() {
                           Hoàn lại: <strong>{formatCurrency(Number(s.refundAmount))}</strong>
                         </span>
                       )}
+                      {Number(s.refundAmount) < 0 && (
+                        // SIL-1420 — phiếu vượt ứng: staff reads the SAME
+                        // direction the report and the accountant list state
+                        // — công ty trả thêm, không phải mình hoàn lại.
+                        <span className="fset-card__meta-item">
+                          Công ty chi bù: <strong>{formatCurrency(Number(s.refundAmount))}</strong>
+                        </span>
+                      )}
                     </div>
 
                     {/* SIL-811 — per-lot expense blocks headed by the identity

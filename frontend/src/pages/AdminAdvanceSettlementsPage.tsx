@@ -248,8 +248,13 @@ export function SettlementGridRow({
                 <strong><Money value={Number(request.allocatedAmount ?? request.amount)} /></strong>
               </span>
             )) : balanceOnly && Number(s.refundAmount) !== 0 ? (
+              // SIL-1420 — one chip, two directions: the phiếu cân đối số dư's
+              // ONLY money fact is its signed refund, so the chip names the
+              // direction the report names for the same person (âm = công ty
+              // chi bù vượt ứng, dương = nhân viên hoàn lại tạm ứng). Never
+              // label an overspend phiếu 'Hoàn lại tạm ứng'.
               <span className="as-expense-chip">
-                <span>Hoàn lại tạm ứng</span>
+                <span>{Number(s.refundAmount) < 0 ? 'Công ty chi bù vượt ứng' : 'Hoàn lại tạm ứng'}</span>
                 <strong><Money value={Number(s.refundAmount)} /></strong>
               </span>
             ) : <span className="as-expense-empty">Chưa có khoản chi liên kết</span>}
@@ -354,6 +359,14 @@ export function SettlementMobileCard({
         {Number(s.refundAmount) > 0 && (
           <div className="as-mcard__refund">
             <span>Hoàn lại</span>
+            <strong><Money value={Number(s.refundAmount)} /></strong>
+          </div>
+        )}
+        {Number(s.refundAmount) < 0 && (
+          // SIL-1420 — phiếu vượt ứng: same direction the report states,
+          // 'Công ty trả — Nhân viên nhận' — never read as a staff return.
+          <div className="as-mcard__refund as-mcard__refund--negative">
+            <span>Công ty chi bù vượt ứng</span>
             <strong><Money value={Number(s.refundAmount)} /></strong>
           </div>
         )}

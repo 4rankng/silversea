@@ -8,7 +8,7 @@ import { acquireAdvisoryLocks, lockKeys } from './advisory-lock.service';
 import { runInTx } from '../lib/tx';
 import * as s from '../db/schema';
 import { operationalName } from '../db/master-data-name';
-import { eq, and, asc, desc, inArray, isNull, notInArray, ne, sql, count, sum } from 'drizzle-orm';
+import { eq, and, asc, desc, inArray, isNull, isNotNull, notInArray, ne, sql, count, sum } from 'drizzle-orm';
 import { NotificationType, TxnType, round2dp, sumExcludingNegative, AdvanceSettlementStatus } from '@tingting/shared';
 import { ApiError } from '../errors';
 import { LedgerService } from './ledger.service';
@@ -27,12 +27,16 @@ import type { Tx } from './trip-shared';
 import { propagateRecordedExpenses } from './source-change.service';
 import {
   assertExpectedVersion,
+  balanceOnlyOverspendExpenseTotal,
   clampPageLimit,
   enrichSettlementWithRequests,
   enrichWithNames,
   expenseSnapshot,
   generateSettlementCode,
+  getSettlementOpsExpenseLinks,
+  isBalanceOnlyOverspendSettlement,
   type DbLike,
+  type SettlementOpsExpenseWire,
 } from './advance-shared.service';
 
 export async function createAdvanceSettlement(
@@ -147,11 +151,111 @@ export async function createAdvanceSettlement(
       );
     }
 
+    // SIL-1420 (QA F31 #12673) — a VƯỢT ỨNG phiếu cân đối số dư (no linked
+    // tạm ứng, no linked trip expenses, refund < 0) IS the company paying the
+    // staff's over-spend back. Freeze WHICH confirmed employee-paid expenses
+    // it settles — the same population Báo cáo hoàn ứng reads as ĐNTT, minus
+    // slices a live phiếu already recorded — so the phiếu tells the same
+    // story as the report. Provenance only: the report/balance math keeps
+    // reading the signed refundAmount, and a staff whose overspend entries
+    // are not visible (edge shapes: returns, prior phiếu) still records
+    // their phiếu unchanged — the slices simply render empty.
+    if (advanceRequestIds.length === 0 && tripExpenseRows.length === 0 && Number(settlement.refundAmount) < 0) {
+      await claimOverspendOpsExpenseLinks(tx, settlement, -Number(settlement.refundAmount));
+    }
+
     await applyNewSettlementEffects(tx, settlement);
     return enrichSettlementWithRequests(settlement, tx);
   };
 
   return runInTx(transaction, execute);
+}
+
+/** SIL-1420 — freeze a chi-bù phiếu's constituting expenses: newest-first,
+ *  each entry contributes what is LEFT of it after the slices LIVE phiếu
+ *  (not VOIDED/REVERSED) already recorded — same residual law as
+ *  advance_settlement_requests.allocatedAmount — until the phiếu's whole
+ *  overspend (targetAmount = |refund|) is attributed. A Hoàn tác releases its
+ *  slices purely through the status, so undo restores the pool exactly. Only
+ *  entries the report itself counts as ĐNTT (confirmed OPS source, RECORDED,
+ *  non-negative, this staff as payer) are eligible. */
+async function claimOverspendOpsExpenseLinks(
+  tx: Tx,
+  settlement: typeof s.advanceSettlements.$inferSelect,
+  targetAmount: number,
+) {
+  const liveSliceSum = sql<string>`coalesce((
+    select sum(claimed.allocated_amount) from advance_settlement_ops_expenses claimed
+    join advance_settlements live on live.id = claimed.settlement_id
+    where claimed.ops_expense_entry_id = ${s.opsExpenseEntries.id}
+      and live.status not in ('VOIDED', 'REVERSED')
+  ), 0)`;
+  const claimable = await tx.select({
+    id: s.opsExpenseEntries.id,
+    amount: s.opsExpenseEntries.amount,
+    liveSliceSum,
+    paidAt: s.opsExpenseEntries.paidAt,
+    note: s.opsExpenseEntries.note,
+    shipmentId: s.opsExpenseEntries.shipmentId,
+    containerNumber: s.shipmentContainers.containerNumber,
+    expenseTypeCode: s.opsExpenseEntries.expenseTypeCode,
+    expenseTypeName: s.forwarderExpenseTypes.name,
+    isReceipt: s.opsExpenseEntries.isReceipt,
+    receiptNumber: s.opsExpenseEntries.receiptNumber,
+    invoiceNumber: s.opsExpenseEntries.invoiceNumber,
+    cargoMode: s.shipments.cargoMode,
+    tradeDirection: s.shipments.tradeDirection,
+    blNumber: s.shipments.blNumber,
+    bookingRef: s.shipments.bookingRef,
+    customerName: operationalName(s.customers.shortName, s.customers.name),
+  }).from(s.opsExpenseEntries)
+    .innerJoin(s.expenseAccountingSources, and(
+      eq(s.expenseAccountingSources.sourceKind, 'OPS'),
+      eq(s.expenseAccountingSources.sourceId, s.opsExpenseEntries.id),
+      isNotNull(s.expenseAccountingSources.confirmedAt),
+    ))
+    .leftJoin(s.shipments, eq(s.shipments.id, s.opsExpenseEntries.shipmentId))
+    .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
+    .leftJoin(s.shipmentContainers, eq(s.shipmentContainers.id, s.opsExpenseEntries.shipmentContainerId))
+    .leftJoin(s.forwarderExpenseTypes, eq(s.forwarderExpenseTypes.code, s.opsExpenseEntries.expenseTypeCode))
+    .where(and(
+      eq(s.opsExpenseEntries.approvalStatus, 'RECORDED'),
+      eq(s.opsExpenseEntries.paidById, settlement.forwarderId),
+      sql`${s.opsExpenseEntries.amount} >= 0`,
+    ))
+    .orderBy(desc(s.opsExpenseEntries.paidAt), desc(s.opsExpenseEntries.id));
+  let remaining = targetAmount;
+  const inserts: Array<typeof s.advanceSettlementOpsExpenses.$inferInsert> = [];
+  for (const entry of claimable) {
+    if (remaining <= 0) break;
+    const slice = Math.min(Number(entry.amount) - Number(entry.liveSliceSum), remaining);
+    if (slice <= 0) continue;
+    remaining -= slice;
+    inserts.push({
+      settlementId: settlement.id,
+      opsExpenseEntryId: entry.id,
+      allocatedAmount: String(slice),
+      snapshot: {
+        shipmentId: entry.shipmentId,
+        containerNumbers: entry.containerNumber ? [entry.containerNumber] : null,
+        expenseTypeCode: entry.expenseTypeCode,
+        expenseTypeName: entry.expenseTypeName ?? null,
+        amount: entry.amount,
+        paidAt: entry.paidAt,
+        note: entry.note,
+        isReceipt: entry.isReceipt,
+        receiptNumber: entry.receiptNumber,
+        invoiceNumber: entry.invoiceNumber,
+        cargoMode: entry.cargoMode ?? null,
+        tradeDirection: entry.tradeDirection ?? null,
+        billRef: entry.tradeDirection === 'IMPORT' ? entry.blNumber : entry.bookingRef,
+        customerName: entry.customerName ?? null,
+      },
+    });
+  }
+  if (inserts.length > 0) {
+    await tx.insert(s.advanceSettlementOpsExpenses).values(inserts);
+  }
 }
 
 function buildAdvanceSettlementConditions(filters?: { forwarderId?: number; status?: string }) {
@@ -287,6 +391,30 @@ export async function listAdvanceSettlements(filters?: { forwarderId?: number; s
         (settlement as typeof s.advanceSettlements.$inferSelect & {
           linkedExpenses?: typeof expenses;
         }).linkedExpenses = bySettlement.get(settlement.id) ?? [];
+      }
+    }
+
+    // SIL-1420 — chi-bù phiếu cân đối số dư render their expense story on the
+    // list too: frozen ops-expense links where they exist (phiếu created with
+    // the link table), and the derived expense total (the overspend the phiếu
+    // settles = |refund|) for EVERY such row — legacy rows included, both
+    // RECORDED and REVERSED, without a data migration. The stored column and
+    // ledger keep their raw values; this is the read/derive law only.
+    // (Named row shape: the enrichment blocks above attach these fields.)
+    type EnrichedSettlementRow = typeof s.advanceSettlements.$inferSelect & {
+      linkedRequests?: Array<typeof s.advanceRequests.$inferSelect & { allocatedAmount: string }>;
+      linkedExpenses?: Array<Record<string, unknown> | SettlementOpsExpenseWire>;
+    };
+    const enrichedRows: EnrichedSettlementRow[] = enriched;
+    const overspendIds = enrichedRows
+      .filter(st => isBalanceOnlyOverspendSettlement(st, st.linkedRequests, st.linkedExpenses))
+      .map(st => st.id);
+    if (overspendIds.length > 0) {
+      const opsLinks = await getSettlementOpsExpenseLinks(overspendIds);
+      for (const row of enrichedRows) {
+        if (!overspendIds.includes(row.id)) continue;
+        row.linkedExpenses = opsLinks.get(row.id) ?? [];
+        row.totalExpenseAmount = String(balanceOnlyOverspendExpenseTotal(row.refundAmount));
       }
     }
   }
@@ -665,7 +793,7 @@ export async function listAdvanceSettlementsPaginated(filters: {
   const where = buildAdvanceSettlementConditions(filters);
   const whereAll = buildAdvanceSettlementConditions({ forwarderId: filters.forwarderId });
 
-  const [enriched, aggRows, statusRows, filteredCountRows] = await Promise.all([
+  const [enriched, aggRows, statusRows, filteredCountRows, overspendRows] = await Promise.all([
     listAdvanceSettlements({ ...filters, page, limit }),
     db.select({
       total: count(),
@@ -677,6 +805,21 @@ export async function listAdvanceSettlementsPaginated(filters: {
       totalExpenseAmount: sum(s.advanceSettlements.totalExpenseAmount),
     }).from(s.advanceSettlements).where(whereAll).groupBy(s.advanceSettlements.status),
     db.select({ total: count() }).from(s.advanceSettlements).where(where),
+    // SIL-1420 — the chi-bù phiếu cân đối số dư rows project a derived
+    // 'Tổng chi phí' (|refund|) per row; the KPI aggregates read the same law
+    // so the strip and the rows can never disagree: their stored total is 0
+    // but their real expense content is the overspend magnitude.
+    db.select({
+      status: s.advanceSettlements.status,
+      overspend: sql<string>`coalesce(sum(-${s.advanceSettlements.refundAmount}), 0)`,
+    }).from(s.advanceSettlements)
+      .where(and(
+        sql`${s.advanceSettlements.refundAmount} < 0`,
+        sql`not exists (select 1 from advance_settlement_requests r where r.settlement_id = ${s.advanceSettlements.id})`,
+        sql`not exists (select 1 from settlement_expenses e where e.settlement_id = ${s.advanceSettlements.id})`,
+        filters.forwarderId != null ? eq(s.advanceSettlements.forwarderId, filters.forwarderId) : undefined,
+      ))
+      .groupBy(s.advanceSettlements.status),
   ]);
 
   const statusCounts: Record<string, number> = {};
@@ -684,6 +827,16 @@ export async function listAdvanceSettlementsPaginated(filters: {
   for (const row of statusRows) {
     statusCounts[row.status] = row.count;
     statusAmounts[row.status] = Number(row.totalExpenseAmount ?? 0);
+  }
+  const derivedByStatus = new Map<string, number>();
+  let derivedTotal = 0;
+  for (const row of overspendRows) {
+    const overspend = Number(row.overspend ?? 0);
+    derivedByStatus.set(row.status, overspend);
+    derivedTotal += overspend;
+  }
+  for (const [status, overspend] of derivedByStatus) {
+    statusAmounts[status] = round2dp((statusAmounts[status] ?? 0) + overspend);
   }
   const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
   return {
@@ -695,7 +848,7 @@ export async function listAdvanceSettlementsPaginated(filters: {
     statusCounts,
     statusAmounts,
     totals: {
-      totalExpenseAmount: Number(aggRows[0]?.totalExpenseAmount ?? 0),
+      totalExpenseAmount: round2dp(Number(aggRows[0]?.totalExpenseAmount ?? 0) + derivedTotal),
     },
   };
 }
