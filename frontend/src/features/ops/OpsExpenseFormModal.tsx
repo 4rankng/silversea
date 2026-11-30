@@ -618,7 +618,11 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
   const activeTabRows = feeTab === 'noInvoice' ? noInvoiceRows : invoiceRows;
   const tabTotal = activeTabRows.reduce(
     // SIL-1370 — the untouched default is not data: it never moves the total.
-    (sum, draft) => (!isEmptyDraft(draft) && draft.amountTouched && amountValidOf(draft.amount) ? Number(draft.amount) : 0),
+    // SIL-1375 — the accumulator must ACCUMULATE: the callback used to return
+    // the row value alone, so the footer read only the LAST-filled row of the
+    // tab (QA 29/11: 1.500.000 + 1.900.800 showed 1.900.800; a blank "+ row"
+    // last even zeroed it).
+    (sum, draft) => sum + (!isEmptyDraft(draft) && draft.amountTouched && amountValidOf(draft.amount) ? Number(draft.amount) : 0),
     0,
   );
   const anyPendingFiles = drafts.some((draft) => draft.pendingFiles.length > 0);
