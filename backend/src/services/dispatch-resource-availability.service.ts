@@ -67,6 +67,7 @@ async function loadRigHolderClaim(tx: Tx, tripId: number): Promise<RigHolderClai
     plannedStartAt: s.trips.plannedStartAt,
     departureDate: s.trips.departureDate,
     lotCode: s.shipments.shipmentCode,
+    shipmentId: s.shipments.id,
   })
     .from(s.trips)
     .innerJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
@@ -84,6 +85,7 @@ async function loadRigHolderClaim(tx: Tx, tripId: number): Promise<RigHolderClai
     driverName: row.driverName ?? null,
     tripCode: row.tripCode ?? null,
     lotCode: row.lotCode ?? null,
+    shipmentId: row.shipmentId ?? null,
     day: row.plannedStartAt != null
       ? localDateInBusinessZone(row.plannedStartAt)
       : row.departureDate,

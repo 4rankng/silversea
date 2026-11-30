@@ -1315,6 +1315,7 @@ if (planRowBlocked || tripConflicts.length > 0) {
         // the dispatcher confirms a share knowing WHICH lot and WHICH window.
         blNumber: s.shipments.blNumber,
         bookingRef: s.shipments.bookingRef,
+        shipmentId: s.shipments.id,
         plannedStartAt: s.trips.plannedStartAt,
         plannedEndAt: s.trips.plannedEndAt,
       })
@@ -1356,6 +1357,7 @@ if (planRowBlocked || tripConflicts.length > 0) {
             lotCode: claim.lotCode ?? null,
             blNumber: claim.blNumber ?? null,
             bookingRef: claim.bookingRef ?? null,
+            shipmentId: claim.shipmentId ?? null,
             slotStart: claim.plannedStartAt ?? null,
             slotEnd: claim.plannedEndAt ?? null,
             // The tier's WHERE pins every claim to the window's Vietnam

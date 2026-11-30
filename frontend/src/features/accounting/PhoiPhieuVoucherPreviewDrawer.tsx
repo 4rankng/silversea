@@ -45,9 +45,12 @@ export function phoiPhieuVoucherPreviewLines(
   direction: 'IN' | 'OUT',
 ): PreviewLine[] {
   return rows.flatMap((row) => {
+    // PM 30/11 v2 Câu 5 — định danh dòng là Số Bill/Booking; mã nội bộ
+    // TRP-* không lên màn phơi phiếu. Không có Bill/Booking thì mặt trống
+    // của bảng, không bao giờ đổ về mã chuyến.
     const trip = row.billOrBooking?.trim()
       ? billBookingReference(row.billOrBooking)
-      : row.tripCode ?? 'Chưa có số Bill/Booking';
+      : 'Chưa có số Bill/Booking';
     const sources = row.voucherSources?.[direction];
     // An older in-flight payload carries no disposition: fall back to the
     // chip's own reconciliation flag, so the drawer still names the khoản

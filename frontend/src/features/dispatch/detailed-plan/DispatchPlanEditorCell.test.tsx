@@ -2118,7 +2118,7 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
   // verified works.
   it('the cross-lot named-lot overlap warns with Vẫn lưu? and the confirmed retry proceeds', async () => {
     const apiError = Object.assign(
-      new Error('Đầu xe 15E-016.26 đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp: Lô SHP-2611-00671 (28/11 08:00→16:00). Vẫn lưu?'),
+      new Error('Đầu xe 15E-016.26 đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp: Lô BL-QA-BIZ29-A (28/11 08:00→16:00). Vẫn lưu?'),
       { status: 409, raw: { code: 'RIG_OVERLAP_COMPLETED' } },
     );
     const onAtomicSave = vi.fn()
@@ -2137,8 +2137,9 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
     await openDialog();
     fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
     const confirmDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
-    expect(confirmDialog).toHaveAccessibleDescription(/Lô SHP-2611-00671/);
+    expect(confirmDialog).toHaveAccessibleDescription(/Lô BL-QA-BIZ29-A/);
     expect(confirmDialog).toHaveAccessibleDescription(/Vẫn lưu\?/);
+    expect(confirmDialog).not.toHaveAccessibleDescription(/SHP-|TRP-/);
     fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Xác nhận' }));
     await waitFor(() => expect(onAtomicSave).toHaveBeenCalledTimes(2));
     const retryBody = onAtomicSave.mock.calls[1][1] as { rigOverlapCompletedConfirmed?: boolean };
@@ -2150,11 +2151,11 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
   // saved assignment untouched (no flagged retry, no partial save), while
   // 'Xác nhận' (pinned above) rides rigOverlapCompletedConfirmed — the flag
   // whose server-side persist makes the confirmed override survive reload.
-  // The box also pins the new conflict line law face: «Lô <Bill> (<mã nội
-  // bộ>)» + khung giờ, never the bare internal code.
+  // PM 30/11 v2 Câu 5 face law: «Lô <Bill>» + khung giờ, KHÔNG mã nội bộ
+  // (SHP-*, TRP-*) trong câu cảnh báo.
   it('Hủy on the overlap confirm keeps the assignment unchanged — no retry save fires', async () => {
     const apiError = Object.assign(
-      new Error('Đầu xe 15E-016.26 đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp: Lô BL-QA-BIZ29-A (SHP-2611-01133) (28/11 08:00→16:00). Vẫn lưu?'),
+      new Error('Đầu xe 15E-016.26 đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp: Lô BL-QA-BIZ29-A (28/11 08:00→16:00). Vẫn lưu?'),
       { status: 409, raw: { code: 'RIG_OVERLAP_COMPLETED' } },
     );
     const onAtomicSave = vi.fn().mockRejectedValue(apiError);
@@ -2162,7 +2163,8 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
     await openDialog();
     fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
     const confirmDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
-    expect(confirmDialog).toHaveAccessibleDescription(/Lô BL-QA-BIZ29-A \(SHP-2611-01133\)/);
+    expect(confirmDialog).toHaveAccessibleDescription(/Lô BL-QA-BIZ29-A/);
+    expect(confirmDialog).not.toHaveAccessibleDescription(/SHP-|TRP-/);
     expect(confirmDialog).toHaveAccessibleDescription(/28\/11 08:00→16:00/);
     fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Hủy' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Xác nhận thao tác' })).toBeNull());
@@ -2177,8 +2179,10 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
   // renders the server copy verbatim, so this pins the whole message end to
   // end — the snapshot of the hộp xác nhận.
   it('the same-day identity warn shows the full rig identity and still confirms once', async () => {
+    // PM 30/11 v2 Câu 5 — định danh va chạm = Số Bill/Booking + ngày/giờ;
+    // 'chuyến TRP-…/lô P2-R9-QA' (mã nội bộ) đã bị loại khỏi câu cảnh báo.
     const apiError = Object.assign(
-      new Error('Đầu xe 15H-209.51 (moóc 15RM-077.01, tài xế Phí Xuân Hoàn) đang chạy chuyến TRP-202611-0488 của lô P2-R9-QA ngày 29/11 (không trùng giờ chạy). Vẫn lưu?'),
+      new Error('Đầu xe 15H-209.51 (moóc 15RM-077.01, tài xế Phí Xuân Hoàn) đang chạy Lô BL-QA-BIZ29-A ngày 29/11 (không trùng giờ chạy). Vẫn lưu?'),
       { status: 409, raw: { code: 'RIG_OVERLAP_COMPLETED' } },
     );
     const onAtomicSave = vi.fn()
@@ -2198,8 +2202,9 @@ describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 2
     fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
     const confirmDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
     expect(confirmDialog).toHaveAccessibleDescription(
-      'Đầu xe 15H-209.51 (moóc 15RM-077.01, tài xế Phí Xuân Hoàn) đang chạy chuyến TRP-202611-0488 của lô P2-R9-QA ngày 29/11 (không trùng giờ chạy). Vẫn lưu?',
+      'Đầu xe 15H-209.51 (moóc 15RM-077.01, tài xế Phí Xuân Hoàn) đang chạy Lô BL-QA-BIZ29-A ngày 29/11 (không trùng giờ chạy). Vẫn lưu?',
     );
+    expect(confirmDialog).not.toHaveAccessibleDescription(/SHP-|TRP-/);
     fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Xác nhận' }));
     await waitFor(() => expect(onAtomicSave).toHaveBeenCalledTimes(2));
     const retryBody = onAtomicSave.mock.calls[1][1] as { rigOverlapCompletedConfirmed?: boolean };

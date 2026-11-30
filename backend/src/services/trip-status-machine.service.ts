@@ -364,13 +364,15 @@ export async function transitionTripStatus(
       }
       const busyTruck = options?.driverOwnedFulfillmentStart != null ? undefined : blockingTrips[0];
       if (busyTruck) {
-        // Never leak the numeric id in the MESSAGE — the trip code (or a
-        // generic phrase) stays the human text; the numeric trip id rides
-        // the STRUCTURED payload, and only when the blocking trip belongs
-        // to the same driver (ownership-guarded deep link — SIL-798: the
-        // banner must NAME the blocking trip and LINK it, not just say
-        // "retry later").
-        const busyLabel = busyTruck.tripCode || 'một chuyến khác';
+        // Never leak the numeric id in the MESSAGE — the numeric trip id
+        // rides the STRUCTURED payload, and only when the blocking trip
+        // belongs to the same driver (ownership-guarded deep link — SIL-798:
+        // the banner must NAME the blocking trip and LINK it, not just say
+        // "retry later"). PM 30/11 v2 Câu 5 — KHÔNG mã nội bộ TRP-* trong
+        // câu cảnh báo: tên chuyến trong thông điệp là Số Bill/Booking (§8
+        // display law, nhãn blockingLabel); khi không có Bill/Booking thì
+        // cụm chung chung.
+        const busyLabel = busyTruck.blockingLabel || 'một chuyến khác';
         const busyDisplayLabel = busyTruck.blockingLabel;
         // A fulfillment-less (ad-hoc/BULK) trip cannot appear on Đã nhận or be
         // completed in the driver portal, so never offer a deep-link or instruct

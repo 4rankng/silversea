@@ -16,7 +16,7 @@ beforeEach(() => {
   api.update.mockResolvedValue({}); api.remove.mockResolvedValue({});
   expenseApi.catalog.mockResolvedValue({ staff: [], accounts: [], accountants: [], opsUsers: [], advances: [], suppliers: [], expenseTypes: [] });
 });
-function page() { render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PhoiPhieuChiHoDialog tripId={7} shipmentId={7} onClose={vi.fn()} onSaved={vi.fn()} /></QueryClientProvider>); }
+function page(overrides: { billOrBooking?: string | null } = {}) { render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PhoiPhieuChiHoDialog tripId={7} shipmentId={7} billOrBooking={overrides.billOrBooking} onClose={vi.fn()} onSaved={vi.fn()} /></QueryClientProvider>); }
 describe('phơi chi-hộ row identity', () => {
   it('PHOI08 refreshes successful row versions after a later row failure and retries only the remaining change', async () => {
     let authoritative = rows.map(row => ({ ...row }));
@@ -398,32 +398,36 @@ describe('card 051026231617 — the footer says it excludes negative chi-hộ ro
 });
 
 // Card 2026-10-05_373 spec table 1.1.3 — "Nội dung phải/đã đưa (kèm mã đơn)".
-// The chi-hộ table's "Hóa đơn" column already shows the invoice number, so the
-// mã đơn under the fee name is the LOT code, stacked with the house
+// PM 30/11 v2 Câu 5 — "mã đơn" là ĐỊNH DANH NGHIỆP VỤ (Số Bill/Booking) của
+// lô; mã nội bộ (SHP-*, LO-*) không bao giờ lên màn phơi phiếu. The cell
+// stacks the fee name and the lot's Bill/Booking through the shared
 // `record-cell-stack` pattern (no page-local CSS).
-describe('card 2026-10-05_373 — the chi-hộ "Nội dung phí" cell carries the lot code', () => {
-  it('stacks the fee name and the lot code through the shared stack class', async () => {
+describe('card 2026-10-05_373 — the chi-hộ "Nội dung phí" cell carries the Số Bill/Booking', () => {
+  it('stacks the fee name and the lot Bill/Booking through the shared stack class, never an internal code', async () => {
     api.detail.mockResolvedValue({ tripId: 7, tripCode: 'QA-TRIP', rows: [
       { ...rows[0], shipmentCode: 'LO-2026-0912' },
       { ...rows[1], shipmentCode: 'LO-2026-0912' },
     ] });
-    page();
+    page({ billOrBooking: 'BL-QA-BIZ29-A' });
     await screen.findByText('First fee');
     const cell = screen.getByText('First fee').closest('td')!;
     expect(cell).toHaveClass('phoi-detail-col--description');
     expect(cell.dataset.label).toBe('Nội dung phí');
-    const lotCode = within(cell).getByText('LO-2026-0912');
-    expect(lotCode.tagName).toBe('SMALL');
-    expect(lotCode.parentElement).toHaveClass('record-cell-stack');
-    expect(within(lotCode.parentElement!).getByText('First fee')).toBeInTheDocument();
+    const lotRef = within(cell).getByText('BL-QA-BIZ29-A');
+    expect(lotRef.tagName).toBe('SMALL');
+    expect(lotRef.parentElement).toHaveClass('record-cell-stack');
+    expect(within(lotRef.parentElement!).getByText('First fee')).toBeInTheDocument();
+    // PM 30/11 v2 — mã nội bộ không bao giờ là "mã đơn" hiển thị.
+    expect(within(cell).queryByText('LO-2026-0912')).toBeNull();
   });
 
-  it('falls back to — when the lot has no code', async () => {
-    api.detail.mockResolvedValue({ tripId: 7, tripCode: 'QA-TRIP', rows: [{ ...rows[0], shipmentCode: null }] });
+  it('falls back to — when the lot carries no Bill/Booking (never the internal code)', async () => {
+    api.detail.mockResolvedValue({ tripId: 7, tripCode: 'QA-TRIP', rows: [{ ...rows[0], shipmentCode: 'LO-2026-0912' }] });
     page();
     await screen.findByText('First fee');
     const cell = screen.getByText('First fee').closest('td')!;
     expect(within(cell).getByText('—')).toBeInTheDocument();
+    expect(within(cell).queryByText('LO-2026-0912')).toBeNull();
   });
 });
 

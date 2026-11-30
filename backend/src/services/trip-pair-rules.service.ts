@@ -452,6 +452,9 @@ export interface RigHolderClaim {
    *  every older claim feed keeps compiling. */
   blNumber?: string | null;
   bookingRef?: string | null;
+  /** PM 30/11 v2 Câu 5 — 'Lô #<id>' identity for a claim whose lot carries no
+   *  Bill/Booking; optional so every older claim feed keeps compiling. */
+  shipmentId?: number | null;
   /** SIL-1426 — the holder's claimed window (planned start/end): the
    *  dispatcher confirms a share against HOURS, never a bare code. When the
    *  window prints, its own date replaces the day label below. */
@@ -467,6 +470,11 @@ function nonEmpty(value: string | null | undefined): value is string {
   return value != null && value.trim() !== '';
 }
 
+/** PM 30/11 v2 Câu 5 — mã nội bộ TRP-* và SHP-* cấm tuyệt đối trong câu
+ *  cảnh báo. Nhãn tác vụ thuộc họ khác (vd BULK-TR-* của nhiệm vụ không
+ *  fulfillment) là định danh thao tác DU NHẤT của chúng — giữ nguyên. */
+const BANNED_INTERNAL_CODE = /^(TRP|SHP)-/i;
+
 function rigHolderIdentityClause(claim: RigHolderClaim): string {
   const identityParts: string[] = [];
   if (nonEmpty(claim.trailerPlate)) identityParts.push(`moóc ${claim.trailerPlate.trim()}`);
@@ -474,24 +482,26 @@ function rigHolderIdentityClause(claim: RigHolderClaim): string {
   const identity = identityParts.length > 0
     ? `Đầu xe ${claim.plate} (${identityParts.join(', ')})`
     : `Đầu xe ${claim.plate}`;
-  // SIL-1426 (SS29-007) — the lot rides the DSP-03 business-reference label
-  // law (Số Bill/Booking first, internal code secondary), so the dispatcher
-  // reads «Lô <Bill> (<mã nội bộ>)», never a bare internal code (KB Ch.1).
-  const hasLotRef = nonEmpty(claim.lotCode) || nonEmpty(claim.blNumber) || nonEmpty(claim.bookingRef);
+  // PM 30/11 v2 Câu 5 — cảnh báo trùng lịch KHÔNG mang mã kỹ thuật nội bộ
+  // (TRP-*, SHP-*): định danh va chạm là Số Bill/Booking + khung giờ/ngày.
+  // Claim không có Bill/Booking lẫn id thì phần lô bỏ hẳn — không bao giờ
+  // rơi về mã nội bộ hay 'Lô #?'.
+  const hasLotRef = nonEmpty(claim.blNumber) || nonEmpty(claim.bookingRef) || claim.shipmentId != null;
   const lotLabel = hasLotRef
     ? rigConflictRefLabel({
       shipmentCode: claim.lotCode ?? null,
       blNumber: claim.blNumber ?? null,
       bookingRef: claim.bookingRef ?? null,
+      shipmentId: claim.shipmentId ?? null,
     })
     : null;
   const usageParts: string[] = [];
-  if (nonEmpty(claim.tripCode) && lotLabel) {
-    usageParts.push(`chuyến ${claim.tripCode.trim()} của ${lotLabel}`);
-  } else if (nonEmpty(claim.tripCode)) {
-    usageParts.push(`chuyến ${claim.tripCode.trim()}`);
-  } else if (lotLabel) {
+  if (lotLabel) {
     usageParts.push(lotLabel);
+  } else if (nonEmpty(claim.tripCode) && !BANNED_INTERNAL_CODE.test(claim.tripCode.trim())) {
+    // Không có định danh lô: nhãn tác vụ họ khác (BULK-TR-*) giữ vai trò
+    // định danh; mã TRP-*/SHP-* thì phần này bỏ hẳn.
+    usageParts.push(`Lệnh ${claim.tripCode.trim()}`);
   }
   // SIL-1426 — the claimed window when the feed carries one (its own date
   // replaces the day label); otherwise dd/MM from the YYYY-MM-DD business
@@ -1154,10 +1164,10 @@ export function rigHolderSlotSuffix(value: Date | string | null, endValue?: Date
   return segment ? ` (${segment})` : '';
 }
 
-/** "Lô BLCUSa29BD (SHP-2610-01349)" — DSP-03: the BUSINESS reference first
- *  (số Bill/Booking), the internal code as secondary detail, and the internal
- *  code alone only when the lot carries no business reference ("Lô #61959"
- *  fallback unchanged). */
+/** "Lô BLCUSa29BD" — PM 30/11 v2 Câu 5 (supersedes DSP-03's «Lô <Bill>
+ *  (<mã nội bộ>)»): cảnh báo trùng lịch chỉ mang Số Bill/Booking; mã nội bộ
+ *  (SHP-*, TRP-*) KHÔNG bao giờ vào câu cảnh báo. Không có Bill/Booking thì
+ *  'Lô #<id>'; thiếu cả id thì 'Lô #?'. */
 export function rigConflictRefLabel(ref: {
   shipmentCode: string | null;
   blNumber: string | null;
@@ -1165,10 +1175,8 @@ export function rigConflictRefLabel(ref: {
   shipmentId?: number | null;
 }): string {
   const bill = ref.blNumber?.trim() || ref.bookingRef?.trim() || null;
-  const internal = ref.shipmentCode?.trim() || null;
-  if (bill && internal && internal !== bill) return `Lô ${bill} (${internal})`;
-  const primary = bill ?? internal;
-  return primary ? `Lô ${primary}` : `Lô #${ref.shipmentId ?? '?'}`;
+  if (bill) return `Lô ${bill}`;
+  return `Lô #${ref.shipmentId ?? '?'}`;
 }
 
 /** DSP-03 (SS29) — one line per DISTINCT conflict carrying the business
@@ -1219,9 +1227,11 @@ export function describeRigConflicts(rows: readonly RigConflictRowRef[], trips: 
     if (trip.shipmentId != null && rowClaimedShipments.has(trip.shipmentId)) continue;
     const start = rigConflictSlotDate(trip.plannedStartAt);
     const end = rigConflictSlotDate(trip.plannedEndAt ?? null);
-    const refLabel = trip.shipmentId != null || trip.shipmentCode?.trim() || trip.blNumber?.trim() || trip.bookingRef?.trim()
+    const refLabel = trip.shipmentId != null || trip.blNumber?.trim() || trip.bookingRef?.trim()
       ? rigConflictRefLabel(trip)
-      : (trip.tripCode?.trim() ? `Lệnh ${trip.tripCode.trim()}` : `Lệnh #${trip.tripId}`);
+      : (nonEmpty(trip.tripCode) && !BANNED_INTERNAL_CODE.test(trip.tripCode.trim())
+        ? `Lệnh ${trip.tripCode.trim()}`
+        : `Lệnh #${trip.tripId}`);
     push(
       claimKey(refLabel, start, end),
       refLabel,

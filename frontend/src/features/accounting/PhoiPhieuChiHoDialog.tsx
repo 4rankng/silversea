@@ -239,7 +239,10 @@ export function PhoiPhieuChiHoDialog({ tripId, shipmentId, billOrBooking, carrie
                       <td data-label="Nội dung phí" className="phoi-detail-col--description">
                         <div className="record-cell-stack">
                           <span>{row.feeName ?? '—'}</span>
-                          <small>{row.shipmentCode ?? '—'}</small>
+                          {/* PM 30/11 v2 Câu 5 — 'kèm mã đơn' là Số Bill/Booking
+                              (định danh nghiệp vụ); mã nội bộ SHP-* không bao giờ
+                              lên màn phơi phiếu (house identifier law). */}
+                          <small>{billOrBooking ? billBookingReference(billOrBooking) : '—'}</small>
                         </div>
                       </td>
                       <td data-label="Hóa đơn" className="phoi-detail-col--identity">{row.invoiceNumber ?? '—'}</td>

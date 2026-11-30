@@ -83,7 +83,9 @@ describe('SIL-666 — the busy message names the conflicting trip', () => {
 
   it('a lot-backed trip prefers the lot reference the grid shows', () => {
     const line = describeRigConflicts([], [lotBackedTrip]);
-    assert.match(line, /^Lô SHP-2610-00091 · từ \d{2}:\d{2} \d{2}-\d{2}$/);
+    // PM 30/11 v2 — không SHP-* trong câu cảnh báo: định danh lô là 'Lô #<id>'
+    // khi lô không có Số Bill/Booking.
+    assert.match(line, /^Lô #155 · từ \d{2}:\d{2} \d{2}-\d{2}$/);
     // Naive wall-time strings are +07 anchored, never server-zone anchored.
     assert.match(line, /từ 08:00 22-12/);
   });
@@ -100,9 +102,9 @@ describe('SIL-666 — the busy message names the conflicting trip', () => {
     const colonPart = (msg.split('khung giờ trùng lặp:')[1] ?? '').trim().replace(/\.$/, '');
     const refs = colonPart.split('\n');
     assert.equal(refs.length, 3);
-    assert.match(refs[0], /^Lô SHP-2610-00092 · từ \d{2}:\d{2} \d{2}-\d{2}$/);
+    assert.match(refs[0], /^Lô #156 · từ \d{2}:\d{2} \d{2}-\d{2}$/);
     assert.match(refs[1], /^Lệnh BULK-TR-0180/);
-    assert.match(refs[2], /^Lô SHP-2610-00091/);
+    assert.match(refs[2], /^Lô #155/);
   });
 
   it('warn-once tier keeps the ". Vẫn lưu?" tail and names the conflict', () => {

@@ -2,8 +2,10 @@
 // the rig busy copy listed the internal code alone ("Lô SHP-2611-01039 ×5
 // lần" — one lot's five container rows repeated, no Bill/Booking, no
 // customer, no window a dispatcher could decide against). One line per
-// DISTINCT conflict now carries ngày-giờ + số Bill/Booking + khách, the
-// internal code stays as secondary detail, identical claims collapse.
+// DISTINCT conflict now carries ngày-giờ + số Bill/Booking + khách,
+// identical claims collapse. PM 30/11 v2 Câu 5 SUPERSEDES DSP-03's
+// «Lô <Bill> (<mã nội bộ>)» face: cảnh báo trùng lịch KHÔNG bao giờ mang
+// mã nội bộ (TRP-*, SHP-*) — định danh = Số Bill/Booking + khung giờ.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -45,15 +47,19 @@ const holderTrip = (overrides: Partial<RigConflictTripRef> & { tripId: number })
   ...overrides,
 });
 
-describe('rigConflictRefLabel — business reference first, internal code secondary', () => {
-  test('Bill + internal code read as "Lô <bill> (<internal>)"', () => {
-    assert.equal(rigConflictRefLabel(holder()), 'Lô BL-QA-BIZ29-A (SHP-2611-01039)');
+describe('rigConflictRefLabel — PM 30/11 v2: Số Bill/Booking only, never an internal code', () => {
+  test('Bill renders as "Lô <bill>" — no code parens', () => {
+    assert.equal(rigConflictRefLabel(holder()), 'Lô BL-QA-BIZ29-A');
+    assert.ok(!/SHP-|TRP-/.test(rigConflictRefLabel(holder())));
   });
-  test('a lot without a business reference falls back to the internal code', () => {
-    assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: null })), 'Lô SHP-2611-01039');
+  test('a lot without a business reference falls back to the numeric id, never the internal code', () => {
+    assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: null })), 'Lô #39');
   });
   test('bookingRef backs the bill when no BL exists', () => {
-    assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: 'BK-77' })), 'Lô BK-77 (SHP-2611-01039)');
+    assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: 'BK-77' })), 'Lô BK-77');
+  });
+  test('no bill and no id renders the last-resort face, still no code', () => {
+    assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: null, shipmentId: null })), 'Lô #?');
   });
 });
 
@@ -65,7 +71,8 @@ describe('describeRigConflicts — one line per distinct conflict, duplicates co
     );
     assert.equal(message.split('\n').length, 1, 'gộp trùng — one line, never ×5');
     const line = message;
-    assert.match(line, /Lô BL-QA-BIZ29-A \(SHP-2611-01039\)/);
+    assert.match(line, /Lô BL-QA-BIZ29-A/);
+    assert.ok(!/SHP-|TRP-/.test(line), 'PM 30/11 v2 — không mã nội bộ trong câu cảnh báo');
     assert.match(line, /BIZ29 Trading/);
     assert.match(line, /07:00 30-11–09:00 30-11/);
   });
@@ -125,7 +132,8 @@ describe('sameLotRigConflictWarnMessage — the "container khác của lô này"
     assert.ok(message.startsWith('Đầu xe 15H-061.14 đã được gán cho container khác của lô này trong khung giờ trùng lặp: '));
     assert.ok(message.endsWith('. Vẫn lưu?'));
     assert.equal(message.split('\n').length, 1, 'gộp trùng — one line, never ×5');
-    assert.match(message, /Lô BL-QA-BIZ29-A \(SHP-2611-01039\)/);
+    assert.match(message, /Lô BL-QA-BIZ29-A/);
+    assert.ok(!/SHP-|TRP-/.test(message), 'PM 30/11 v2 — không mã nội bộ trong câu cảnh báo');
     assert.match(message, /BIZ29 Trading/);
     assert.match(message, /07:00 30-11–09:00 30-11/);
   });
@@ -150,10 +158,10 @@ describe('sameLotRigConflictWarnMessage — the "container khác của lô này"
 });
 
 describe('DSP-03 retest 29/11 — segment law and the driver offset strings', () => {
-  test('one line reads «Lô <Bill> (<mã>) · <khách> · <ngày-giờ>» segments in order', () => {
+  test('one line reads «Lô <Bill> · <khách> · <ngày-giờ>» segments in order (PM 30/11 v2 — no code segment)', () => {
     assert.equal(
       describeRigConflicts([holder()], []),
-      'Lô BL-QA-BIZ29-A (SHP-2611-01039) · BIZ29 Trading · 07:00 30-11–09:00 30-11',
+      'Lô BL-QA-BIZ29-A · BIZ29 Trading · 07:00 30-11–09:00 30-11',
     );
   });
 
@@ -170,7 +178,7 @@ describe('DSP-03 retest 29/11 — segment law and the driver offset strings', ()
       [holder({ slotAt: '2026-11-30 00:00:00+00', slotEndAt: '2026-11-30 02:00:00+00' })],
       [],
     );
-    assert.equal(line, 'Lô BL-QA-BIZ29-A (SHP-2611-01039) · BIZ29 Trading · 07:00 30-11–09:00 30-11');
+    assert.equal(line, 'Lô BL-QA-BIZ29-A · BIZ29 Trading · 07:00 30-11–09:00 30-11');
     const split = describeRigConflicts(
       [
         holder({ slotAt: '2026-11-30 00:00:00+00', slotEndAt: '2026-11-30 02:00:00+00' }),
@@ -217,12 +225,12 @@ describe('busyRigWarnMessage — the "đang bận" variant carries the lines too
     assert.equal(msg.split('\n').length, 1, 'gộp trùng — one line, never ×3');
     assert.equal(
       msg,
-      'Đầu xe 15H-061.14 đang bận thực hiện lệnh chưa hoàn tất: Lô QA-R29-NEXT5 (SHP-2611-01039) · Long Minh · 17:27 30-11–19:27 30-11. Vẫn lưu?',
+      'Đầu xe 15H-061.14 đang bận thực hiện lệnh chưa hoàn tất: Lô QA-R29-NEXT5 · Long Minh · 17:27 30-11–19:27 30-11. Vẫn lưu?',
     );
   });
 
   test('three container TRIPS of ONE lot and window collapse to one line — the QA busy shape, never ×3', () => {
-    const needle = 'Lô QA-R29-NEXT5 (SHP-2611-01039) · Long Minh · 17:27 30-11–19:27 30-11';
+    const needle = 'Lô QA-R29-NEXT5 · Long Minh · 17:27 30-11–19:27 30-11';
     const msg = busyRigWarnMessage('15H-061.14', [], [
       holderTrip({ tripId: 3 }),
       holderTrip({ tripId: 4 }),

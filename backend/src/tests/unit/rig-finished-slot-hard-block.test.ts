@@ -54,7 +54,8 @@ describe('Rig-slot law — a finished trip staged slot is a hard, non-overridabl
       bookingRef: null,
       customerName: 'Long Minh',
     }]);
-    assert.match(msg, /phân công này: Lô QA-R29-FIVE \(SHP-2611-01039\) · Long Minh · 07:00 30-11–09:00 30-11 — trùng lịch thực/);
+    assert.match(msg, /phân công này: Lô QA-R29-FIVE · Long Minh · 07:00 30-11–09:00 30-11 — trùng lịch thực/);
+    assert.ok(!/SHP-|TRP-/.test(msg), 'PM 30/11 v2 — không mã nội bộ trong câu cảnh báo');
   });
 
   it('every rig gate (availability, plan-row guard, trip guard) throws the hard slot tier', () => {

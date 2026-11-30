@@ -56,8 +56,8 @@ describe('SIL-1032 wording — one claim never reads twice in the busy copy', ()
       [row(7, 'SHP-2611-00630')],
       [trip(563, 7, 'SHP-2611-00630')],
     );
-    assert.equal(message, 'Lô SHP-2611-00630');
-    assert.equal(message.split('SHP-2611-00630').length - 1, 1, 'the lot name must appear exactly once');
+    assert.equal(message, 'Lô #7');
+    assert.equal(message.split('Lô #7').length - 1, 1, 'the lot name must appear exactly once');
   });
 
   it('a fulfillment-less trip (BULK task) keeps its own label', () => {
@@ -65,7 +65,7 @@ describe('SIL-1032 wording — one claim never reads twice in the busy copy', ()
       [row(7, 'SHP-2611-00630')],
       [trip(900, null, null)],
     );
-    assert.match(message, /Lô SHP-2611-00630\nLệnh #900/);
+    assert.match(message, /Lô #7\nLệnh #900/);
   });
 
   it('two different lots still both list', () => {
@@ -73,8 +73,8 @@ describe('SIL-1032 wording — one claim never reads twice in the busy copy', ()
       [row(7, 'SHP-2611-00630')],
       [trip(563, 8, 'SHP-2611-00671')],
     );
-    assert.match(message, /SHP-2611-00630/);
-    assert.match(message, /SHP-2611-00671/);
+    assert.match(message, /Lô #7/);
+    assert.match(message, /Lô #8/);
   });
 });
 
