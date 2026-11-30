@@ -117,3 +117,27 @@ describe('resource catalogue house surface', () => {
     expect(css).not.toMatch(/\.dispatch-catalogs__drawer-select\s*\{/);
   });
 });
+
+describe('dispatcher /suppliers KPI band (SIL-1412 D2 + SIL-1439 UX-19 retest 30/11)', () => {
+  const band = css.match(/\.kpi-grid\.dispatch-catalogs__summary\s*\{[^}]*\}/)?.[0] ?? '';
+  const tile = css.match(/\.dispatch-catalogs__summary \.kpi\s*\{[^}]*\}/)?.[0] ?? '';
+  const desktop = [...css.matchAll(/@media \(min-width: 768px\)\s*\{[\s\S]*?\n\}/g)]
+    .map((m) => m[0])
+    .find((block) => block.includes('dispatch-catalogs__summary')) ?? '';
+
+  it('is a WHITE surface like the data table below (KB Ch.10 §10.8.3)', () => {
+    // The QA probe measured rgba(0,0,0,0) over sage with 94.7% sage pixels
+    // and 0% white (#13118) — the tiles carry the surface and the band
+    // clips their square corners to its radius.
+    expect(tile).toMatch(/background:\s*var\(--surface\);/);
+    expect(tile).not.toMatch(/background:\s*transparent/);
+    expect(band).toMatch(/border:\s*1px solid var\(--line\);/);
+    expect(band).toMatch(/overflow:\s*hidden;/);
+  });
+
+  it('keeps the 56px one-line strip at desktop (54px tile over the 2px band rules)', () => {
+    // SIL-1412 D2 retest (#13099): the padding build measured 60px.
+    expect(desktop).toMatch(/\.kpi-grid\.dispatch-catalogs__summary\s*\{[^}]*height:\s*56px;/);
+    expect(desktop).toMatch(/\.dispatch-catalogs__summary \.kpi\s*\{[^}]*padding:\s*6px 10px;/);
+  });
+});

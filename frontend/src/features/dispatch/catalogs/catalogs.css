@@ -27,7 +27,16 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 0;
-  border-block: 1px solid var(--line);
+  /* SIL-1439 (UX-19) retest 30/11 (#13118) — the KPI band is a WHITE
+     surface like the data table below it (KB Ch.10 §10.8.3: 'thẻ và bề mặt
+     giữ màu trắng để nổi trên nền'): card chrome replaces the ruled strip
+     painted straight on the sage page background (the QA probe measured
+     rgba(0,0,0,0), 94.7% sage pixels, 0% white). */
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  /* The tiles carry the white surface — clip their square corners to the
+     band's radius. */
+  overflow: hidden;
 }
 .dispatch-catalogs__summary .kpi {
   min-width: 0;
@@ -35,7 +44,7 @@
   padding: 8px 10px;
   border: 0;
   border-radius: 0;
-  background: transparent;
+  background: var(--surface);
   box-shadow: none;
 }
 
