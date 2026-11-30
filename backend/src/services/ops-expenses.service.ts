@@ -230,7 +230,11 @@ export async function createOpsExpense(
         : expenseType.requiresInvoice === true;
   // Digitless placeholder text ('unc') is normalized to null; no-invoice rows never carry an invoice number.
   const invoiceNumber = effectiveHasInvoice ? effectiveOpsInvoiceNumber(input.invoiceNumber) : null;
-  if (effectiveHasInvoice && invoiceNumber == null) {
+  // SIL-1465 limb (b) — a Phiếu-thu declaration (isReceipt) makes the Số HĐ
+  // optional: the paper phiếu thu backs the cost and the invoice number only
+  // arrives via the [Đổi sang Hóa đơn] conversion. Every non-receipt row of
+  // the invoice family still requires the number (V17 duplicate law untouched).
+  if (effectiveHasInvoice && !input.isReceipt && invoiceNumber == null) {
     throw new ApiError(400, 'Số hóa đơn là bắt buộc với phí có hóa đơn.');
   }
   // Receipt photos are optional for Ops (and CUS/Admin/Manager declaring on behalf)
@@ -456,9 +460,14 @@ export async function updateOpsExpense(
         : source?.costGroup != null
           ? source.costGroup.startsWith('INVOICED_')
           : effectiveType.requiresInvoice === true;
+  // SIL-1465 limb (b) — the edit form's twin of the create law: a row whose
+  // Phiếu-thu flag is on (stored or patched) may save with an empty Số HĐ;
+  // clearing the flag on an invoice-family row brings the requirement back.
+  const effectiveIsReceipt = patch.isReceipt === undefined ? (source?.isReceipt ?? false) : patch.isReceipt;
   if (
     patch.invoiceNumber !== undefined
     && effectiveHasInvoice
+    && !effectiveIsReceipt
     && invoiceNumber == null
   ) {
     throw new ApiError(400, 'Số hóa đơn là bắt buộc với phí có hóa đơn.');
