@@ -105,7 +105,7 @@ describe('deposit tracker workflows', () => {
     expect(cell).not.toHaveTextContent('Chưa hoàn cược');
   });
 
-  it('KHÁCH HÀNG shows the short name with the full legal name as the cell tooltip', async () => {
+  it('KHÁCH HÀNG shows the short name with the full legal name as the cell tooltip (SIL-1456: title rides the td, the cell text wraps)', async () => {
     api.listDepositTrackers.mockResolvedValue({
       items: [
         { ...row, id: 1, customerName: 'CÔNG TY TNHH MTV VẬN TẢI LONG MINH MỸ THO', customerShortName: 'Long Minh' },
@@ -116,11 +116,12 @@ describe('deposit tracker workflows', () => {
     });
     const { container } = page();
     const shortCell = (await screen.findByText('Long Minh')).closest('td')!;
-    expect(shortCell.querySelector('.deposit-col--cut')).toHaveAttribute('title', 'CÔNG TY TNHH MTV VẬN TẢI LONG MINH MỸ THO');
+    expect(shortCell).toHaveAttribute('title', 'CÔNG TY TNHH MTV VẬN TẢI LONG MINH MỸ THO');
     // No short name from the backend → the row falls back to the full name.
     const fallbackCell = screen.getByText('CÔNG TY TNHH GIAO NHẬN KHO VẬN NGOẠI').closest('td')!;
-    expect(fallbackCell.querySelector('.deposit-col--cut')).toHaveAttribute('title', 'CÔNG TY TNHH GIAO NHẬN KHO VẬN NGOẠI');
-    expect(container).toBeTruthy();
+    expect(fallbackCell).toHaveAttribute('title', 'CÔNG TY TNHH GIAO NHẬN KHO VẬN NGOẠI');
+    // The cut law is retired: no ellipsis span may come back.
+    expect(container.querySelector('.deposit-col--cut')).toBeNull();
   });
 
   it('CR12-01: the date action is icon-only with its complete accessible name and closes its unsaved draft without writes (UI73)', async () => {

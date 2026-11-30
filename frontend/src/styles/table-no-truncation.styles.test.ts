@@ -366,25 +366,25 @@ describe('table data cells never truncate (card 20260922_37)', () => {
     expect(src, 'title={dnttText} on the capped badge').toContain('title={dnttText}');
   });
 
-  it('deposit-tracker long facts cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {
+  it('deposit-tracker BODY free text wraps and the cut law stays retired (SIL-1456 retest: 2nd REAL FAIL — wrap wins on BODY lines)', () => {
     const css = read('src/pages/accounting/DepositRefundTrackerPage.css');
-    // CR12-01 (SIL-1462) narrows the cap 30ch → 22ch; SIL-1456 exempts the
-    // partial-refund annotation from the cut law entirely (it WRAPS — PM
-    // rule §4.4.3 'the cell height grows') while the other long facts keep
-    // the one-line ellipsis + title.
-    expect(css).toMatch(/\.deposit-tracker-page \.record-table \.deposit-col--cut\s*\{[^}]*max-width:\s*22ch;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+    // The 22ch ellipsis cap measured 180px/cell in the Inter Digits grid and
+    // left the table at 1368px inside the 1144px wrapper (owner 1440×900).
+    // The fix is the ticket's own law: no column hidden, no data text cut —
+    // BODY free text (Phân loại / Khách hàng / Hãng tàu / Ghi chú) wraps at
+    // word boundaries and the cell height grows (PM rule §4.4.3); atomic
+    // tokens (dates, money, Bill, status label) stay nowrap-whole.
+    expect(css).not.toMatch(/deposit-col--cut/);
+    expect(css).not.toMatch(/text-overflow:\s*ellipsis/);
+    // The label columns keep the word-boundary law (SIL-819): min-content is
+    // the longest word, never a shattered mid-word break.
+    expect(css).toMatch(/\.deposit-tracker-page \.record-table td\[data-label='Phân loại'\],\s*\.deposit-tracker-page \.record-table td\[data-label='Hãng tàu'\]\s*\{\s*overflow-wrap:\s*normal;\s*word-break:\s*keep-all;/);
     const src = read('src/pages/accounting/DepositRefundTrackerPage.tsx');
-    for (const title of [
-      'title={DEPOSIT_CATEGORY_LABELS[row.category]}',
-      'title={row.customerName}',
-      "title={row.carrierName?.trim() || '—'}",
-      "title={row.note ?? '—'}",
-      'title={depositRecoveryLabel(row)}',
-    ]) {
-      expect(src, `${title} on the cut fact`).toContain(title);
-    }
-    // SIL-1456: the recovery line is NOT a cut fact — it wraps to full height.
-    expect(src).not.toContain('deposit-col--recovery deposit-col--cut');
+    expect(src).not.toContain('deposit-col--cut');
+    // The recovery line keeps its hover title and WRAPS — never cut; KH keeps
+    // the full legal name as the td title while the short name rides the cell.
+    expect(src).toContain('title={depositRecoveryLabel(row)}');
+    expect(src).toContain('<td data-label="Khách hàng" className="record-table__text" title={row.customerName}>');
   });
 
   it('hoan-ung merged value lines cut on ONE baseline with title tooltips (SIL-1412 owner 29/11 supersedes the wrap doctrine on the dense board)', () => {

@@ -1,5 +1,31 @@
 # SIL-1456 — /accounting/deposit-tracker: đủ cột ở 1440/1366 · tên ngắn · chữ hoàn từng phần xuống dòng
 
+## SUPERSEDED 30/11 (2nd REAL FAIL on ed2d0a1f) — measured anatomy + wrap fix
+Owner retest 15:54 @1440×900 FAIL: bảng 1368px trong wrapper 1144px (224px scroll);
+GHI CHÚ ngoài màn hình, dock Thao tác đè. Claim ngân sách ~1095px KHÔNG khớp đo thật.
+Headless measure (real cascade + real fonts, worst-case dataset): bảng **1532px**.
+Nguyên nhân phình (per-column, min-content):
+1. `max-width: 22ch` tính ra **180px/cell** trong lưới Inter Digits @13px (0.629em/ch),
+   KHÔNG phải ~150px dev budget — Khách hàng + Hãng tàu + Ghi chú = 200px mỗi cột.
+2. Dock Thao tác **172px** — nút "Đã hoàn cược" vẫn giữ chữ (~110px); CR12-01 chỉ
+   icon-only trigger Ngày CV.
+3. Bill 148, Số tiền 120 (ghost btn chrome), dates 76×3, Trạng thái 93, STT 42.
+Fix (law #115: không hide cột, không cắt chữ data; wrap wins on BODY lines):
+- Bỏ hẳn luật cut 1 dòng + cap 22ch (SIL-1412/CR12-01 retired): Phân loại / KH /
+  Hãng tàu / Ghi chú **wrap** tại biên từ, cell height grows (PM rule §4.4.3).
+  SIL-819 word-boundary law giữ cho Phân loại/Hãng tàu; KH/Ghi chú theo base
+  overflow-wrap:anywhere + floor 10ch. Title đầy đủ giữ trên td KHÁCH HÀNG.
+- "Đã hoàn cược" icon-only (raw .btn--primary .btn--sm, Check 14) — title +
+  aria-label GIỮ NGUYÊN tên 'Đã hoàn cược'. Dock 172 → **90px**.
+- Giữ nguyên: tên ngắn 2-hop (limb PASS), recovery wrap (limb PASS), Bill atomic,
+  dates/money/status token nowrap, sticky dock phải.
+Kết quả đo lại (same harness): min-content tổng **1083px** ≤ 1144 @1440 và ≤ 1270
+@1366 — 0 scroll ngang, mọi cột hiện đủ, dock không đè.
+
+---
+
+## Original plan (round 1, build ed2d0a1f — wraps + short name SHIPPED, caps FAILED)
+
 ## Case ID
 SIL-1456 (QA 30/11 wave; build a795bca4; vai Kế toán hoapt; /accounting/deposit-tracker; 1440×900 + 1366×768).
 

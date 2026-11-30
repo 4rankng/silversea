@@ -8,7 +8,7 @@ import { useMemo, useRef, useState } from 'react';
 import { expenseVndSchema } from '@tingting/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { CalendarClock, Plus, X } from 'lucide-react';
+import { CalendarClock, Check, Plus, X } from 'lucide-react';
 import { SkeletonTable, StatusText } from '../../components/shared';
 import { Money } from '../../components/shared/Money';
 import { Btn, FormGroup, Modal, PageHeader } from '../../components/UI';
@@ -365,16 +365,19 @@ export default function DepositRefundTrackerPage() {
                       rows without the field keep the creation-day fallback.
                       KB §10.8.4 (24/11): DD/MM/YYYY — the shared formatter. */}
                   <td data-label="Ngày" className="deposit-col--token">{formatISODate(row.depositDate ?? row.createdAt)}</td>
-                  {/* SIL-1412 one-line law (≥768px): free text runs ONE line —
-                      ellipsis + the FULL value in the title (the factories
-                      .factory-name law). Below 768px the card face is
-                      untouched (the span is inline passthrough). */}
-                  <td data-label="Phân loại"><span className="deposit-col--cut" title={DEPOSIT_CATEGORY_LABELS[row.category]}>{DEPOSIT_CATEGORY_LABELS[row.category]}</span></td>
+                  {/* SIL-1456 retest (QA 30/11, 2nd FAIL): body free text
+                      WRAPS at word boundaries — the SIL-1412 one-line cut law
+                      is retired on this board (ticket law: wrap wins on BODY
+                      lines; PM rule §4.4.3 the cell height grows). The
+                      ellipsis cap measured 180px/cell at 13px (22ch in the
+                      Inter Digits grid), not the budgeted ~150px, and was the
+                      main overflow driver. Below 768px nothing changes. */}
+                  <td data-label="Phân loại">{DEPOSIT_CATEGORY_LABELS[row.category]}</td>
                   {/* QA — KHÁCH HÀNG hiển thị tên rút gọn (customerShortName
                       từ backend), tên pháp nhân đầy đủ giữ nguyên trong title
                       của ô; không có tên ngắn thì fallback customerName. */}
-                  <td data-label="Khách hàng" className="record-table__text"><span className="deposit-col--cut" title={row.customerName}>{row.customerShortName?.trim() || row.customerName}</span></td>
-                  <td data-label="Hãng tàu"><span className="deposit-col--cut" title={row.carrierName?.trim() || '—'}>{row.carrierName?.trim() || '—'}</span></td>
+                  <td data-label="Khách hàng" className="record-table__text" title={row.customerName}>{row.customerShortName?.trim() || row.customerName}</td>
+                  <td data-label="Hãng tàu">{row.carrierName?.trim() || '—'}</td>
                   <td data-label="Bill"><span className="record-table__reference">{row.billNumber}</span></td>
                   <td data-label="Số tiền cược" className="num deposit-col--token">
                     {row.status === 'CHUA_HOAN_CUOC' ? (
@@ -442,7 +445,7 @@ export default function DepositRefundTrackerPage() {
                       {STATUS_LABELS[row.status]}
                     </StatusText>
                   </td>
-                  <td data-label="Ghi chú" className="record-table__text"><span className="deposit-col--cut" title={row.note ?? '—'}>{row.note ?? '—'}</span></td>
+                  <td data-label="Ghi chú" className="record-table__text">{row.note ?? '—'}</td>
                   <td data-label="Thao tác" className="record-table__action deposit-col--action">
                     {row.status === 'CHUA_HOAN_CUOC' && (
                       <>
@@ -464,14 +467,25 @@ export default function DepositRefundTrackerPage() {
                         >
                           <CalendarClock size={14} aria-hidden="true" />
                         </button>
-                        <Btn
-                          variant="primary"
-                          size="sm"
+                        {/* SIL-1456 retest (QA 30/11, 2nd FAIL): the dock
+                            measured 172px because the refund trigger kept its
+                            text run ("Đã hoàn cược" ~110px) — CR12-01 only
+                            converted the date trigger. Icon-only with the
+                            SAME raw .btn idiom (RAC Button drops the title
+                            DOM prop); title + aria-label stay EXACTLY
+                            'Đã hoàn cược' so every name-based behavior pin
+                            and screen reader read the same button. Dock
+                            lands ~90px inside the 1144px budget. */}
+                        <button
+                          type="button"
+                          className="btn btn--primary btn--sm"
+                          title="Đã hoàn cược"
+                          aria-label="Đã hoàn cược"
                           disabled={Number(row.depositAmount) <= 0 || refundMutation.isPending}
                           onClick={() => handleRefundTick(row)}
                         >
-                          Đã hoàn cược
-                        </Btn>
+                          <Check size={14} aria-hidden="true" />
+                        </button>
                       </>
                     )}
                   </td>

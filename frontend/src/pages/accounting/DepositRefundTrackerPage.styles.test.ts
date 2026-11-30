@@ -59,15 +59,14 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(decls).not.toMatch(/\.table-wrap/);
     expect(decls).not.toMatch(/min-width:\s*1220px/);
     expect(decls).not.toMatch(/250px/);
-    // SIL-1412 (id 1812) supersession 2026-11-29: the word-wrap whitelist is
-    // re-scoped to the one-line law. The shared base owns wrapping; the sheet
-    // sets white-space only where the law demands it — atomic tokens stay
-    // nowrap-whole (the ≥768px compound also outranks the card band's
-    // white-space relaxation in narrow containers), the recovery annotation
-    // wraps at word boundaries on the <768px card face, the Bill reference
-    // and the cut spans run ONE line at ≥768px. The Trạng thái relaxation
-    // (white-space: normal !important) is retired with this supersession: the
-    // pill is whitespace-nowrap again.
+    // SIL-1412 (id 1812) supersession 2026-11-29 re-superseded by SIL-1456
+    // (QA 30/11, 2nd FAIL): the word-wrap whitelist is back — the shared base
+    // owns wrapping; the sheet sets white-space only where the law demands
+    // it — atomic tokens stay nowrap-whole (the ≥768px compound also
+    // outranks the card band's white-space relaxation in narrow containers),
+    // the recovery annotation wraps at word boundaries on the <768px card
+    // face, and the Bill reference runs ONE line at ≥768px. The one-line cut
+    // law (and its whitelist entry) is retired: BODY free text wraps.
     const whiteSpaceRules = ruleList(decls)
       .filter((rule) => /white-space\s*:/.test(rule.body))
       .map((rule) => rule.selector);
@@ -76,8 +75,10 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
       '.deposit-col--recovery',
       ".deposit-tracker-page .record-table td.deposit-col--token, .deposit-tracker-page .record-table td[data-label='Trạng thái']",
       '.deposit-tracker-page .record-table .record-table__reference',
-      '.deposit-tracker-page .record-table .deposit-col--cut',
     ]);
+    // The retired cut law must stay retired — no ellipsis cap may return.
+    expect(decls).not.toMatch(/deposit-col--cut/);
+    expect(decls).not.toMatch(/text-overflow/);
   });
 
   it('every cell carries the data-label the card band prints, money aligned', () => {
@@ -108,8 +109,13 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     // CR12-01 (SIL-1462): the date trigger is ICON-ONLY — a raw .btn--secondary
     // .btn--sm (the money quick-edit idiom) because RAC Button drops the
     // title DOM prop; name + tooltip stay exactly 'Ngày CV / số tiền'.
+    // SIL-1456 retest (QA 30/11, 2nd FAIL): the refund trigger joins it —
+    // the text run ("Đã hoàn cược" ~110px) measured the dock at 172px, so a
+    // raw .btn--primary .btn--sm Check icon takes the slot with title +
+    // aria-label kept EXACTLY 'Đã hoàn cược' (name-based pins and screen
+    // readers read the same button).
     expect(tsx).toMatch(/<button\s+type="button"\s+className="btn btn--secondary btn--sm"\s+title="Ngày CV \/ số tiền"\s+aria-label="Ngày CV \/ số tiền"/);
-    expect(tsx).toMatch(/variant="primary"\s+size="sm"\s+disabled=\{Number\(row\.depositAmount\)/);
+    expect(tsx).toMatch(/<button\s+type="button"\s+className="btn btn--primary btn--sm"\s+title="Đã hoàn cược"\s+aria-label="Đã hoàn cược"\s+disabled=\{Number\(row\.depositAmount\)/);
     expect(decls).not.toMatch(/min-width:\s*164px/);
     expect(decls).not.toMatch(/(?:th|td):last-child/);
     expect(decls).not.toMatch(/@container \(min-width: 1101px\)/);
@@ -215,33 +221,28 @@ describe('deposit tracker table — the shared record-table base (recipe #1)', (
     expect(decls).not.toMatch(/(?:th|td):last-child/);
   });
 
-  it('SIL-1412 — cut cells ellipsize at ≥768px and carry their full value in title', () => {
-    // The one-line law's long-text clause (the factories .factory-name
-    // pattern, SIL-467 owner directive): ONE line, ellipsis, the FULL value
-    // in the element's title. The ≥768px gate keeps the <768px card face
-    // untouched (the spans are plain inline passthrough there).
-    const cut = ruleFor('\\.deposit-tracker-page \\.record-table \\.deposit-col--cut');
-    expect(cut).toMatch(/display:\s*inline-block/);
-    expect(cut).toMatch(/white-space:\s*nowrap/);
-    expect(cut).toMatch(/overflow:\s*hidden/);
-    expect(cut).toMatch(/text-overflow:\s*ellipsis/);
-    expect(cut).toMatch(/max-width:\s*\d+ch/);
-    // CR12-01 (SIL-1462): the cap narrows to 22ch — customerShortName makes
-    // the short names whole, and the narrower cap funds the right-pinned
-    // action dock at 1366.
-    expect(cut).toMatch(/max-width:\s*22ch/);
-    // Every cut element carries its full value in title.
-    expect(tsx).toContain('title={DEPOSIT_CATEGORY_LABELS[row.category]}');
-    expect(tsx).toContain('title={row.customerName}');
-    expect(tsx).toContain("title={row.carrierName?.trim() || '—'}");
-    expect(tsx).toContain("title={row.note ?? '—'}");
+  it('SIL-1456 retest — BODY free text wraps; the cut law stays retired; the dock stays icon-only', () => {
+    // The 2nd REAL FAIL (build ed2d0a1f, owner 1440×900): the table measured
+    // 1368px inside the 1144px wrapper. Measured anatomy: the 22ch ellipsis
+    // cap computes 180px/cell in the Inter Digits grid (not the budgeted
+    // ~150px) on Khách hàng + Hãng tàu + Ghi chú, and the Thao tác dock ran
+    // 172px because the refund trigger kept its ~110px text run. Fix: BODY
+    // free text WRAPS (ticket law: wrap wins on BODY lines; PM rule §4.4.3
+    // the cell height grows) and the dock goes icon-only with preserved
+    // names. No column is hidden, no data text is cut.
+    expect(decls).not.toMatch(/deposit-col--cut/);
+    expect(tsx).not.toContain('deposit-col--cut');
+    // The word-boundary wrap law for the two label columns (SIL-819) stays:
+    // min-content is the longest word, never a shattered mid-word break.
+    expect(css).toMatch(/\.deposit-tracker-page \.record-table td\[data-label='Phân loại'\],\s*\.deposit-tracker-page \.record-table td\[data-label='Hãng tàu'\]\s*\{\s*overflow-wrap:\s*normal;\s*word-break:\s*keep-all;/);
+    // Khách hàng keeps the FULL legal name in the td title (short name rides
+    // the cell text from the backend 2-hop join); Ghi chú renders bare —
+    // both wrap at word boundaries under the shared floors.
+    expect(tsx).toContain('<td data-label="Khách hàng" className="record-table__text" title={row.customerName}>');
+    expect(tsx).toContain('<td data-label="Ghi chú" className="record-table__text">');
+    expect(tsx).toContain('<td data-label="Hãng tàu">');
+    // The recovery annotation keeps its hover title and WRAPS — never cut.
     expect(tsx).toContain('title={depositRecoveryLabel(row)}');
-    // CR12-01 (SIL-1462) supersedes the SIL-1412 inline merge: the
-    // annotation STACKS as its own line below the total — no "·" content,
-    // no margin-left trick. SIL-1456 (QA 30/11) then supersedes CR12-01's
-    // CUT clause on this ONE annotation: it WRAPS to full height (PM rule
-    // §4.4.3 — the cell height grows); the title stays a hover extra and
-    // the one-line cut law keeps the other long facts.
     const recovery = ruleFor('\\.deposit-col--recovery');
     expect(recovery).toMatch(/white-space:\s*normal/);
     expect(recovery).not.toMatch(/text-overflow:\s*ellipsis/);
