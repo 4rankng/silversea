@@ -105,19 +105,22 @@
   /* SIL-1413 (id 1813) — content-aware column budgets, tabular band only.
      Identifier leaves are atomic: one nowrap run, never cut mid-token
      (money/code law) — Biển số xe 110px, Rơ-moóc 115px, Lệnh đang gán 145px
-     floors on BOTH th and td (the SIL-1180 two-side law). D3 retest 29/11
-     (#12678): under `table-layout: fixed` the sized column IGNORES
-     min-width — the % share alone ruled and Lệnh đang gán measured 126px
-     (11%) and Rơ-moóc 114px (10%) below their floors. The floor now rides
-     the `width` rule itself (`max(share, floor)` — the ppc-lots budget
-     pattern); the min-width pair stays as the belt for any future auto
-     layout. The free-text name cell carries its own cut class below. */
-  .ops-fleet .ops-fleet__table th.ops-fleet__col--plate { width: max(10%, 110px); }
-  .ops-fleet .ops-fleet__table th.ops-fleet__col--trailer { width: max(10%, 115px); }
-  .ops-fleet .ops-fleet__table th.ops-fleet__col--order { width: max(11%, 145px); }
+     floors on BOTH th and td (the SIL-1180 two-side law). D3 retest 30/11
+     (#13100): `width: max(share, floor)` never took effect — fixed table
+     layout DROPS the max() declaration and the column fell back to an
+     equal auto share (measured 118px, all three identifier columns the
+     same, in a browser repro of the rule). The spec budgets ARE the width
+     now (exact px); the flex columns share the rest and the trailing
+     `auto` column absorbs the remainder so the sum can never overflow the
+     table and re-shrink the floors. The min-width pair stays as the belt
+     for any future auto layout. The free-text name cell carries its own
+     cut class below. */
+  .ops-fleet .ops-fleet__table th.ops-fleet__col--plate { width: 110px; }
+  .ops-fleet .ops-fleet__table th.ops-fleet__col--trailer { width: 115px; }
+  .ops-fleet .ops-fleet__table th.ops-fleet__col--order { width: 145px; }
   .ops-fleet .ops-fleet__table th.ops-fleet__col--driver { width: 11%; }
   .ops-fleet .ops-fleet__table th.ops-fleet__col--status { width: 28%; }
-  .ops-fleet .ops-fleet__table th.ops-fleet__col--updated { width: 30%; }
+  .ops-fleet .ops-fleet__table th.ops-fleet__col--updated { width: auto; }
   .ops-fleet .ops-fleet__table th.ops-fleet__col--plate,
   .ops-fleet .ops-fleet__table td.ops-fleet__col--plate {
     min-width: 110px;
@@ -172,7 +175,11 @@
    ở trên. Card band ≤700px nhả cap để mobile card hiển thị đủ tên. */
 .ops-fleet__cut {
   display: inline-block;
-  max-width: 200px;
+  /* SIL-1413 retest 30/11 (#13100) — the cut caps at the CELL too: a 200px
+     span inside the 145px Lệnh-đang-gán column painted over the driver
+     name (QA: 'QA-R13-RETURN-S… over QA R13 Pair Driver'). min(200px, 100%)
+     keeps the 200px read-cap in wide cells and never exceeds the cell. */
+  max-width: min(200px, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -479,6 +479,23 @@ export function DebitMergeGrid({
       ? [...BASE_COLUMNS.slice(0, 5), { key: 'creator', label: 'NV phụ trách', group: 1, autoHideWhenEmpty: true }, ...BASE_COLUMNS.slice(5)]
       : BASE_COLUMNS
   ), [showCreator]);
+  // SIL-1413 (id 1813) D3 retest 30/11 (#13100) — pagination resolves BEFORE
+  // the visibility hook: the empty-column law answers for the RENDERED rows
+  // (column-visibility doc: "every rendered cell is empty"), and the board
+  // pages client-side — a fee family carrying data only on page 3 must not
+  // resurrect whole runs of empty faces on page 1.
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEBIT_MERGE_PAGE_SIZES[0]);
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = useMemo(
+    () => rows.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [rows, safePage, pageSize],
+  );
+  // '' is absence, not data — the MoneyCell renders it as the '—' face
+  // (SIL-1081), so a money leaf carries data only for a real value (the
+  // zero string renders '0 ₫' and counts).
+  const moneyCarries = (value: string | null | undefined) => value != null && value !== '';
   const columnsApi = useHiddenColumns({
     storageKey,
     columns,
@@ -504,31 +521,31 @@ export function DebitMergeGrid({
     // cont) and action (Chọn/Trạng thái) leaves never take part.
     hasData: (column) => {
       switch (column.key) {
-        case 'thongSo': return rows.some((lot) => lot.lclParams != null);
-        case 'customer': return rows.some((lot) => Boolean((lot.customerName ?? '').trim()));
-        case 'factory': return rows.some((lot) => Boolean((lot.factoryName ?? '').trim()));
-        case 'route': return rows.some((lot) => Boolean((lot.routeName ?? '').trim()));
-        case 'creator': return rows.some((lot) => Boolean((lot.creatorName ?? '').trim()));
-        case 'cuoc': return rows.some((lot) => lot.revenue.cuoc != null);
-        case 'lachHuyen': return rows.some((lot) => lot.revenue.lachHuyen != null);
-        case 'phuPhi': return rows.some((lot) => lot.revenue.phuPhi != null);
-        case 'phatSinh': return rows.some((lot) => lot.revenue.phatSinh != null);
+        case 'thongSo': return pageRows.some((lot) => lot.lclParams != null);
+        case 'customer': return pageRows.some((lot) => Boolean((lot.customerName ?? '').trim()));
+        case 'factory': return pageRows.some((lot) => Boolean((lot.factoryName ?? '').trim()));
+        case 'route': return pageRows.some((lot) => Boolean((lot.routeName ?? '').trim()));
+        case 'creator': return pageRows.some((lot) => Boolean((lot.creatorName ?? '').trim()));
+        case 'cuoc': return pageRows.some((lot) => moneyCarries(lot.revenue.cuoc));
+        case 'lachHuyen': return pageRows.some((lot) => moneyCarries(lot.revenue.lachHuyen));
+        case 'phuPhi': return pageRows.some((lot) => moneyCarries(lot.revenue.phuPhi));
+        case 'phatSinh': return pageRows.some((lot) => moneyCarries(lot.revenue.phatSinh));
         case 'cshtHd':
-        case 'cshtTien': return rows.some((lot) => lot.chiHo.csht.length > 0);
+        case 'cshtTien': return pageRows.some((lot) => lot.chiHo.csht.length > 0);
         case 'liftHd':
         case 'liftTien':
-        case 'liftThucChi': return rows.some((lot) => lot.chiHo.lift.length > 0);
+        case 'liftThucChi': return pageRows.some((lot) => lot.chiHo.lift.length > 0);
         case 'dropHd':
         case 'dropTien':
-        case 'dropThucChi': return rows.some((lot) => lot.chiHo.drop.length > 0);
+        case 'dropThucChi': return pageRows.some((lot) => lot.chiHo.drop.length > 0);
         case 'khacHd':
         case 'khacSoTien':
-        case 'khacTenPhi': return rows.some((lot) => lot.chiHo.other.length > 0);
-        case 'gnFee': return rows.some((lot) => lot.noInvoice.fees.some((fee) => fee.side === 'gn'));
-        case 'psFee': return rows.some((lot) => lot.noInvoice.fees.some((fee) => fee.side === 'ps'));
-        case 'gnPaid': return rows.some((lot) => lot.noInvoice.gnPaid != null);
-        case 'psPaid': return rows.some((lot) => lot.noInvoice.psPaid != null);
-        case 'noInvTenPhi': return rows.some((lot) => lot.noInvoice.fees.length > 0);
+        case 'khacTenPhi': return pageRows.some((lot) => lot.chiHo.other.length > 0);
+        case 'gnFee': return pageRows.some((lot) => lot.noInvoice.fees.some((fee) => fee.side === 'gn'));
+        case 'psFee': return pageRows.some((lot) => lot.noInvoice.fees.some((fee) => fee.side === 'ps'));
+        case 'gnPaid': return pageRows.some((lot) => moneyCarries(lot.noInvoice.gnPaid));
+        case 'psPaid': return pageRows.some((lot) => moneyCarries(lot.noInvoice.psPaid));
+        case 'noInvTenPhi': return pageRows.some((lot) => lot.noInvoice.fees.length > 0);
         default: return true;
       }
     },
@@ -549,14 +566,6 @@ export function DebitMergeGrid({
     const keep = presetKeysFor(columns, preset);
     columnsApi.applyChoice(columns.filter((column) => !keep.has(column.key)).map((column) => column.key));
   }, [columns, columnsApi]);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<number>(DEBIT_MERGE_PAGE_SIZES[0]);
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pageRows = useMemo(
-    () => rows.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [rows, safePage, pageSize],
-  );
 
   // SIL-912 — one DISPLAY row per container: a lot with N containers renders
   // N <tr>s (never merged into one stacked row); a container-less lot keeps

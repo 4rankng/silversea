@@ -75,18 +75,23 @@ describe('OpsFleetTrackingPage — SIL-1413 (id 1813) column budgets', () => {
       expect(pair).not.toMatch(/text-overflow:\s*ellipsis/);
     }
     // Widths ride the th (fixed layout sizes columns from the first row) and
-    // carry the px FLOOR inline (`max(share, floor)`) — D3 retest 29/11
-    // (#12678): `table-layout: fixed` IGNORES min-width, so a bare % share
-    // measured Lệnh đang gán 126px (11%) and Rơ-moóc 114px (10%) below their
-    // floors.
-    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--plate \{\s*width:\s*max\(10%, 110px\);\s*\}/);
-    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--trailer \{\s*width:\s*max\(10%, 115px\);\s*\}/);
-    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--order \{\s*width:\s*max\(11%, 145px\);\s*\}/);
+    // carry the px budget AS the width — D3 retest 30/11 (#13100): fixed
+    // table layout DROPS `max(share, floor)` declarations entirely (browser
+    // repro: all three identifier columns collapsed to the same 118px auto
+    // share), so the named budget is the width itself; the trailing `auto`
+    // column absorbs the remainder and the floors can never re-shrink.
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--plate \{\s*width:\s*110px;\s*\}/);
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--trailer \{\s*width:\s*115px;\s*\}/);
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--order \{\s*width:\s*145px;\s*\}/);
+    expect(bare).toMatch(/\.ops-fleet \.ops-fleet__table th\.ops-fleet__col--updated \{\s*width:\s*auto;\s*\}/);
   });
 
   it('the driver name cuts ONE line at 200px with the full name in the title tooltip (supersession 2026-11-29)', () => {
     const cut = ruleBody('.ops-fleet__cut').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(cut).toMatch(/max-width:\s*200px/);
+    // D3 retest 30/11 (#13100): the cap is min(200px, 100%) — a bare 200px
+    // span inside the 145px Lệnh-đang-gán column painted over the driver
+    // name; the read-cap holds in wide cells and the cell bounds it elsewhere.
+    expect(cut).toMatch(/max-width:\s*min\(200px, 100%\)/);
     expect(cut).toMatch(/white-space:\s*nowrap/);
     expect(cut).toMatch(/overflow:\s*hidden/);
     expect(cut).toMatch(/text-overflow:\s*ellipsis/);

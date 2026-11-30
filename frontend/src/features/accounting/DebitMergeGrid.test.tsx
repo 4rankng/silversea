@@ -655,11 +655,13 @@ describe('DebitMergeGrid — toolbar: pagination, column picker, actions', () =>
     expect(within(table).getAllByText('Lê Văn Tài').length).toBeGreaterThan(0);
   });
 
-  it('the totals foot EQUALS the rendered page money cells; a column with no known value reads — (redesign 23/10 + u14 AC-4)', () => {
-    // D3 (SIL-1413 retest 29/11): a visible leaf with no known value ON THE
-    // PAGE still foots '—' (never 0) — the pin rides a 21-row board whose
-    // Lạch Huyện carrier sits on page 2, so the leaf is visible while page 1
-    // sums nothing behind it.
+  it('the totals foot EQUALS the rendered page money cells; an empty page hides its leaves (redesign 23/10 + u14 AC-4)', () => {
+    // D3 retest 30/11 (#13100): the empty-column law answers for the
+    // RENDERED page (column-visibility doc: "every rendered cell is
+    // empty"). The pin rides a 21-row board whose Lạch Huyện carrier sits
+    // on page 2 — page 1 carries NO value, so the leaf hides there (the
+    // old pin kept it VISIBLE off page-2 data — exactly the "all-empty
+    // columns still shown" defect QA measured across pages 1–2).
     const carriers = Array.from({ length: 18 }, (_, index) => mergeRow({
       shipmentId: 10 + index,
       billOrBookNumber: `BL-P${index}`,
@@ -677,8 +679,10 @@ describe('DebitMergeGrid — toolbar: pagination, column picker, actions', () =>
     ]);
     const foot = (key: string) => document.querySelector(`tfoot td[data-col="${key}"]`)!;
     expect(foot('cuoc').textContent).toBe('251.000 ₫');
-    // No known value behind Lạch Huyện on page 1 → '—', never 0.
-    expect(foot('lachHuyen').textContent).toBe('—');
+    // No Lạch Huyện value on page 1 → the leaf is not a column here (D3),
+    // and the foot never grows a '—' cell for a hidden leaf.
+    expect(document.querySelector('th[data-col="lachHuyen"]'), 'lachHuyen hides on the empty rendered page').toBeNull();
+    expect(document.querySelector('tfoot td[data-col="lachHuyen"]')).toBeNull();
     // Tổng ignores the null (knowns-sum) and still shows 1.000 from row 1.
     expect(foot('tong').textContent).toBe('1.000 ₫');
     expect(foot('tongTc').textContent).toBe('250.000 ₫');

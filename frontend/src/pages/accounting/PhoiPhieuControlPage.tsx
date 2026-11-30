@@ -440,7 +440,15 @@ export default function PhoiPhieuControlPage() {
         // SIL-1413 D3 retest 29/11 (#12678) — "ẩn cột all-empty": the fee
         // column hides itself while no rendered row carries a chi-hộ line
         // (its '—' face is the missing-data face, not data).
-        case 'hoadon': return visibleRows.some((row) => (row.chiHoRows ?? []).length > 0);
+        case 'hoadon': return visibleRows.some((row) => (row.chiHoRows ?? []).some((chiHoRow) => Boolean(
+          // SIL-1413 retest 30/11 (#13100) — the column's value is the fee's
+          // identity or its Số HĐ: a blank placeholder line (fallback label
+          // 'Chi phí' + an empty input) renders no value and reads as
+          // absence, so it never keeps the empty column on the board.
+          (chiHoRow.invoiceNumber ?? '').trim()
+          || (chiHoRow.feeName ?? '').trim()
+          || (chiHoRow.sourceKind === 'DRIVER' && chiHoRow.costType),
+        )));
         case 'thongso': return visibleRows.some((row) => Boolean((row.containerNumber ?? '').trim())
           || Boolean((row.containerTypeLabel ?? '').trim()) || row.containerPayloadKg != null);
         case 'diadiem': return visibleRows.some((row) => Boolean((row.liftSite ?? '').trim())
@@ -701,7 +709,7 @@ export default function PhoiPhieuControlPage() {
           { key: 'container', label: 'Container', value: <>{row.containerNumber ?? '—'} · {row.containerTypeLabel ?? '—'}{row.containerPayloadKg != null ? <> · {formatWeight(row.containerPayloadKg)}</> : null}</>, primary: true },
           { key: 'date', label: 'Ngày hẹn', value: formatDate(row.transportDate ?? null, { empty: 'Chưa có ngày hẹn' }), primary: true },
           { key: 'phoiDate', label: 'Ngày nhận phơi', value: row.phoiTakenDate ? formatDate(row.phoiTakenDate, { empty: '—' }) : '—' },
-          { key: 'status', label: 'Trạng thái', value: row.tripStatus ? STATUS_LABELS[row.tripStatus] ?? row.tripStatus : '—', primary: true },
+          { key: 'status', label: 'Trạng thái', value: row.tripStatus ? STATUS_LABELS[row.tripStatus] ?? '—' : '—', primary: true },
           { key: 'phoiState', label: 'Nhận phơi', value: phoiStateOf(row) },
           { key: 'chiHoThu', label: 'Chi hộ phải thu', value: money(row.chiHoThu), primary: true },
           { key: 'chiHoTra', label: 'Chi hộ phải trả', value: row.chiHoTripTra != null || row.chiHoTripThu != null
@@ -930,7 +938,7 @@ export default function PhoiPhieuControlPage() {
                 )}
                 {!boardColumns.isHidden('status') && (
                 <td className="ppc-col--status">
-                  <span className="ppc-line">{row.tripStatus ? STATUS_LABELS[row.tripStatus] ?? row.tripStatus : '—'}</span>
+                  <span className="ppc-line">{row.tripStatus ? STATUS_LABELS[row.tripStatus] ?? '—' : '—'}</span>
                   <small className="ppc-line">{phoiStatusLine(row)}</small>
                 </td>
                 )}
