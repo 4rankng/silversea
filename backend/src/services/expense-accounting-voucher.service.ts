@@ -189,7 +189,7 @@ export async function createExpenseVoucher(tx: Tx, actor: ExpenseActor, input: E
     const common = { supplierId: entityId, amount: String(amount), receiptId: code, date: input.valueDate, note: input.note };
     const [account] = await tx.select({ type: s.treasuryAccounts.type }).from(s.treasuryAccounts).where(eq(s.treasuryAccounts.id, treasury.treasuryAccountId));
     const ledger = entityType === 'DRIVER'
-      ? await recordDriverPayoutTx(tx, { driverId: entityId, amount, receiptId: code, payoutDate: input.valueDate, note: input.note, method: account.type === 'BANK' ? 'BANK' : 'CASH' })
+      ? await recordDriverPayoutTx(tx, { driverId: entityId, amount, receiptId: code, payoutDate: input.valueDate, note: input.note, method: account.type === 'BANK' ? 'BANK' : 'CASH', payoutKind: 'EXPENSE' })
       : entityType === 'VENDOR' ? await recordVendorPaymentTx(tx, common)
       : await recordOpsReimbursementTx(tx, { opsUserId: entityId, amount, receiptId: code, date: input.valueDate, note: input.note });
     ledgerEntryId = ledger.id;

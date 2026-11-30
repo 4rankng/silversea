@@ -43,7 +43,7 @@ export async function prepareExpenseCashCommand(actor: ExpenseActor, input: Expe
     const [account] = await db.select().from(s.treasuryAccounts).where(eq(s.treasuryAccounts.id, input.treasuryAccountId));
     if (!account) throw new ApiError(404, 'Không tìm thấy quỹ.');
     const payout = { driverId: first.payableEntityId, amount, receiptId, payoutDate: input.valueDate, note: input.note,
-      method: account.type === 'BANK' ? 'BANK' as const : 'CASH' as const, ...fund };
+      method: account.type === 'BANK' ? 'BANK' as const : 'CASH' as const, payoutKind: 'EXPENSE' as const, ...fund };
     return { endpoint: IDEMPOTENCY_ENDPOINTS.DRIVER_PAYOUT, payload: driverCommandIdentity(payout),
       create: (tx: Tx) => apply(tx, tx => requestDriverPayoutGovernance({ payout, makerId: actor.userId, makerRole: actor.role, transaction: tx })) };
   }

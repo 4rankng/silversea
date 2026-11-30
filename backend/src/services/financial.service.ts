@@ -171,6 +171,21 @@ export interface DriverPayoutInput extends TreasuryPaymentFields {
   payoutDate: string;      // ISO date (YYYY-MM-DD)
   note?: string;
   receiptId?: string;
+  /** PM 30/11 v2 Câu 4 — TÁCH 02 LUỒNG chi tiền lái xe, tách bạch trên Sổ quỹ:
+   *  'SALARY' = lương tháng (kỳ lương, trả ngày 10 tháng kế tiếp); 'EXPENSE' =
+   *  tiền đường & chi phí chi hộ trả linh hoạt trong ngày / gộp 7 ngày, tuyệt
+   *  đối không gộp vào kỳ khóa lương tháng. Default 'SALARY' — endpoint trả
+   *  lương /salary giữ nguyên hợp đồng cũ; các luồng phiếu chi tiền đường/chi
+   *  hộ phải khai 'EXPENSE'. */
+  payoutKind?: 'SALARY' | 'EXPENSE';
+}
+
+/** Stream-labelled ledger note — the Sổ quỹ face of the two payout streams
+ *  (PM 30/11 v2 Câu 4: lương and tiền đường/chi hộ never share a label). */
+export function buildDriverPayoutNote(input: DriverPayoutInput): string {
+  const methodLabel = input.method === 'BANK' ? 'chuyển khoản' : 'tiền mặt';
+  const streamLabel = input.payoutKind === 'EXPENSE' ? 'Thanh toán tiền đường/chi hộ' : 'Thanh toán lương';
+  return `${streamLabel} (${methodLabel}) — ${input.payoutDate}${input.note ? ' — ' + input.note : ''}`;
 }
 
 /**
@@ -205,8 +220,7 @@ export async function recordDriverPayoutTx(executor: Executor, input: DriverPayo
       `Số thanh toán vượt quá số công nợ còn lại của lái xe ${driverLabel} (còn ${balance.toLocaleString('vi-VN')} ₫, nhập ${input.amount.toLocaleString('vi-VN')} ₫)`);
   }
 
-  const methodLabel = input.method === 'BANK' ? 'chuyển khoản' : 'tiền mặt';
-  const note = `Thanh toán lương (${methodLabel}) — ${input.payoutDate}${input.note ? ' — ' + input.note : ''}`;
+  const note = buildDriverPayoutNote(input);
 
   return LedgerService.postEntry(executor, {
     txnType: TxnType.DRIVER_PAYOUT,
@@ -284,6 +298,7 @@ export async function requestDriverPayoutGovernance(input: {
         payoutDate: input.payout.payoutDate,
         note: input.payout.note?.trim() || '',
         receiptId: input.payout.receiptId ?? '',
+        payoutKind: input.payout.payoutKind ?? 'SALARY',
         ...treasury,
       },
       deltaSnapshot: {
@@ -323,6 +338,7 @@ export async function applyDriverPayoutGovernanceAction(tx: Tx, action: Governan
     receiptId: typeof afterSnapshot?.receiptId === 'string' && afterSnapshot.receiptId
       ? afterSnapshot.receiptId
       : undefined,
+    payoutKind: afterSnapshot?.payoutKind === 'EXPENSE' ? 'EXPENSE' : 'SALARY',
   });
 
   const treasury = await resolveTreasuryPaymentContract(tx, {
