@@ -59,7 +59,7 @@ describe('rigConflictRefLabel — PM 30/11 v2: Số Bill/Booking only, never an 
     assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: 'BK-77' })), 'Lô BK-77');
   });
   test('no bill and no id renders the last-resort face, still no code', () => {
-    assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: null, shipmentId: null })), 'Lô #?');
+    assert.equal(rigConflictRefLabel(holder({ blNumber: null, bookingRef: null, shipmentId: undefined })), 'Lô #?');
   });
 });
 

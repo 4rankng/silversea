@@ -42,6 +42,13 @@ import {
 import { requestAdvanceSettlementReversal } from '../services/advance-settlement-reversal.service';
 import { autoApplyGovernanceAction } from '../services/adjustment-governance.service';
 
+// listAdvanceSettlements enriches rows with `linkedExpenses` at runtime
+// (SIL-1420 law: the LIST must carry the constituting expenses) but its
+// inferred return type omits the prop — test-side widening only, no
+// app-code change.
+const withListLinks = <T extends { id: number }>(row: T | undefined) =>
+  row as (T & { linkedExpenses?: Array<{ buyAmount: string | number }> }) | undefined;
+
 const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const PAID_AT = '2026-11-30';
 type TrackedTable = PgTable & { id: PgColumn };
@@ -128,7 +135,7 @@ describe('SIL-1420 — chi-bù phiếu hoàn ứng kể cùng chuyện với Bá
     assert.equal(Number(detail?.totalExpenseAmount), 43_648);
     assert.equal(detail?.linkedExpenses?.length, 2);
     const list = await listAdvanceSettlements({ forwarderId: fx.staffId });
-    const listed = list.find(row => row.id === settlement.id);
+    const listed = withListLinks(list.find(row => row.id === settlement.id));
     assert.ok(listed, 'phiếu phải nằm trong danh sách phiếu hoàn ứng');
     assert.equal(Number(listed?.totalExpenseAmount), 43_648);
     assert.ok((listed?.linkedExpenses?.length ?? 0) > 0, 'list phải mang linkedExpenses');
@@ -173,7 +180,7 @@ describe('SIL-1420 — chi-bù phiếu hoàn ứng kể cùng chuyện với Bá
     // The REVERSED row still renders its own content: direction + real total
     // (never 'Hoàn lại tạm ứng −X' with 'Tổng chi phí 0 ₫').
     const list = await listAdvanceSettlements({ forwarderId: fx.staffId });
-    const listed = list.find(row => row.id === settlement.id);
+    const listed = withListLinks(list.find(row => row.id === settlement.id));
     assert.equal(Number(listed?.totalExpenseAmount), 24_329);
     assert.equal(Number(listed?.refundAmount), -24_329);
     // Slices release through the status: a fresh chi-bù phiếu re-claims them.
@@ -217,7 +224,7 @@ describe('SIL-1420 — chi-bù phiếu hoàn ứng kể cùng chuyện với Bá
     assert.equal(settlement.totalExpenseAmount, '0', 'phiếu hoàn lại không bị gắn Tổng chi phí)');
     assert.equal(settlement.linkedExpenses?.length ?? 0, 0);
     const list = await listAdvanceSettlements({ forwarderId: staff.id });
-    const listed = list.find(row => row.id === settlement.id);
+    const listed = withListLinks(list.find(row => row.id === settlement.id));
     assert.equal(listed?.totalExpenseAmount, '0');
     assert.equal((listed?.linkedExpenses?.length ?? 0), 0);
     // Balance reconciles: the surplus phiếu settles the staff's +100.000.
@@ -241,7 +248,7 @@ describe('SIL-1420 — chi-bù phiếu hoàn ứng kể cùng chuyện với Bá
     track(s.advanceSettlements, legacy!.id);
 
     const list = await listAdvanceSettlements({ forwarderId: staff.id });
-    const listed = list.find(row => row.id === legacy!.id);
+    const listed = withListLinks(list.find(row => row.id === legacy!.id));
     assert.equal(Number(listed?.totalExpenseAmount), 24_329, 'tổng chi phí tự lành theo |refund|');
     assert.equal(listed?.linkedExpenses?.length ?? 0, 0, 'liên kết cũ không thể dựng lại — chip hướng tiền thay thế');
     const detail = await getAdvanceSettlement(legacy!.id);
