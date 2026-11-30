@@ -19,6 +19,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api/phoiPhieuClient', () => ({
+  updatePhoiPhieuAccountantNote: vi.fn(),
   listPhoiPhieuRows: vi.fn(),
   listPhoiPhieuStk: vi.fn(),
   listPhoiPhieuTruckAssignments: vi.fn(),

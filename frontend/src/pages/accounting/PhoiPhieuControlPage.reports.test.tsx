@@ -242,3 +242,35 @@ describe('báo cáo TRA tách bảng Xe nhà vs Vendor (CR-011)', () => {
     expect(within(external).queryByText('Nội bộ 15C-167.31')).not.toBeInTheDocument();
   });
 });
+
+// CR12-02 (SIL-1463) — the desktop party cell is ONE drill-down control: the
+// party-name ghost link (whose tooltip names the drill-down). The standalone
+// labeled 'Lô chưa thanh toán' button SIL-878 added beside it was layout
+// noise the customer flagged; the labeled button survives only on the phone
+// record card (SIL-874, covered by the report-section tests).
+describe('báo cáo desktop party cell — one drill-down control (CR12-02)', () => {
+  it('renders the party as a titled link and NO standalone unpaid trigger', async () => {
+    getPhoiPhieuReport.mockResolvedValue({ rows: [row], grand: undefined });
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <PhoiPhieuReportTable kind="THU" dateFrom="2026-09-01" dateTo="2026-09-30" onOpenParty={() => {}} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('KH Alpha');
+    const link = screen.getByRole('button', { name: 'KH Alpha' });
+    expect(link).toHaveAttribute('title', 'Bấm để xem các lô chưa thanh toán');
+    expect(container.querySelector('table .ppc-report__unpaid-trigger')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lô chưa thanh toán' })).toBeNull();
+  });
+
+  it('keeps the plain text cell when no drill-down is wired (old callers)', async () => {
+    getPhoiPhieuReport.mockResolvedValue({ rows: [row], grand: undefined });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <PhoiPhieuReportTable kind="THU" dateFrom="2026-09-01" dateTo="2026-09-30" />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('KH Alpha');
+    expect(screen.getByText('KH Alpha').closest('button')).toBeNull();
+  });
+});

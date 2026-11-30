@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api/phoiPhieuClient', () => ({
+  updatePhoiPhieuAccountantNote: vi.fn(),
   listPhoiPhieuRows: vi.fn(),
   listPhoiPhieuStk: vi.fn(),
   listPhoiPhieuTruckAssignments: vi.fn(),

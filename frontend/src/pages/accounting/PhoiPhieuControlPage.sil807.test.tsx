@@ -25,6 +25,7 @@ const {
 }));
 
 vi.mock('../../api/phoiPhieuClient', () => ({
+  updatePhoiPhieuAccountantNote: vi.fn(),
   listPhoiPhieuRows: (...args: unknown[]) => listPhoiPhieuRows(...args),
   listPhoiPhieuStk: (...args: unknown[]) => listPhoiPhieuStk(...args),
   listPhoiPhieuTruckAssignments: (...args: unknown[]) => listPhoiPhieuTruckAssignments(...args),
@@ -190,7 +191,10 @@ describe('PhoiPhieuControlPage — nguồn rule renders the server-filtered chi 
     expect(screen.queryByRole('columnheader', { name: 'Chi hộ (thu / trả)' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chi tiết chi hộ YMJAI226573788' })).toBeInTheDocument();
     const headers = [...container.querySelectorAll('.ppc-board thead th')].map((th) => th.textContent);
-    expect(headers.indexOf('Ghi chú')).toBe(headers.indexOf('Trạng thái') + 1);
+    // CR12-03 (SIL-1464): 'Ghi chú kế toán' — the accountant's OWN note —
+    // stands directly after TRẠNG THÁI; the composed Ghi chú follows it.
+    expect(headers.indexOf('Ghi chú kế toán')).toBe(headers.indexOf('Trạng thái') + 1);
+    expect(headers.indexOf('Ghi chú')).toBe(headers.indexOf('Ghi chú kế toán') + 1);
     expect(screen.getByText('CUS: giao giờ hành chính; ĐV: trả cont tại Bãi Cát Lái')).toBeInTheDocument();
   });
 });

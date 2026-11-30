@@ -4,8 +4,10 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { SkeletonTable } from '../../components/shared';
 import { ReceiptText } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { listPhoiPhieuRows, listPhoiPhieuStk, type PhoiPhieuRow, type ChiHoConfirmation } from '../../api/phoiPhieuClient';
+import { Role } from '@tingting/shared';
+import { listPhoiPhieuRows, listPhoiPhieuStk, updatePhoiPhieuAccountantNote, type PhoiPhieuRow, type ChiHoConfirmation } from '../../api/phoiPhieuClient';
 import { qk } from '../../api/keys';
+import { useAuth } from '../../hooks/useAuth';
 import { PhoiPhieuReportSection } from './PhoiPhieuControlPage.reports';
 import { formatCurrency, formatDate, formatMoney, formatWeight, businessDateISO } from '../../lib/format';
 import { billBookingReference } from '../../lib/business-reference';
@@ -40,6 +42,10 @@ const TRIP_STATUS_OPTIONS = [
 
 const STATUS_LABELS: Record<string, string> = {
   CREATED: 'Đã tạo chuyến', IN_TRANSIT: 'Đang chạy', COMPLETED: 'Đã hoàn thành',
+  // CR12-02 (SIL-1463) — the enum's fourth value (backend/src/db/schema/_enums.ts
+  // tripStatusEnum) printed raw 'CANCELED' in the status cell; every status
+  // carries its Vietnamese label, never the raw enum.
+  CANCELED: 'Đã hủy',
 };
 
 const money = (value: number | null | undefined) =>
@@ -67,6 +73,70 @@ function phoiStateOf(row: PhoiPhieuRow): string {
 function phoiStatusLine(row: PhoiPhieuRow): string {
   const status = row.phoiTakeStatus?.trim();
   return `Phơi: ${phoiStateOf(row)}${status ? ` · ${status}` : ''}`;
+}
+
+/** CR12-03 (SIL-1464) — one board cell of the accountant's OWN note: an
+ *  always-visible inline input for write-capable roles (save on blur/Enter,
+ *  the PhoiPhieuInvoiceCell shape), plain text for read-only roles. Saving
+ *  disables the input; success invalidates the rows family so the refetch is
+ *  the truth; a failure surfaces on the board's status line and keeps the
+ *  draft. The endpoint writes ONLY trip_financial_state.phoi_accountant_note —
+ *  the dispatch notes are unreachable from here. */
+function PhoiPhieuAccountantNoteCell({ row, canEdit, onActionError }: {
+  row: PhoiPhieuRow;
+  canEdit: boolean;
+  onActionError: (message: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState(row.accountantNote ?? '');
+  const [saving, setSaving] = useState(false);
+  // The refetch after a save (or a colleague's edit landing through another
+  // surface) is the truth — re-sync the draft so stale local text can never
+  // be re-committed over it.
+  useEffect(() => {
+    setDraft(row.accountantNote ?? '');
+  }, [row.tripId, row.accountantNote]);
+
+  if (!canEdit) {
+    const saved = row.accountantNote?.trim();
+    return <span className="ppc-line">{saved || '—'}</span>;
+  }
+
+  async function commit() {
+    if (saving) return;
+    const next = draft.trim();
+    if (next === (row.accountantNote ?? '').trim()) return;
+    setSaving(true);
+    try {
+      await updatePhoiPhieuAccountantNote(row.tripId, { note: next === '' ? null : next }, crypto.randomUUID());
+      await queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.rowsAll });
+    } catch (saveError) {
+      onActionError(saveError instanceof Error && saveError.message
+        ? saveError.message
+        : 'Không lưu được ghi chú kế toán.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <input
+      className="ppc-accountant-note-input"
+      value={draft}
+      aria-label={`Ghi chú kế toán ${billBookingReference(row.billOrBooking)}`}
+      placeholder="Ghi chú kế toán"
+      disabled={saving}
+      title="Ghi chú riêng của kế toán — không đổi ghi chú Điều vận"
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => void commit()}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
 }
 
 // SIL-763 (id 884) — Cảnh báo 4 ngày (KB Chương 6, bảng Kiểm soát phơi phiếu):
@@ -135,6 +205,11 @@ const PHOI_BOARD_COLUMNS: readonly LedgerColumn[] = [
   { key: 'hoadon', label: 'Chi phí phát sinh / Số HĐ', autoHideWhenEmpty: true },
   { key: 'money', label: 'Tiền đường' },
   { key: 'status', label: 'Trạng thái' },
+  // CR12-03 (SIL-1464) — Ghi chú kế toán stands DIRECTLY after TRẠNG THÁI and
+  // holds the accountant's OWN note (accountantNote) — separate data from the
+  // composed Ghi chú and Ghi chú vận tải. Always visible: the empty column
+  // must still show the edit affordance.
+  { key: 'ghichu-ketoan', label: 'Ghi chú kế toán' },
   { key: 'ghichu', label: 'Ghi chú', autoHideWhenEmpty: true },
   { key: 'date', label: 'Ngày hẹn' },
   { key: 'ghichu-vantai', label: 'Ghi chú vận tải', autoHideWhenEmpty: true },
@@ -214,7 +289,15 @@ const PHOI_BOARD_COLUMNS: readonly LedgerColumn[] = [
  * 76px ≥ 75px — biển hiện trọn 1 dòng), trả bằng donor anywhere-wrap:
  * Ghi chú ×4 64→62 (lưới anywhere vẫn giữ token 83px trong ô, chỉ cắt sớm
  * 2px), customer-route 70→67, status 76→73 — tổng 14 cột vẫn 1122px, luật
- * SIL-1173 (không scroll ở 1440) giữ nguyên. */
+ * SIL-1173 (không scroll ở 1440) giữ nguyên.
+ * CR12-03 (SIL-1464, 30/11) — cột 'Ghi chú kế toán' vào NGAY SAU TRẠNG THÁI
+ * (sàn 62px — cột có ô nhập, giữ sàn rộng nhất trong họ Ghi chú; luật
+ * anywhere của .ppc-board td.ppc-col--ghichu áp cho ô chữ). Bốn cột Ghi chú
+ * chỉ ĐỌC trả bằng 62→48 mỗi cột (lưới overflow-wrap:anywhere giữ nguyên —
+ * token 83px vẫn bẻ TRONG ô, không bao giờ tràn/clip): tổng 15 cột 1128px
+ * ≤ 1129px canvas (1440 sidebar-open) — luật không scroll giữ nguyên. Shares
+ * re-base onto the 1128px sum (CSS col rules updated together, pinned by
+ * PhoiPhieuControlPage.styles.test.ts). */
 const PCC_COL_WIDTHS: Readonly<Record<string, number>> = {
   chon: 24,
   'lich-trinh': 116,
@@ -226,21 +309,22 @@ const PCC_COL_WIDTHS: Readonly<Record<string, number>> = {
   money: 104,
   status: 73,
   date: 90,
-  ghichu: 62,
-  'ghichu-vantai': 62,
-  'ghichu-ops': 62,
-  'ghichu-lai-xe': 62,
+  'ghichu-ketoan': 62,
+  ghichu: 48,
+  'ghichu-vantai': 48,
+  'ghichu-ops': 48,
+  'ghichu-lai-xe': 48,
 };
 
 /** SIL-875: the share base — every board column's floor sum (the
- *  fourteen-column full set). Every CSS share = its floor ÷ this sum, and
+ *  fifteen-column full set). Every CSS share = its floor ÷ this sum, and
  *  scale = this ÷ the rendered floor sum, so the declared widths of ANY
  *  rendered subset re-normalize to ~100% and can never phantom-scroll.
  *  Computed from the map so the two can never drift. */
 const PCC_SPEC_BASE_SUM = ([
   'chon', 'lich-trinh', 'customer-route', 'thongso', 'diadiem', 'xe', 'hoadon',
-  'money', 'status', 'date', 'ghichu', 'ghichu-vantai', 'ghichu-ops',
-  'ghichu-lai-xe',
+  'money', 'status', 'date', 'ghichu-ketoan', 'ghichu', 'ghichu-vantai',
+  'ghichu-ops', 'ghichu-lai-xe',
 ] as const).reduce((sum, key) => sum + PCC_COL_WIDTHS[key], 0);
 
 interface Filters {
@@ -267,6 +351,14 @@ export default function PhoiPhieuControlPage() {
   // chi tiết chi hộ, kể cả khi chưa nhận phơi.
   const [addExpenseTripId, setAddExpenseTripId] = useState<number | null>(null);
   const queryClient = useQueryClient();
+  // CR12-03 (SIL-1464) — the same three roles the server's PHOI_PHIEU_ROLES
+  // gate admits on the accountant-note write route; everyone else sees the
+  // note as plain text. `auth` is nullable at runtime (no provider in some
+  // embeds/tests), so the role read stays optional-chained.
+  const auth = useAuth();
+  const authRole = auth?.user?.role;
+  const canEditAccountantNote = authRole === Role.ADMIN
+    || authRole === Role.MANAGER || authRole === Role.ACCOUNTANT;
   // Same lazy catalog the chi-hộ dialog's ＋Thêm dòng panel loads — the
   // drawer only mounts once the catalog has arrived.
   const catalogQuery = useQuery({
@@ -379,6 +471,7 @@ export default function PhoiPhieuControlPage() {
     ...(!boardColumns.isHidden('hoadon') ? ['hoadon'] : []),
     ...(!boardColumns.isHidden('money') ? ['money'] : []),
     ...(!boardColumns.isHidden('status') ? ['status'] : []),
+    ...(!boardColumns.isHidden('ghichu-ketoan') ? ['ghichu-ketoan'] : []),
     ...(!boardColumns.isHidden('ghichu') ? ['ghichu'] : []),
     ...(!boardColumns.isHidden('date') ? ['date'] : []),
     ...(!boardColumns.isHidden('ghichu-vantai') ? ['ghichu-vantai'] : []),
@@ -387,8 +480,13 @@ export default function PhoiPhieuControlPage() {
   ] as string[];
   const tableMinWidth = renderedColKeys.reduce((sum, key) => sum + (PCC_COL_WIDTHS[key] ?? 0), 0);
   const ppcShareScale = (PCC_SPEC_BASE_SUM / tableMinWidth).toFixed(5);
-  // The three Ghi chú columns share one col class (one width law).
-  const ppcColClass = (key: string) => key.startsWith('ghichu') ? 'ppc-col--ghichu' : `ppc-col--${key}`;
+  // The Ghi chú columns share one col class (one width law), except the
+  // editable Ghi chú kế toán: it rides the same wrap law but carries its own
+  // wider floor (62px — it holds the inline input), so its col rule re-declares
+  // width/min-width at a higher specificity (two classes).
+  const ppcColClass = (key: string) => key === 'ghichu-ketoan'
+    ? 'ppc-col--ghichu ppc-col--ghichu-ketoan'
+    : key.startsWith('ghichu') ? 'ppc-col--ghichu' : `ppc-col--${key}`;
   const canSelect = (row: PhoiPhieuRow) => row.confirmable;
   // SIL-1085 (K2.71) — the row body is the PICK control (PM directive card
   // 20260929_207): "the row is still the selection control — picked by
@@ -635,6 +733,9 @@ export default function PhoiPhieuControlPage() {
           // Ticket 18/11 Task 3.1 — the composed Ghi chú fact mirrors the new
           // desktop column (CUS trước, điều vận sau).
           { key: 'ghiChu', label: 'Ghi chú', value: row.ghiChu ?? '—' },
+          // CR12-03 (SIL-1464) — the accountant's OWN note on the phone card
+          // too; the desktop cell edits it, the phone card reads it.
+          { key: 'accountantNote', label: 'Ghi chú kế toán', value: row.accountantNote?.trim() ? row.accountantNote : '—' },
           { key: 'cusNotes', label: 'Ghi chú vận tải', value: phoiNotReceivedMessage(row)
             ? <><span className="ppc-phoi-overdue">{phoiNotReceivedMessage(row)}</span>{row.cusDispatchNotes.length ? <div className="row-meta">{row.cusDispatchNotes.join('; ')}</div> : null}</>
             : (row.cusDispatchNotes.length ? row.cusDispatchNotes.join('; ') : '—') },
@@ -686,6 +787,10 @@ export default function PhoiPhieuControlPage() {
             {!boardColumns.isHidden('hoadon') && <th scope="col" className="ppc-col--hoadon" title="Số hóa đơn từng khoản chi hộ — sửa trực tiếp, và nút thêm chi phí phát sinh">Chi phí phát sinh / Số HĐ</th>}
             {!boardColumns.isHidden('money') && <th scope="col" className="ppc-col--money">Tiền đường</th>}
             {!boardColumns.isHidden('status') && <th scope="col" className="ppc-col--status">Trạng thái</th>}
+            {/* CR12-03 (SIL-1464) — Ghi chú kế toán ngay sau TRẠNG THÁI: the
+                accountant's OWN note. The dispatch notes stay in their own
+                columns at the end of the row, untouched by this one. */}
+            {!boardColumns.isHidden('ghichu-ketoan') && <th scope="col" className={ppcColClass('ghichu-ketoan')} title="Ghi chú riêng của kế toán — không đổi ghi chú Điều vận">Ghi chú kế toán</th>}
             {/* Ticket 18/11 Task 3.1e — cột GHI CHÚ đứng ngay sau TRẠNG THÁI: the composed
                 note (CUS customerNotes trước, điều vận operationalNotes sau). The three
                 separate note columns keep their own cells at the end of the row. */}
@@ -827,6 +932,13 @@ export default function PhoiPhieuControlPage() {
                 <td className="ppc-col--status">
                   <span className="ppc-line">{row.tripStatus ? STATUS_LABELS[row.tripStatus] ?? row.tripStatus : '—'}</span>
                   <small className="ppc-line">{phoiStatusLine(row)}</small>
+                </td>
+                )}
+                {/* CR12-03 (SIL-1464) — Ghi chú kế toán: the accountant's OWN
+                    note, editable inline for write-capable roles. */}
+                {!boardColumns.isHidden('ghichu-ketoan') && (
+                <td className={ppcColClass('ghichu-ketoan')}>
+                  <PhoiPhieuAccountantNoteCell row={row} canEdit={canEditAccountantNote} onActionError={(text) => setMessage({ kind: 'err', text })} />
                 </td>
                 )}
                 {/* Ticket 18/11 Task 3.1e — GHI CHÚ ngay sau TRẠNG THÁI: the composed

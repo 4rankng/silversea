@@ -104,9 +104,16 @@
      Supersedes SIL-1162's 160px band and P2-03's 200px ceiling for THIS
      board — the owner's no-scroll default rules. SIL-1440 pays the plate
      grant (xe 74→88) from here: 64→62 — the anywhere net still keeps the
-     measured 83px tokens inside their own cells. */
-  --ppc-w-ghichu: 62px;
-  --ppc-fixed-sum: 1122px;
+     measured 83px tokens inside their own cells.
+     CR12-03 (SIL-1464, 30/11) — 'Ghi chú kế toán' joins the board right
+     after TRẠNG THÁI at 62px (the family's old floor: the column holds the
+     inline input) and the four READ-ONLY note columns pay for it 62→48
+     each — the overflow-wrap:anywhere net is untouched, so the 83px tokens
+     still break INSIDE their own cells (never a clip, never a bleed). The
+     full fifteen-column set sums 1128px ≤ 1129 — the no-scroll law holds. */
+  --ppc-w-ghichu: 48px;
+  --ppc-w-ghichu-ketoan: 62px;
+  --ppc-fixed-sum: 1128px;
   table-layout: fixed;
   width: 100%;
   min-width: var(--ppc-min, var(--ppc-fixed-sum));
@@ -115,25 +122,29 @@
 .ppc-board td { white-space: normal; overflow-wrap: normal; word-break: keep-all; }
 .ppc-board thead th,
 .ppc-board tbody td { padding-inline: 6px; }
-/* Shares = floor ÷ the 14-column base (1122px — SIL-1173 retest R5
-   re-based after the no-scroll ladder; pinned to 2dp rounded down a hair so
-   the declared widths stay under 100%); the TSX --ppc-share-scale
+/* Shares = floor ÷ the 15-column base (1128px — CR12-03/SIL-1464 re-based
+   after the Ghi chú kế toán column joined; pinned to 2dp rounded down a hair
+   so the declared widths stay under 100%); the TSX --ppc-share-scale
    re-normalizes ANY rendered subset to ~100%. */
-.ppc-board col.ppc-col--chon { width: 2.13%; min-width: var(--ppc-w-chon); }
-.ppc-board col.ppc-col--lich-trinh { width: 10.33%; min-width: var(--ppc-w-lich-trinh); }
-.ppc-board col.ppc-col--customer-route { width: 5.97%; min-width: var(--ppc-w-customer-route); }
-.ppc-board col.ppc-col--thongso { width: 9.26%; min-width: var(--ppc-w-thongso); }
-.ppc-board col.ppc-col--diadiem { width: 5.70%; min-width: var(--ppc-w-diadiem); }
-.ppc-board col.ppc-col--xe { width: 7.84%; min-width: var(--ppc-w-xe); }
-.ppc-board col.ppc-col--hoadon { width: 12.83%; min-width: var(--ppc-w-hoadon); }
-.ppc-board col.ppc-col--money { width: 9.26%; min-width: var(--ppc-w-money); }
-.ppc-board col.ppc-col--status { width: 6.51%; min-width: var(--ppc-w-status); }
-.ppc-board col.ppc-col--date { width: 8.02%; min-width: var(--ppc-w-date); }
+.ppc-board col.ppc-col--chon { width: 2.12%; min-width: var(--ppc-w-chon); }
+.ppc-board col.ppc-col--lich-trinh { width: 10.28%; min-width: var(--ppc-w-lich-trinh); }
+.ppc-board col.ppc-col--customer-route { width: 5.93%; min-width: var(--ppc-w-customer-route); }
+.ppc-board col.ppc-col--thongso { width: 9.21%; min-width: var(--ppc-w-thongso); }
+.ppc-board col.ppc-col--diadiem { width: 5.67%; min-width: var(--ppc-w-diadiem); }
+.ppc-board col.ppc-col--xe { width: 7.80%; min-width: var(--ppc-w-xe); }
+.ppc-board col.ppc-col--hoadon { width: 12.76%; min-width: var(--ppc-w-hoadon); }
+.ppc-board col.ppc-col--money { width: 9.21%; min-width: var(--ppc-w-money); }
+.ppc-board col.ppc-col--status { width: 6.47%; min-width: var(--ppc-w-status); }
+.ppc-board col.ppc-col--date { width: 7.97%; min-width: var(--ppc-w-date); }
 /* The composed Ghi chú, Ghi chú vận tải, Ghi chú chi phí OPS and Ghi chú lái
    xe columns share one col class — one width law for the four reading
    columns (rounded down a hair: declared widths stay under 100%, the fixed
    layout distributes the remainder). */
-.ppc-board col.ppc-col--ghichu { width: 5.53%; min-width: var(--ppc-w-ghichu); }
+.ppc-board col.ppc-col--ghichu { width: 4.25%; min-width: var(--ppc-w-ghichu); }
+/* CR12-03 (SIL-1464) — the editable Ghi chú kế toán rides the same wrap law
+   (td.ppc-col--ghichu) but keeps the family's 62px floor for its input, so
+   its col re-declares width/min-width at a two-class specificity. */
+.ppc-board col.ppc-col--ghichu.ppc-col--ghichu-ketoan { width: 5.49%; min-width: var(--ppc-w-ghichu-ketoan); }
 /* Ticket 18/11 Task 3.1d — 'Chi hộ (thu / trả)' is gone from the board; its
    188px floor left with the column. */
 /* SIL-783 (id 906) — inline Số-HĐ editing + "+ Chi phí": the fee line and
@@ -162,6 +173,22 @@
   font-size: var(--text-caption-size);
 }
 .ppc-invoice-input:focus { border-color: var(--accent); }
+/* CR12-03 (SIL-1464) — the Ghi chú kế toán cell's inline input: fills its
+   fixed-layout cell (no width % — the card 20260923_8 group B ban holds),
+   the same face as the Số-HĐ input so the two inline editors read as one
+   family. Disabled while the save is in flight. */
+.ppc-accountant-note-input {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  font-size: var(--text-caption-size);
+}
+.ppc-accountant-note-input:focus { border-color: var(--accent); }
+.ppc-accountant-note-input:disabled { opacity: 0.6; }
 /* Triggers the product-wide :focus-visible outline (base.css) — never suppressed. */
 .ppc-invoice-input:disabled { opacity: 0.6; }
 .ppc-invoice-error { display: block; color: var(--err); font-size: var(--text-caption-size); margin-top: 2px; }
@@ -273,10 +300,12 @@
 
 /* SIL-1162 — the note columns carry free text (a dispatch note can be a
    code, a phone number, a sentence) and wrap wins on body lines (directive
-   25/11): normal space wrapping at the 160px floor; `overflow-wrap: anywhere`
+   25/11): normal space wrapping at the floor; `overflow-wrap: anywhere`
    is the emergency net so a token wider than the whole cell WRAPS instead of
    clipping (the 66px defect cut 'QA-RB-1017-PP' mid-glyph). Every character
-   stays visible — never a truncate, never a clip. */
+   stays visible — never a truncate, never a clip. CR12-03 (SIL-1464): the
+   four read-only note floors sit at 48px and the editable Ghi chú kế toán
+   shares this cell law at its own 62px floor (col-level override above). */
 .ppc-board td.ppc-col--ghichu {
   white-space: normal;
   word-break: keep-all;
@@ -455,9 +484,11 @@
 }
 
 /* ── Card 191026160000 — BÁO CÁO THU / TRẢ PHƠI ───────────────────────────
-   One section: its own date range + scope + a PHẢI THU / PHẢI TRẢ tab pair,
-   and a party row that drills down into the not-yet-paid lots. */
-.ppc-report-controls {
+   One section: its own date range + scope, BOTH tables stacked and always
+   visible (CR12-02/SIL-1463 restored the pre-tab layout — the PHẢI THU /
+   PHẢI TRẢ tab pair is gone), and a party row that drills down into the
+   not-yet-paid lots. */
+.ppc-report-controls { … }
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -466,44 +497,31 @@
 }
 /* SIL-916 — the report's two voucher actions sit together, at the end of the
    control row (they are the row's ACTIONS, not a filter). The group keeps its
-   own gap so the buttons never touch the tab pill. */
+   own gap so the buttons never touch each other. CR12-02 (SIL-1463): the
+   Phải thu / Phải trả tab pill left with the tab pair — both tables now
+   always render stacked, so there is nothing left to switch. */
 .ppc-report-actions {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-inline-start: auto;
 }
-.ppc-report-tabs {
-  display: inline-flex;
-  border: 1px solid var(--border-1);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.ppc-report-tab {
-  min-height: 32px;
-  padding: 0 14px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: var(--text-caption-size);
-  cursor: pointer;
-}
-.ppc-report-tab.is-active {
-  background: var(--brand);
-  color: #fff;
-}
 .ppc-report__party-link {
-  /* The party name is a drill-down control; the ghost button keeps the table
-     row's reading flow (no underline wall, no clipped long names). */
+  /* The party name is the drill-down control (CR12-02 — the standalone
+     labeled trigger left the desktop cell; the ghost button carries the
+     tooltip naming the drill-down). The ghost button keeps the table row's
+     reading flow (no underline wall, no clipped long names). */
   white-space: normal;
   text-align: left;
   padding: 2px 6px;
 }
 
 .ppc-report__unpaid-trigger {
-  /* SIL-878 — the labeled 'Lô chưa thanh toán' trigger under the party name:
-     the drawer identity reads on the row itself instead of hiding behind an
-     unlabeled name link. Compact second line — same dense-row law (§10.8.2),
+  /* CR12-02 (SIL-1463) — desktop-only now in name only: the labeled 'Lô chưa
+     thanh toán' trigger lives on the PHONE record card (SIL-874; phones
+     reach the drawer through the LedgerRecordList fact). The desktop table
+     cell dropped its duplicate button — the party-name ghost link is the one
+     click target. Compact labeled line — same dense-row law (§10.8.2),
      ordinary control size, no new band. */
   display: block;
   margin-top: 2px;
@@ -712,9 +730,6 @@
 }
 
 @media (pointer: coarse), (max-width: 767px) {
-  .ppc-report-tab {
-    min-height: var(--control-touch-h, 44px);
-  }
   /* SIL-874 retest — the mobile carrier card's 'Lô chưa thanh toán' action is
      a finger control now: the desktop 28px dense-row floor is not a touch
      target. */

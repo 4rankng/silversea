@@ -55,6 +55,10 @@ export interface PhoiPhieuRow {
    *  composed của lô (CUS customerNotes trước, điều vận operationalNotes
    *  sau, nối '; '). Optional so an older in-flight payload renders '—'. */
   ghiChu?: string | null;
+  /** CR12-03 (SIL-1464) — the accountant's OWN note (trip_financial_state.
+   *  phoi_accountant_note). Separate data from `ghiChu`/cusDispatchNotes;
+   *  optional so an older in-flight payload renders '—'. */
+  accountantNote?: string | null;
   /** Card 20261002_292: the COMPANY-paid (TRIP-kind) slice of the chi-hộ
    *  totals, labeled separately in the cell. Optional so an older in-flight
    *  backend payload still renders. */
@@ -202,6 +206,18 @@ export async function updatePhoiPhieuMeta(tripId: number, body: {
   ngayLayPhoi?: string | null; trangThaiLay?: string | null;
 }, idempotencyKey?: string): Promise<{ ok: true }> {
   return api.put(`/expense-accounting/phoi-phieu/${tripId}/phoi-meta`, body, {
+    idempotencyKey,
+  });
+}
+
+/** CR12-03 (SIL-1464) — the accountant saves their OWN note on a board trip.
+ *  PUT /phoi-phieu/:tripId/accountant-note — idempotency-keyed like every
+ *  material write; `note: null` clears. The endpoint cannot touch the
+ *  dispatch notes (shipments.customer_notes / operational_notes). */
+export async function updatePhoiPhieuAccountantNote(tripId: number, body: {
+  note: string | null;
+}, idempotencyKey?: string): Promise<{ tripId: number; accountantNote: string | null; updatedAt: string }> {
+  return api.put(`/expense-accounting/phoi-phieu/${tripId}/accountant-note`, body, {
     idempotencyKey,
   });
 }

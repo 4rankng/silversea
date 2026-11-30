@@ -1,5 +1,5 @@
 import { correctAccountingExpense } from '../services/expense-accounting-correction.service';
-import { listPhoiPhieuRows, listPhoiPhieuUnattachedTrips, listPhoiPhieuStk, createPhoiPhieuVoucher, getPhoiPhieuChiHo, updatePhoiPhieuMeta, voidPhoiPhieuRow, getPhoiPhieuTienDuong, getPhoiPhieuReport, getPhoiPhieuPartyLots, setPhoiPhieuDeposit, getPhoiPhieuDeposit } from '../services/phoi-phieu-control.service';
+import { listPhoiPhieuRows, listPhoiPhieuUnattachedTrips, listPhoiPhieuStk, createPhoiPhieuVoucher, getPhoiPhieuChiHo, updatePhoiPhieuMeta, updatePhoiPhieuAccountantNote, voidPhoiPhieuRow, getPhoiPhieuTienDuong, getPhoiPhieuReport, getPhoiPhieuPartyLots, setPhoiPhieuDeposit, getPhoiPhieuDeposit } from '../services/phoi-phieu-control.service';
 import multer from 'multer';
 import { attachAccountingExpensePhoto } from '../services/expense-accounting-photo.service';
 import { ApiError } from '../errors';
@@ -154,6 +154,27 @@ router.put('/phoi-phieu/:tripId/phoi-meta', declareMaterialWrite('expense-accoun
     createdBy: user.userId,
     responseStatusCode: 200,
     create: (tx) => updatePhoiPhieuMeta(tripId, input, tx),
+  });
+  res.status(outcome.statusCode).json(outcome.result);
+}));
+
+// CR12-03 (SIL-1464) — the accountant's own note on a board trip. Same gate
+// and idempotency shape as phoi-meta; the body carries ONLY the accountant
+// note — there is no field here that could touch the dispatch notes
+// (shipments.customer_notes / operational_notes stay read-only on this
+// surface). Null clears the note.
+router.put('/phoi-phieu/:tripId/accountant-note', declareMaterialWrite('expense-accounting.phoi-phieu.accountant-note', { method: 'PUT', path: '/api/expense-accounting/phoi-phieu/:tripId/accountant-note' }),  requireRoles(...PHOI_PHIEU_ROLES), asyncHandler(async (req, res) => {
+  const tripId = parse(idSchema, req.params.tripId);
+  const input = parse(z.object({ note: z.string().trim().max(500).nullable() }).strict(), req.body);
+  const user = getUser(req);
+  requireShipmentIdempotencyKey(req, 'Idempotency-Key là bắt buộc.');
+  const outcome = await runIdempotent({
+    endpoint: IDEMPOTENCY_ENDPOINTS.PHOI_PHIEU_ACCOUNTANT_NOTE,
+    idempotencyKey: getRequestIdempotencyKey(req),
+    payload: { tripId, note: input.note, userId: user.userId },
+    createdBy: user.userId,
+    responseStatusCode: 200,
+    create: (tx) => updatePhoiPhieuAccountantNote(tripId, input.note, tx),
   });
   res.status(outcome.statusCode).json(outcome.result);
 }));

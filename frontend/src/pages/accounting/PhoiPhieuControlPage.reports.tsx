@@ -137,13 +137,14 @@ export function PhoiPhieuReportTable({ kind, dateFrom, dateTo, scope, onOpenPart
               <tr key={row.party}>
                 <td className="ppc-report__ordinal">{index + 1}</td>
                 <td className="ppc-report__party">
+                  {/* CR12-02 (SIL-1463) — the party name is the ONE drill-down
+                      control: the standalone 'Lô chưa thanh toán' button that
+                      used to sit beside it (SIL-878) was layout noise on the
+                      desktop table (the customer flagged it); the labeled
+                      button stays on the phone record card (SIL-874), which
+                      still carries the same onOpenParty. */}
                   {onOpenParty
-                    ? (<>
-                      <button type="button" className="btn btn--ghost btn--sm ppc-report__party-link" onClick={() => onOpenParty(row.party)}>{row.party}</button>
-                      <button type="button" className="ppc-report__unpaid-trigger" onClick={() => onOpenParty(row.party)}>
-                        Lô chưa thanh toán
-                      </button>
-                    </>)
+                    ? <button type="button" className="btn btn--ghost btn--sm ppc-report__party-link" title="Bấm để xem các lô chưa thanh toán" onClick={() => onOpenParty(row.party)}>{row.party}</button>
                     : row.party}
                 </td>
                 <td className="num ppc-report__money"><Money value={row.tienNang} /></td><td className="num ppc-report__money"><Money value={row.tienHa} /></td>
@@ -211,10 +212,15 @@ export function PhoiPhieuReportTable({ kind, dateFrom, dateTo, scope, onOpenPart
   </>);
 }
 
-/** Card 191026160000 (mockup image7/image8) — the whole "BÁO CÁO THU / TRẢ
- *  PHƠI" surface: the old stacked Báo cáo tháng tables become ONE section with
- *  its own date range and a PHẢI THU / PHẢI TRẢ tab pair, and every party row
- *  drills down into its not-yet-paid lots. */
+/** Card 191026160000, restored to the pre-tab stacked shape (CR12-02,
+ *  SIL-1463 UAT): the whole "BÁO CÁO THU / TRẢ PHƠI" surface shows BOTH
+ *  directions ALWAYS — 'Báo cáo Phải thu (theo khách hàng)' first, then the
+ *  two TRA tables (Bảng 1 — Xe nhà, Bảng 2 — Vendor, SIL-1015 split with
+ *  their own TỔNG CỘNG rows). No Phải thu / Phải trả tab pair. The section
+ *  keeps its own date range + 'Phạm vi báo cáo' scope select (SIL-1295
+ *  default window) and the 'Lập phiếu thu' / 'Lập phiếu chi' batch buttons
+ *  (SIL-916), and every party row drills down into its not-yet-paid lots —
+ *  the drill drawer opens for the direction of the table the party sits in. */
 export function PhoiPhieuReportSection() {
   const queryClient = useQueryClient();
   // The section owns its window: the board's hẹn-date filters are a different
@@ -223,9 +229,10 @@ export function PhoiPhieuReportSection() {
   // ("Kỳ làm việc", SIL-1295).
   const periodRange = usePeriodRange();
   const [range, setRange] = useState(() => ({ from: periodRange.from, to: periodRange.to }));
-  const [kind, setKind] = useState<'THU' | 'TRA'>('THU');
   const [scope, setScope] = useState<'' | 'SELF' | 'ALL' | 'UNASSIGNED'>('');
-  const [drillParty, setDrillParty] = useState<string | null>(null);
+  // The party drill-down (click a party name) opens for the direction of the
+  // table the party sits in; null = closed.
+  const [drill, setDrill] = useState<{ kind: 'THU' | 'TRA'; party: string } | null>(null);
   // SIL-916 (KB §6.1/§6.2): the BATCH drill-down — "Lập phiếu thu" /
   // "Lập phiếu chi" over EVERY party in the window. The party drill-down
   // below (click a party name) stays the per-party variant.
@@ -262,38 +269,18 @@ export function PhoiPhieuReportSection() {
           options={scopeOptions}
           width="content"
         />
-        <div className="ppc-report-tabs" role="tablist" aria-label="Loại báo cáo">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={kind === 'THU'}
-            className={kind === 'THU' ? 'ppc-report-tab is-active' : 'ppc-report-tab'}
-            onClick={() => setKind('THU')}
-          >
-            Phải thu
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={kind === 'TRA'}
-            className={kind === 'TRA' ? 'ppc-report-tab is-active' : 'ppc-report-tab'}
-            onClick={() => setKind('TRA')}
-          >
-            Phải trả
-          </button>
-        </div>
         {/* SIL-916 (KB §6.1/§6.2): both directions, one place — the report
             carries "Lập phiếu thu" AND "Lập phiếu chi" so the accountant can
-            raise a voucher straight from it. Each button turns the report to
-            the direction it names (the table and the worklist never disagree)
-            and opens the unpaid-lots worklist for the whole window. */}
+            raise a voucher straight from it. Each button opens the unpaid-lots
+            worklist for the whole window in the direction it names; the
+            stacked tables below stay as they are (both always visible). */}
         <div className="ppc-report-actions">
           <button
             type="button"
             className="btn btn--secondary btn--sm"
             aria-label="Lập phiếu thu — báo cáo thu / trả phơi"
             title="Chọn các lô chưa thanh toán để lập phiếu thu trong kỳ này"
-            onClick={() => { setKind('THU'); setBatchKind('THU'); }}
+            onClick={() => setBatchKind('THU')}
           >
             Lập phiếu thu
           </button>
@@ -302,29 +289,38 @@ export function PhoiPhieuReportSection() {
             className="btn btn--secondary btn--sm"
             aria-label="Lập phiếu chi — báo cáo thu / trả phơi"
             title="Chọn các lô chưa thanh toán để lập phiếu chi trong kỳ này"
-            onClick={() => { setKind('TRA'); setBatchKind('TRA'); }}
+            onClick={() => setBatchKind('TRA')}
           >
             Lập phiếu chi
           </button>
         </div>
       </div>
+      {/* CR12-02 (SIL-1463) — the pre-card-191026160000 stacked layout: BOTH
+          directions render, both always visible. Phải thu first, then the
+          Phải trả area (Bảng 1 Xe nhà + Bảng 2 Vendor, SIL-1015). */}
       <PhoiPhieuReportTable
-        key={kind}
-        kind={kind}
+        kind="THU"
         dateFrom={range.from}
         dateTo={range.to}
         scope={scope || undefined}
-        onOpenParty={setDrillParty}
+        onOpenParty={(party) => setDrill({ kind: 'THU', party })}
       />
-      {drillParty != null && (
+      <PhoiPhieuReportTable
+        kind="TRA"
+        dateFrom={range.from}
+        dateTo={range.to}
+        scope={scope || undefined}
+        onOpenParty={(party) => setDrill({ kind: 'TRA', party })}
+      />
+      {drill != null && (
         <PhoiPhieuPartyLotsDrawer
-          kind={kind}
-          party={drillParty}
+          kind={drill.kind}
+          party={drill.party}
           dateFrom={range.from}
           dateTo={range.to}
           scope={scope || undefined}
-          onClose={() => setDrillParty(null)}
-          onIssued={() => { void queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.report(kind, range.from, range.to, scope || undefined) }); void queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.rowsAll }); }}
+          onClose={() => setDrill(null)}
+          onIssued={() => { void queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.report(drill.kind, range.from, range.to, scope || undefined) }); void queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.rowsAll }); }}
         />
       )}
       {/* SIL-916 — the batch worklist (every party in the window). */}

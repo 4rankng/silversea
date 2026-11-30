@@ -21,6 +21,7 @@ const {
 }));
 
 vi.mock('../../api/phoiPhieuClient', () => ({
+  updatePhoiPhieuAccountantNote: vi.fn(),
   listPhoiPhieuRows: (...args: unknown[]) => listPhoiPhieuRows(...args),
   listPhoiPhieuStk: (...args: unknown[]) => listPhoiPhieuStk(...args),
   listPhoiPhieuTruckAssignments: (...args: unknown[]) => listPhoiPhieuTruckAssignments(...args),

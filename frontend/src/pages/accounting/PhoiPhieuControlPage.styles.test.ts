@@ -110,11 +110,13 @@ describe('phôi phiếu board cell discipline (card 20260923_8 group B → SIL-8
     expect(board).toContain('table-layout: fixed');
     expect(board).toContain('width: 100%');
     expect(board).toContain('min-width: var(--ppc-min, var(--ppc-fixed-sum))');
-    // SIL-1173 retest R5 (owner acceptance, 1440 DEFAULT): the full set sums
-    // 1122px ≤ the 1129px sidebar-open canvas — no horizontal scroll at
-    // default, every header reachable whole (the owner measured 'GHI CH…' at
-    // the P2-03 1678px ladder).
-    expect(board).toContain('--ppc-fixed-sum: 1122px');
+    // SIL-1173 retest R5 (owner acceptance, 1440 DEFAULT): the full set stays
+    // ≤ the 1129px sidebar-open canvas — no horizontal scroll at default,
+    // every header reachable whole (the owner measured 'GHI CH…' at the
+    // P2-03 1678px ladder). CR12-03 (SIL-1464): the Ghi chú kế toán column
+    // joined at 62px, the four read-only note columns re-based 62→48, and
+    // the fifteen-column set sums 1128px — the law holds.
+    expect(board).toContain('--ppc-fixed-sum: 1128px');
     // The ladder lives on the colgroup cols — Chromium honors min-width on
     // <col> in table-layout: fixed (SIL-872's probe-verified rung); the
     // th/td classes stay styling hooks (sticky identity, selection edge).
@@ -130,47 +132,51 @@ describe('phôi phiếu board cell discipline (card 20260923_8 group B → SIL-8
     expect(source).toContain('className="ppc-board-hint ledger-desktop"');
   });
 
-  it('every column carries its % share + px floor; SIL-1173 retest R5 re-bases the ladder onto the no-scroll 1122px sum', () => {
-    const cols: Array<[string, string, string, number]> = [
-      ['chon', '2.13%', '--ppc-w-chon', 24],
-      ['lich-trinh', '10.33%', '--ppc-w-lich-trinh', 116],
-      ['customer-route', '5.97%', '--ppc-w-customer-route', 67],
-      ['thongso', '9.26%', '--ppc-w-thongso', 104],
-      ['diadiem', '5.70%', '--ppc-w-diadiem', 64],
-      ['xe', '7.84%', '--ppc-w-xe', 88],
-      ['hoadon', '12.83%', '--ppc-w-hoadon', 144],
-      ['money', '9.26%', '--ppc-w-money', 104],
-      ['status', '6.51%', '--ppc-w-status', 73],
-      ['date', '8.02%', '--ppc-w-date', 90],
-      ['ghichu', '5.53%', '--ppc-w-ghichu', 62],
+  it('every column carries its % share + px floor; CR12-03 re-bases the ladder onto the no-scroll 1128px sum', () => {
+    // [css col selector tail, % share, floor var, px floor, TSX map key]
+    const cols: Array<[string, string, string, number, string]> = [
+      ['chon', '2.12%', '--ppc-w-chon', 24, 'chon'],
+      ['lich-trinh', '10.28%', '--ppc-w-lich-trinh', 116, 'lich-trinh'],
+      ['customer-route', '5.93%', '--ppc-w-customer-route', 67, 'customer-route'],
+      ['thongso', '9.21%', '--ppc-w-thongso', 104, 'thongso'],
+      ['diadiem', '5.67%', '--ppc-w-diadiem', 64, 'diadiem'],
+      ['xe', '7.80%', '--ppc-w-xe', 88, 'xe'],
+      ['hoadon', '12.76%', '--ppc-w-hoadon', 144, 'hoadon'],
+      ['money', '9.21%', '--ppc-w-money', 104, 'money'],
+      ['status', '6.47%', '--ppc-w-status', 73, 'status'],
+      ['date', '7.97%', '--ppc-w-date', 90, 'date'],
+      // CR12-03 (SIL-1464) — the editable note rides the shared ghichu col
+      // class but re-declares its own wider floor on a two-class selector.
+      ['ghichu\\.ppc-col--ghichu-ketoan', '5.49%', '--ppc-w-ghichu-ketoan', 62, 'ghichu-ketoan'],
+      ['ghichu', '4.25%', '--ppc-w-ghichu', 48, 'ghichu'],
     ];
     let declaredSum = 0;
     let floorSum = 0;
-    for (const [col, share, floorVar, floorPx] of cols) {
+    for (const [col, share, floorVar, floorPx, mapKey] of cols) {
       const block = css.match(new RegExp(`\\.ppc-board col\\.ppc-col--${col}(?:\\s*,[^{}]*)?\\s*\\{([^}]*)\\}`))?.[1] ?? '';
       expect(block, `${col} keeps its % share`).toContain(`width: ${share}`);
       expect(block, `${col} keeps its px floor`).toContain(`min-width: var(${floorVar})`);
       expect(css, `${floorVar} var matches the TSX map`).toContain(`${floorVar}: ${floorPx}px`);
-      expect(source, `${col} floor in the TSX map`).toMatch(new RegExp(`['"]?${col}['"]?: ${floorPx},`));
-      // One law, FOUR rendered reading columns: composed Ghi chú + vận tải +
-      // chi phí OPS + lái xe.
-      const rendered = col === 'ghichu' ? 4 : 1;
+      expect(source, `${col} floor in the TSX map`).toMatch(new RegExp(`['"]?${mapKey}['"]?: ${floorPx},`));
+      // One law, FIVE rendered reading columns: composed Ghi chú + vận tải +
+      // chi phí OPS + lái xe + the editable kế toán (own floor).
+      const rendered = mapKey === 'ghichu' ? 4 : 1;
       declaredSum += Number(share.slice(0, -1)) * rendered;
       floorSum += floorPx * rendered;
     }
-    // Declared widths (~99.9% of the base — SIL-1173 re-based the shares onto
-    // the 1122px sum) must stay UNDER 100% — over 100% the fixed layout
+    // Declared widths (~99.9% of the base — CR12-03 re-based the shares onto
+    // the 1128px sum) must stay UNDER 100% — over 100% the fixed layout
     // widens the table past its container and phantom-scrolls at every
     // canvas; the remainder distributes.
     expect(declaredSum).toBeLessThan(100);
-    // The full set (fourteen columns — the ô Chọn track and composed Ghi chú
-    // included) sums 1122px ≤ the 1129px sidebar-open canvas: SIL-1173 retest
-    // R5 (owner acceptance) — the four Ghi chú floors return to the
-    // wrap-compliant 64px minimum (anywhere-wrap keeps the 83px tokens inside
-    // their cells) so the board never scrolls at 1440 default and every
-    // header reads whole. SIL-1223's ô Chọn track keeps that sum by the same
-    // law: its 24px floor is paid by the anywhere-wrap donors.
-    expect(floorSum).toBe(1122);
+    // The full set (fifteen columns — the ô Chọn track, composed Ghi chú and
+    // Ghi chú kế toán included) sums 1128px ≤ the 1129px sidebar-open canvas:
+    // SIL-1173 retest R5 (owner acceptance) set the no-scroll ruling and
+    // CR12-03 (SIL-1464) funds the new editable note column 62px from the
+    // four read-only note columns (62→48 each; the anywhere-wrap net keeps
+    // the 83px tokens inside their own cells), so the board never scrolls at
+    // 1440 default and every header reads whole.
+    expect(floorSum).toBe(1128);
     expect(source).toMatch(/const PCC_SPEC_BASE_SUM = /);
   });
 
@@ -195,16 +201,20 @@ describe('phôi phiếu board cell discipline (card 20260923_8 group B → SIL-8
     expect(noteCell).toContain('word-break: keep-all');
     expect(noteCell).toContain('overflow-wrap: anywhere');
     expect(noteCell).not.toContain('nowrap');
-    // SIL-1173 retest R5 (owner acceptance, 1440 default): the floor returns
-    // to the wrap-compliant minimum — the cell keeps the anywhere net,
-    // so the measured 83px widest token ('QA-RB-1017-PP 26/11 18:15') breaks
-    // INSIDE its own cell: never a clip, never a truncate, never a bleed.
-    // The 200px/160px readability grants retired with the no-scroll ruling;
-    // the Ẩn/Hiện picker re-widens everything when a station hides note
-    // columns (--ppc-share-scale re-normalizes). SIL-1440 funds the plate
-    // grant (xe 74→88) 2px per note column: 64→62, the anywhere net unchanged.
-    expect(css).toMatch(/--ppc-w-ghichu:\s*62px/);
+    // SIL-1173 retest R5 (owner acceptance, 1440 default): the floor sat at
+    // the wrap-compliant minimum — the cell keeps the anywhere net, so the
+    // measured 83px widest token ('QA-RB-1017-PP 26/11 18:15') breaks INSIDE
+    // its own cell: never a clip, never a truncate, never a bleed. The
+    // 200px/160px readability grants retired with the no-scroll ruling; the
+    // Ẩn/Hiện picker re-widens everything when a station hides note columns
+    // (--ppc-share-scale re-normalizes). SIL-1440 took 2px per note column
+    // (64→62); CR12-03 (SIL-1464) funds the editable Ghi chú kế toán column
+    // from the read-only family: 62→48, the anywhere net unchanged. The
+    // ketoán column keeps the family's 62px floor for its input.
+    expect(css).toMatch(/--ppc-w-ghichu:\s*48px/);
+    expect(css).toMatch(/--ppc-w-ghichu-ketoan:\s*62px/);
     expect(css).toMatch(/\.ppc-board col\.ppc-col--ghichu\s*\{[^}]*min-width:\s*var\(--ppc-w-ghichu\)/);
+    expect(css).toMatch(/\.ppc-board col\.ppc-col--ghichu\.ppc-col--ghichu-ketoan\s*\{[^}]*min-width:\s*var\(--ppc-w-ghichu-ketoan\)/);
   });
 
   it('the rendered-set law: --ppc-min and --ppc-share-scale derive from the RENDERED colgroup (SIL-872 doctrine)', () => {

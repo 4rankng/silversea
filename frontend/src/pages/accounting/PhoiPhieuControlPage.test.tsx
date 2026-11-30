@@ -10,6 +10,7 @@ vi.mock('../../api/phoiPhieuClient', () => ({
   getPhoiPhieuPartyLots: vi.fn(),
   correctPhoiPhieuRow: vi.fn(),
   updatePhoiPhieuRowAmounts: vi.fn(),
+  updatePhoiPhieuAccountantNote: vi.fn(),
 }));
 
 import PhoiPhieuControlPage from './PhoiPhieuControlPage';
@@ -260,5 +261,81 @@ describe('PhoiPhieuControlPage — mục Ngoài chốt dưới bảng (SIL-974)'
     renderPage();
     await screen.findByLabelText('Tìm kiếm');
     expect(screen.queryByLabelText('Ngoài chốt')).toBeNull();
+  });
+});
+
+// CR12-02 (SIL-1463) — the status cell labels EVERY enum value in Vietnamese:
+// tripStatusEnum holds CREATED / IN_TRANSIT / COMPLETED / CANCELED
+// (backend/src/db/schema/_enums.ts), and a canceled trip used to print the
+// raw 'CANCELED'. Same leak law as the TRP-*/SHP- guard: Bill/Booking is the
+// visible identity and system trip/shipment codes are never fallbacks. ONE
+// board render pins both — a second full-page mount is exactly the
+// scheduling-contention window the vitest config's QA-26 note names.
+describe('PhoiPhieuControlPage — status labels and leak guards (CR12-02)', () => {
+  function boardRow(overrides: Record<string, unknown> = {}) {
+    return {
+      tripId: 61,
+      tripCode: 'TRP-61-internal',
+      shipmentId: 21,
+      shipmentCode: 'SHP-61-internal',
+      billOrBooking: 'BILL-61',
+      customerName: 'Khách 61',
+      routeName: 'Tuyến 61',
+      containerNumber: 'CONT61',
+      containerTypeLabel: '40DC',
+      cargoWeightKg: 12000,
+      containerPayloadKg: 26000,
+      liftSite: 'Cảng A',
+      dropSite: 'Cảng B',
+      plateNumber: '51C-061',
+      driverName: 'Lái xe 61',
+      departureDate: '2026-11-28',
+      tripStatus: 'CANCELED',
+      chiHoThu: 0,
+      chiHoTra: 0,
+      tienDuong: null,
+      eligibleIn: 0,
+      eligibleOut: 0,
+      cusDispatchNotes: ['Giao hàng sau 15h'],
+      opsRecoveryNotes: [],
+      driverNote: null,
+      confirmable: false,
+      openSources: [],
+      accountantNote: null,
+      ...overrides,
+    };
+  }
+
+  function renderRowsWithStatus(rows: Array<Record<string, unknown>>) {
+    vi.mocked(client.listPhoiPhieuRows).mockResolvedValue({ items: rows as never });
+    vi.mocked(client.listPhoiPhieuStk).mockResolvedValue({ items: [] });
+    vi.mocked(client.listPhoiPhieuTruckAssignments).mockResolvedValue({ assignments: [], unassignedTrucks: [], accountants: [] });
+    vi.mocked(client.getPhoiPhieuReport).mockResolvedValue({ rows: [], grand: { party: '', tienNang: 0, tienHa: 0, psKhac: 0, tongPhaiThuTra: 0, daThuTra: 0, conLai: 0, ghiChu: '', soLuong: 0, phaiThu: 0, phaiTra: 0, partyShortName: null, partyId: null, partyKind: null, isOwnFleet: false } });
+    return render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <PhoiPhieuControlPage />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('pins: a CANCELED trip renders Đã hủy, and no TRP-*/SHP-*/CREATED/CANCELED raw string renders anywhere', async () => {
+    const { container } = renderRowsWithStatus([boardRow()]);
+    await screen.findByText('BILL-61');
+    // The status cell reads the Vietnamese label, never the raw enum.
+    const statusRow = screen.getByText('BILL-61').closest('tr')!;
+    expect(within(statusRow).getByText('Đã hủy')).toBeInTheDocument();
+    // Whole-page sweep (desktop board + mobile cards + filters): the
+    // Vietnamese labels the statuses map to are present, the raw codes are
+    // nowhere — the fixture itself carries TRP-*/SHP-* as tripCode/
+    // shipmentCode, so a future fallback regression cannot hide.
+    const text = container.textContent ?? '';
+    expect(text).toContain('Đã hủy');
+    expect(text).toContain('Đã tạo chuyến');
+    expect(text).toContain('Đã hoàn thành');
+    expect(text).toContain('Đang chạy');
+    expect(text).not.toContain('TRP-');
+    expect(text).not.toContain('SHP-');
+    expect(text).not.toContain('CREATED');
+    expect(text).not.toContain('CANCELED');
   });
 });

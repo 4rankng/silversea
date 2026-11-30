@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PhoiPhieuRow } from '../../api/phoiPhieuClient';
 
 vi.mock('../../api/phoiPhieuClient', () => ({
+  updatePhoiPhieuAccountantNote: vi.fn(),
   listPhoiPhieuRows: vi.fn(),
   listPhoiPhieuStk: vi.fn(),
   listPhoiPhieuTruckAssignments: vi.fn(),

@@ -41,16 +41,27 @@ beforeEach(() => {
   listPhoiPhieuStk.mockResolvedValue({ items: [{ id: 5, code: 'ACB', name: 'TK công ty' }] });
 });
 
-// Card 191026160000 — "Báo cáo tháng" becomes the Báo cáo thu / trả phơi
-// section: its own date range, a PHẢI THU / PHẢI TRẢ tab pair (one table at a
-// time), and a party row that drills into the unpaid lots.
+// Card 191026160000, CR12-02 (SIL-1463 UAT restore) — "Báo cáo tháng" is the
+// Báo cáo thu / trả phơi section with its own date range and BOTH directions
+// stacked and always visible (the PHẢI THU / PHẢI TRẢ tab pair is gone), and
+// every party row drills into the unpaid lots.
 describe('Báo cáo thu / trả phơi section', () => {
-  it('renders the section title, its own range, and the THU tab first', async () => {
+  it('renders the section title, its own range, and BOTH directions stacked', async () => {
     renderSection();
     // Spec 19/10 (2.2): the heading carries the window — "… — Ngày … – …".
     // KB §10.8.4 (24/11): the house date law — DD/MM/YYYY, never the raw ISO pair.
     expect(screen.getByRole('heading', { name: /^Báo cáo thu \/ trả phơi — Ngày \d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/ })).toBeInTheDocument();
-    expect(await screen.findByRole('columnheader', { name: 'Tổng' })).toBeInTheDocument();
+    // CR12-02: the pre-card stacked shape is back — the Phải thu table AND
+    // the two Phải trả tables (Xe nhà + Vendor) all render, no tab pair.
+    expect(await screen.findAllByRole('columnheader', { name: 'Tổng' })).not.toHaveLength(0);
+    expect(screen.getAllByRole('columnheader', { name: 'Phải thu' }).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole('columnheader', { name: 'Phải trả' })).length).toBe(2);
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    // Both directions fetch on mount: the stacked section reads the whole
+    // window once, not one direction at a time.
+    await waitFor(() => expect(getPhoiPhieuReport).toHaveBeenCalledWith('THU', expect.anything()));
+    await waitFor(() => expect(getPhoiPhieuReport).toHaveBeenCalledWith('TRA', expect.anything()));
     // Default window = the current work period (SIL-1295) — the header chip's
     // range, month end included. Derive the expected bounds exactly like the
     // component does — the Vietnam business date — not a UTC `toISOString()`
@@ -60,22 +71,15 @@ describe('Báo cáo thu / trả phơi section', () => {
     const monthStart = `${today.slice(0, 7)}-01`;
     const monthEnd = calendarMonthRange(Number(today.slice(0, 4)), Number(today.slice(5, 7))).to;
     expect(getPhoiPhieuReport).toHaveBeenCalledWith('THU', expect.objectContaining({ dateFrom: monthStart, dateTo: monthEnd, scope: undefined }));
-    // One direction per surface: the THU table is up, the TRA header is not.
-    expect(screen.getByRole('columnheader', { name: 'Phải thu' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Phải trả' })).not.toBeInTheDocument();
+    expect(getPhoiPhieuReport).toHaveBeenCalledWith('TRA', expect.objectContaining({ dateFrom: monthStart, dateTo: monthEnd, scope: undefined }));
   });
 
-  it('switching to PHẢI TRẢ refetches with kind TRA and the nhóm header follows', async () => {
+  it('CR12-02: the Phải trả area keeps the Xe nhà / Vendor split below the Phải thu table', async () => {
     renderSection();
-    await screen.findByRole('columnheader', { name: 'Tổng' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Phải trả' }));
-    // CR-011: the TRA half renders TWO tables (Xe nhà + Vendor) — the group
-    // header spans its 3 sub-columns in BOTH of them.
-    const traGroups = await screen.findAllByRole('columnheader', { name: 'Phải trả' });
-    expect(traGroups.length).toBe(2);
-    for (const group of traGroups) expect(group).toHaveAttribute('colspan', '3');
-    await waitFor(() => expect(getPhoiPhieuReport).toHaveBeenLastCalledWith('TRA', expect.anything()));
-    expect(screen.queryByRole('columnheader', { name: 'Phải thu' })).not.toBeInTheDocument();
+    // The THU caption comes first; both TRA captions follow it in one stack.
+    expect(await screen.findByText('Báo cáo Phải thu (theo khách hàng)')).toBeInTheDocument();
+    expect(screen.getByText('Bảng 1 — Xe nhà (Silver Sea)')).toBeInTheDocument();
+    expect(screen.getByText('Bảng 2 — Nhà xe ngoài (Vendor)')).toBeInTheDocument();
   });
 
   it('clicking the party opens the drill-down of its not-yet-paid lots', async () => {
@@ -84,7 +88,9 @@ describe('Báo cáo thu / trả phơi section', () => {
       lot({ tripId: 2, shipmentId: 12, billOrBooking: 'YMLU2', containerNumber: 'CONT-2', total: 700, conLai: 700, tienNang: 700, tienHa: 0, entries: [{ sourceId: 8, expectedVersion: 1, amount: 700, bucket: 'nang' }] }),
     ] });
     renderSection();
-    fireEvent.click(await screen.findByRole('button', { name: 'KH Alpha' }));
+    // Both directions render now: click the party INSIDE the Phải thu table.
+    const thuTable = await screen.findByRole('region', { name: 'Báo cáo Phải thu (theo khách hàng)' });
+    fireEvent.click(await within(thuTable).findByRole("button", { name: "KH Alpha" }));
     expect(await screen.findByRole('dialog', { name: /Lô chưa thanh toán — KH Alpha/ })).toBeInTheDocument();
     expect(getPhoiPhieuPartyLots).toHaveBeenCalledWith('THU', 'KH Alpha', expect.objectContaining({ scope: undefined }));
     // The lot breakdown rides the summary's own families.
@@ -92,16 +98,25 @@ describe('Báo cáo thu / trả phơi section', () => {
     expect(screen.getByText('YMLU2')).toBeInTheDocument();
   });
 
-  it('SIL-878: the labeled Lô chưa thanh toán trigger on the party row opens the same drawer', async () => {
-    // QA fail build 32e22c12 — the unlabeled party drill was undiscoverable
-    // (page text search 'chưa thanh toán' = 0 matches). The row now carries
-    // the drawer's own identity as a visible trigger.
-    getPhoiPhieuPartyLots.mockResolvedValue({ items: [lot({})] });
+  it('clicking a party in the Phải trả table opens the drawer for THAT direction', async () => {
     renderSection();
-    const trigger = await screen.findByRole('button', { name: 'Lô chưa thanh toán' });
-    fireEvent.click(trigger);
+    const vendorTable = await screen.findByRole('region', { name: 'Bảng 2 — Nhà xe ngoài (Vendor)' });
+    fireEvent.click(await within(vendorTable).findByRole("button", { name: "KH Alpha" }));
     expect(await screen.findByRole('dialog', { name: /Lô chưa thanh toán — KH Alpha/ })).toBeInTheDocument();
-    expect(getPhoiPhieuPartyLots).toHaveBeenCalledWith('THU', 'KH Alpha', expect.objectContaining({ scope: undefined }));
+    expect(getPhoiPhieuPartyLots).toHaveBeenCalledWith('TRA', 'KH Alpha', expect.objectContaining({ scope: undefined }));
+  });
+
+  it('CR12-02: the desktop row carries NO standalone Lô chưa thanh toán button — the party link is the one trigger', async () => {
+    // The customer flagged the duplicate visible trigger (SIL-878) as layout
+    // noise: the desktop cell shows ONLY the party name, whose tooltip names
+    // the drill-down; the labeled button stays on the phone card (SIL-874).
+    renderSection();
+    const thuTable = await screen.findByRole('region', { name: 'Báo cáo Phải thu (theo khách hàng)' });
+    expect(within(thuTable).queryByRole('button', { name: 'Lô chưa thanh toán' })).toBeNull();
+    const partyLink = await within(thuTable).findByRole("button", { name: "KH Alpha" });
+    expect(partyLink).toHaveAttribute('title', 'Bấm để xem các lô chưa thanh toán');
+    fireEvent.click(partyLink);
+    expect(await screen.findByRole('dialog', { name: /Lô chưa thanh toán — KH Alpha/ })).toBeInTheDocument();
   });
 
   it('SIL-874 retest: the mobile carrier card carries a visible Lô chưa thanh toán action opening the same drawer', async () => {
@@ -137,7 +152,8 @@ describe('Báo cáo thu / trả phơi section', () => {
       lot({ tripId: 2, shipmentId: 12, billOrBooking: 'YMLU2', containerNumber: 'CONT-2', total: 700, conLai: 700, tienNang: 700, tienHa: 0, entries: [{ sourceId: 8, expectedVersion: 1, amount: 700, bucket: 'nang' }] }),
     ] });
     renderSection();
-    fireEvent.click(await screen.findByRole('button', { name: 'KH Alpha' }));
+    const thuTable = await screen.findByRole('region', { name: 'Báo cáo Phải thu (theo khách hàng)' });
+    fireEvent.click(await within(thuTable).findByRole("button", { name: "KH Alpha" }));
     const drawer = await screen.findByRole('dialog', { name: /Lô chưa thanh toán — KH Alpha/ });
     // Wait for the lots to land before touching the bar.
     await within(drawer).findByText('YMLU1');
@@ -173,9 +189,9 @@ describe('Báo cáo thu / trả phơi section', () => {
 
 // SIL-916 (KB §6.1/§6.2) — the report carries BOTH "Lập phiếu thu" and
 // "Lập phiếu chi": the accountant raises a voucher in either direction
-// straight from the report. Each button turns the report to the direction it
-// names and opens the unpaid-lots worklist for the WHOLE window (every
-// party) — the batch variant of the drill-down.
+// straight from the report. Each button opens the unpaid-lots worklist for
+// the WHOLE window (every party) in the direction it names; CR12-02 — the
+// stacked tables below never flip, both directions stay visible.
 describe('SIL-916 — Lập phiếu thu / Lập phiếu chi ở Báo cáo thu / trả phơi', () => {
   it('offers both directions and opens the batch worklist for the one it names', async () => {
     getPhoiPhieuPartyLots.mockResolvedValue({ items: [
@@ -199,19 +215,22 @@ describe('SIL-916 — Lập phiếu thu / Lập phiếu chi ở Báo cáo thu / 
     await waitFor(() => expect(getPhoiPhieuPartyLots).toHaveBeenCalledWith('THU', null, expect.objectContaining({ scope: undefined })));
   });
 
-  it('turns the report to the direction the button names', async () => {
+  it('CR12-02: opens the batch worklist for its direction and the stacked tables stay up', async () => {
     renderSection();
     await screen.findByRole('columnheader', { name: 'Phải thu' });
     fireEvent.click(screen.getByRole('button', { name: 'Lập phiếu chi — báo cáo thu / trả phơi' }));
-    // The table and the worklist never disagree: the TRA table is up.
-    expect((await screen.findAllByRole('columnheader', { name: 'Phải trả' })).length).toBe(2);
+    // The worklist runs TRA over the whole window…
     await waitFor(() => expect(getPhoiPhieuPartyLots).toHaveBeenCalledWith('TRA', null, expect.objectContaining({ scope: undefined })));
+    // …while the stacked board keeps BOTH directions visible (nothing flips).
+    expect(screen.getAllByRole('columnheader', { name: 'Phải thu' }).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole('columnheader', { name: 'Phải trả' })).length).toBe(2);
   });
 
   it('keeps the per-party drill-down: clicking a party still opens ITS drawer', async () => {
     getPhoiPhieuPartyLots.mockResolvedValue({ items: [lot({ tripId: 1, party: 'KH Alpha' })] });
     renderSection();
-    fireEvent.click(await screen.findByRole('button', { name: 'KH Alpha' }));
+    const thuTable = await screen.findByRole('region', { name: 'Báo cáo Phải thu (theo khách hàng)' });
+    fireEvent.click(await within(thuTable).findByRole("button", { name: "KH Alpha" }));
     const drawer = await screen.findByRole('dialog', { name: /Lô chưa thanh toán — KH Alpha/ });
     // The per-party drawer knows its party from its title — no party column.
     expect(within(drawer).queryByRole('columnheader', { name: 'Đối tác' })).toBeNull();

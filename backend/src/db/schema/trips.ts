@@ -149,6 +149,10 @@ export const tripFinancialState = pgTable('trip_financial_state', {
   // Card 20260921_13 — accountant chi-ho dialog: phôi take-over metadata.
   phoiTakenDate: date('phoi_taken_date'),
   phoiTakeStatus: varchar('phoi_take_status', { length: 30 }),
+  // CR12-03 (SIL-1464) — the accountant's OWN note for the phoi-phieu board.
+  // Read-only dispatch notes (shipments.customer_notes / operational_notes)
+  // stay untouched; migration 20261130120000_cr012_phoi_accountant_note.
+  phoiAccountantNote: text('phoi_accountant_note'),
   tollCost: numeric('toll_cost', { precision: 15, scale: 0 }),
   reconciledTollCost: numeric('reconciled_toll_cost', { precision: 15, scale: 0 }),
   reconciledExtraCost: numeric('reconciled_extra_cost', { precision: 15, scale: 0 }).default('0'),
