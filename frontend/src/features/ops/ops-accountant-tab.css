@@ -217,8 +217,11 @@
 }
 
 /* P2-04 (audit 2026-11-27) — the Bill/Booking code is ONE token (the
-   SIL-1059 law): nowrap on top of the no-emergency-break pair; the 160px
-   track admits the widest measured code, so the code never wraps mid-token. */
+   SIL-1059 law): nowrap on top of the no-emergency-break pair. SIL-1452
+   (QA 30/11): the fixed 160px track let 26-char codes bleed over CONT
+   ('QA-FULL-1129-S4-V33-012737' measured 216px vs ô 160px) — under the
+   board's auto layout the track grows to the widest code (§4 expand), so
+   the code stays whole INSIDE its own cell, never over the neighbour. */
 .ops-acc td.ops-wallet__cell--bill {
   white-space: nowrap;
 }

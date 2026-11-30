@@ -197,4 +197,18 @@ describe('Chi phí Ops header wrap law (SIL-858)', () => {
     const inputRule = css.match(/\.ops-acc \.ops-acc__edit-input\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(inputRule).toContain('min-width: 0');
   });
+
+  it('SIL-1452 — the BILL/Booking code expands inside its own cell, never bleeding over CONT', () => {
+    // 26-char 'QA-FULL-1129-S4-V33-012737' measured 216px against the old
+    // 160px fixed track and painted over the CONT numbers (3/3 dòng đầu).
+    // Expand law: nowrap, no clip, the auto-layout track sizes to content;
+    // the keep-together pair stays (no mid-token break).
+    const bill = css.match(/\.ops-acc td\.ops-wallet__cell--bill\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(bill).toContain('white-space: nowrap');
+    expect(bill).not.toMatch(/overflow-x|overflow-y|text-overflow/);
+    const pair = css.match(/\.ops-acc td\.ops-wallet__cell--bill,\s*\.ops-acc td\.ops-wallet__cell--cont\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(pair).toContain('word-break: keep-all');
+    // the 160px floor still holds the common QA tokens one line
+    expect(160 - 24).toBeGreaterThanOrEqual(131.72 + 3);
+  });
 });

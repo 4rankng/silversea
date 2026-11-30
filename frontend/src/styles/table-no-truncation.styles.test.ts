@@ -320,6 +320,17 @@ describe('table data cells never truncate (card 20260922_37)', () => {
     expect(css).toMatch(/\.ops-acc \.ops-wallet__table\s*\{[^}]*table-layout:\s*auto/);
   });
 
+  it('ops-cost BILL/Booking codes expand to content — no bleed over CONT (SIL-1452 30/11)', () => {
+    // 'QA-FULL-1129-S4-V33-012737' (216px) painted over the CONT numbers in
+    // the old 160px fixed track; the §4 expand law keeps the code whole
+    // inside its own cell at every length.
+    const css = read('src/features/ops/ops-accountant-tab.css');
+    const bill = rules(css, /\.ops-acc td\.ops-wallet__cell--bill(?!,)/);
+    expectNoClip(bill);
+    expect(bill[0]).toMatch(/white-space:\s*nowrap/);
+    expect(bill[0]).not.toMatch(/overflow-x|text-overflow/);
+  });
+
   it('debit Bảng 2.2 fee names wrap in the narrow Phí khác column (card 20260924_1, image7)', () => {
     // The fee-name value carried white-space: nowrap inside an auto-layout
     // column narrower than the name, so long names clipped at the cell edge
