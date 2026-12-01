@@ -6,6 +6,7 @@ import { expenseAccountingClient } from '../../api/expenseAccountingClient';
 import { qk } from '../../api/keys';
 import { formatDate } from '../../lib/format';
 import { downloadCSV } from '../../lib/csv';
+import { OpsQueryFeedback } from '../ops/OpsQueryFeedback';
 import { expenseMoney } from './expense-accounting-model';
 import { ExpenseHistoryDetail } from './ExpenseHistoryDetail';
 import { ReleaseReconciliationDrawer } from './ReleaseReconciliationDrawer';
@@ -66,7 +67,7 @@ export function ExpenseReconciliationHistory({ people = [], onPay, canRelease = 
       />
     </FilterBar>
     {!valid && <p role="alert">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>}{error && <p role="alert">{error}</p>}
-    {query.isError ? <p role="alert">Không tải được đối chiếu. <button type="button" className="btn btn--secondary" onClick={() => void query.refetch()}>Thử lại</button></p> : query.isPending ? <p role="status">Đang tải đối chiếu…</p> : <div className="expense-accounting-history">{rows.map(item => <article key={item.id}>
+    {query.isError ? <OpsQueryFeedback error label="đối chiếu hoàn ứng" onRetry={query.refetch} /> : query.isPending ? <OpsQueryFeedback loading label="đối chiếu hoàn ứng" onRetry={query.refetch} /> : <div className="expense-accounting-history">{rows.map(item => <article key={item.id}>
       <header><button type="button" className="btn btn--ghost btn--sm expense-register-open" onClick={() => setOpened(item)}>{item.code}</button><span>{names.get(item.opsUserId) ?? ''} · {formatDate(item.from)} – {formatDate(item.to)}</span></header>
       <dl><div><dt>Thực chi</dt><dd>{expenseMoney(item.amount)}</dd></div><div><dt>Ứng phân bổ</dt><dd>{expenseMoney(item.advanceAmount)}</dd></div><div><dt>{item.remainingDifference < 0 ? 'OPS còn phải hoàn' : 'Công ty còn phải trả'}</dt><dd>{expenseMoney(Math.abs(item.remainingDifference))}</dd></div></dl>
       {/* Card 20261005 — ô chốt "đã hoàn ứng xong": chỉ là chỉ báo trạng thái

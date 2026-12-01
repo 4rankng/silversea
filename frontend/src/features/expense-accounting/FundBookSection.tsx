@@ -6,6 +6,7 @@ import { qk } from '../../api/keys';
 import { FilterDropdown } from '../../components/FilterDropdown';
 import { DateRangeFields, FilterBar, UuiSelectField } from '../../design-system';
 import { businessDateISO } from '../../lib/format';
+import { OpsQueryFeedback } from '../ops/OpsQueryFeedback';
 import { expenseMoney } from './expense-accounting-model';
 
 /** Card 20260928_168 (PM ruling 2026-09-29, câu 1 + câu 2) — the accountant's
@@ -80,8 +81,8 @@ export function FundBookSection() {
     </FilterBar>
     <p className="expense-accounting-hint">Đầu kỳ là số dư lũy kế đến ngày bắt đầu; thu, chi và dòng sổ chỉ nằm trong kỳ. Tài khoản OPS ghi số tạm ứng OPS còn giữ — cùng một công thức với số "Còn phải hoàn ứng" của báo cáo hoàn ứng.</p>
     {!validRange && <p role="alert" className="expense-accounting-error">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>}
-    {book.isError && <p role="alert">Không tải được sổ quỹ. <button type="button" className="btn btn--secondary btn--sm" onClick={() => void book.refetch()}>Thử lại</button></p>}
-    {validRange && (book.isPending ? <p role="status">Đang tải sổ quỹ…</p> : book.data && <>
+    {book.isError && <OpsQueryFeedback error label="sổ quỹ" onRetry={book.refetch} />}
+    {validRange && (book.isPending ? <OpsQueryFeedback loading label="sổ quỹ" onRetry={book.refetch} /> : book.data && <>
       {book.data.unassignedAccounts > 0 && <p className="expense-accounting-notice">{book.data.unassignedAccounts} tài khoản đang dùng chưa phân nguồn quỹ nên không nằm trong sổ này.</p>}
       <div className="expense-accounting-summary">
         <div><span>Đầu kỳ</span><strong>{expenseMoney(book.data.totals.openingBalance)}</strong></div>

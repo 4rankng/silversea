@@ -8,6 +8,12 @@
   padding: 12px 8px;
   color: var(--ink-3);
   font-size: var(--text-data-size);
+  /* SIL-1497 (UX-11) — explicit loading surface: opaque fill + visible
+     boundary, consistent with the loaded panel state (never blends into the
+     canvas), and clearly distinct from a zero balance. */
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 8px;
 }
 
 .ops-query-feedback--error { color: var(--danger-text); }

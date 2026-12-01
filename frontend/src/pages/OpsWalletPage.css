@@ -76,6 +76,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* SIL-1497 (UX-11) — the whole section is an opaque bounded panel: the
+     loading feedback (OpsQueryFeedback sits inside the section, above the
+     table wrapper) can no longer float transparent on the sage canvas, and
+     the slow-loading ledger keeps its boundary while data streams in. */
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
 }
 
 .ops-wallet__section-head {
@@ -159,6 +167,9 @@
   text-align: left;
   vertical-align: middle;
   overflow-wrap: anywhere;
+  /* SIL-1497 (UX-11) — every row carries a defined fill (no transparent
+     cells over the canvas); hover/selection layers still paint above it. */
+  background: var(--surface);
 }
 
 /* SIL-1200 (QA wave a8f059c0, 1440px): the 'Lịch sử chi phí' Bill/Booking

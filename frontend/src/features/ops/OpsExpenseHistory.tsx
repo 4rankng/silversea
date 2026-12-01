@@ -277,8 +277,7 @@ function OpsLegacyExpenseDetail({ row, onClose }: { row: OpsExpenseRow; onClose:
     <p>{opsBillReference(row.billRef)} · {row.feeName ?? row.expenseTypeName}</p>
     <p>Thực chi: <strong>{`${formatMoney(row.amount)} ₫`}</strong></p>
     {row.note && <p style={{ whiteSpace: 'pre-wrap' }}>{row.note}</p>}
-    {query.isLoading && <p role="status">Đang tải chứng từ…</p>}
-    {query.isError && <p role="alert">Chưa tải được khoản chi. <button onClick={() => void query.refetch()}>Thử lại</button></p>}
+    <OpsQueryFeedback loading={query.isLoading} error={query.isError} label="chứng từ" onRetry={query.refetch} />
     {query.data && <ExpenseProofs entry={query.data} canUpload={false} />}
   </Drawer>;
 }
