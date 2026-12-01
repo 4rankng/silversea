@@ -351,3 +351,14 @@
   .ts-page .summary-rail__item:nth-child(3n) { border-right: 0; padding-right: 0; }
   .ts-page .summary-rail__item:nth-child(n + 4) { border-top: 1px solid var(--line); }
 }
+
+/* SIL-1500 (ATT-04) — reconciled month: visible read-only state banner. */
+.ts-page__reconciled-banner {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.35));
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--text-body-size, 14px);
+}

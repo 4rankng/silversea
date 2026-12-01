@@ -139,6 +139,10 @@ export default function TimesheetGridPage() {
 
   // Local edits layer over the saved month so typing never waits on the network.
   const timesheet: TimesheetMonth | null = monthQuery.data ?? null;
+  // SIL-1500 (ATT-04) — a reconciled month is read-only for EVERY role: the
+  // cells close, the Lưu button disappears, and the banner names the unlock
+  // path (Accounting mở lại kỳ) instead of a silent 409 after save.
+  const reconciled = timesheet?.status === 'RECONCILED';
   const days: TimesheetDayCell[] = useMemo(() => (timesheet?.days ?? []).map(day => (
     // Trips are recomputed from the LOCAL symbol, so the running totals follow
     // the keystroke instead of waiting for the save round-trip.
@@ -152,6 +156,9 @@ export default function TimesheetGridPage() {
   const saveMutation = useMutation({
     mutationFn: (changes: Array<{ workDate: string; symbol: TimesheetSymbol | null }>) => {
       if (!timesheet) throw new Error('Chưa có bảng chấm công cho lái xe này.');
+      // SIL-1500 (ATT-04) — belt behind the hidden button: a page left open
+      // across a reconcile still refuses loudly instead of silently no-oping.
+      if (timesheet.status === 'RECONCILED') throw new Error('Tháng đã đối chiếu — mở lại trước khi sửa lưới.');
       return saveTimesheetDays(timesheet.id, changes);
     },
     onSuccess: (saved, sentChanges) => {
@@ -260,13 +267,21 @@ export default function TimesheetGridPage() {
           // SIL-1299 — icon nằm ở slot iconLeading (sibling của label span),
           // không truyền trong children: preflight để svg display:block
           // trong label span sẽ tách icon xuống dòng trên chữ.
-          canEditGrid ? (
+          canEditGrid && !reconciled ? (
             <Btn icon={<Save size={16} aria-hidden="true" />} onClick={() => saveMutation.mutate(Object.entries(pending).map(([workDate, symbol]) => ({ workDate, symbol })))} disabled={!dirty || saveMutation.isPending}>
               Lưu lưới
             </Btn>
           ) : undefined
         }
       />
+
+      {/* SIL-1500 (ATT-04) — reconciled month: the state is visible BEFORE
+          anyone types; the grid is read-only and the unlock path is named. */}
+      {reconciled && (
+        <p className="ts-page__reconciled-banner" role="status">
+          Tháng đã đối chiếu — lưới chỉ xem. Kế toán chọn “Mở lại kỳ” để cho phép sửa.
+        </p>
+      )}
 
       {/* SIL-1429 — cụm 'lưới của ai, tháng nào' một hàng: month picker ·
           stepper ‹ › · select lái xe · pill biển số. Modifier class — base
@@ -426,7 +441,7 @@ export default function TimesheetGridPage() {
                           {day && (
                             <TimesheetGridCell
                               day={day}
-                              readOnly={!canEditGrid}
+                              readOnly={!canEditGrid || reconciled}
                               registerRef={element => {
                                 cellRefs.current[days.findIndex(row => row.workDate === day.workDate)] = element;
                               }}

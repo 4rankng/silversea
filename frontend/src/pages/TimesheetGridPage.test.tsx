@@ -812,3 +812,54 @@ describe('SIL-1433 — server từ chối (RECONCILED) → toast lỗi', () => {
     });
   });
 });
+
+// ATT-04 (SIL-1500) — lưới đã đối chiếu là read-only cho MỌI vai trò: banner
+// hiện trạng thái TRƯỚC khi ai đó gõ, ô đóng, nút Lưu biến mất. Khi đối chiếu
+// xảy ra giữa lúc đang sửa, thao tác lưu phải NÓI LÝ DO thay vì im lặng revert
+// (QA: 'Lưu KHÔNG thành công nhưng không có alert/thông báo nào').
+describe('SIL-1500 (ATT-04) — lưới đã đối chiếu: read-only + giải thích khi lưu bị chặn', () => {
+  const reconciledMonth = (): TimesheetMonth => ({
+    ...month,
+    status: 'RECONCILED',
+    reconciledBy: 2,
+    reconciledAt: '2026-12-01T10:00:00.000Z',
+    reconcileNote: 'Chốt đối chiếu',
+  });
+
+  it('Điều vận thấy banner Đối chiếu, ô read-only, không còn nút Lưu lưới', async () => {
+    listMonths.mockReset().mockResolvedValue([reconciledMonth()]);
+    page();
+    await screen.findAllByRole('textbox');
+    const banner = screen.getByRole('status');
+    expect(banner.textContent).toContain('Tháng đã đối chiếu');
+    expect(banner.textContent).toContain('Mở lại kỳ');
+    expect(screen.queryByRole('button', { name: /Lưu lưới/ })).toBeNull();
+    for (const cell of screen.getAllByRole('textbox')) expect(cell).toHaveAttribute('readonly');
+  });
+
+  it('kể cả ADMIN cũng bị chặn — đã đối chiếu là read-only cho mọi vai trò', async () => {
+    currentUser.role = Role.ADMIN;
+    listMonths.mockReset().mockResolvedValue([reconciledMonth()]);
+    page();
+    await screen.findAllByRole('textbox');
+    expect(screen.queryByRole('button', { name: /Lưu lưới/ })).toBeNull();
+    for (const cell of screen.getAllByRole('textbox')) expect(cell).toHaveAttribute('readonly');
+  });
+
+  it('đối chiếu giữa lúc đang sửa: bấm Lưu bị từ chối kèm LÝ DO, không im lặng', async () => {
+    // Client vẫn tin tháng còn OPEN (query cũ) — đúng race QA: sửa trước,
+    // Accounting đối chiếu sau. Server từ chối 409 kèm thông điệp.
+    saveDays.mockReset().mockRejectedValue(
+      new Error('Tháng đã đối chiếu — mở lại trước khi sửa lưới.'),
+    );
+    page();
+    const cells = await screen.findAllByRole('textbox');
+    fireEvent.keyDown(cells[0], { key: 'p' });
+    fireEvent.click(await screen.findByRole('button', { name: /Lưu lưới/ }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({
+      kind: 'error',
+      message: expect.stringContaining('Tháng đã đối chiếu'),
+    }));
+    expect(saveDays).toHaveBeenCalledTimes(1);
+  });
+});
