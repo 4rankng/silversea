@@ -6,9 +6,10 @@ import { db } from '../db';
 import * as s from '../db/schema';
 import { and, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { TxnType, computeFifoAging } from '@tingting/shared';
+import type { OpenInvoice } from '@tingting/shared';
 import { LedgerService } from './ledger.service';
 import { ApiError } from '../errors';
-import { resolveVietnamAsOfCutoff } from './customer-receivable-authority.service';
+import { resolveVietnamAsOfCutoff, resolvePayableAgingSnapshot } from './customer-receivable-authority.service';
 import {
   type EnrichedLedgerRow,
   type SupplierStatementData,
@@ -29,6 +30,48 @@ const VENDOR_TXN_LABELS: Record<string, string> = {
   ADJUSTMENT: 'Điều chỉnh',
   UNLOCK_REVERSAL: 'Hoàn tác khóa chuyến',
 };
+
+type PayableAgingRow = {
+  timestamp: Date;
+  credit: string | null;
+  debit: string | null;
+  processingDueDate: string | null;
+  originalDueDate: string | null;
+};
+
+/** Băng tuổi nợ + tổng công nợ của statement — dùng CHUNG với list AP (FIN-04):
+ *  một due date (processingDueDate ?? originalDueDate — cùng luật với list),
+ *  một time zone (VN cutoff), một snapshot date (resolvePayableAgingSnapshot).
+ *  Kỳ lọc (dateFrom/dateTo) chỉ khoanh dòng ledger — KHÔNG làm mốc tuổi nợ. */
+export function computePayableStatementAging(
+  rows: PayableAgingRow[],
+  asOfDate?: string,
+  now: Date = new Date(),
+): {
+  totalOutstanding: number;
+  agingBuckets: Array<{ range: string; amount: number }>;
+  openInvoices: OpenInvoice[];
+} {
+  const { aging, openInvoices } = computeFifoAging(
+    rows.map((r) => ({
+      timestamp: r.timestamp.toISOString(),
+      debit: r.credit ?? '0',
+      credit: r.debit ?? '0',
+      dueDate: r.processingDueDate ?? r.originalDueDate,
+    })),
+    resolvePayableAgingSnapshot(asOfDate, now),
+  );
+  return {
+    totalOutstanding: aging.current + aging.d30 + aging.d60 + aging.over90,
+    agingBuckets: [
+      { range: '0-30 ngày', amount: aging.current },
+      { range: '31-60 ngày', amount: aging.d30 },
+      { range: '61-90 ngày', amount: aging.d60 },
+      { range: 'Trên 90 ngày', amount: aging.over90 },
+    ],
+    openInvoices,
+  };
+}
 export async function getSupplierStatement(supplierId: number, dateFrom?: string, dateTo?: string): Promise<SupplierStatementData> {
   const [supplier] = await db.select({
     id: s.suppliers.id,
@@ -129,29 +172,15 @@ export async function getSupplierStatement(supplierId: number, dateFrom?: string
     ledgerRows = attachSupplierExpenseDetailsToLedgerRows(ledgerRows, expenseRows);
   }
 
-  const now = dateTo ? resolveVietnamAsOfCutoff(dateTo).referenceDate : new Date();
-  const { aging } = computeFifoAging(
-    agingRows.map((r) => ({
-      timestamp: r.timestamp.toISOString(),
-      debit: r.credit ?? '0',
-      credit: r.debit ?? '0',
-      dueDate: r.processingDueDate ?? r.originalDueDate,
-    })),
-    now,
-  );
-
-  const totalOutstanding = aging.current + aging.d30 + aging.d60 + aging.over90;
+  // SIL-1480 (FIN-04) — tuổi nợ tính theo snapshot date DÙNG CHUNG với list AP
+  // (resolvePayableAgingSnapshot = "đến hôm nay"), không phải cuối kỳ lọc.
+  const { totalOutstanding, agingBuckets } = computePayableStatementAging(agingRows);
 
   return {
     supplier,
     ledgerRows,
     totalOutstanding,
-    agingBuckets: [
-      { range: '0-30 ngày', amount: aging.current },
-      { range: '31-60 ngày', amount: aging.d30 },
-      { range: '61-90 ngày', amount: aging.d60 },
-      { range: 'Trên 90 ngày', amount: aging.over90 },
-    ],
+    agingBuckets,
     periodSummary,
   };
 }
@@ -221,27 +250,14 @@ export async function getCarrierPayableStatement(
     });
   }
 
-  const { aging } = computeFifoAging(
-    allRows.map(row => ({
-      timestamp: row.timestamp.toISOString(),
-      debit: row.credit ?? '0',
-      credit: row.debit ?? '0',
-      dueDate: row.processingDueDate ?? row.originalDueDate,
-    })),
-    dateTo ? resolveVietnamAsOfCutoff(dateTo).referenceDate : new Date(),
-  );
-  const totalOutstanding = aging.current + aging.d30 + aging.d60 + aging.over90;
+  // SIL-1480 (FIN-04) — cùng snapshot date với list AP và với nhánh NCC ở trên.
+  const { totalOutstanding, agingBuckets } = computePayableStatementAging(allRows);
 
   return {
     supplier: carrier,
     ledgerRows,
     totalOutstanding,
-    agingBuckets: [
-      { range: '0-30 ngày', amount: aging.current },
-      { range: '31-60 ngày', amount: aging.d30 },
-      { range: '61-90 ngày', amount: aging.d60 },
-      { range: 'Trên 90 ngày', amount: aging.over90 },
-    ],
+    agingBuckets,
     periodSummary,
   };
 }

@@ -123,6 +123,16 @@ export function resolveVietnamAsOfCutoff(asOfDate?: string, now: Date = new Date
   };
 }
 
+/** Snapshot date của băng tuổi nợ — MỘT chỗ chốt cho list lẫn detail (FIN-04):
+ *  "tuổi nợ … đến hôm nay" (AGE_RULE_TIP) theo VN cutoff, ghim được bằng asOfDate
+ *  (?asOf= của list AP — aging.service lấy đúng giá trị này qua cutoff.referenceDate).
+ *  KHÔNG lấy mốc cuối kỳ lọc của statement: trước đây detail lấy dateTo (cuối
+ *  tháng) làm mốc nên chi phí phát sinh 1/12 rơi băng "31-60 ngày" (nhãn
+ *  "QUÁ HẠN 1–30 NGÀY") trong khi list (mốc hôm nay) nói "Chưa đến hạn" (SIL-1480). */
+export function resolvePayableAgingSnapshot(asOfDate?: string, now: Date = new Date()): Date {
+  return resolveVietnamAsOfCutoff(asOfDate, now).referenceDate;
+}
+
 type DocSeedRow = {
   customerId: number;
   documentId: number;

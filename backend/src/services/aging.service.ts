@@ -10,6 +10,7 @@ import type { PayableSummary, PayablesCategory, Supplier } from '@tingting/share
 import {
   getAllCustomerReceivableSnapshotsCached,
   getCustomerReceivableSnapshots,
+  resolvePayableAgingSnapshot,
   resolveVietnamAsOfCutoff,
 } from './customer-receivable-authority.service';
 
@@ -435,7 +436,9 @@ function computeAging(entries: LedgerEntry[], now: Date, invertSigns: boolean) {
 function computeEntityResults(
   grouped: Map<number, LedgerEntry[]>,
   config: AgingConfig,
-  referenceDate: Date = new Date(),
+  // SIL-1480 (FIN-04) — cùng snapshot rule với statement (resolvePayableAgingSnapshot);
+  // caller đang giữ cutoff thì truyền cutoff.referenceDate (cùng giá trị).
+  referenceDate: Date = resolvePayableAgingSnapshot(),
 ): EntityAgingResult[] {
   const results: EntityAgingResult[] = [];
 
