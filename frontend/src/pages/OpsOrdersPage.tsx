@@ -269,10 +269,15 @@ export default function OpsOrdersPage() {
                         ? order.containerNumbers.length === 1
                           ? order.containerNumbers[0]
                           : <OpsContainerDisclosure count={order.containerCount} numbers={order.containerNumbers} />
-                        // SIL-601 (id 702): an LCL lot is 1 lô cont 1 cont —
-                        // print the count (old wire without cargoMode falls
-                        // back to the same count-without-numbers shape).
-                        : `${order.containerCount} cont`}
+                        // SIL-601 (id 702): an LCL lot is 1 lô cont 1 cont as
+                        // the COUNT unit — SIL-1496 (UX-10): the display must
+                        // not claim a physical cont on loose cargo. Số kiện
+                        // when known, else the explicit N/A label.
+                        : order.cargoMode === 'LCL'
+                          ? (order.packageCount != null && order.packageCount > 0
+                              ? `${order.packageCount} kiện`
+                              : 'Không áp dụng container')
+                          : `${order.containerCount} cont`}
                   </td>
                   <td className="col-status" data-label="Trạng thái"><span style={{ color: status.color }}>{status.label}</span></td>
                   <td className="col-actions">

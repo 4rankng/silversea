@@ -105,12 +105,13 @@ describe('OpsOrdersPage (OpsVanHanh §3)', () => {
     expect(screen.getByText('Đang vận chuyển')).toBeInTheDocument();
   });
 
-  it('renders an LCL lot as "1 cont" with no numbers (SIL-601)', async () => {
+  it('renders an LCL lot by its packages, never a physical-cont claim (SIL-1496 UX-10)', async () => {
     const data = makeItems();
     data.items = [{
       id: 33, shipmentCode: 'SS-LCL', status: 'READY_FOR_DISPATCH', tradeDirection: 'IMPORT',
       billRef: 'BL-LCL', customerName: 'Khách Lẻ', routeName: 'HP-BN', pinned: false,
       pinnedAt: null, containerCount: 1, containerNumbers: [], containerIds: [],
+      cargoMode: 'LCL', packageCount: 3,
     }];
     apiGet.mockImplementation((url: string) => {
       if (url.startsWith('/ops/orders')) return Promise.resolve(data);
@@ -120,8 +121,28 @@ describe('OpsOrdersPage (OpsVanHanh §3)', () => {
     renderPage();
     const row = (await screen.findByText('BL-LCL')).closest('tr')!;
     const fields = Array.from(row.querySelectorAll('td[data-label]')).map((cell) => [cell.getAttribute('data-label'), cell.textContent]);
-    // 1 lô cont 1 cont — the count prints, never "Chưa có cont".
-    expect(fields).toContainEqual(['Container', '1 cont']);
+    // Đếm đơn vị lô lẻ vẫn là 1 (SIL-601) nhưng hiển thị nêu đúng sự thật:
+    // hàng lẻ không có cont vật lý — số kiện, không "1 cont".
+    expect(fields).toContainEqual(['Container', '3 kiện']);
+  });
+
+  it('an LCL lot without a package count names the N/A label, not "0 cont"/"1 cont"', async () => {
+    const data = makeItems();
+    data.items = [{
+      id: 34, shipmentCode: 'SS-LCL2', status: 'READY_FOR_DISPATCH', tradeDirection: 'IMPORT',
+      billRef: 'BL-LCL2', customerName: 'Khách Lẻ', routeName: 'HP-BN', pinned: false,
+      pinnedAt: null, containerCount: 1, containerNumbers: [], containerIds: [],
+      cargoMode: 'LCL', packageCount: null,
+    }];
+    apiGet.mockImplementation((url: string) => {
+      if (url.startsWith('/ops/orders')) return Promise.resolve(data);
+      if (url.startsWith('/ops/expense-types')) return Promise.resolve({ items: [] });
+      return Promise.resolve({ items: [] });
+    });
+    renderPage();
+    const row = (await screen.findByText('BL-LCL2')).closest('tr')!;
+    const fields = Array.from(row.querySelectorAll('td[data-label]')).map((cell) => [cell.getAttribute('data-label'), cell.textContent]);
+    expect(fields).toContainEqual(['Container', 'Không áp dụng container']);
   });
 
   // SIL-687 (FB-021): Ops must see the phân loại nhãn on LCL lots in the plan

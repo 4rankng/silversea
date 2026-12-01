@@ -74,6 +74,7 @@ export async function listOpsOrders(
       shipmentCode: s.shipments.shipmentCode,
       status: s.shipments.status,
       cargoMode: s.shipments.cargoMode,
+      packageCount: s.shipments.packageCount,
       tradeDirection: s.shipments.tradeDirection,
       billRef: sql<string | null>`case when ${s.shipments.tradeDirection} = 'IMPORT'
         then ${s.shipments.blNumber} else ${s.shipments.bookingRef} end`,
@@ -138,6 +139,20 @@ export async function listOpsOrders(
     byShipment.set(container.shipmentId, bucket);
   }
 
+  // SIL-1494 (UX-08) — the expense form must show the lock outcome BEFORE
+  // entry: one grouped read of active accounting locks for the page's lots.
+  const shipmentIds = rows.map((row) => row.id);
+  const lockedShipmentIds = new Set<number>(
+    shipmentIds.length === 0 ? [] : (await db
+      .select({ shipmentId: s.shipmentAccountingLocks.shipmentId })
+      .from(s.shipmentAccountingLocks)
+      .where(and(
+        inArray(s.shipmentAccountingLocks.shipmentId, shipmentIds),
+        isNull(s.shipmentAccountingLocks.releasedAt),
+      ))
+    ).map((row) => row.shipmentId),
+  );
+
   return rows.map((row) => {
     // id↔number pairs stay aligned; only numbered vỏ enter the two projected
     // arrays so the expense form's value/label zip can never mispair.
@@ -166,6 +181,8 @@ export async function listOpsOrders(
         (pair) => ({ id: pair.id, number: pair.number }),
       ),
       cargoMode: row.cargoMode,
+      packageCount: row.packageCount,
+      accountingLocked: lockedShipmentIds.has(row.id),
     };
   });
 }
