@@ -666,9 +666,12 @@ export function DriverPayoutModal({
   // Chặn thanh toán vượt số dư payable CÒN LẠI trước khi post (SIL-1475) —
   // so với đúng số "Còn được thanh toán" đang hiển thị, không nới +1.
   const overBalance = !payableUnknown && Number.isFinite(amountNum) && amountNum > payable;
+  // SIL-1493 (UX-07) — kỳ lương "Chưa xác nhận" là điều kiện cấm, không chỉ
+  // payable = 0: chưa xác nhận thì chưa được chi lương cho kỳ này.
   const canSubmit =
     !payout.isPending &&
     !payableUnknown &&
+    confirmedNet !== null &&
     form.driverId !== '' &&
     form.amount.trim() !== '' &&
     Number.isFinite(amountNum) &&
@@ -801,13 +804,16 @@ export function DriverPayoutModal({
                 Chưa xác minh được số dư còn phải trả — chưa thể ghi thanh toán.
               </div>
             )}
-            {/* SIL-1493 (UX 07) — khi không còn khoản được thanh toán, nói rõ lý do
-                và bước lương tiếp theo thay vì chỉ cảnh báo "vượt sẽ bị từ chối". */}
-            {ledger.data !== undefined && payable <= 0 && (
+            {/* SIL-1493 (UX-07) — không thanh toán được thì nói rõ LÝ DO và bước
+                lương tiếp theo (xác nhận / chốt kỳ) thay vì chỉ cảnh báo "vượt sẽ
+                bị từ chối"; kỳ "Chưa xác nhận" cấm chi bất kể số dư tích lũy. */}
+            {ledger.data !== undefined && (payable <= 0 || confirmedNet === null) && (
               <div role="status" style={{ fontWeight: 600, color: 'var(--fg-1)', paddingTop: 2 }}>
-                {confirmedNet === null
-                  ? `Không có khoản được thanh toán (còn ${formatCurrency(payable)}) — kỳ lương ${periodLabel} chưa xác nhận. Bước tiếp theo: xác nhận bảng lương kỳ ${periodLabel}, sau đó chốt kỳ, rồi mới ghi thanh toán.`
-                  : `Không còn khoản được thanh toán (còn ${formatCurrency(payable)}) — không thể ghi thêm thanh toán.`}
+                {payable <= 0
+                  ? (confirmedNet === null
+                      ? `Không có khoản được thanh toán (còn ${formatCurrency(payable)}) — kỳ lương ${periodLabel} chưa xác nhận. Bước tiếp theo: xác nhận bảng lương kỳ ${periodLabel}, sau đó chốt kỳ, rồi mới ghi thanh toán.`
+                      : `Không còn khoản được thanh toán (còn ${formatCurrency(payable)}) — không thể ghi thêm thanh toán.`)
+                  : `Kỳ lương ${periodLabel} chưa xác nhận — chưa thể ghi thanh toán. Bước tiếp theo: xác nhận bảng lương kỳ ${periodLabel}, sau đó chốt kỳ, rồi mới ghi thanh toán.`}
               </div>
             )}
             <div>
