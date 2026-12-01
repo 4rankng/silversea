@@ -18,6 +18,10 @@ export interface DownloadOptions {
   totalsLabel?: string;
   /** Hide the totals row entirely. Defaults to false. */
   hideTotals?: boolean;
+  /** SIL-1499 (ATT-03) — per-cell style overrides for data rows, aligned to
+   *  `body` ([row][col]). Fill wins over the zebra; fontColor/bold win over
+   *  the default ink/weight. Hex without the FF alpha prefix (e.g. 'A0444E'). */
+  cellStyles?: Array<Array<{ fill?: string; fontColor?: string; bold?: boolean } | null | undefined>>;
 }
 
 /* ─── Brand tokens (mirrors --brand in styles/tokens.css) ────────────────── */
@@ -205,9 +209,10 @@ export async function downloadCSV(
       const type = columnTypes[i] ?? 'text';
       const value = coerceCellValue(raw, type);
       cell.value = value as ExcelJSTypes.CellValue;
-      cell.font = { name: FONT_FAMILY, size: 10, color: { argb: 'FF1F2937' } };
+      const style = options.cellStyles?.[rowIdx]?.[i];
+      cell.font = { name: FONT_FAMILY, size: 10, color: { argb: style?.fontColor ? `FF${style.fontColor}` : 'FF1F2937' }, bold: style?.bold ? true : undefined };
       cell.alignment = { vertical: 'middle', horizontal: centerAlignFor(i, type), wrapText: false };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: style?.fill ? `FF${style.fill}` : zebra } };
       cell.border = BORDER_STYLE;
       cell.numFmt = numFmtFor(type);
     });

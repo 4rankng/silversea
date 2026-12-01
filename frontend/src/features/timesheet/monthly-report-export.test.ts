@@ -109,3 +109,82 @@ describe('buildMonthlyReportWorkbook — the sheet mirrors the on-screen table',
     ]);
   });
 });
+
+describe('SIL-1499 (ATT-03) — cellStyles keep the UI color cues in the workbook', () => {
+  // 6/9/2026 is a Saturday? No — 1/9/2026 is a Tuesday, so 6/9 is Sunday.
+  const input = {
+    month: 9,
+    year: 2026,
+    dayNumbers: [6, 7, 8, 9],
+    perDay: [
+      { dayNumber: 6, kep: 0, pct: null },
+      { dayNumber: 7, kep: 0, pct: null },
+      { dayNumber: 8, kep: 0, pct: null },
+      { dayNumber: 9, kep: 0, pct: null },
+    ],
+    rows: [
+      {
+        monthRow: month(9, 'Tài xế P'),
+        driver: driver(9, 'Tài xế P', '31L-22222', 'ACTIVE'),
+        byDay: byDay([[6, 'Đ'], [7, 'N'], [8, 'P'], [9, 'L']]),
+        donCells: 1, kepCells: 0, quayDau: 0, totalTrips: 1, actualDays: 1,
+        paidLeaveDays: 0, leaveDays: 0, sundayDays: 1, kepPct: null, quit: false,
+      },
+    ],
+  };
+  const col = (dayNumber: number) => 5 + input.dayNumbers.indexOf(dayNumber);
+
+  it('Sunday columns paint pale yellow on stat and driver rows', () => {
+    const { cellStyles } = buildMonthlyReportWorkbook(input);
+    expect(cellStyles[0][col(6)]).toEqual({ fill: 'FBEFC7' });
+    const driverStyle = cellStyles[2]; // two stat rows, then the driver
+    expect(driverStyle[col(6)], 'Đ on Sunday keeps the column fill').toEqual({ fill: 'FBEFC7' });
+  });
+
+  it('symbol cells carry the same colors the grid paints: N red/white, P gray, L orange', () => {
+    const { cellStyles } = buildMonthlyReportWorkbook(input);
+    const driverStyle = cellStyles[2];
+    expect(driverStyle[col(7)]).toEqual({ fill: 'A0444E', fontColor: 'FFFFFF' });
+    expect(driverStyle[col(8)]).toEqual({ fill: 'EDF1EE' });
+    expect(driverStyle[col(9)]).toEqual({ fontColor: '6F3C10' });
+    // The style matrix always mirrors the body shape; non-day columns stay null.
+    const { body } = buildMonthlyReportWorkbook(input);
+    expect(cellStyles.length).toBe(body.length);
+    expect(driverStyle.length).toBe(body[2].length);
+    expect(driverStyle[0]).toBeNull();
+  });
+
+  it('K keeps bold as its cue and Q keeps the Sunday fill under its blue ink', () => {
+    const kepAndQuay: typeof input = {
+      ...input,
+      rows: [{
+        ...input.rows[0],
+        byDay: byDay([[6, 'Q'], [7, 'K']]),
+      }],
+    };
+    const { cellStyles } = buildMonthlyReportWorkbook(kepAndQuay);
+    const driverStyle = cellStyles[2];
+    // Q × Sunday — both cues survive: yellow column fill + blue ink (screen
+    // pin SIL-802 FAIL 5078 keeps exactly this combination).
+    expect(driverStyle[col(6)], 'Q on Sunday keeps yellow fill AND blue ink').toEqual({ fill: 'FBEFC7', fontColor: '175CD3' });
+    // K bold is its only cue (spec REV 2: K = chữ đậm trên nền trắng).
+    expect(driverStyle[col(7)], 'K on a weekday carries bold').toEqual({ bold: true });
+  });
+
+  it('a quit driver paints the whole day chain dark red, overriding symbols and Sunday', () => {
+    const quitInput: typeof input = {
+      ...input,
+      rows: [{
+        ...input.rows[0],
+        quit: true,
+        byDay: byDay([[6, 'N'], [7, 'P']]),
+      }],
+    };
+    const { cellStyles } = buildMonthlyReportWorkbook(quitInput);
+    const driverStyle = cellStyles[2];
+    // Screen law (ts-report__cell--quit): the dark-red chain overrides even
+    // the Sunday tint and leftover symbols on the row.
+    expect(driverStyle[col(6)], 'quit chain overrides the Sunday tint').toEqual({ fill: '6B2429', fontColor: 'FFFFFF' });
+    expect(driverStyle[col(7)], 'quit chain overrides symbol fills').toEqual({ fill: '6B2429', fontColor: 'FFFFFF' });
+  });
+});
