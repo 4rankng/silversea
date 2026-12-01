@@ -408,10 +408,10 @@ describe('lô chưa thanh toán drawer table ladder (SIL-874 → SIL-1463/1469)'
   const ladder = (col: string) =>
     css.match(new RegExp(`\\.ppc-lots-drawer th\\.ppc-lots-col--${col}(?:\\s*,[^{}]*)?\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
-  it('the drawer table is fixed-layout with a 1072px floor — 998px of pinned columns + the 74px Ghi chú reading floor', () => {
+  it('the drawer table is fixed-layout with a 1092px floor — 1018px of pinned columns + the 74px Ghi chú reading floor', () => {
     const block = css.match(/\.ppc-lots-drawer table:not\(\.record-table\)\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(block).toContain('table-layout: fixed');
-    expect(block).toContain('min-width: 1072px');
+    expect(block).toContain('min-width: 1092px');
   });
 
   it('the vendored 12px gutters trim to the 6px dense-family gutter inside this drawer', () => {
@@ -435,10 +435,12 @@ describe('lô chưa thanh toán drawer table ladder (SIL-874 → SIL-1463/1469)'
     // Harness-measured on the compiled 30/11 bundle at 1440×900: the cells
     // render the 12px tabular 'Inter Digits' face — '1.500.000' 60.05px, bold
     // '3.908.000' 64.75px, '07/09/2026' 67.78px, '15C-184.62' 70.73px. Each
-    // pinned rung = its measured token + the 12px dense gutter + slack.
+    // pinned rung = its measured token + the 12px dense gutter + slack — the
+    // date rung carries the LIVE-face variance too (the 84px rung held the
+    // harness 67.78px yet fractured '07/09/202' live: ~11% wider face).
     const widths: Array<[string, number]> = [
       ['stt', 42], ['bill', 132], ['container', 104], ['plate', 88],
-      ['date', 84], ['nang', 84], ['ha', 84], ['khac', 84],
+      ['date', 104], ['nang', 84], ['ha', 84], ['khac', 84],
       ['total', 84], ['paid', 84], ['remain', 84],
     ];
     let pinned = 44; // the vendored select column (w-11)
@@ -452,11 +454,25 @@ describe('lô chưa thanh toán drawer table ladder (SIL-874 → SIL-1463/1469)'
     // the remainder — so its old % rung must be gone entirely.
     expect(ladder('ghichu')).toBe('');
     expect(css).not.toMatch(/th\.ppc-lots-col--ghichu\s*\{/);
-    expect(pinned).toBe(998);
-    expect(1072 - pinned).toBe(74);
+    expect(pinned).toBe(1018);
+    expect(1092 - pinned).toBe(74);
     // 80vw at 1440 = 1152px − the 32px drawer-body padding = 1120px of table:
-    // 122px of Ghi chú slack on top of the 74px arithmetic floor.
-    expect(1120 - pinned).toBeGreaterThanOrEqual(122);
+    // 102px of Ghi chú slack on top of the 74px arithmetic floor.
+    expect(1120 - pinned).toBeGreaterThanOrEqual(102);
+  });
+
+  it('SIL-1463 retest — the rows-whole law: the per-trip table is wrapped overflow-visible so the flex column can never squeeze it into a scroll sliver', () => {
+    // QA measured 373px of rows squeezed into a 130px window (row 1 ~49%
+    // visible, row 2 invisible): the vendored table root is a
+    // `div.overflow-x-auto` flex item of the drawer body, and its promoted
+    // overflow-y resolves the flex auto minimum to 0. The plain wrapper's
+    // auto minimum is its content — every row paints whole, the drawer body
+    // keeps the one scroll.
+    const wrap = css.match(/\.ppc-lots-drawer \.ppc-lots-table-wrap\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(wrap).toContain('flex-shrink: 0');
+    const drawerSource = readFileSync(
+      resolve(process.cwd(), 'src/pages/accounting/PhoiPhieuPartyLotsDrawer.tsx'), 'utf8');
+    expect(drawerSource).toContain('className="ppc-lots-table-wrap"');
   });
 
   it('batch ladder adds the Đối tác column on the same px rungs', () => {
@@ -467,8 +483,8 @@ describe('lô chưa thanh toán drawer table ladder (SIL-874 → SIL-1463/1469)'
     expect(party).not.toContain('min-width');
     // Batch inherits every other px rung from the per-party ladder above; the
     // only batch-specific rungs are the party column and the table floor:
-    // 998 + 112 party + 74 note = 1184px.
-    expect(css).toMatch(/\.ppc-lots-drawer--batch table:not\(\.record-table\)\s*\{\s*min-width: 1184px;\s*\}/);
+    // 1018 + 112 party + 74 note = 1204px.
+    expect(css).toMatch(/\.ppc-lots-drawer--batch table:not\(\.record-table\)\s*\{\s*min-width: 1204px;\s*\}/);
     expect(css.match(/\.ppc-lots-drawer--batch th\.ppc-lots-col--(stt|bill|container|plate|date|nang|ha|khac|total|paid|remain|ghichu)/)).toBeNull();
   });
 

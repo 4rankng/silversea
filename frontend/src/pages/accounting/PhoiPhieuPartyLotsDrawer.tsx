@@ -351,8 +351,19 @@ export function PhoiPhieuPartyLotsDrawer({ kind, party, dateFrom, dateTo, scope,
         </section>
       )}
       {tripLots.length > 0 && (
-        // react-aria's own selection strings (Select All / Select) localize
-        // through the I18nProvider — the drawer speaks Vietnamese to AT.
+        // SIL-1463 retest (build 0a91b366): the per-trip table sat in a 130px
+        // inner scroll window (373px of rows squeezed in — row 1 half visible,
+        // row 2 invisible). The vendored table root is a `div.overflow-x-auto`
+        // flex item of the drawer body; its promoted overflow-y makes the flex
+        // auto minimum resolve to 0, so the column flex squeezed it to a
+        // sliver while the overflow-visible shared-lots block rendered whole.
+        // This plain wrapper is overflow-visible: its auto minimum is its own
+        // content, rows render WHOLE, and the drawer body — the one scroll
+        // surface — carries the overflow (QA fix line: "let the per-trip table
+        // show its rows whole").
+        <div className="ppc-lots-table-wrap">
+        {/* react-aria's own selection strings (Select All / Select) localize
+            through the I18nProvider — the drawer speaks Vietnamese to AT. */}
         <I18nProvider locale="vi-VN">
         <Table
           aria-label={batch ? 'Các lô chưa thanh toán của mọi đối tác' : `Các lô chưa thanh toán của ${party}`}
@@ -428,6 +439,7 @@ export function PhoiPhieuPartyLotsDrawer({ kind, party, dateFrom, dateTo, scope,
           </Table.Body>
         </Table>
         </I18nProvider>
+        </div>
       )}
       {sharedLots.length > 0 && (
         <div className="ppc-lots-shared" role="note">

@@ -1002,7 +1002,7 @@ export default function PhoiPhieuControlPage() {
           onSaved={() => void queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.rowsAll })}
         />
       )}
-      <PhoiPhieuReportSection />
+      <PhoiPhieuReportSection boardDateFrom={filters.dateFrom} boardDateTo={filters.dateTo} />
       <PhoiPhieuTruckAssignments />
       {/* SIL-1085 (K2.71) — the confirm step between the selection and the
           phiếu: it lists the khoản the phiếu will carry and every khoản it

@@ -626,15 +626,23 @@
    fiction), each pinning its measured token + the 12px dense gutter + slack.
    Ghi chú carries NO width: the fixed layout hands it the whole remainder as
    the reading column, and the table floor guarantees it ≥ 74px — pinned
-   columns sum to 998px (44px vendored select + 42 + 132 + 104 + 88 + 84 +
-   6×84), so min-width = 998 + 74 = 1072px. The WRAP-WINS net is unchanged: a
+   columns sum to 1018px (44px vendored select + 42 + 132 + 104 + 88 + 104 +
+   6×84), so min-width = 1018 + 74 = 1092px. The WRAP-WINS net is unchanged: a
    value longer than its track wraps INSIDE its cell (global tbody td
    overflow-wrap: anywhere) — never a bleed, never a clip, never an ellipsis. */
 .ppc-lots-drawer table:not(.record-table) {
   table-layout: fixed;
   width: 100%;
-  min-width: 1072px;
+  min-width: 1092px;
 }
+/* SIL-1463 retest (build 0a91b366) — the rows-whole law. The vendored table
+   root (`div.overflow-x-auto`) is a flex item of the drawer body whose
+   promoted overflow-y makes the flex auto minimum resolve to 0, so the
+   column flex squeezed 373px of rows into a 130px sliver (row 1 ~49%
+   visible, row 2 invisible). This overflow-visible wrapper's auto minimum is
+   its content: every row paints WHOLE and the drawer body keeps the one
+   scroll. flex-shrink: 0 states the law the auto minimum already enforces. */
+.ppc-lots-drawer .ppc-lots-table-wrap { flex-shrink: 0; }
 .ppc-lots-drawer table th,
 .ppc-lots-drawer table td {
   padding-inline: 6px;
@@ -659,10 +667,14 @@
    (70.73px measured + gutter + slack) and 'BIỂN KIỂM' on its first header
    line. */
 .ppc-lots-drawer th.ppc-lots-col--plate { width: 88px; }
-/* SIL-920 date atomicity: '07/09/2026' measures 67.78px at the 12px face —
-   84px holds it whole on one line with real margin (the retired 80px floor
-   left 0.03px and the owner's build fractured '07/09/202'). */
-.ppc-lots-drawer th.ppc-lots-col--date { width: 84px; }
+/* SIL-920 date atomicity — the DD/MM/YYYY-one-line law. The harness's 67.78px
+   ('07/09/2026', 12px Inter Digits) UNDER-measured the live face: the owner's
+   retest on 8215a7fa still read '07/09/202' + a wrapped '6' at the 84px rung
+   (sweeper forensics: content 75px vs 72px of cell), i.e. the staging render
+   runs ~11% wider than the harness face. 104px gives the 12px gutter + 92px
+   of content — the measured 75px token plus that variance, still whole on
+   one line. */
+.ppc-lots-drawer th.ppc-lots-col--date { width: 104px; }
 /* Money columns: every amount up to '99.999.999' (66px bold) paints whole on
    one line; longer amounts wrap inside the cell under the anywhere net. */
 .ppc-lots-drawer th.ppc-lots-col--nang,
@@ -683,9 +695,9 @@
    the owner-sweep 27/11 identity law, same as .ppc-board .ppc-identity. */
 .ppc-lots-drawer td.ppc-lots-token { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
 /* The batch worklist adds the Đối tác column on the same px rungs: pinned
-   columns sum to 1110px (998 + 112 party), so the floor is 1110 + 74 = 1184px.
-   Full canvas (drawer--expanded) at 1440 leaves ~298px of Ghi chú slack. */
-.ppc-lots-drawer--batch table:not(.record-table) { min-width: 1184px; }
+   columns sum to 1130px (1018 + 112 party), so the floor is 1130 + 74 = 1204px.
+   Full canvas (drawer--expanded) at 1440 leaves ~278px of Ghi chú slack. */
+.ppc-lots-drawer--batch table:not(.record-table) { min-width: 1204px; }
 .ppc-lots-drawer--batch th.ppc-lots-col--party { width: 112px; }
 /* The party name wraps whole at spaces — no ellipsis; the anywhere net keeps a
    single-token name inside its cell instead of bleeding onto Bill. */

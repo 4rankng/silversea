@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { round2dp } from '@tingting/shared';
 import { LedgerRecordList, type LedgerRecord } from '../../components/shared/LedgerRecordList';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -221,14 +221,32 @@ export function PhoiPhieuReportTable({ kind, dateFrom, dateTo, scope, onOpenPart
  *  default window) and the 'Lập phiếu thu' / 'Lập phiếu chi' batch buttons
  *  (SIL-916), and every party row drills down into its not-yet-paid lots —
  *  the drill drawer opens for the direction of the table the party sits in. */
-export function PhoiPhieuReportSection() {
+export function PhoiPhieuReportSection({ boardDateFrom = '', boardDateTo = '' }: {
+  /** The board's "Khoảng ngày hẹn" window (the page's own date filter). When
+   *  the user sets it, this report and its drill drawer follow THAT range —
+   *  the SIL-1463 QA retest (build 0a91b366) failed the drawer for querying
+   *  December while "the November range" was on screen. */
+  boardDateFrom?: string;
+  boardDateTo?: string;
+} = {}) {
   const queryClient = useQueryClient();
-  // The section owns its window: the board's hẹn-date filters are a different
-  // question, and the mockup puts a range picker ON this report. Default =
-  // the current work period — the exact window the header chip prints
-  // ("Kỳ làm việc", SIL-1295).
+  // The section keeps its own range picker (the mockup puts one ON this
+  // report), defaulting to the current work period — the exact window the
+  // header chip prints ("Kỳ làm việc", SIL-1295). SIL-1463 QA retest: the
+  // window must NOT freeze at mount. A change of the page window — the
+  // topbar month chip ("Đổi tháng cho toàn bộ báo cáo") or the board's date
+  // filter — re-seeds the range (last change wins), so the report refetches
+  // ("Bảng 1 figures identical in both views" was the freeze) and the drill
+  // drawer always queries the window on screen. A manual edit on the
+  // report's own picker sticks until the next page-window change.
   const periodRange = usePeriodRange();
   const [range, setRange] = useState(() => ({ from: periodRange.from, to: periodRange.to }));
+  useEffect(() => {
+    setRange({ from: periodRange.from, to: periodRange.to });
+  }, [periodRange.from, periodRange.to]);
+  useEffect(() => {
+    if (boardDateFrom || boardDateTo) setRange({ from: boardDateFrom, to: boardDateTo });
+  }, [boardDateFrom, boardDateTo]);
   const [scope, setScope] = useState<'' | 'SELF' | 'ALL' | 'UNASSIGNED'>('');
   // The party drill-down (click a party name) opens for the direction of the
   // table the party sits in; null = closed.

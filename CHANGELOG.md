@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-01 — fix(accounting): CR12-02 — báo cáo Phải trả & drawer "Lô chưa thanh toán" bám cửa sổ đang xem, dòng in trọn (SIL-1463)
+
+Repro QA (build 0a91b366): /accounting/phoi-phieu đặt Từ 01/11 – Đến 30/11
+(rows refetch) → bấm Bảng 1 "XE NHÀ — SILVER SEA" — drawer mở với subtitle
+"Phải trả · 2026-12-01 → 2026-12-31", party-lots API query THÁNG 12 (0 lô)
+trong khi tháng 11 có 9 lô chưa thanh toán; month switcher "Tháng 11/2026"
+không refetch Bảng 1 (số liệu 2 view giống hệt). Trước đó (build 8215a7fa)
+drawer còn cắt chữ: bảng chuyến giam trong cửa sổ cuộn 130px (373px nội
+dung — dòng 1 hiện ~49%, dòng 2 không thấy), ngày "07/09/202" + "6" xuống dòng.
+
+- **Cửa sổ (FE)** — `PhoiPhieuReportSection` hết freeze tại mount: window
+  re-seed theo trang (last change wins) — đổi tháng trên chip topbar
+  ("Đổi tháng cho toàn bộ báo cáo") refetch cả 2 bảng, và bộ lọc "Khoảng
+  ngày hẹn" của board khi đặt sẽ kéo báo cáo + drawer theo đúng dải đó.
+  Sửa tay trên picker của báo cáo vẫn giữ tới lần đổi window kế tiếp.
+- **Drawer (FE)** — bảng chuyến bọc wrapper `ppc-lots-table-wrap`
+  (overflow-visible) — flex auto-minimum của vendored `div.overflow-x-auto`
+  về 0 là nguyên nhân squeeze 130px; dòng in trọn, drawer body giữ cuộn.
+  NGÀY nới 84 → 104px (mặt chữ live rộng ~11% so harness: sweeper đo content
+  75px vs 72px cell) — DD/MM/YYYY luôn 1 dòng. Floor: 1092px per-party /
+  1204px batch (pinned 1018 = 44 select + ladder, Ghi chú ≥74).
+- **Test** — `sil1463-window-sync` 2/2 (month chip refetch + board window kéo
+  report & drawer) · styles pin cập nhật (floor 1092/1204, rows-whole
+  wrapper) · scoped cluster 8 files 76/76 · toàn surface kế toán
+  (pages+features/accounting) 104 files 907/907 · FE tsc 0 lỗi.
+
 ## 2026-12-01 — fix(accounting): sao kê nhà xe TRA ghi tên nhà xe là bên nhận trong header (SIL-1510)
 
 Repro QA: batch payable T12 đã close (QA-DEC-LCL-GRP2-C/D) → xuất sao kê nhà
