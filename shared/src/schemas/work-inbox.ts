@@ -43,6 +43,15 @@ export const driverWorkInboxItemSchema = workInboxItemBaseSchema.extend({
   paperOrderReady: z.boolean(),
   podState: z.enum(['MISSING', 'DRAFT', 'SUBMITTED', 'ACCEPTED', 'REJECTED']),
 });
+/** Customer's own delivery response, kept visible after reload: the decision,
+ *  the dispute reason, and whether a review is still pending. */
+export const customerDeliveryResponseSnapshotSchema = z.object({
+  decision: z.enum(['CONFIRMED', 'DISPUTED']),
+  reason: z.string().max(1000).nullable(),
+  respondedAt: z.iso.datetime(),
+  reviewStatus: z.enum(['NOT_REQUIRED', 'PENDING_REVIEW']),
+});
+export type CustomerDeliveryResponseSnapshot = z.infer<typeof customerDeliveryResponseSnapshotSchema>;
 export const customerWorkInboxItemSchema = workInboxItemBaseSchema.extend({
   shipmentId: z.number().int().positive(),
   containerSummary: z.string().nullable(),
@@ -50,6 +59,7 @@ export const customerWorkInboxItemSchema = workInboxItemBaseSchema.extend({
   deliveryResponseRequired: z.boolean(),
   deliveryEventId: z.number().int().positive().nullable(),
   deliveryEventVersion: z.number().int().positive().nullable(),
+  deliveryResponse: customerDeliveryResponseSnapshotSchema.nullable().optional(),
 });
 export const accountantWorkInboxItemSchema = workInboxItemBaseSchema.extend({ tripId: z.number().int().positive(), acceptedPod: z.boolean(), expenseApprovalPending: z.boolean(), settlementComplete: z.boolean(), profitabilitySnapshotReady: z.boolean() });
 export const managerWorkInboxItemSchema = workInboxItemBaseSchema.extend({ owner: workInboxPartySchema.nullable(), ageHours: z.number().nonnegative(), impact: z.string().min(1).max(500) });

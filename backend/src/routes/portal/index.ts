@@ -43,7 +43,7 @@ import {
   listCustomerVisibleEvents,
 } from '../../services/shipment-coordination.service';
 import { throwValidation } from '../../lib/validation';
-import { submitCustomerDeliveryResponse } from '../../services/customer-delivery-response.service';
+import { getShipmentDeliveryResponse, submitCustomerDeliveryResponse, type ShipmentDeliveryResponseView } from '../../services/customer-delivery-response.service';
 import { declareMaterialWrite } from '../../middleware/material-write';
 
 const router = Router()
@@ -90,9 +90,12 @@ function toCustomerDebitNote(doc: Awaited<ReturnType<typeof getDocument>>) {
  * same names `getShipmentDetail` already resolved, plus the free text the
  * shared client rule (`resolveLiftDropPoints`) falls back to.
  */
-export function toCustomerShipmentDetail(detail: ShipmentDetail) {
+export function toCustomerShipmentDetail(detail: ShipmentDetail, deliveryResponse: ShipmentDeliveryResponseView | null = null) {
   const { shipment } = detail;
   return {
+    // The customer's delivery response stays visible after reload: decision,
+    // dispute reason, and whether manager review is still pending.
+    deliveryResponse,
     shipment: {
       id: shipment.id,
       status: shipment.status,
@@ -227,7 +230,8 @@ router.get('/shipments/:id', asyncHandler(async (req: Request, res: Response) =>
     throw new ApiError(404, 'Không tìm thấy lô hàng');
   }
 
-  res.json(toCustomerShipmentDetail(detail));
+  const deliveryResponse = await getShipmentDeliveryResponse(id);
+  res.json(toCustomerShipmentDetail(detail, deliveryResponse));
 }));
 
 router.get('/shipments/:id/pod-files/:fileId', asyncHandler(async (req: Request, res: Response) => {

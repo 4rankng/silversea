@@ -69,6 +69,14 @@ interface PortalShipmentDetail {
     toStatus: ShipmentStatus;
     changedAt: string;
   }>;
+  /** Customer's delivery response — decision, dispute reason, review state. */
+  deliveryResponse: {
+    eventId: number;
+    decision: 'CONFIRMED' | 'DISPUTED';
+    reason: string | null;
+    respondedAt: string;
+    reviewStatus: 'NOT_REQUIRED' | 'PENDING_REVIEW';
+  } | null;
 }
 
 export default function PortalShipmentDetailPage() {
@@ -155,7 +163,7 @@ export default function PortalShipmentDetailPage() {
     </div>
   );
 
-  const { shipment, documents, declarations, statusHistory } = data;
+  const { shipment, documents, declarations, statusHistory, deliveryResponse } = data;
   // FB-107 (card 171026115820) — Nâng = điểm lấy/nâng hàng, Hạ = điểm
   // hạ/trả hàng thật của lô, cùng một luật `resolveLiftDropPoints` với trang
   // chi tiết nội bộ: FCL = tên cảng nâng/hạ của container (không đảo theo
@@ -213,6 +221,20 @@ export default function PortalShipmentDetailPage() {
             <div className="portal-detail-grid__wide"><dt>Hạ</dt><dd>{liftDropPoints.drop ?? '—'}</dd></div>
           </dl>
         </section>
+
+      {deliveryResponse && (
+        <section className="portal-section">
+          <h2>Phản hồi giao hàng</h2>
+          <dl className="portal-detail-grid">
+            <div><dt>Phản hồi</dt><dd>{deliveryResponse.decision === 'DISPUTED' ? 'Đã báo sai lệch giao hàng' : 'Đã xác nhận nhận hàng'}</dd></div>
+            <div><dt>Thời điểm phản hồi</dt><dd>{formatDateTimeVN(deliveryResponse.respondedAt)}</dd></div>
+            {deliveryResponse.decision === 'DISPUTED' && <>
+              <div className="portal-detail-grid__wide"><dt>Lý do sai lệch</dt><dd>{deliveryResponse.reason || '—'}</dd></div>
+              <div><dt>Trạng thái xử lý</dt><dd>Chờ Quản lý xem xét</dd></div>
+            </>}
+          </dl>
+        </section>
+      )}
 
       <section className="portal-section portal-coordination">
         <h2>Cập nhật từ bộ phận Customer Service</h2>

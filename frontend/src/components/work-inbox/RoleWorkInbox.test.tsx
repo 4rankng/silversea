@@ -497,3 +497,48 @@ describe('SIL-998 — the status badge speaks the surface, not the ops verb', ()
     expect(within(table).queryByText('Cần xác nhận')).toBeNull();
   });
 });
+
+describe('customer delivery response visibility', () => {
+  beforeEach(() => {
+    apiGet.mockReset();
+    apiPost.mockReset();
+  });
+
+  it('a disputed row keeps the reason + review status and never reads as plain done', async () => {
+    apiGet.mockResolvedValue(response([
+      {
+        ...customerItem,
+        state: 'WAITING',
+        subtitle: 'Đã báo sai lệch giao hàng — chờ Quản lý xem xét',
+        blockers: [{ code: 'CUSTOMER_DISPUTE', label: 'Sai lệch giao hàng đang chờ Quản lý xem xét', ownerRole: 'MANAGER', ownerLabel: 'Quản lý' }],
+        nextAction: null,
+        deliveryResponseRequired: false,
+        deliveryResponse: { decision: 'DISPUTED', reason: 'Thiếu một kiện hàng', respondedAt: now, reviewStatus: 'PENDING_REVIEW' },
+      },
+    ]));
+    renderInbox(<RoleWorkInbox role="customer" title="Theo dõi lô hàng" description="Mô tả" customerId={14} scopeReady />);
+    expect(await screen.findByText('Đã báo sai lệch giao hàng — chờ Quản lý xem xét')).toBeTruthy();
+    expect(screen.getByText('Thiếu một kiện hàng')).toBeTruthy();
+    expect(screen.getByText('Chờ Quản lý xem xét')).toBeTruthy();
+    expect(screen.getByText('Sai lệch giao hàng đang chờ Quản lý xem xét')).toBeTruthy();
+    expect(screen.queryByText('Đã hoàn tất và đã phản hồi giao hàng')).toBeNull();
+    expect(screen.getByText('Đang xử lý', { selector: '.role-work-inbox__badge' })).toBeTruthy();
+    expect(screen.queryByText('Hoàn tất', { selector: '.role-work-inbox__badge' })).toBeNull();
+  });
+
+  it('a confirmed row reads as done with its own wording', async () => {
+    apiGet.mockResolvedValue(response([
+      {
+        ...customerItem,
+        state: 'DONE',
+        subtitle: 'Đã hoàn tất và đã xác nhận nhận hàng',
+        nextAction: null,
+        deliveryResponseRequired: false,
+        deliveryResponse: { decision: 'CONFIRMED', reason: null, respondedAt: now, reviewStatus: 'NOT_REQUIRED' },
+      },
+    ]));
+    renderInbox(<RoleWorkInbox role="customer" title="Theo dõi lô hàng" description="Mô tả" customerId={14} scopeReady />);
+    expect(await screen.findByText('Đã hoàn tất và đã xác nhận nhận hàng')).toBeTruthy();
+    expect(screen.getByText('Đã xác nhận nhận hàng')).toBeTruthy();
+  });
+});

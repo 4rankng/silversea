@@ -135,21 +135,38 @@ export async function customerWorkInbox(customerId: number, query: InboxQuery) {
   const podRows = deliveryTripIds.length === 0 ? [] : await db.select({ tripId: s.tripPodSubmissions.tripId, status: s.tripPodSubmissions.status, version: s.tripPodSubmissions.submissionVersion, id: s.tripPodSubmissions.id }).from(s.tripPodSubmissions).where(inArray(s.tripPodSubmissions.tripId, deliveryTripIds)).orderBy(desc(s.tripPodSubmissions.submissionVersion), desc(s.tripPodSubmissions.id));
   const latestPodByTrip = new Map<number, typeof podRows[number]>();
   for (const pod of podRows) if (!latestPodByTrip.has(pod.tripId)) latestPodByTrip.set(pod.tripId, pod);
-  const responses = deliveryEventIds.length === 0 ? [] : await db.select({ eventId: s.customerDeliveryResponses.customerVisibleEventId, eventVersion: s.customerDeliveryResponses.eventVersion }).from(s.customerDeliveryResponses).where(and(eq(s.customerDeliveryResponses.customerId, customerId), inArray(s.customerDeliveryResponses.customerVisibleEventId, deliveryEventIds)));
-  const responseKeys = new Set(responses.map((response) => `${response.eventId}:${response.eventVersion}`));
+  const responses = deliveryEventIds.length === 0 ? [] : await db.select({
+    eventId: s.customerDeliveryResponses.customerVisibleEventId,
+    eventVersion: s.customerDeliveryResponses.eventVersion,
+    decision: s.customerDeliveryResponses.decision,
+    reason: s.customerDeliveryResponses.reason,
+    respondedAt: s.customerDeliveryResponses.respondedAt,
+  }).from(s.customerDeliveryResponses).where(and(eq(s.customerDeliveryResponses.customerId, customerId), inArray(s.customerDeliveryResponses.customerVisibleEventId, deliveryEventIds)));
+  const responseByKey = new Map(responses.map((response) => [`${response.eventId}:${response.eventVersion}`, response]));
   const items: CustomerWorkInboxItem[] = [];
   for (const shipment of shipments) {
     const delivery = latestDeliveryByShipment.get(shipment.id);
-    const hasResponse = delivery?.eventId != null && responseKeys.has(`${delivery.eventId}:${delivery.eventVersion}`);
+    const response = delivery?.eventId != null ? responseByKey.get(`${delivery.eventId}:${delivery.eventVersion}`) : undefined;
+    const hasResponse = response != null;
     const needsResponse = Boolean(delivery && !hasResponse);
-    const done = shipment.status === 'COMPLETED' && hasResponse;
+    // A disputed delivery is NOT done: the customer answered, but the answer
+    // is a dispute awaiting the manager's decision — it must never read as
+    // plain "Hoàn tất" with the reason dropped.
+    const disputed = response?.decision === 'DISPUTED';
+    const done = shipment.status === 'COMPLETED' && response?.decision === 'CONFIRMED';
     const acceptedPod = delivery?.tripId != null && latestPodByTrip.get(delivery.tripId)?.status === 'ACCEPTED';
-    items.push({ id: `shipment:${shipment.id}`, entityType: 'shipment', entityId: shipment.id, title: billBookingTitle(shipment.blNumber, shipment.bookingRef), subtitle: done ? 'Đã hoàn tất và đã phản hồi giao hàng' : needsResponse ? 'Tài xế đã báo giao; đang chờ phản hồi của khách hàng' : 'Đang theo dõi', state: done ? 'DONE' : needsResponse ? 'ACTION' : 'WAITING', priority: needsResponse ? 100 : done ? 0 : 30, dueAt: shipment.due ? new Date(`${shipment.due}T00:00:00.000Z`).toISOString() : null, freshnessAt: (delivery?.occurredAt ?? shipment.updatedAt).toISOString(), blockers: emptyParty, advisories: emptyParty, nextAction: needsResponse && delivery?.eventId ? { label: 'Phản hồi giao hàng', targetRoute: `/portal/shipments/${shipment.id}` } : null, targetRoute: `/portal/shipments/${shipment.id}`, shipmentId: shipment.id, containerSummary: containerSummaryByShipment.get(shipment.id) ?? null,
+    const deliveryResponse = response ? {
+      decision: response.decision,
+      reason: response.reason,
+      respondedAt: response.respondedAt.toISOString(),
+      reviewStatus: response.decision === 'DISPUTED' ? 'PENDING_REVIEW' as const : 'NOT_REQUIRED' as const,
+    } : null;
+    items.push({ id: `shipment:${shipment.id}`, entityType: 'shipment', entityId: shipment.id, title: billBookingTitle(shipment.blNumber, shipment.bookingRef), subtitle: done ? 'Đã hoàn tất và đã xác nhận nhận hàng' : disputed ? 'Đã báo sai lệch giao hàng — chờ Quản lý xem xét' : needsResponse ? 'Tài xế đã báo giao; đang chờ phản hồi của khách hàng' : 'Đang theo dõi', state: done ? 'DONE' : needsResponse ? 'ACTION' : 'WAITING', priority: needsResponse ? 100 : disputed ? 80 : done ? 0 : 30, dueAt: shipment.due ? new Date(`${shipment.due}T00:00:00.000Z`).toISOString() : null, freshnessAt: (delivery?.occurredAt ?? shipment.updatedAt).toISOString(), blockers: disputed ? [{ code: 'CUSTOMER_DISPUTE', label: 'Sai lệch giao hàng đang chờ Quản lý xem xét', ownerRole: 'MANAGER', ownerLabel: 'Quản lý' }] : emptyParty, advisories: emptyParty, nextAction: needsResponse && delivery?.eventId ? { label: 'Phản hồi giao hàng', targetRoute: `/portal/shipments/${shipment.id}` } : null, targetRoute: `/portal/shipments/${shipment.id}`, shipmentId: shipment.id, containerSummary: containerSummaryByShipment.get(shipment.id) ?? null,
       // Delivery truth is EVENT-derived: a driver report or accepted POD is
       // evidence; only a genuinely IN_TRANSIT shipment may claim transport.
       // An assigned-but-not-departed lot reads NO_REPORT — the portal list
       // must never claim movement the shipment's own history disproves.
-      deliveryTruth: acceptedPod ? 'POD_ACCEPTED' : delivery ? 'DRIVER_REPORTED' : shipment.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT', deliveryResponseRequired: needsResponse, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null });
+      deliveryTruth: acceptedPod ? 'POD_ACCEPTED' : delivery ? 'DRIVER_REPORTED' : shipment.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT', deliveryResponseRequired: needsResponse, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null, deliveryResponse });
   }
   return pageWorkInboxItems(items, query);
 }

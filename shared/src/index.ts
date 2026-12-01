@@ -54,7 +54,7 @@ export {
 
 export type { PushAudience, TireStatus, NoInvoiceEvidenceType, DispatchClassification, ContainerClassification, TradeDirection, LclCargoFitStatus, LclCargoFitAssessment, LclCargoFitInput } from './constants';
 export type { DebitNoteStatus } from './constants';
-export { workInboxItemBaseSchema, workInboxResponseSchema, workInboxPartySchema, workInboxNextActionSchema, workInboxStateSchema, customerDeliveryResponseSchema, operationsWorkInboxItemSchema, driverWorkInboxItemSchema, customerWorkInboxItemSchema, accountantWorkInboxItemSchema, managerWorkInboxItemSchema, adminHealthInboxItemSchema } from './schemas/work-inbox';
+export { workInboxItemBaseSchema, workInboxResponseSchema, workInboxPartySchema, workInboxNextActionSchema, workInboxStateSchema, customerDeliveryResponseSchema, customerDeliveryResponseSnapshotSchema, operationsWorkInboxItemSchema, driverWorkInboxItemSchema, customerWorkInboxItemSchema, accountantWorkInboxItemSchema, managerWorkInboxItemSchema, adminHealthInboxItemSchema } from './schemas/work-inbox';
 export type {
   WorkInboxItemBase,
   WorkInboxResponse,
@@ -66,6 +66,7 @@ export type {
   ManagerWorkInboxItem,
   AdminHealthInboxItem,
   CustomerDeliveryResponseInput,
+  CustomerDeliveryResponseSnapshot,
 } from './schemas/work-inbox';
 
 export type {

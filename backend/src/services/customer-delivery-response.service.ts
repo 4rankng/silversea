@@ -1,6 +1,7 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { Role, type CustomerDeliveryResponseInput } from '@tingting/shared';
 import * as s from '../db/schema';
+import { db } from '../db';
 import { ApiError } from '../errors';
 import type { AuthUser } from '../middleware/auth';
 import { assertActorCanAccessShipment } from './shipment-coordination.service';
@@ -8,6 +9,37 @@ import { IDEMPOTENCY_ENDPOINTS, runIdempotent } from './idempotency.service';
 
 function responseDto(row: typeof s.customerDeliveryResponses.$inferSelect) {
   return { id: row.id, deliveryAttemptId: row.deliveryAttemptId, eventId: row.customerVisibleEventId, eventVersion: row.eventVersion, decision: row.decision, reason: row.reason, evidenceRefs: row.evidenceRefs, respondedAt: row.respondedAt.toISOString() };
+}
+
+export interface ShipmentDeliveryResponseView {
+  eventId: number;
+  decision: 'CONFIRMED' | 'DISPUTED';
+  reason: string | null;
+  respondedAt: string;
+  reviewStatus: 'NOT_REQUIRED' | 'PENDING_REVIEW';
+}
+
+/** The customer's latest delivery response for a shipment — the reason and
+ *  review state the portal detail must keep visible after reload. */
+export async function getShipmentDeliveryResponse(shipmentId: number): Promise<ShipmentDeliveryResponseView | null> {
+  const [row] = await db.select({
+    eventId: s.customerDeliveryResponses.customerVisibleEventId,
+    decision: s.customerDeliveryResponses.decision,
+    reason: s.customerDeliveryResponses.reason,
+    respondedAt: s.customerDeliveryResponses.respondedAt,
+  }).from(s.customerDeliveryResponses)
+    .innerJoin(s.customerVisibleEvents, eq(s.customerDeliveryResponses.customerVisibleEventId, s.customerVisibleEvents.id))
+    .where(eq(s.customerVisibleEvents.shipmentId, shipmentId))
+    .orderBy(desc(s.customerDeliveryResponses.respondedAt), desc(s.customerDeliveryResponses.id))
+    .limit(1);
+  if (!row) return null;
+  return {
+    eventId: row.eventId,
+    decision: row.decision,
+    reason: row.reason,
+    respondedAt: row.respondedAt.toISOString(),
+    reviewStatus: row.decision === 'DISPUTED' ? 'PENDING_REVIEW' : 'NOT_REQUIRED',
+  };
 }
 
 export async function submitCustomerDeliveryResponse(args: {
