@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-02 — fix(config): SIL-1474 follow-up — nhãn dải hàng nặng trên LƯỚI BÁO GIÁ đọc ">= 20 tấn"
+
+Repro QA (build 0a91b366, comment 13745): /config/quotations → frame "QA P2-DATA
+27/11 frame A - Long Minh 5T route Que Vo" → lưới Hải Phòng–NEWEB vẫn đọc
+"Cont20 >20t" / "Cont40 nặng >20t" (12× ">20t", 0× ">= 20") — fix 06320c1f đã
+đổi form LCL / danh mục loại xe / export / seed nhưng bỏ sót bậc nhãn ngắn của
+LƯỚI (QUOTATION_GRID_COLUMNS).
+
+- **Nhãn lưới (shared)** — 2 dòng nặng của QUOTATION_GRID_COLUMNS: "Cont20 >= 20
+  tấn" / "Cont40 nặng >= 20 tấn" (KB Ch.3 §3.6.4, Ch.5 §5.2.7 — từ 20 tấn trở
+  lên; đúng 20,0t là NẶNG). Nguồn duy nhất cho cả lưới khung giá lẫn preview
+  nhập file (import classLabel = column.label); nhãn đầy đủ của export
+  (classLabel) và parser nhập (nhận cả '> 20' cũ lẫn '>= 20') không đổi —
+  round-trip giữ nguyên.
+- **Test** — QuotationRouteBlock.inherit 3 pin + QuotationRouteBlock.state 1 pin
+  theo nhãn mới · FE src/pages/config 44 files 301/301 · BE quotation
+  (export-contract / import-label-parse / sil1070) 13/13 · tsc sạch trong các
+  file của ticket.
+
 ## 2026-12-02 — fix(accounting): CR12-04 — phiếu thu đủ 3 vai trò: Số phiếu thu trên app lái xe, người chi đủ tên, đổi HĐ theo luật per-lô (SIL-1465)
 
 Repro QA (build 0a91b366, comment 13738): cả 2 nhánh lái xe vẫn đỏ — form chi

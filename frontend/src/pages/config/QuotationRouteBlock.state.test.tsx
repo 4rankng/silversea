@@ -63,7 +63,7 @@ describe('UI35 quotation draft identity and pending blur', () => {
     // The missing mark and the label share the ONE Giá cos cell — '—' first.
     const giaCosCell = within(row15!).getByText('Thiếu giá 15T').closest('td');
     expect(giaCosCell?.textContent).toMatch(/^—\s*Thiếu giá 15T$/);
-    const rowCont40 = rows.find((row) => within(row).getByRole('rowheader').querySelector('.data-token')?.textContent === 'Cont40 nặng >20t');
+    const rowCont40 = rows.find((row) => within(row).getByRole('rowheader').querySelector('.data-token')?.textContent === 'Cont40 nặng >= 20 tấn');
     expect(within(rowCont40!).getByText('Thiếu giá')).toBeTruthy();
     expect(within(rowCont40!).queryByText('Thiếu giá 15T')).toBeNull();
   });

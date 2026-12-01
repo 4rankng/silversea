@@ -41,7 +41,7 @@ describe('SIL-1039 — hạng nặng kế thừa giá hạng nhẹ (K5.18)', () 
         : cell)),
     };
     const { container } = render(<RouteBlock block={block} saving={false} onSaveHeSo={() => {}} />);
-    const row = rowFor(container, 'Cont20 >20t');
+    const row = rowFor(container, 'Cont20 >= 20 tấn');
     expect(within(row).queryByText('Thiếu giá')).toBeNull();
     expect(within(row).getByText('kế thừa hạng nhẹ / giá tạm')).toBeTruthy();
     const cells = within(row).getAllByRole('cell');
@@ -58,7 +58,7 @@ describe('SIL-1039 — hạng nặng kế thừa giá hạng nhẹ (K5.18)', () 
         : cell)),
     };
     const { container } = render(<RouteBlock block={block} saving={false} onSaveHeSo={() => {}} />);
-    const row = rowFor(container, 'Cont20 >20t');
+    const row = rowFor(container, 'Cont20 >= 20 tấn');
     expect(within(row).queryByText(/kế thừa/)).toBeNull();
     expect(within(row).getByText(/4\.100\.000/)).toBeTruthy();
     expect(within(row).queryByText('Thiếu giá')).toBeNull();
@@ -72,7 +72,7 @@ describe('SIL-1039 — hạng nặng kế thừa giá hạng nhẹ (K5.18)', () 
         : cell)),
     };
     const { container } = render(<RouteBlock block={block} saving={false} onSaveHeSo={() => {}} />);
-    const row = rowFor(container, 'Cont20 >20t');
+    const row = rowFor(container, 'Cont20 >= 20 tấn');
     expect(within(row).getByText('Thiếu giá')).toBeTruthy();
     expect(within(row).queryByText(/kế thừa/)).toBeNull();
   });

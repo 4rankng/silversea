@@ -47,9 +47,12 @@ export const QUOTATION_GRID_COLUMNS: readonly (QuotationColumnKey & { label: str
   { vehicleSizeClassCode: '10T', label: 'Xe 10T' },
   { vehicleSizeClassCode: '15T', label: 'Xe 15T' },
   { vehicleSizeClassCode: 'CONT20.LIGHT', label: 'Cont20 <20t' },
-  { vehicleSizeClassCode: 'CONT20.HEAVY', label: 'Cont20 >20t' },
+  // SIL-1474 — the heavy band's wording is the Folio threshold ">= 20 tấn"
+  // (KB Ch.3 §3.6.4 / Ch.5 §5.2.7: từ 20 tấn trở lên — exactly 20.0t is
+  // HEAVY). The old '>20t' spelled a boundary the pricing law excludes.
+  { vehicleSizeClassCode: 'CONT20.HEAVY', label: 'Cont20 >= 20 tấn' },
   { vehicleSizeClassCode: 'CONT40.LIGHT', label: 'Cont40 nhẹ <20t' },
-  { vehicleSizeClassCode: 'CONT40.HEAVY', label: 'Cont40 nặng >20t' },
+  { vehicleSizeClassCode: 'CONT40.HEAVY', label: 'Cont40 nặng >= 20 tấn' },
 ] as const;
 
 /** Base truck classes of the grid ladder (1.25T…15T) — the hàng-lẻ half. */
