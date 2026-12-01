@@ -15,6 +15,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DebitMergeItem } from '@tingting/shared';
+import { businessDateISO } from '../../lib/format';
+
+// Month-rollover law: the page seeds its date window from the CURRENT business
+// month (usePeriodRange → calendarMonthRange fallback), so board fixtures must
+// book delivery inside that month or the default filter drops every row and
+// the mobile list renders "Không có lô nào khớp" (RED every month-1st).
+const BOARD_MONTH = businessDateISO().slice(0, 7);
 
 const { listMergeBoard, getBootstrap } = vi.hoisted(() => ({
   listMergeBoard: vi.fn(),
@@ -105,8 +112,8 @@ beforeEach(() => {
   getBootstrap.mockResolvedValue({ customers: [], trucks: [] });
   listMergeBoard.mockResolvedValue({
     items: [
-      row({ shipmentId: 1, billOrBookNumber: 'BL-A', deliveryDate: '2026-11-18', routeName: 'HCM-DL' }),
-      row({ shipmentId: 2, billOrBookNumber: 'BL-B', deliveryDate: '2026-11-19', routeName: 'HCM-DL', containers: [{ id: 1, containerNumber: 'TWCU8170772', containerType: null }] }),
+      row({ shipmentId: 1, billOrBookNumber: 'BL-A', deliveryDate: `${BOARD_MONTH}-18`, routeName: 'HCM-DL' }),
+      row({ shipmentId: 2, billOrBookNumber: 'BL-B', deliveryDate: `${BOARD_MONTH}-19`, routeName: 'HCM-DL', containers: [{ id: 1, containerNumber: 'TWCU8170772', containerType: null }] }),
     ],
     total: 2,
   });

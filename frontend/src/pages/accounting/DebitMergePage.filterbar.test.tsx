@@ -11,6 +11,14 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DebitMergeItem } from '@tingting/shared';
+import { businessDateISO } from '../../lib/format';
+
+// Month-rollover law: the page seeds its date window from the CURRENT business
+// month (usePeriodRange → calendarMonthRange fallback), so board fixtures must
+// book delivery inside that month (and the explicit "Từ ngày" inputs must use
+// the same month) or the default filter drops every row (RED every month-1st).
+const BOARD_MONTH = businessDateISO().slice(0, 7);
+const FROM_INPUT = `01/${BOARD_MONTH.slice(5, 7)}/${BOARD_MONTH.slice(0, 4)}`;
 
 const { listMergeBoard, getBootstrap } = vi.hoisted(() => ({
   listMergeBoard: vi.fn(),
@@ -104,9 +112,9 @@ beforeEach(() => {
   getBootstrap.mockResolvedValue({ customers: [], trucks: [] });
   listMergeBoard.mockResolvedValue({
     items: [
-      row({ shipmentId: 1, billOrBookNumber: 'BL-SEP-OLD', deliveryDate: '2026-09-01', routeName: 'HN-HP' }),
-      row({ shipmentId: 2, billOrBookNumber: 'JJCTCHPDY260305', deliveryDate: '2026-11-02', routeName: 'HCM-QN', containers: [{ id: 1, containerNumber: 'TWCU8170772', containerType: null }] }),
-      row({ shipmentId: 3, billOrBookNumber: 'BL-NOV-LATEST', deliveryDate: '2026-11-18', routeName: 'HCM-DL' }),
+      row({ shipmentId: 1, billOrBookNumber: 'BL-SEP-OLD', deliveryDate: '2000-01-01', routeName: 'HN-HP' }),
+      row({ shipmentId: 2, billOrBookNumber: 'JJCTCHPDY260305', deliveryDate: `${BOARD_MONTH}-02`, routeName: 'HCM-QN', containers: [{ id: 1, containerNumber: 'TWCU8170772', containerType: null }] }),
+      row({ shipmentId: 3, billOrBookNumber: 'BL-NOV-LATEST', deliveryDate: `${BOARD_MONTH}-18`, routeName: 'HCM-DL' }),
     ],
     total: 3,
   });
@@ -136,7 +144,7 @@ describe('DebitMergePage — UX-01 Bộ lọc disclosure', () => {
     fireEvent.change(screen.getByLabelText('Tuyến đường'), { target: { value: 'HCM' } });
     expect(within(toggle).getByText('1')).toBeTruthy();
     // The date range counts as ONE more point once either end is set.
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '01/11/2026' } });
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: FROM_INPUT } });
     expect(within(toggle).getByText('2')).toBeTruthy();
     // Clearing the route drops the count live; the date point stays until
     // the field itself is cleared (the buffered field owns that gesture).
@@ -149,7 +157,7 @@ describe('DebitMergePage — UX-01 Bộ lọc disclosure', () => {
     renderPage();
     await screen.findByText('BL-NOV-LATEST');
     const toggle = screen.getByTestId('debit-merge-filterbar-toggle');
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '01/11/2026' } });
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: FROM_INPUT } });
     expect(bodyBills()).toEqual(['BL-NOV-LATEST', 'JJCTCHPDY260305']);
     // Close (the panel hides at narrow widths) and reopen: same query —
     // the rows stay filtered and the badge still counts the date point.

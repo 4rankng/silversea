@@ -71,6 +71,12 @@ vi.mock('../../lib/csv', () => ({ downloadCSV }));
 import { DebitMergePage } from './DebitMergePage';
 import { ToastProvider } from '../../components/shared/Toast';
 import type { DebitMergeItem } from '@tingting/shared';
+import { businessDateISO } from '../../lib/format';
+
+// Month-rollover law: the page seeds its date window from the CURRENT business
+// month (usePeriodRange → calendarMonthRange fallback) — fixture delivery dates
+// must live inside it or the default filter drops every row (RED every month-1st).
+const BOARD_MONTH = businessDateISO().slice(0, 7);
 
 function renderPage() {
   return render(
@@ -91,7 +97,7 @@ const mergeRow = (shipmentId: number, bill: string, lockStatus: 'OPEN' | 'LOCKED
   customerName: 'KH A',
   factoryName: 'NM A',
   routeName: 'Hải Phòng → Bắc Ninh',
-  deliveryDate: '2026-11-18',
+  deliveryDate: `${BOARD_MONTH}-18`,
   billOrBookNumber: bill,
   creatorName: null,
   creatorCode: null,
