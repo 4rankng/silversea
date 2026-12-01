@@ -143,22 +143,41 @@ export default function PayableDetailPage() {
   const [paymentReceiptId, setPaymentReceiptId] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // SIL-1481 (EXP-01) — "click → file về HOẶC lỗi rõ": hết đường im lặng
+  // (trước đây anchor rời + revoke tức thì có thể nuốt tải xuống, popup bị
+  // chặn thì mất tệp không một lời). Kỳ lọc của trang đi kèm — file là SAO
+  // KÊ KỲ của đúng dải đang xem (số dư đầu / phát sinh / số dư cuối).
   const downloadExport = async (format: string) => {
     setShowExportMenu(false);
     try {
-      const blob = await api.getBlob(`${FINANCIAL.SUPPLIER_STATEMENT_EXPORT(Number(id))}?format=${format}`);
+      const query = new URLSearchParams({ format });
+      if (appliedPeriodRange.dateFrom) query.set('dateFrom', appliedPeriodRange.dateFrom);
+      if (appliedPeriodRange.dateTo) query.set('dateTo', appliedPeriodRange.dateTo);
+      const blob = await api.getBlob(`${FINANCIAL.SUPPLIER_STATEMENT_EXPORT(Number(id))}?${query}`);
+      if (blob.size === 0) throw new Error('Máy chủ trả tệp sao kê trống — vui lòng thử lại.');
       const url = URL.createObjectURL(blob);
       if (format === 'pdf') {
-        window.open(url, '_blank');
-      } else {
-        const a = document.createElement('a');
-        a.href = url;
-        const supplierName = typedStatement?.supplier.name || 'nha-cung-cap';
-        const safeSupplierName = supplierName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
-        a.download = `sao-ke-${safeSupplierName || 'nha-cung-cap'}.xlsx`;
-        a.click();
-        URL.revokeObjectURL(url);
+        const win = window.open(url, '_blank');
+        if (!win) {
+          URL.revokeObjectURL(url);
+          showToast({ kind: 'error', message: 'Trình duyệt chặn cửa sổ xem sao kê — cho phép cửa sổ bật lên của trang rồi bấm lại.' });
+          return;
+        }
+        showToast({ kind: 'success', message: 'Đã mở bản sao kê để in.' });
+        return;
       }
+      const a = document.createElement('a');
+      a.href = url;
+      const supplierName = typedStatement?.supplier.name || 'nha-cung-cap';
+      const safeSupplierName = supplierName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+      a.download = `sao-ke-${safeSupplierName || 'nha-cung-cap'}.xlsx`;
+      // Anchor phải nằm trong DOM (một số engine nuốt click của anchor rời) và
+      // revoke TRỄ để trình duyệt kịp bắt đầu tải tệp.
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      showToast({ kind: 'success', message: 'Đã xuất sao kê — tệp Excel đang tải xuống.' });
     } catch (err) {
       toastActionError(showToast, 'xuất sao kê', err, 'Lỗi xuất sao kê');
     }

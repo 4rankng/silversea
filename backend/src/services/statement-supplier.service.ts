@@ -279,6 +279,10 @@ export async function exportSupplierStatementXlsx(
     txnLabels: VENDOR_TXN_LABELS,
     ledgerRows: data.ledgerRows,
     totalOutstanding: data.totalOutstanding,
+    // SIL-1481 (EXP-01) — file là SAO KÊ KỲ: kỳ ghi rõ + số dư đầu/phát sinh/
+    // số dư cuối của kỳ (tham chiếu thanh toán render theo statementReceiptCode).
+    period: { dateFrom: data.periodSummary?.dateFrom ?? null, dateTo: data.periodSummary?.dateTo ?? null },
+    periodSummary: data.periodSummary,
     agingBuckets: data.agingBuckets,
   }, dateStr, writable);
 }
@@ -298,6 +302,9 @@ export async function exportSupplierStatementHtml(
     txnLabels: VENDOR_TXN_LABELS,
     ledgerRows: data.ledgerRows,
     totalOutstanding: data.totalOutstanding,
+    // SIL-1481 (EXP-01) — cùng nội dung sao kê kỳ với nhánh XLSX ở trên.
+    period: { dateFrom: data.periodSummary?.dateFrom ?? null, dateTo: data.periodSummary?.dateTo ?? null },
+    periodSummary: data.periodSummary,
     agingBuckets: data.agingBuckets,
   }, dateStr);
 }

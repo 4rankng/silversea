@@ -3,6 +3,7 @@
 // the printable HTML letterhead. Extracted from statement.service.ts verbatim
 // (pure code movement).
 import { TxnType, statementClosingBalance, statementReconciliation } from '@tingting/shared';
+import type { PeriodSummary } from '@tingting/shared';
 import { escapeHtml } from '../lib/format';
 import { getCompanyInfo } from './company-info.service';
 import { stampCompanyHeaderXlsx, companyHeaderHtml, loadLogoDataUrl } from './lib/export-company';
@@ -12,8 +13,14 @@ import type { EnrichedLedgerRow, CustomerStatementData } from './statement-share
 // the customer's reconciliation key against bank/cash books. It renders
 // VERBATIM (leading zeros, '/') on every payment line of every statement
 // output; rows that carry their own references keep them untouched.
+// SIL-1481 (EXP-01) — "mỗi dòng thanh toán" includes AP payments
+// (VENDOR_PAYMENT, receiptId là tham chiếu đối chiếu của NCC — Folio §6.2);
+// trước đây chỉ dòng thu (PAYMENT_RECEIVED) mang mã nên sao kê NCC mất tham
+// chiếu thanh toán.
 export function statementReceiptCode(row: Pick<EnrichedLedgerRow, 'txnType' | 'receiptId'>): string | null {
-  return row.txnType === TxnType.PAYMENT_RECEIVED && row.receiptId ? row.receiptId : null;
+  return (row.txnType === TxnType.PAYMENT_RECEIVED || row.txnType === TxnType.VENDOR_PAYMENT) && row.receiptId
+    ? row.receiptId
+    : null;
 }
 
 /** Ghi-chú cell text (XLSX): note plus the verbatim receipt code on its own line. */
@@ -70,9 +77,11 @@ export interface StatementExportConfig {
   unappliedCash?: number;
   closingBalance?: number;
   /** SIL-1446 — the period the file covers ("ghi rõ khoảng ngày trong file").
-   *  `undefined` (supplier leaves) omits the line; `null` bounds render
-   *  "Toàn bộ lịch sử". */
+   *  `null` bounds render "Toàn bộ lịch sử". */
   period?: { dateFrom: string | null; dateTo: string | null } | null;
+  /** SIL-1481 (EXP-01) — "số dư đầu, phát sinh, số dư cuối" của kỳ sao kê.
+   *  Omitted (AR leaves) keeps the file as-is; supplier leaves pass theirs. */
+  periodSummary?: PeriodSummary;
   agingBuckets: Array<{ range: string; amount: number }>;
   unpaidTrips?: CustomerStatementData['unpaidTrips'];
 }
@@ -155,6 +164,26 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
     sheet.mergeCells(`A${currentOffset}:H${currentOffset}`);
     sheet.getRow(currentOffset).height = 18;
     currentOffset++;
+  }
+
+  // SIL-1481 (EXP-01) — "số dư đầu, phát sinh, số dư cuối" của kỳ sao kê.
+  if (config.periodSummary) {
+    const summaryRows: Array<[string, number]> = [
+      ['SỐ DƯ ĐẦU KỲ:', config.periodSummary.openingBalance],
+      ['PHÁT SINH TRONG KỲ:', config.periodSummary.periodActivity],
+      ['SỐ DƯ CUỐI KỲ:', config.periodSummary.closingBalance],
+    ];
+    for (const [label, value] of summaryRows) {
+      sheet.getCell(`A${currentOffset}`).value = label;
+      sheet.getCell(`A${currentOffset}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF374151' } };
+      sheet.mergeCells(`A${currentOffset}:D${currentOffset}`);
+      sheet.getCell(`E${currentOffset}`).value = value;
+      sheet.getCell(`E${currentOffset}`).font = { name: 'Segoe UI', size: 12, bold: true, color: { argb: 'FF374151' } };
+      sheet.getCell(`E${currentOffset}`).numFmt = '#,##0" ₫"';
+      sheet.mergeCells(`E${currentOffset}:H${currentOffset}`);
+      sheet.getRow(currentOffset).height = 22;
+      currentOffset++;
+    }
   }
 
   // Total Outstanding Row
@@ -485,6 +514,7 @@ ${header}
   ${config.period !== undefined ? `${escapeHtml(statementPeriodLabel(config.period))}<br>` : ''}Ngày xuất: ${dateStr}
 </div>
 <div class="total">Tổng nợ (dư nợ phải thu): ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
+${config.periodSummary ? `<div class="total-sub">Số dư đầu kỳ: ${config.periodSummary.openingBalance.toLocaleString('vi-VN')} ₫ · Phát sinh trong kỳ: ${config.periodSummary.periodActivity.toLocaleString('vi-VN')} ₫ · Số dư cuối kỳ: ${config.periodSummary.closingBalance.toLocaleString('vi-VN')} ₫</div>` : ''}
 ${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · Chênh lệch đối chiếu: ${statementReconciliation(config).difference.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${statementClosingBalance(config).toLocaleString('vi-VN')} ₫</div>
 <div class="total-sub">${escapeHtml(STATEMENT_METRIC_DEFINITIONS)}</div>` : ''}
 <table class="aging">${agingRows}</table>
