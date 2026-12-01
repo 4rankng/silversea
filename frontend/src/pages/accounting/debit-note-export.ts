@@ -25,6 +25,14 @@ export async function downloadRoundPreviewXlsx(preview: DebitNoteRoundPreview, f
   // subtitle below inherits it instead of repeating the ternary.
   const roundLabel = `Lần ${preview.round.roundNo} · ${preview.round.periodKey} · ${preview.round.direction === 'THU' ? 'Phải thu' : 'Phải trả'}`;
   const isTra = preview.round.direction === 'TRA';
+  // SIL-1510 — the header names the STATEMENT'S RECIPIENT: a TRA workbook is
+  // addressed to the nhà xe ('nhà xe: …' — the preview dialog's label, a named
+  // gap '—' when unresolved, never a borrowed customer name), while the
+  // customer stays a per-row fact only; the THU GIẤY BÁO NỢ keeps the customer
+  // as its header identity, unchanged.
+  const counterparty = isTra
+    ? `nhà xe: ${preview.round.carrierLabel?.trim() || '—'}`
+    : preview.round.customerName ?? '—';
   const plateHeaders: string[] = isTra
     ? ['BKS thực', 'Loại xe tính cước trả']
     : ['BKS báo khách', 'GHI CHÚ'];
@@ -57,7 +65,7 @@ export async function downloadRoundPreviewXlsx(preview: DebitNoteRoundPreview, f
     ],
     {
       title: isTra ? 'BẢN KÊ CÔNG NỢ NHÀ XE PHẢI TRẢ' : 'GIẤY BÁO NỢ',
-      subtitle: `Đợt ${roundLabel} · ${preview.round.customerName ?? '—'} · VAT ${preview.round.vatRate}%`,
+      subtitle: `Đợt ${roundLabel} · ${counterparty} · VAT ${preview.round.vatRate}%`,
       // SIL-1094 — both directions share the 5-column shape now (GHI CHÚ
       // on the THU Debit Note, Loại xe tính cước trả on the TRA sheet).
       columnTypes: ['text', 'text', 'text', 'text', 'currency'],

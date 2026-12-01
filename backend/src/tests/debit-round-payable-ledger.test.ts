@@ -89,9 +89,9 @@ async function mkTripWithPlate(lot: { shipmentId: number; customerId: number; ro
   track(() => db.delete(s.tripCarrierInfo).where(eq(s.tripCarrierInfo.tripId, trip.id)));
 }
 
-async function mkTraRound(customerId: number, shipmentId: number, roundNo: number): Promise<number> {
+async function mkTraRound(customerId: number, shipmentId: number, roundNo: number, carrierKey = 'PLATE:51B-999.99'): Promise<number> {
   const [round] = await db.insert(s.debitSettlementRounds).values({
-    customerId, direction: 'TRA', carrierKey: 'PLATE:51B-999.99',
+    customerId, direction: 'TRA', carrierKey,
     periodKey: '2026-08', roundNo,
     dateFrom: DAY, dateTo: DAY,
     amount: '1000000', vatRate: 0, createdBy: 1,
@@ -121,6 +121,9 @@ describe('SIL-1092 — bản kê nhà xe phải trả in BKS thực + loại xe 
 
     const preview = await getDebitNoteRoundPreview(roundId);
     assert.equal(preview.round.direction, 'TRA');
+    // SIL-1510 — the export header's recipient label rides the wire (the
+    // rounds-table naming law: PLATE key → the plate itself).
+    assert.equal(preview.round.carrierLabel, '51B-999.99');
     assert.equal(preview.items.length, 1);
     const item = preview.items[0]!;
     // The customer-facing plate exists on the lot but NEVER reaches the TRA
@@ -145,7 +148,11 @@ describe('SIL-1092 — bản kê nhà xe phải trả in BKS thực + loại xe 
       amount: '1000000', vatRate: 0, createdBy: 1,
     }).returning({ id: s.debitSettlementRounds.id });
     track(() => db.delete(s.debitSettlementRounds).where(eq(s.debitSettlementRounds.id, round.id)));
-    await db.insert(s.debitSettlementRoundLots).values({ roundId: round.id, shipmentId: lot.shipmentId });
+    // FIN-01 bridge law (SIL-1363) — a THU preview reconciles each lot's
+    // CLOSED basis; the chốt act records it on the lot row in production
+    // (the basis chốt summed into the round amount), so the fixture seeds
+    // the same basis. Assertions below stay the plate law they always pinned.
+    await db.insert(s.debitSettlementRoundLots).values({ roundId: round.id, shipmentId: lot.shipmentId, amount: '1000000' });
     track(() => db.delete(s.debitSettlementRoundLots).where(eq(s.debitSettlementRoundLots.roundId, round.id)));
     const [lock] = await db.insert(s.shipmentCostLocks).values({
       shipmentId: lot.shipmentId, shipmentVersionAtLock: 1, lockedBy: 1,
@@ -162,5 +169,21 @@ describe('SIL-1092 — bản kê nhà xe phải trả in BKS thực + loại xe 
     // The payable facts still ride the wire (unused by the THU table).
     assert.ok(item.actualTruckNo?.includes('29H-777.77'));
     assert.equal(item.vehicleType, 'Xe tải 9 tấn');
+  });
+
+  test('TRA preview names the nhà xe recipient beside the per-row customer (CUST carrier key, SIL-1510)', async () => {
+    const lot = await mkLotWithVehicleFacts('NX');
+    await mkTripWithPlate(lot, '', '51B-999.99', 1_000_000);
+    const [carrier] = await db.insert(s.customers).values({ name: `S92 Carrier ${suffix}` })
+      .returning({ id: s.customers.id });
+    track(() => db.delete(s.customers).where(eq(s.customers.id, carrier.id)));
+    const roundId = await mkTraRound(lot.customerId, lot.shipmentId, 3, `CUST:${carrier.id}`);
+
+    const preview = await getDebitNoteRoundPreview(roundId);
+    // The workbook header names the CARRIER as recipient ('nhà xe: …'); the
+    // customer stays the per-row identity — never the header identity.
+    assert.equal(preview.round.carrierLabel, `S92 Carrier ${suffix}`);
+    assert.equal(preview.round.customerName, `S92 NX ${suffix}`);
+    assert.equal(preview.totals.net, 1_000_000);
   });
 });

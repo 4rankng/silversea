@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-01 — fix(accounting): sao kê nhà xe TRA ghi tên nhà xe là bên nhận trong header (SIL-1510)
+
+Repro QA: batch payable T12 đã close (QA-DEC-LCL-GRP2-C/D) → xuất sao kê nhà
+xe — preview gọi đúng "nhà xe: QA UI Carrier 1128" nhưng workbook chỉ 1 sheet,
+header + cột khách hàng đều là Long Minh; tên nhà xe không tồn tại trong file
+→ khi forward, người nhận không rõ bên nhận sao kê.
+
+- **Header (FE)** — workbook TRA (BẢN KÊ CÔNG NỢ NHÀ XE PHẢI TRẢ) đổi định
+  danh header sang bên nhận kèm nhãn "nhà xe: <tên>" (đúng ngữ cảnh preview
+  dialog); khách hàng chỉ còn là dữ kiện từng dòng shipment (cột KHÁCH HÀNG).
+  Không giải được nhà xe → "nhà xe: —", không bịa tên. Hướng THU (GIẤY BÁO NỢ)
+  giữ nguyên: khách là định danh header.
+- **Wire (BE)** — round preview mang thêm `carrierLabel`, cùng luật đặt tên với
+  bảng TỔNG HỢP đợt chốt, để header workbook dùng đúng tên nhà xe preview
+  dialog hiển thị (không suy đoán tên).
+- **Số liệu đã verify giữ nguyên** — 0₫ / 120.000₫, VAT 0%, BKS thực
+  15C-991.49, "Xe 2.5 tấn"; shape 1 sheet 5 cột không đổi.
+- **Test** — FE `debit-note-export.test.ts` 3 pin (TRA header nhà xe + không
+  nhận diện khách ở header, thiếu tên → "nhà xe: —", THU nguyên vẹn) · BE
+  `debit-round-payable-ledger.test.ts` pin wire `carrierLabel` (PLATE + CUST
+  carrier key).
+
 ## 2026-12-01 — fix(portal): in sao kê từ browser ra đủ dòng giao dịch + số phiếu thu (SIL-1501)
 
 Repro QA: Sao kê công nợ Long Minh → In từ browser (điện thoại) — ra đúng 1

@@ -372,6 +372,10 @@ export interface DebitNoteRoundPreview {
     direction: 'THU' | 'TRA';
     vatRate: number;
     customerName: string | null;
+    /** SIL-1510 — the counterparty label, same naming law as the TỔNG HỢP
+     *  rounds table's carrierLabel (carrierKeyLabel): a TRA export header
+     *  names the nhà xe recipient with it; the customer stays a per-row fact. */
+    carrierLabel: string | null;
   };
   items: DebitNoteRoundPreviewItem[];
   totals: { net: number; tax: number; gross: number };
@@ -400,15 +404,25 @@ export async function getDebitNoteRoundPreview(roundId: number): Promise<DebitNo
   const lotRows = await db.select({ shipmentId: s.debitSettlementRoundLots.shipmentId })
     .from(s.debitSettlementRoundLots).where(eq(s.debitSettlementRoundLots.roundId, roundId));
   const shipmentIds = lotRows.map((row) => row.shipmentId).sort((a, b) => a - b);
-  const [nameRow] = await db.select({ name: operationalName(s.customers.shortName, s.customers.name) })
-    .from(s.customers).where(eq(s.customers.id, round.customerId)).limit(1);
+  // SIL-1510 — BOTH header names ride the rounds-table naming law
+  // (operationalName master data + carrierKeyLabel): the TRA export header
+  // names the nhà xe recipient with the SAME label the preview dialog's round
+  // row shows, so a CUST: carrier key resolves through this one name fetch.
+  const nameIds = new Set<number>([round.customerId]);
+  if (round.carrierKey.startsWith('CUST:')) nameIds.add(Number(round.carrierKey.slice(5)));
+  const nameRows = await db.select({
+    id: s.customers.id,
+    name: operationalName(s.customers.shortName, s.customers.name),
+  }).from(s.customers).where(inArray(s.customers.id, [...nameIds]));
+  const names = new Map(nameRows.map((r) => [r.id, r.name]));
   const roundHeader: DebitNoteRoundPreview['round'] = {
     id: round.id,
     roundNo: round.roundNo,
     periodKey: round.periodKey,
     direction: round.direction as 'THU' | 'TRA',
     vatRate: round.vatRate,
-    customerName: nameRow?.name ?? null,
+    customerName: names.get(round.customerId) ?? null,
+    carrierLabel: carrierKeyLabel(round.carrierKey, names),
   };
   if (shipmentIds.length === 0) return { round: roundHeader, items: [], totals: { net: 0, tax: 0, gross: 0 } };
 

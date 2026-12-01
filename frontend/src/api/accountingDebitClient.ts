@@ -269,6 +269,10 @@ export interface DebitNoteRoundPreview {
     direction: 'THU' | 'TRA';
     vatRate: number;
     customerName: string | null;
+    /** SIL-1510 — the recipient the TRA workbook header names ('nhà xe: …',
+     *  same label law as DebitSettlementRoundRow.carrierLabel). Optional so a
+     *  rolling deployment can lag the wire. */
+    carrierLabel?: string | null;
   };
   items: DebitNoteRoundPreviewItem[];
   totals: { net: number; tax: number; gross: number };
