@@ -262,6 +262,15 @@ async function renderLongMinhDebitXlsx(
   ws.getCell(7, 1).font = { name: 'Tahoma', size: 12, bold: true };
   ws.getCell(7, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
+  // SIL-1505 (EXP-07) — a canceled note must never forward as payable: the
+  // workbook carries a prominent cancellation banner next to the title.
+  if ((doc.debitNoteStatus ?? 'DRAFT') === 'CANCELED') {
+    ws.mergeCells(8, 1, 8, lastColumn);
+    ws.getCell(8, 1).value = 'CHỨNG TỪ ĐÃ HỦY — số tiền trong bảng kê này KHÔNG còn phải thanh toán';
+    ws.getCell(8, 1).font = { name: 'Tahoma', size: 11, bold: true, color: { argb: 'FFDC2626' } };
+    ws.getCell(8, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+  }
+
   ws.getCell(9, 1).value = 'Đơn vị phát hành';
   ws.getCell(9, 2).value = issuer?.name || '';
   ws.getCell(10, 1).value = 'Địa chỉ';
@@ -387,7 +396,10 @@ async function renderLongMinhDebitXlsx(
     ['Tổng phí chi hộ', recoverableSubtotal],
     ['VAT đã bao gồm trong các dòng', vatAmount],
     ['Điều chỉnh khác theo chứng từ', documentAdjustment],
-    ['Tổng thanh toán', grandTotal],
+    // SIL-1505 (EXP-07) — the total must read as historical on a canceled note.
+    [(doc.debitNoteStatus ?? 'DRAFT') === 'CANCELED'
+      ? 'Tổng thanh toán (chứng từ ĐÃ HỦY — không phải trả)'
+      : 'Tổng thanh toán', grandTotal],
   ];
   summaryRows.forEach(([label, amount], offset) => {
     const row = summaryStartRow + offset;
@@ -681,7 +693,9 @@ export async function renderDebitNoteXlsx(
   ws.mergeCells(totalRow, 6, totalRow, 7);
   ws.getCell(totalRow, 2).value = `Lưu ý: ${snap.termsText || 'Vui lòng ghi số tham chiếu giấy báo nợ này trong chứng từ thanh toán'}`;
   ws.getCell(totalRow, 2).font = grayFont;
-  ws.getCell(totalRow, 6).value = 'Tổng cộng';
+  ws.getCell(totalRow, 6).value = (doc.debitNoteStatus ?? 'DRAFT') === 'CANCELED'
+    ? 'Tổng cộng (ĐÃ HỦY — không phải trả)'
+    : 'Tổng cộng';
   ws.getCell(totalRow, 6).font = boldFont;
   ws.getCell(totalRow, 6).alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getCell(totalRow, 8).value = { formula: `SUM(H${dataStartRow}:H${totalRow - 1})`, result: totalAmount };

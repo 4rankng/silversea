@@ -43,9 +43,10 @@ test('khối tổng khớp phục: tạm tính + VAT = tổng — hết lỗ h�
 });
 
 test('nhãn VAT mang % từ dữ liệu dòng (0.08 → "VAT (8%)"), không hardcode', () => {
-  const lines = customerDebitNotePdfTotalLines(resolveDebitNotePdfTotals(QA_DOC));
+  const lines = customerDebitNotePdfTotalLines(resolveDebitNotePdfTotals(QA_DOC), 'SENT');
   assert.equal(lines[0], 'Tạm tính trước VAT: 4.710.000 ₫');
   assert.equal(lines[1], 'VAT (8%): 376.800 ₫');
+  assert.equal(lines[2], 'Tổng thanh toán (bao gồm VAT): 5.086.800 ₫');
 });
 
 test('tỷ lệ hỗn hợp / thiếu vatRate → nhãn "VAT" trơn, không bịa %', () => {
@@ -57,13 +58,13 @@ test('tỷ lệ hỗn hợp / thiếu vatRate → nhãn "VAT" trơn, không bị
     ],
     totalTax: 18,
   };
-  assert.equal(customerDebitNotePdfTotalLines(resolveDebitNotePdfTotals(mixed))[1], 'VAT: 18 ₫');
+  assert.equal(customerDebitNotePdfTotalLines(resolveDebitNotePdfTotals(mixed), 'SENT')[1], 'VAT: 18 ₫');
   const noRate = {
     ...QA_DOC,
     lines: [chargeLine({ baseAmount: 100, taxAmount: 8 })],
     totalTax: 8,
   };
-  assert.equal(customerDebitNotePdfTotalLines(resolveDebitNotePdfTotals(noRate))[1], 'VAT: 8 ₫');
+  assert.equal(customerDebitNotePdfTotalLines(resolveDebitNotePdfTotals(noRate), 'SENT')[1], 'VAT: 8 ₫');
 });
 
 test('dòng miễn thuế (tax = 0) → không bịa % cho dòng VAT 0', () => {

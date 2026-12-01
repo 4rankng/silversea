@@ -128,16 +128,27 @@ export function resolveDebitNotePdfTotals(
   return { net, tax, gross, vatRatePercent };
 }
 
+/** SIL-1505 (EXP-07) — a canceled note must never forward as payable: the PDF
+ *  carries the cancellation banner under the header. Null on live notes. */
+export function debitNotePdfCancellationBanner(status: BillingDocument['debitNoteStatus']): string | null {
+  return status === 'CANCELED'
+    ? 'GIẤY BÁO NỢ ĐÃ HỦY — số tiền dưới đây là lịch sử, không còn phải trả.'
+    : null;
+}
+
 /** SIL-1504 (EXP-06) — the pre-VAT subtotal + VAT lines that make the charge
  *  rows sum to the printed total without inference (4.160.000 + 550.000 +
  *  376.800 = 5.086.800). The rate label comes from the data; a missing or
- *  mixed rate prints plain "VAT". */
+ *  mixed rate prints plain "VAT". SIL-1505 (EXP-07): the total line reads as
+ *  HISTORICAL on a canceled note. */
 export function customerDebitNotePdfTotalLines(
   totals: { net: number; tax: number; gross: number; vatRatePercent: number | null },
+  status: BillingDocument['debitNoteStatus'],
 ): string[] {
   return [
     `Tạm tính trước VAT: ${money(totals.net)}`,
     `VAT${totals.vatRatePercent != null ? ` (${totals.vatRatePercent}%)` : ''}: ${money(totals.tax)}`,
+    `${status === 'CANCELED' ? 'Tổng thanh toán (chứng từ ĐÃ HỦY — không phải trả)' : 'Tổng thanh toán (bao gồm VAT)'}: ${money(totals.gross)}`,
   ];
 }
 
@@ -156,6 +167,12 @@ export async function exportDebitNotePdf(docData: BillingDocument, customerName?
       .text(customerLine);
     doc.font('Regular').fontSize(10)
       .text(statusLine);
+    // SIL-1505 (EXP-07) — canceled notes print a prominent banner + the totals
+    // read as historical below.
+    const banner = debitNotePdfCancellationBanner(docData.debitNoteStatus);
+    if (banner) {
+      doc.font('Bold').fontSize(11).fillColor('#b91c1c').text(banner);
+    }
     doc.moveDown(0.8);
 
     for (const [index, line] of docData.lines.filter((item) => !item.excluded).entries()) {
@@ -177,12 +194,13 @@ export async function exportDebitNotePdf(docData: BillingDocument, customerName?
     // SIL-1504 (EXP-06) — the charge lines above print pre-VAT amounts, so the
     // total block must reconcile without manual inference: net + VAT = gross.
     const totals = resolveDebitNotePdfTotals(docData);
-    for (const line of customerDebitNotePdfTotalLines(totals)) {
-      doc.font('Regular').fontSize(10).fillColor('#52635b')
-        .text(line, { align: 'right' });
-    }
+    const [subtotalLine, vatLine, totalLine] = customerDebitNotePdfTotalLines(totals, docData.debitNoteStatus);
+    doc.font('Regular').fontSize(10).fillColor('#52635b')
+      .text(subtotalLine, { align: 'right' });
+    doc.font('Regular').fontSize(10).fillColor('#52635b')
+      .text(vatLine, { align: 'right' });
     doc.font('Bold').fontSize(13).fillColor('#0b5d3b')
-      .text(`Tổng thanh toán (bao gồm VAT): ${money(totals.gross)}`, { align: 'right' });
+      .text(totalLine, { align: 'right' });
     doc.moveDown(1);
     doc.font('Regular').fontSize(8).fillColor('#708078')
       .text(`Xuất ngày ${new Date().toLocaleDateString('vi-VN')}`, { align: 'right' });

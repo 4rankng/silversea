@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-02 — fix(billing): Giấy báo nợ ĐÃ HỦY đánh dấu nổi bật cả 2 export, số tiền là lịch sử (SIL-1505)
+
+Repro QA: note Long Minh đã hủy 15/09/2027 (3.780.000 ₫) → tải cả 2 định dạng
+(portal hiện "Đã hủy", vẫn enable 2 nút export) — PDF có 'CANCELED' raw, Excel
+vẫn có dòng "Tổng thanh toán 3.780.000" bình thường, không đánh dấu hủy →
+file forward có thể bị hiểu là còn phải trả.
+
+- **Excel (BE)** — cả 2 renderer: LongMinh sheet có banner đỏ "CHỨNG TỪ ĐÃ
+  HỦY — số tiền trong bảng kê này KHÔNG còn phải thanh toán" dưới tiêu đề +
+  summary "Tổng thanh toán (chứng từ ĐÃ HỦY — không phải trả)"; templated
+  sheet "Tổng cộng (ĐÃ HỦY — không phải trả)". Cả 3 điểm guard đúng
+  `=== 'CANCELED'` — note sống không bị đánh dấu nhầm.
+- **PDF (BE)** — banner đỏ "GIẤY BÁO NỢ ĐÃ HỦY — số tiền dưới đây là lịch
+  sử, không còn phải trả." dưới header (kèm status "Đã hủy" localize từ
+  SIL-1503) + dòng tổng đổi "Tổng thanh toán (chứng từ ĐÃ HỦY — không phải
+  trả)". Pure seam `debitNotePdfCancellationBanner` +
+  `customerDebitNotePdfTotalLines(totals, status)`.
+- **Folio chưa định nghĩa** cách nhận note hủy trong file → cần confirm owner;
+  đánh dấu hiện tại = banner + nhãn tổng (conservative, không đổi số liệu).
+- **Test** — BE unit 42/42 (9 pin mới
+  `sil1505-debit-note-canceled-marking.test.ts` + 6 sil1504 + 7 sil1503 + 10
+  sil1502 + 10 debit-note-live-bks) · `tsc --noEmit` 0 lỗi. (Đồng tác giả một
+  phần: lane "SIL leftovers" dựng nhánh Excel của SIL-1505 trong lúc lane bị
+  giao trùng; giữ nguyên + hoàn thiện phần PDF tại commit này.)
+
 ## 2026-12-02 — fix(accounting): Tách nhóm không còn làm mất payable + margin trên Kiểm soát lô hàng (SIL-1513)
 
 Repro QA (fixture QA-DEC-LCL-GRP-A/B): 2 phải thu 2.004.000 ₫/lô + payable xe
