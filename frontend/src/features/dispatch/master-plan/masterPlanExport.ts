@@ -25,8 +25,12 @@ import { masterPlanListParams, type MasterPlanFilters } from './useDispatchMaste
 
 const EXPORT_PAGE_SIZE = 100;
 
-/** The board's 8 grouped columns, in grid order (MasterPlanGrid <thead>). */
+/** The lot code, then the board's 8 grouped columns in grid order
+ *  (MasterPlanGrid <thead>). The code leads the sheet as the dispatcher's
+ *  đối chiếu key — the file must carry the generated mã lô (SHP-…) of every
+ *  row so the export reconciles against the system. */
 export const MASTER_PLAN_EXPORT_HEADERS = [
+  'Mã lô',
   'Thời gian & lịch trình',
   'Khách hàng & nhà máy',
   'Tuyến đường & hãng tàu',
@@ -65,8 +69,9 @@ function allocationLines(item: ShipmentListItem): string[] {
   });
 }
 
-/** Map one lot to the worksheet's eight multi-line columns — the exact text
- *  the grid cells show (named placeholders included, design §1). */
+/** Map one lot to the worksheet's columns — the generated mã lô followed by
+ *  the exact text the grid cells show (named placeholders included, design
+ *  §1). */
 export function mapMasterPlanExportRow(item: ShipmentListItem, scheduleDate?: string | null): string[] {
   const scheduleLines: string[] = [];
   for (const block of scheduleBlocks(item, scheduleDate ?? null)) {
@@ -96,6 +101,7 @@ export function mapMasterPlanExportRow(item: ShipmentListItem, scheduleDate?: st
   const lclBadge = lclLot ? lclLotFlag(item).label : null;
 
   return [
+    item.shipmentCode ?? 'Chưa có mã lô',
     scheduleLines.join('\n'),
     [
       item.customerName ?? '—',

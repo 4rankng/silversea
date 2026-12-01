@@ -103,22 +103,24 @@ describe('collectMasterPlanExportItems', () => {
 });
 
 describe('mapMasterPlanExportRow', () => {
-  it('maps the eight grid columns with the same text the cells show', () => {
+  it('maps the generated lot code plus the eight grid columns with the same text the cells show', () => {
     const cells = mapMasterPlanExportRow(row());
 
-    expect(cells).toHaveLength(8);
-    expect(cells[0]).toBe('20/08/2026\nHạn hoàn tất hải quan: 01/08/2026 12:00');
-    expect(cells[1]).toBe('Công ty ABC\nNhà máy XYZ + Nhà máy DEF\nBL-2026-001');
-    expect(cells[2]).toBe('LH — Biên Hòa\nNhập\nMaersk');
-    expect(cells[3]).toBe('Cảng Cát Lái\n2 x 40HC\n1 x 20DC');
-    expect(cells[4]).toBe('Kho Bình Dương\n2 x 40HC\n1 x 20DC');
-    expect(cells[5]).toBe('2 x 40HC\n1 x 20DC\n41 tấn');
-    expect(cells[6]).toBe("SilverSea: 1x20' · 2x40'");
-    expect(cells[7]).toBe('Ghi chú cũ\nOPS: Giao theo chứng từ\nNM: Đóng ca chiều');
+    expect(cells).toHaveLength(9);
+    expect(cells[0]).toBe('SS-000100');
+    expect(cells[1]).toBe('20/08/2026\nHạn hoàn tất hải quan: 01/08/2026 12:00');
+    expect(cells[2]).toBe('Công ty ABC\nNhà máy XYZ + Nhà máy DEF\nBL-2026-001');
+    expect(cells[3]).toBe('LH — Biên Hòa\nNhập\nMaersk');
+    expect(cells[4]).toBe('Cảng Cát Lái\n2 x 40HC\n1 x 20DC');
+    expect(cells[5]).toBe('Kho Bình Dương\n2 x 40HC\n1 x 20DC');
+    expect(cells[6]).toBe('2 x 40HC\n1 x 20DC\n41 tấn');
+    expect(cells[7]).toBe("SilverSea: 1x20' · 2x40'");
+    expect(cells[8]).toBe('Ghi chú cũ\nOPS: Giao theo chứng từ\nNM: Đóng ca chiều');
   });
 
   it('names the missing facts instead of bare dashes (design §1)', () => {
     const cells = mapMasterPlanExportRow(row({
+      shipmentCode: null,
       customerName: null,
       factoryNames: undefined,
       factoryName: null,
@@ -139,16 +141,17 @@ describe('mapMasterPlanExportRow', () => {
       carrierAllocationSummary: [],
     }));
 
-    expect(cells[0]).toBe('');
-    expect(cells[1]).toBe('—\n—\n— · Chạy ngoài');
-    expect(cells[2]).toBe('—\n—\n—');
+    expect(cells[0]).toBe('Chưa có mã lô');
+    expect(cells[1]).toBe('');
+    expect(cells[2]).toBe('—\n—\n— · Chạy ngoài');
+    expect(cells[3]).toBe('—\n—\n—');
     // KB §3.6.1 (24/11): the sheet says "Chưa có số container" too — the
     // board and the sheet share ONE implementation, so they cannot disagree.
-    expect(cells[3]).toBe('Chưa có số container');
     expect(cells[4]).toBe('Chưa có số container');
-    expect(cells[5]).toBe('Chưa có số container\n—');
-    expect(cells[6]).toBe('Chưa phân xe');
-    expect(cells[7]).toBe('');
+    expect(cells[5]).toBe('Chưa có số container');
+    expect(cells[6]).toBe('Chưa có số container\n—');
+    expect(cells[7]).toBe('Chưa phân xe');
+    expect(cells[8]).toBe('');
   });
 
   it('narrows schedule and cargo to the day on a single-day view, like the grid', () => {
@@ -162,14 +165,14 @@ describe('mapMasterPlanExportRow', () => {
     const cells = mapMasterPlanExportRow(item, '2026-08-20');
 
     // SIL-732: the subline under the datetime is the container summary alone —
-    // the factory name lives in the "Khách hàng & nhà máy" column (cells[1]),
+    // the factory name lives in the "Khách hàng & nhà máy" column (cells[2]),
     // never in the schedule cell, so the container type cannot truncate.
-    expect(cells[0]).toContain('20/08/2026 09:00');
-    expect(cells[0]).toContain('1 x 40HC');
-    expect(cells[0]).not.toContain('Nhà máy XYZ');
-    expect(cells[0]).not.toContain('1 x 20DC');
-    expect(cells[1]).toContain('Nhà máy XYZ');
-    expect(cells[5]).toBe('1 x 40HC\n41 tấn');
+    expect(cells[1]).toContain('20/08/2026 09:00');
+    expect(cells[1]).toContain('1 x 40HC');
+    expect(cells[1]).not.toContain('Nhà máy XYZ');
+    expect(cells[1]).not.toContain('1 x 20DC');
+    expect(cells[2]).toContain('Nhà máy XYZ');
+    expect(cells[6]).toBe('1 x 40HC\n41 tấn');
   });
 
   // K4.6 (SIL-951, QA 24/11): the sheet mirrors the board. The board's LCL
@@ -196,11 +199,11 @@ describe('mapMasterPlanExportRow', () => {
     const cells = mapMasterPlanExportRow(lclRow);
 
     // The route column loses its loose 'Nhập' — the badge carries it.
-    expect(cells[2]).toBe('LH — Biên Hòa\nMaersk');
-    expect(cells[2]).not.toContain('Nhập\n');
+    expect(cells[3]).toBe('LH — Biên Hòa\nMaersk');
+    expect(cells[3]).not.toContain('Nhập\n');
     // The cargo column heads with the merged badge, like the board's cell.
-    expect(cells[5]).toContain('NHẬP LẺ');
-    expect(cells[5].split('\n')[0]).toBe('NHẬP LẺ');
+    expect(cells[6]).toContain('NHẬP LẺ');
+    expect(cells[6].split('\n')[0]).toBe('NHẬP LẺ');
   });
 
   it('an EXPORT LCL lot exports XUẤT LẺ, and an FCL lot keeps its plain direction word', () => {
@@ -214,14 +217,14 @@ describe('mapMasterPlanExportRow', () => {
       containerCount40: 0,
       containerTypeSummary: null,
     }));
-    expect(exportLcl[5].split('\n')[0]).toBe('XUẤT LẺ');
-    expect(exportLcl[2]).not.toContain('Xuất');
+    expect(exportLcl[6].split('\n')[0]).toBe('XUẤT LẺ');
+    expect(exportLcl[3]).not.toContain('Xuất');
 
     // FCL keeps the direction word in the route column — the merged badge is
     // an LCL-only fact.
     const fcl = mapMasterPlanExportRow(row());
-    expect(fcl[2]).toBe('LH — Biên Hòa\nNhập\nMaersk');
-    expect(fcl[5]).not.toContain('NHẬP LẺ');
+    expect(fcl[3]).toBe('LH — Biên Hòa\nNhập\nMaersk');
+    expect(fcl[6]).not.toContain('NHẬP LẺ');
   });
 });
 
@@ -237,7 +240,7 @@ describe('exportMasterPlanWorksheet', () => {
     expect(filename).toMatch(/^ke-hoach-tong-quat-\d{4}-\d{2}-\d{2}\.xlsx$/);
     expect(headers).toEqual([...MASTER_PLAN_EXPORT_HEADERS]);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveLength(8);
+    expect(rows[0]).toHaveLength(9);
     expect(options.title).toBe('Kế hoạch tổng quát');
     expect(options.subtitle).toBe('1 lô hàng');
     expect(options.hideTotals).toBe(true);

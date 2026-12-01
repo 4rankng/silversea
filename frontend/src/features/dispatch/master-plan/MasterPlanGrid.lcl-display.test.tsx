@@ -188,18 +188,19 @@ describe('MasterPlanGrid — LCL rows (FB-091)', () => {
     // it cannot disagree with the screen, so the value must land in the right
     // COLUMN — arrayContaining would pass a swapped-column regression.
     const cells = mapMasterPlanExportRow(lclItem());
-    expect(cells).toHaveLength(8);
-    expect(cells[3]).toBe('Kho Lấy Hàng Đồng Nai');
-    expect(cells[4]).toBe('Kho Trả Hàng Q.7');
+    expect(cells).toHaveLength(9);
+    expect(cells[0]).toBe('SS-000091');
+    expect(cells[4]).toBe('Kho Lấy Hàng Đồng Nai');
+    expect(cells[5]).toBe('Kho Trả Hàng Q.7');
     // K4.6 (SIL-951): the cargo column heads with the MERGED badge the board
     // shows ('NHẬP LẺ'), so the sheet carries the same one fact as the screen.
-    expect(cells[5]).toBe('NHẬP LẺ\n5 PALLET\n1,922 tấn · 4 CBM');
+    expect(cells[6]).toBe('NHẬP LẺ\n5 PALLET\n1,922 tấn · 4 CBM');
   });
 
   it('exports a Xuất khẩu lot with the sides swapped too', () => {
     const cells = mapMasterPlanExportRow(lclItem({ tradeDirection: 'EXPORT' }));
-    expect(cells[3]).toBe('Kho Trả Hàng Q.7');
-    expect(cells[4]).toBe('Kho Lấy Hàng Đồng Nai');
+    expect(cells[4]).toBe('Kho Trả Hàng Q.7');
+    expect(cells[5]).toBe('Kho Lấy Hàng Đồng Nai');
   });
 });
 
@@ -453,6 +454,6 @@ describe('MasterPlanGrid — Ghép (k/N) counts + the 0₫/100% reason (K10.38/S
 
   it('the xlsx export carries the counts in the merged badge', () => {
     const cells = mapMasterPlanExportRow(lclItem({ costGroupId: 'grp-k1038', costGroupOrder: 1, costGroupMemberCount: 2 }));
-    expect(cells[5].split('\n')[0]).toBe('NHẬP LẺ · Ghép (1/2)');
+    expect(cells[6].split('\n')[0]).toBe('NHẬP LẺ · Ghép (1/2)');
   });
 });

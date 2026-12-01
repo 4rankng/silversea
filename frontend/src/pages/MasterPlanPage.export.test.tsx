@@ -132,6 +132,7 @@ describe('dispatch export button — data-driven enable (card 081026093510)', ()
     const [filename, headers, rows] = downloadCSV.mock.calls[0];
     expect(filename).toMatch(/^ke-hoach-tong-quat-\d{4}-\d{2}-\d{2}\.xlsx$/);
     expect(headers).toEqual([
+      'Mã lô',
       'Thời gian & lịch trình',
       'Khách hàng & nhà máy',
       'Tuyến đường & hãng tàu',
@@ -142,7 +143,8 @@ describe('dispatch export button — data-driven enable (card 081026093510)', ()
       'Ghi chú',
     ]);
     expect(rows).toHaveLength(1);
-    expect(rows[0][1]).toContain('Công ty ABC');
+    expect(rows[0][0]).toBe('SS-000100');
+    expect(rows[0][2]).toContain('Công ty ABC');
     await waitFor(() => expect(toast).toHaveBeenCalledWith({
       kind: 'success',
       message: 'Đã xuất 1 lô hàng ra tệp Excel.',
