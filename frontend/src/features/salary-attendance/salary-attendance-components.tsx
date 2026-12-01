@@ -658,6 +658,9 @@ export function DriverPayoutModal({
 
   const amountNum = Number(form.amount);
   const overLimit = Number.isFinite(amountNum) && amountNum > 1_000_000_000;
+  // Chặn thanh toán vượt số dư payable CÒN LẠI trước khi post (SIL-1475) —
+  // so với đúng số "Còn được thanh toán" đang hiển thị, không nới +1.
+  const overBalance = ledger.data !== undefined && Number.isFinite(amountNum) && amountNum > payable;
   const canSubmit =
     !payout.isPending &&
     form.driverId !== '' &&
@@ -665,19 +668,25 @@ export function DriverPayoutModal({
     Number.isFinite(amountNum) &&
     amountNum > 0 &&
     !overLimit &&
+    !overBalance &&
     form.payoutDate.trim() !== '' &&
     form.treasuryAccountId !== '';
 
   const handleSubmit = () => {
     if (!canSubmit || form.driverId === '') return;
     const physicalReference = form.physicalReference.trim() || `LUONG-${form.payoutDate}`;
+    // Ghi nhận kỳ lương mà thanh toán thuộc về (SIL-1475) — kỳ đích theo ngày chi.
+    const period = /^\d{4}-\d{2}-\d{2}$/.test(formDay)
+      ? payoutPeriodLabel(formDay, periodRanges)
+      : null;
+    const note = [form.note.trim(), period ? `Kỳ lương ${period}` : ''].filter(Boolean).join(' — ');
     payout.mutate(
       {
         driverId: Number(form.driverId),
         amount: amountNum,
         method: form.method,
         payoutDate: form.payoutDate,
-        note: form.note.trim() || undefined,
+        note: note || undefined,
         treasuryAccountId: Number(form.treasuryAccountId),
         valueDate: form.payoutDate,
         physicalReference,
@@ -798,6 +807,11 @@ export function DriverPayoutModal({
           />
           {overLimit && (
             <div className="commission-form__error" role="note">Số tiền vượt quá giới hạn tối đa 1 tỷ ₫.</div>
+          )}
+          {overBalance && (
+            <div className="commission-form__error" role="alert">
+              Số tiền vượt số dư còn phải trả (còn {formatCurrency(payable)}) — khoản ghi bị từ chối.
+            </div>
           )}
         </div>
         <UuiSelectField

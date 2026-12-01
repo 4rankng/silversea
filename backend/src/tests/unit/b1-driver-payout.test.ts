@@ -3,7 +3,7 @@
  *
  * recordDriverPayout() posts a DRIVER_PAYOUT debit on the DRIVER ledger,
  * reducing the company's payable balance for that driver. It mirrors
- * recordPayment: advisory-lock → overpay guard (debit ≤ payable + 1) →
+ * recordPayment: advisory-lock → overpay guard (debit ≤ payable) →
  * postEntry.
  *
  * The overpay guard and ledger posting require a live Postgres transaction
@@ -98,13 +98,13 @@ describe('driverPayoutSchema — input contract', () => {
  * structurally identical to this stub.
  */
 describe('recordDriverPayout — overpay guard (DB-stubbed)', () => {
-  test('payout ≤ payable + 1 is allowed; payout > payable + 1 throws ApiError(422) naming the driver + balance', async () => {
+  test('payout ≤ payable is allowed; payout > payable throws ApiError(422) naming the driver + balance', async () => {
     // Arrange: simulate a driver whose current payable balance is 1,000,000.
     const balance = 1_000_000;
 
     // The exact guard predicate from financial.service.ts::recordDriverPayout.
     const guard = (amount: number, driverLabel: string) => {
-      if (amount > balance + 1) {
+      if (amount > balance) {
         throw new ApiError(422,
           `Số thanh toán vượt quá số công nợ còn lại của lái xe ${driverLabel} (còn ${balance.toLocaleString('vi-VN')} ₫, nhập ${amount.toLocaleString('vi-VN')} ₫)`);
       }
@@ -113,8 +113,10 @@ describe('recordDriverPayout — overpay guard (DB-stubbed)', () => {
     // (a) exactly the balance is allowed.
     assert.doesNotThrow(() => guard(1_000_000, 'Nguyễn Văn A'));
 
-    // (b) balance + 1 is allowed (rounding absorption).
-    assert.doesNotThrow(() => guard(1_000_001, 'Nguyễn Văn A'));
+    // (b) payable + 1 is rejected — chặn số tiền vượt số dư còn lại
+    // (hình thái 84.762 với 84.761 còn lại).
+    assert.throws(() => guard(1_000_001, 'Nguyễn Văn A'), (e: unknown) =>
+      e instanceof ApiError && e.statusCode === 422);
 
     // (c) overpay throws 422.
     let thrown: unknown;

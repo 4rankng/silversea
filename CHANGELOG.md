@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-01 — fix(accounting): chặn thanh toán lương vượt số dư payable CÒN LẠI trước khi post (SIL-1475)
+
+Repro QA: kỳ còn 84.761 ₫, nhập 84.762 ₫ + quỹ tiền mặt R2-F2 → thanh toán
+vẫn post (Treasury/XLSX 84.762 ₫ ra, Payroll 100.001 ₫ đã trả, còn −1 ₫).
+Hai lỗ hổng, nay bịt cả hai TRƯỚC khi post:
+
+- **Guard BE nới +1 làm tròn** — `recordDriverPayoutTx` chặn `amount >
+  balance + 1` nên vượt đúng 1₫ lọt qua. Nay strict `amount > balance`
+  (Folio ch.6: "hệ thống chặn chi vượt số tiền còn phải trả"); nhập 84.762
+  với 84.761 còn lại bị 422 nêu tên lái xe + số dư, số dư không đổi.
+- **Hộp Ghi thanh toán lương không đối chiếu số dư** — `overLimit` chỉ chặn
+  mốc 1 tỷ. Nay chặn `amount > payable` đúng số "Còn được thanh toán" đang
+  hiển thị: hiện lỗi "Số tiền vượt số dư còn phải trả (còn X ₫)", khóa nút
+  Ghi nhận, không gọi API.
+- **Khoản thanh toán ghi nhận kỳ lương mà nó thuộc về** — note mang
+  "Kỳ lương MM/YYYY" theo ngày chi (`payoutPeriodLabel`, cùng luật với
+  bucket backend).
+
+Failing-first: FE hộp thoại 2 fail trước fix → 9/9; guard unit 8/8 (kèm
+case 85.762 với 85.761); integration sil1419 3/3 trên DB thật (kèm case số
+dư không đổi sau từ chối); payout stream 7/7; FE salary family 44/44.
+` tsc -b` FE 0 lỗi; BE `tsc --noEmit` không lỗi mới.
+
 ## 2026-11-30 — fix(dispatch): 'Đổi nhà xe/BKS' per-lot — 3 nhánh còn lại của QA 30/11 (SIL-1397 DSP-06)
 
 QA fail 30/11 02:47 (build ecb72b26, lot QA-R13-LCL-A, shipment 1762) còn 3

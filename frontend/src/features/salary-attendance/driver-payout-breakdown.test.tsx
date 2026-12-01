@@ -12,8 +12,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { TxnType, type LedgerEntry } from '@tingting/shared';
 
+const { payoutMutate } = vi.hoisted(() => ({ payoutMutate: vi.fn() }));
 vi.mock('../../hooks/useFinancialQueries', () => ({
-  usePostDriverPayout: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+  usePostDriverPayout: () => ({ mutate: payoutMutate, isPending: false, error: null }),
 }));
 vi.mock('../../components/shared/Toast', () => ({
   useToast: () => ({ toast: vi.fn() }),
@@ -40,6 +41,7 @@ vi.mock('../../api/configClient', () => ({
   },
 }));
 
+import { expenseAccountingClient, type ExpenseAccountingCatalog } from '../../api/expenseAccountingClient';
 import { financialClient } from '../../api/financialClient';
 import { DriverPayoutModal, payoutPeriodLabel } from './salary-attendance-components';
 
@@ -94,6 +96,7 @@ function renderModal(props: {
 
 beforeEach(() => {
   vi.mocked(financialClient.getLedgerEntries).mockReset();
+  payoutMutate.mockReset();
 });
 
 describe('Hộp ghi thanh toán lương — lương đã chốt, đã trả, còn được thanh toán', () => {
@@ -176,6 +179,64 @@ describe('Hộp ghi thanh toán lương — lương đã chốt, đã trả, cò
     expect(hint.textContent).toMatch(/kỳ lương \d{2}\/\d{4} — theo ngày thanh toán/);
     fireEvent.change(screen.getByLabelText(/Ngày thanh toán/), { target: { value: '15/11/2026' } });
     expect(screen.getByText(/Kỳ lương đích của khoản chi này: kỳ lương 11\/2026/)).toBeVisible();
+  });
+});
+
+describe('SIL-1475 — chặn thanh toán vượt số dư payable CÒN LẠI trước khi post', () => {
+  const ledgerPayload = {
+    items: [payoutRow, salaryCreditRow],
+    total: 2,
+    page: 1,
+    pageSize: 100,
+  };
+  const fundAccounts = [
+    { id: 3, name: 'Quỹ tiền mặt R2-F2' },
+    { id: 4, name: 'Quỹ công ty' },
+    { id: 5, name: 'Quỹ ACB hoàn cược' },
+    { id: 6, name: 'Quỹ tạm ứng giao nhận' },
+    { id: 7, name: 'Quỹ tiền mặt R2-F1' },
+  ];
+
+  it('nhập 85.762 với 85.761 còn lại: báo vượt số dư, khóa Ghi nhận, không gọi API', async () => {
+    vi.mocked(financialClient.getLedgerEntries).mockResolvedValue(ledgerPayload);
+    renderModal({ salary: { netSalary: 100000, confirmationStatus: 'CONFIRMED' } });
+    await screen.findByText('Còn được thanh toán (tích lũy)');
+    const amount = screen.getByLabelText(/Số tiền/);
+
+    // ≤ số dư còn lại: không có lỗi.
+    fireEvent.change(amount, { target: { value: '1000' } });
+    expect(screen.queryByText(/Số tiền vượt số dư còn phải trả/)).toBeNull();
+
+    // Vượt đúng 1₫ (hình thái 84.762 với 84.761 còn lại): chặn TRƯỚC khi post.
+    fireEvent.change(amount, { target: { value: '85762' } });
+    expect(await screen.findByText(/Số tiền vượt số dư còn phải trả \(còn 85\.761/)).toBeVisible();
+    const button = screen.getByRole('button', { name: 'Ghi nhận' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(payoutMutate).not.toHaveBeenCalled();
+  });
+
+  it('khoản ≤ số dư: gửi được và note ghi nhận kỳ lương mà thanh toán thuộc về', async () => {
+    vi.mocked(financialClient.getLedgerEntries).mockResolvedValue(ledgerPayload);
+    vi.mocked(expenseAccountingClient.catalog).mockResolvedValue({
+      accounts: fundAccounts,
+    } as unknown as ExpenseAccountingCatalog);
+    renderModal({ salary: { netSalary: 100000, confirmationStatus: 'CONFIRMED' } });
+    await screen.findByText('Còn được thanh toán (tích lũy)');
+
+    // Quỹ chi là combobox type-to-open — gõ để mở và lọc, rồi chọn nguồn quỹ.
+    const fund = await screen.findByRole('combobox', { name: /Quỹ chi/ }) as HTMLInputElement;
+    fund.focus();
+    fireEvent.change(fund, { target: { value: 'R2-F2' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Quỹ tiền mặt R2-F2' }));
+
+    fireEvent.change(screen.getByLabelText(/Số tiền/), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận' }));
+
+    expect(payoutMutate).toHaveBeenCalledTimes(1);
+    const payload = payoutMutate.mock.calls[0][0] as { amount: number; note?: string };
+    expect(payload.amount).toBe(1000);
+    expect(payload.note).toMatch(/Kỳ lương \d{2}\/\d{4}/);
   });
 });
 

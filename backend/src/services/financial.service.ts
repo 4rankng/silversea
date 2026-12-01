@@ -193,8 +193,9 @@ export function buildDriverPayoutNote(input: DriverPayoutInput): string {
  * DRIVER ledger, reducing the company's payable balance for that driver.
  *
  * Mirrors recordPayment: advisory-lock the entity, guard against overpay
- * (debit may not exceed the current payable balance + 1 for rounding), then
- * post a single append-only ledger entry.
+ * (debit may not exceed the current payable balance — chặn số tiền vượt số
+ * dư payable CÒN LẠI trước khi post, không nới +1), then post a single
+ * append-only ledger entry.
  */
 export async function recordDriverPayoutTx(executor: Executor, input: DriverPayoutInput): Promise<LedgerEntryRow> {
   // Resolve driver name for a human-readable overpay error message
@@ -215,7 +216,7 @@ export async function recordDriverPayoutTx(executor: Executor, input: DriverPayo
 
   // DRIVER ledger balance = payable (what the company still owes the driver).
   const balance = await LedgerService.getBalanceTx(executor, 'DRIVER', input.driverId);
-  if (input.amount > balance + 1) {  // +1 to absorb rounding
+  if (input.amount > balance) {  // strict: không vượt số dư còn lại (SIL-1475)
     throw new ApiError(422,
       `Số thanh toán vượt quá số công nợ còn lại của lái xe ${driverLabel} (còn ${balance.toLocaleString('vi-VN')} ₫, nhập ${input.amount.toLocaleString('vi-VN')} ₫)`);
   }

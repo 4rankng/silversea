@@ -78,7 +78,15 @@ describe('SIL-1419 — confirm 100.000 → trả 14.239 → còn nợ 85.761', (
     await recordDriverPayout({ driverId, amount: 14_239, method: 'CASH', payoutDate: '2026-11-29', note: 'QA-R14' });
     assert.equal(await LedgerService.getBalance('DRIVER', driverId), 85_761, 'còn nợ 85.761');
 
-    // (c) overpay guard names the driver + the remaining balance.
+    // (c) số tiền vượt số dư còn lại đúng 1₫ bị từ chối TRƯỚC khi post
+    // (hình thái 84.762 với 84.761 còn lại); số dư không đổi.
+    const overByOne = await recordDriverPayout({ driverId, amount: 85_762, method: 'CASH', payoutDate: '2026-11-29' })
+      .then(() => null, (err: unknown) => err);
+    assert.ok(overByOne instanceof ApiError);
+    assert.equal((overByOne as ApiError).statusCode, 422);
+    assert.equal(await LedgerService.getBalance('DRIVER', driverId), 85_761, 'số dư không đổi sau khi bị từ chối');
+
+    // (d) overpay guard names the driver + the remaining balance.
     const thrown = await recordDriverPayout({ driverId, amount: 85_763, method: 'CASH', payoutDate: '2026-11-29' })
       .then(() => null, (err: unknown) => err);
     assert.ok(thrown instanceof ApiError);
@@ -86,7 +94,7 @@ describe('SIL-1419 — confirm 100.000 → trả 14.239 → còn nợ 85.761', (
     assert.match((thrown as ApiError).message, /còn 85\.761/);
     assert.ok((thrown as ApiError).message.includes(`SIL1419 ${suffix}`), 'names the driver');
 
-    // (d) payouts consumed the payable — reopening the month must 409.
+    // (e) payouts consumed the payable — reopening the month must 409.
     const reopen = await unconfirmSalary(driverId, YEAR, MONTH).then(() => null, (err: unknown) => err);
     assert.ok(reopen instanceof ApiError);
     assert.equal((reopen as ApiError).statusCode, 409);
