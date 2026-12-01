@@ -528,6 +528,13 @@ function DriverTripDetailContent() {
   // untouched — the BE infers the missing milestones on completion.
   const milestoneGate = completionMilestoneGate((progress.data?.items ?? []).map((item) => item.eventType));
   const milestoneGatedComplete = milestoneGate.gated;
+  // DSP 02 (SIL-1507) — mirror the BE law 'Ngày hoàn thành không thể trước
+  // ngày khởi hành' BEFORE the tap: the gate disables Hoàn tất and the
+  // readiness row names the departure date, instead of a post-submit 400
+  // teaching the driver the rule (QA: Hoàn tất enabled on 1/12 for a 10/12
+  // departure, restriction only visible after submitting).
+  const vnTodayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  const completionBeforeDeparture = trip.departureDate != null && vnTodayIso < trip.departureDate;
   // SIL-1248 (K2.174) — the completion checklist beside the Hoàn tất button:
   // two notices on their own rows, visible in EVERY state ("hiển thị riêng
   // biệt"), and the blocked row names its gap inline so the driver sees the
@@ -554,7 +561,9 @@ function DriverTripDetailContent() {
       ? { ok: false, label: 'Chưa đủ mốc hành trình', detail: `Còn thiếu: ${milestoneGate.missing.join(', ')}.` }
       : epodRequired && !podReady
         ? { ok: false, label: 'Chờ đủ chứng từ', detail: 'Hoàn thành mở sau khi đủ chứng từ.' }
-        : trip.status !== 'IN_TRANSIT'
+        : completionBeforeDeparture
+          ? { ok: false, label: 'Chưa tới ngày khởi hành', detail: `Hoàn thành mở sau khi tới ngày khởi hành (${formatDate(trip.departureDate)}).` }
+          : trip.status !== 'IN_TRANSIT'
           ? { ok: false, label: 'Chưa thể hoàn thành chuyến', detail: 'Chưa thể hoàn thành chuyến.' }
           : { ok: true, label: 'Sẵn sàng hoàn thành chuyến', detail: null };
   // SIL-817 (id 946, PROD 13/11): the completion command renders by TRIP
@@ -982,8 +991,8 @@ function DriverTripDetailContent() {
               // SIL-1053 (K2.42): completion is the LAST milestone — a
               // mid-sequence trip (accepted, Hạ bãi/giao chưa ghi) waits for
               // the strip; the dispatch-started path keeps its escape hatch.
-              disabled={trip.status !== 'IN_TRANSIT' || completing || Boolean(trip.accountingLock) || milestoneGatedComplete || (epodRequired && !podReady)}
-              title={milestoneGate.reason ?? (epodRequired ? podMissingMessage : null) ?? undefined}
+              disabled={trip.status !== 'IN_TRANSIT' || completing || Boolean(trip.accountingLock) || milestoneGatedComplete || (epodRequired && !podReady) || completionBeforeDeparture}
+              title={milestoneGate.reason ?? (completionBeforeDeparture ? 'Ngày hoàn thành không thể trước ngày khởi hành.' : null) ?? (epodRequired ? podMissingMessage : null) ?? undefined}
               onClick={() => void handleCompleteTrip()}
             >
               {completing ? <Loader2 size={16} className="spin" /> : <FileCheck2 size={16} />}

@@ -2569,3 +2569,61 @@ describe('driver completed-trip footer height contract (card 071026103226 — FB
     expect(screen.getByText('Xem chứng từ giao hàng')).toBeTruthy();
   });
 });
+
+// DSP-02 (SIL-1507) — 'Hoàn tất' must not enable BEFORE the departure date.
+// QA: Hoàn tất lit up on 1/12 for a 10/12 departure; the rule only appeared
+// as a post-submit 400 'Ngày hoàn thành không thể trước ngày khởi hành'. The
+// gate now mirrors the BE law BEFORE the tap: the readiness row beside the
+// button names the departure date, the button stays disabled until the day.
+describe('SIL-1507 (DSP-02) — Hoàn tất khóa trước ngày khởi hành, lộ luật TRƯỚC khi bấm', () => {
+  // Standalone describe (ngoài harness DriverTripDetailPage) — tự set các mock
+  // mà beforeEach của harness kia đang gánh.
+  beforeEach(() => {
+    getDriverTripMock.mockResolvedValue({
+      id: TRIP_ID, shipmentId: null, fulfillmentId: FULFILLMENT_ID, tripCode: 'TRP-88',
+      departureDate: null, plannedStartAt: null, status: 'IN_TRANSIT',
+      routeName: null, truckPlate: null, customerName: null, notes: null,
+    });
+    useDriverTaskProgressMock.mockReturnValue({
+      data: { items: [] }, isLoading: false, error: null, refetch: vi.fn().mockResolvedValue(undefined),
+    });
+    useDriverEvidenceStatusMock.mockReturnValue({
+      data: { ready: true, missingItems: [] },
+      isLoading: false, error: null, refetch: vi.fn().mockResolvedValue(undefined),
+    });
+    useDriverTaskDetailMock.mockReturnValue({
+      data: makeTaskDetail({ departureDate: '2099-01-01' }),
+      isLoading: false, error: null, refetch: vi.fn().mockResolvedValue(undefined),
+    });
+  });
+
+  it('trước ngày khởi hành: Hoàn tất disabled, readiness row nêu ngày khởi hành', async () => {
+    useDriverTaskDetailMock.mockReturnValue({
+      data: makeTaskDetail({ departureDate: '2099-01-01', currentPod: POD_WITH_BOTH_FILES }),
+      isLoading: false, error: null, refetch: vi.fn(),
+    });
+    renderPage();
+
+    const completeStickyBar = await screen.findByTestId('complete-sticky-bar');
+    const completeBtn = within(completeStickyBar).getByRole('button', { name: 'Hoàn tất' });
+    expect(completeBtn).toBeDisabled();
+
+    // The constraint sits BESIDE the button, before any dialog opens.
+    const readyRow = within(completeStickyBar).getByTestId('trip-ready-notice');
+    expect(readyRow.textContent).toContain('Chưa tới ngày khởi hành');
+    expect(readyRow.textContent).toContain('01/01/2099');
+  });
+
+  it('đến ngày khởi hành: Hoàn tất mở khoá — luật là TRƯỚC ngày, không phải từ ngày', async () => {
+    useDriverTaskDetailMock.mockReturnValue({
+      data: makeTaskDetail({ departureDate: '2026-08-01', currentPod: POD_WITH_BOTH_FILES }),
+      isLoading: false, error: null, refetch: vi.fn(),
+    });
+    renderPage();
+
+    const completeStickyBar = await screen.findByTestId('complete-sticky-bar');
+    expect(within(completeStickyBar).getByRole('button', { name: 'Hoàn tất' })).toBeEnabled();
+    const readyRow = within(completeStickyBar).getByTestId('trip-ready-notice');
+    expect(readyRow.textContent).toContain('Sẵn sàng hoàn thành chuyến');
+  });
+});
