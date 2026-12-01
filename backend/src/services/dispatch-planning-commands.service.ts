@@ -796,7 +796,12 @@ export async function issueOrderCreateOrUpdate(
       truckId,
       driverId,
       cargoTypeId,
-      departureDate: plannedStartAt.toISOString().slice(0, 10),
+      // DSP-01 (SIL-1483): the trip's day is the VN business day of the run
+      // hour — never the UTC date of the instant. A slot at 03:36 or 00:11 VN
+      // is the SAME calendar day, not the previous one (toISOString() slices
+      // UTC, which is already the day before for the 00:00–06:59 VN band).
+      // localDateInBusinessZone is the shared day law (used at :770/:866).
+      departureDate: localDateInBusinessZone(plannedStartAt) ?? plannedStartAt.toISOString().slice(0, 10),
       customerReference: shipment.bookingRef ?? shipment.blNumber ?? undefined,
       containerCount: 1,
       containerTypeId,
@@ -889,7 +894,9 @@ export async function issueOrderCreateOrUpdate(
       shipment,
       fulfillment,
       tripId: trip.id,
-      departureDate: plannedStartAt.toISOString().slice(0, 10),
+      // DSP-01 (SIL-1483): the LCL fallback pricing date is the VN business
+      // day of the run hour, matching the trip's departureDate above.
+      departureDate: localDateInBusinessZone(plannedStartAt),
     });
     const notificationPayload = buildNotificationPayload(trip);
     if (hasExplicitNotificationTarget(notificationPayload)) {
