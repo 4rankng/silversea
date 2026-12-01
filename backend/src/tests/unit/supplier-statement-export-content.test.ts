@@ -104,6 +104,9 @@ describe('sao kê NCC — HTML (bản in/PDF)', () => {
     assert.match(html, /Phát sinh trong kỳ: -17\.453 ₫/);
     assert.match(html, /Số dư cuối kỳ: 982\.547 ₫/);
     assert.match(html, /PC\/000753/);
+    // SIL-1481 limb (e) — a payable statement reads PHẢI TRẢ, never PHẢI THU.
+    assert.match(html, /Tổng nợ \(dư nợ phải trả\)/);
+    assert.doesNotMatch(html, /dư nợ phải thu/);
   });
 });
 
@@ -138,5 +141,8 @@ describe('sao kê NCC — XLSX', () => {
     assert.equal(labels.get('PHÁT SINH TRONG KỲ:'), -17_453);
     assert.equal(labels.get('SỐ DƯ CUỐI KỲ:'), 982_547);
     assert.ok(strings.some((s) => s.includes('PC/000753')), 'tham chiếu thanh toán PC/000753 nằm trong file');
+    // SIL-1481 limb (e) — the total row names the PAYABLE side.
+    assert.equal(labels.get('TỔNG CỘNG NỢ HIỆN TẠI (DƯ NỢ PHẢI TRẢ):'), 30810);
+    assert.ok(!strings.some((s) => s.includes('PHẢI THU')), 'sao kê NCC không bao giờ đọc PHẢI THU');
   });
 });

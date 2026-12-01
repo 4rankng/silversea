@@ -283,6 +283,7 @@ export async function exportSupplierStatementXlsx(
     // số dư cuối của kỳ (tham chiếu thanh toán render theo statementReceiptCode).
     period: { dateFrom: data.periodSummary?.dateFrom ?? null, dateTo: data.periodSummary?.dateTo ?? null },
     periodSummary: data.periodSummary,
+    debtSide: 'PHAI_TRA',
     agingBuckets: data.agingBuckets,
   }, dateStr, writable);
 }
@@ -305,6 +306,7 @@ export async function exportSupplierStatementHtml(
     // SIL-1481 (EXP-01) — cùng nội dung sao kê kỳ với nhánh XLSX ở trên.
     period: { dateFrom: data.periodSummary?.dateFrom ?? null, dateTo: data.periodSummary?.dateTo ?? null },
     periodSummary: data.periodSummary,
+    debtSide: 'PHAI_TRA',
     agingBuckets: data.agingBuckets,
   }, dateStr);
 }

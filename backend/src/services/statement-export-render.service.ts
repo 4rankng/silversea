@@ -83,6 +83,10 @@ export interface StatementExportConfig {
   /** SIL-1481 (EXP-01) — "số dư đầu, phát sinh, số dư cuối" của kỳ sao kê.
    *  Omitted (AR leaves) keeps the file as-is; supplier leaves pass theirs. */
   periodSummary?: PeriodSummary;
+  /** SIL-1481 (EXP-01) — the total-outstanding row's side wording: 'PHAI_THU'
+   *  (default — customer/AR statements) or 'PHAI_TRA' (supplier/AP ones). A
+   *  payable statement must never read "phải thu" (QA 13594(e)/13569). */
+  debtSide?: 'PHAI_THU' | 'PHAI_TRA';
   agingBuckets: Array<{ range: string; amount: number }>;
   unpaidTrips?: CustomerStatementData['unpaidTrips'];
 }
@@ -189,7 +193,8 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
 
   // Total Outstanding Row
   const outstandingRow = currentOffset;
-  sheet.getCell(`A${outstandingRow}`).value = 'TỔNG CỘNG NỢ HIỆN TẠI (DƯ NỢ PHẢI THU):';
+  const debtSideLabel = config.debtSide === 'PHAI_TRA' ? 'DƯ NỢ PHẢI TRẢ' : 'DƯ NỢ PHẢI THU';
+  sheet.getCell(`A${outstandingRow}`).value = `TỔNG CỘNG NỢ HIỆN TẠI (${debtSideLabel}):`;
   sheet.getCell(`A${outstandingRow}`).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FFDC2626' } };
   sheet.mergeCells(`A${outstandingRow}:D${outstandingRow}`);
 
@@ -517,7 +522,7 @@ ${header}
   ${contactHtml}<br>
   ${config.period !== undefined ? `${escapeHtml(statementPeriodLabel(config.period))}<br>` : ''}Ngày xuất: ${dateStr}
 </div>
-<div class="total">Tổng nợ (dư nợ phải thu): ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
+<div class="total">Tổng nợ (${config.debtSide === 'PHAI_TRA' ? 'dư nợ phải trả' : 'dư nợ phải thu'}): ${config.totalOutstanding.toLocaleString('vi-VN')} ₫</div>
 ${config.periodSummary ? `<div class="total-sub">Số dư đầu kỳ: ${config.periodSummary.openingBalance.toLocaleString('vi-VN')} ₫ · Phát sinh trong kỳ: ${config.periodSummary.periodActivity.toLocaleString('vi-VN')} ₫ · Số dư cuối kỳ: ${config.periodSummary.closingBalance.toLocaleString('vi-VN')} ₫</div>` : ''}
 ${config.unappliedCash !== undefined ? `<div class="total-sub">Tiền thu chưa phân bổ: ${config.unappliedCash.toLocaleString('vi-VN')} ₫ · Chênh lệch đối chiếu: ${statementReconciliation(config).difference.toLocaleString('vi-VN')} ₫ · ${escapeHtml(STATEMENT_RECONCILIATION)}: ${statementClosingBalance(config).toLocaleString('vi-VN')} ₫</div>
 <div class="total-sub">${escapeHtml(STATEMENT_METRIC_DEFINITIONS)}</div>` : ''}

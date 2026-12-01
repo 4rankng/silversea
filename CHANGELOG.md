@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-02 — fix(billing): SIL-1481 EXP-01 — sao kê NCC đọc đúng bên "PHẢI TRẢ": nhãn tổng không còn "(DƯ NỢ PHẢI THU)"
+
+Repro QA (build 7a56f002, comments 13569/13594): file "Xuất sao kê" NCC thiếu
+5 nhánh. Verify lại trên main hiện tại: 4/5 đã xanh bằng test thật — kỳ ghi rõ
+trong file + SỐ DƯ ĐẦU KỲ / PHÁT SINH TRONG KỲ / SỐ DƯ CUỐI KỲ + tham chiếu
+thanh toán trên dòng chi (b22feeaf + EXP-02 0a91b366) và ngày thanh toán hết
+lệch UTC (EXP-08 isoDateVn 38e2e4f5). Nhánh còn đỏ duy nhất: nhãn tổng
+"(DƯ NỢ PHẢI THU)" trên một sao kê PHẢI TRẢ (QA 13569 điểm d).
+
+- **Nhãn tổng (BE)** — knob `debtSide` ('PHAI_THU' mặc định | 'PHAI_TRA') trên
+  render chung statement-export-render: XLSX "TỔNG CỘNG NỢ HIỆN TẠI (DƯ NỢ
+  PHẢI TRẢ):", HTML "Tổng nợ (dư nợ phải trả)". statement-supplier (NCC + nhà
+  vận tải — cùng đường xuất) truyền PHAI_TRA; phía khách hàng giữ nguyên
+  "phải thu" (pin sil1444 không đổi).
+- **Test** — supplier-statement-export-content 4/4 (2 assert mới: nhãn PHẢI
+  TRẢ trên XLSX + HTML, 0× "phải thu" trong file NCC) · sil1444 (khách
+  hàng/AR) + sil1482 (EXP-02 anti-fabrication) xanh — cluster 22/22 · BE tsc
+  sạch.
+
 ## 2026-12-02 — fix(payables): SIL-1477 FIN-03 — mã giao dịch thực tế mỗi lần trả NCC/NVX là DUY NHẤT (hết chặn khoản trả thứ 2 trong ngày)
 
 Repro QA (build 0a91b366, comments 13713/13728): "Ghi thanh toán" gửi
