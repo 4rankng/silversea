@@ -4,7 +4,7 @@ import * as s from '../db/schema';
 import { db } from '../db';
 import { ApiError } from '../errors';
 import type { AuthUser } from '../middleware/auth';
-import { assertActorCanAccessShipment, isPublishedDeliveryEvent } from './shipment-coordination.service';
+import { assertActorCanAccessShipment, createCustomerVisibleEvent, isPublishedDeliveryEvent } from './shipment-coordination.service';
 import { IDEMPOTENCY_ENDPOINTS, runIdempotent } from './idempotency.service';
 
 function responseDto(row: typeof s.customerDeliveryResponses.$inferSelect) {
@@ -76,6 +76,22 @@ export async function submitCustomerDeliveryResponse(args: {
       }
       const [inserted] = await tx.insert(s.customerDeliveryResponses).values({ deliveryAttemptId: attempt?.id ?? null, customerVisibleEventId: event.id, eventVersion: event.contentVersion, customerId: shipment.customerId, decision: args.input.decision, reason: args.input.reason?.trim() || null, evidenceRefs: args.input.evidenceRefs ?? [], respondedBy: args.actor.userId, idempotencyKey: args.idempotencyKey }).returning();
       if (!inserted) throw new ApiError(409, 'Không thể lưu phản hồi giao hàng');
+      // SIL-1514 (PORTAL-02) — hồ sơ + notice + lịch sử cùng queue: xác nhận
+      // của khách là sự kiện customer-visible mới nhất của lô — timeline/hồ sơ
+      // ghi nhận sự kiện xác nhận và hết treo notice "chưa phải xác nhận chấp
+      // nhận giao hàng cuối cùng". Append-only: không supersedes sự kiện giao
+      // hàng (vốn là dữ kiện lịch sử và là nguồn của hàng chờ).
+      if (inserted.decision === 'CONFIRMED') {
+        await createCustomerVisibleEvent({
+          shipmentId: shipment.id,
+          eventKey: `delivery-confirm:${inserted.id}`,
+          eventType: 'MILESTONE',
+          title: 'Khách đã xác nhận nhận hàng',
+          message: `Khách hàng đã xác nhận nhận hàng lúc ${new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(inserted.respondedAt)}.`,
+          occurredAt: inserted.respondedAt,
+          createdBy: args.actor.userId,
+        }, undefined, tx);
+      }
       return responseDto(inserted);
     },
     getEntityId: (result) => result.id,

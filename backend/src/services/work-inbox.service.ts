@@ -189,7 +189,10 @@ export async function customerWorkInbox(customerId: number, query: InboxQuery) {
       // evidence; only a genuinely IN_TRANSIT shipment may claim transport.
       // An assigned-but-not-departed lot reads NO_REPORT — the portal list
       // must never claim movement the shipment's own history disproves.
-      deliveryTruth: acceptedPod ? 'POD_ACCEPTED' : delivery ? publishedSource ? 'PUBLISHED_DELIVERY' : 'DRIVER_REPORTED' : shipment.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT', deliveryResponseRequired: needsResponse, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null, deliveryResponse });
+      // SIL-1514 (PORTAL-02) — nguồn giao hàng = XÁC NHẬN KHÁCH khi khách đã
+      // xác nhận nhận hàng: lời khách là chứng cứ mạnh nhất, đè mọi nguồn
+      // khác (trước đây kẹt ở PUBLISHED_DELIVERY dù đã xác nhận).
+      deliveryTruth: response?.decision === 'CONFIRMED' ? 'CUSTOMER_CONFIRMED' : acceptedPod ? 'POD_ACCEPTED' : delivery ? publishedSource ? 'PUBLISHED_DELIVERY' : 'DRIVER_REPORTED' : shipment.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT', deliveryResponseRequired: needsResponse, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null, deliveryResponse });
   }
   return pageWorkInboxItems(items, query);
 }
