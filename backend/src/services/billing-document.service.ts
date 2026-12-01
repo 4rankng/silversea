@@ -759,9 +759,17 @@ async function hydrateDocument(
       arBalanceAfter = liveBooks;
     }
   }
+  // SIL-1503 (EXP-05) — a document created without a denormalized entity name
+  // still names its party: the customer portal PDF may never read 'Chưa xác định'.
+  let entityName: string | undefined = doc.entityName ?? undefined;
+  if (entityName == null && doc.entityType === 'CUSTOMER') {
+    const [party] = await executor.select({ name: s.customers.name })
+      .from(s.customers).where(eq(s.customers.id, doc.entityId)).limit(1);
+    entityName = party?.name ?? undefined;
+  }
   return {
     id: doc.id, version: doc.version, type: doc.type as BillingDocumentType, entityType: doc.entityType as BillingDocumentEntityType,
-    entityId: doc.entityId, entityName: doc.entityName ?? undefined,
+    entityId: doc.entityId, entityName,
     rangeFrom: doc.rangeFrom, rangeTo: doc.rangeTo, note: doc.note,
     totalInclVat: Number(doc.totalInclVat), createdBy: doc.createdBy,
     totalNet: Number(doc.totalNet),
