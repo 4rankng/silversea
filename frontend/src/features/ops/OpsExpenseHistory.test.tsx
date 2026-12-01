@@ -104,6 +104,12 @@ describe('trip-sourced wallet rows (card 071026141580)', () => {
     expect(screen.getByRole('button', { name: 'Xóa khoản chi BK-1' })).toBeTruthy();
   });
 
+  it('the fee cell stacks the Số HĐ so the wallet row reconciles against the phơi phiếu board', () => {
+    renderHistory([tripRow({ invoiceNumber: 'HĐ-2612-01' }), tripRow({ id: -56, sourceId: 56, invoiceNumber: null })]);
+    expect(screen.getByText('Số HĐ: HĐ-2612-01')).toBeTruthy();
+    expect(screen.getAllByText(/^Số HĐ:/)).toHaveLength(1);
+  });
+
   it('deletes through the trip-expense API after a confirm and refreshes the wallet', async () => {
     const invalidate = vi.fn();
     useInvalidateOpsMock.mockReturnValue(invalidate);

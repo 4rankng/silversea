@@ -16,7 +16,7 @@ import { Money } from '../../components/shared/Money';
 import { FilterDropdown } from '../../components/FilterDropdown';
 import { ColumnMiniFilter, DateRangeFields, EmptyState, FilterBar, UuiSelectField } from '../../design-system';
 import { PhoiPhieuChiHoDialog } from '../../features/accounting/PhoiPhieuChiHoDialog';
-import { PhoiPhieuInvoiceCell, phoiChiHoFeeLabel } from '../../features/accounting/PhoiPhieuInvoiceCell';
+import { PhoiPhieuInvoiceCell, phoiChiHoFeeLabel, phoiPayoutEligibilityFace } from '../../features/accounting/PhoiPhieuInvoiceCell';
 import {
   PhoiPhieuVoucherPreviewDrawer,
   phoiPhieuVoucherPreviewLines,
@@ -180,6 +180,18 @@ export function phoiNotReceivedMessage(
 ): string | null {
   const days = phoiNotReceivedOverdueDays(row, today);
   return days === null ? null : `⚠️ ${PHOI_NOT_RECEIVED_LABEL} (Quá hạn ${days} ngày)`;
+}
+
+/** One fee line's OUT ("trả") disposition — matched on the mutation key
+ *  (entryId + sourceKind, OPS when the payload predates the field) so the
+ *  line's eligibility chip and the voucher preview can never name different
+ *  lines. */
+function payoutDispositionOf(
+  voucherSources: PhoiPhieuRow['voucherSources'],
+  chiHoRow: { entryId: number; sourceKind?: 'OPS' | 'DRIVER' | 'TRIP' },
+) {
+  return voucherSources?.OUT?.find((source) => source.entryId === chiHoRow.entryId
+    && source.sourceKind === (chiHoRow.sourceKind ?? 'OPS')) ?? null;
 }
 
 /** Ticket 18/11 Task 3.1 — bộ lọc Ẩn/Hiện cột (card 20260928_193): the board's
@@ -724,12 +736,20 @@ export default function PhoiPhieuControlPage() {
           // the desktop chip wears, so the phone view cannot read a khoản the
           // phiếu will skip as a confirmed one.
           { key: 'invoices', label: 'Chi phí / Số HĐ', value: (row.chiHoRows ?? []).length
-            ? (row.chiHoRows ?? []).map((chiHoRow) => (
-              <div key={chiHoRow.entryId} className="row-meta">
-                {`${phoiChiHoFeeLabel(chiHoRow)}: ${chiHoRow.invoiceNumber ?? '—'}`}
-                {!chiHoRow.confirmed && <span className="ppc-invoice-flag">Chưa xác nhận</span>}
-              </div>
-            ))
+            ? (row.chiHoRows ?? []).map((chiHoRow) => {
+              // The phone card wears the SAME approval + payout-eligibility
+              // face the desktop chip does — one line, one reading.
+              const payoutFace = chiHoRow.confirmed
+                ? phoiPayoutEligibilityFace(payoutDispositionOf(row.voucherSources, chiHoRow))
+                : null;
+              return (
+                <div key={chiHoRow.entryId} className="row-meta">
+                  {`${phoiChiHoFeeLabel(chiHoRow)}: ${chiHoRow.invoiceNumber ?? '—'}`}
+                  {!chiHoRow.confirmed && <span className="ppc-invoice-flag">Chưa xác nhận</span>}
+                  {payoutFace && <span title={payoutFace.title} style={payoutFace.style}>{payoutFace.label}</span>}
+                </div>
+              );
+            })
             : '—' },
           // Ticket 18/11 Task 3.1 — trọng tải merged into the container fact;
           // the 'Trọng tải container' prefixed fact is gone with it.
@@ -792,7 +812,7 @@ export default function PhoiPhieuControlPage() {
             {/* SIL-783 (id 906) — inline Số-HĐ editing + thêm chi phí phát sinh ngay trên bảng, kể cả khi chưa nhận phơi.
                 Ticket 18/11 Task 3.1d — the duplicate 'Chi hộ (thu / trả)' column is gone; its Chi-tiết-chi-hộ
                 affordance moved into this cell beside '+ Chi phí'. */}
-            {!boardColumns.isHidden('hoadon') && <th scope="col" className="ppc-col--hoadon" title="Số hóa đơn từng khoản chi hộ — sửa trực tiếp, và nút thêm chi phí phát sinh">Chi phí phát sinh / Số HĐ</th>}
+            {!boardColumns.isHidden('hoadon') && <th scope="col" className="ppc-col--hoadon" title="Số hóa đơn từng khoản chi hộ — sửa trực tiếp, và nút thêm chi phí phát sinh. Luật trả: chỉ khoản đã đối chiếu mới lập được phiếu chi, đã trả đủ thì hết phải trả; chuyến chưa gắn đầu việc vận chuyển nằm ở mục Ngoài chốt, không vào tổng chốt">Chi phí phát sinh / Số HĐ</th>}
             {!boardColumns.isHidden('money') && <th scope="col" className="ppc-col--money">Tiền đường</th>}
             {!boardColumns.isHidden('status') && <th scope="col" className="ppc-col--status">Trạng thái</th>}
             {/* CR12-03 (SIL-1464) — Ghi chú kế toán ngay sau TRẠNG THÁI: the
@@ -910,6 +930,7 @@ export default function PhoiPhieuControlPage() {
                       tripId={row.tripId}
                       chiHoRow={chiHoRow}
                       ariaLabel={`Số hóa đơn ${phoiChiHoFeeLabel(chiHoRow)} ${billBookingReference(row.billOrBooking)}`}
+                      payout={payoutDispositionOf(row.voucherSources, chiHoRow)}
                     />
                   ))}
                   <span className="ppc-cell-actions">

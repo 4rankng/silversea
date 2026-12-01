@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { DRIVER_INCIDENTAL_COST_LABELS } from '@tingting/shared';
 
@@ -7,6 +7,7 @@ import {
   correctPhoiPhieuRow,
   updatePhoiPhieuRowAmounts,
   type PhoiPhieuRow,
+  type PhoiPhieuVoucherSource,
 } from '../../api/phoiPhieuClient';
 import { qk } from '../../api/keys';
 
@@ -36,6 +37,40 @@ interface Props {
   chiHoRow: PhoiPhieuChiHoEditRow;
   /** Accessible name — the board row's Bill/Booking plus the fee line. */
   ariaLabel: string;
+  /** The line's OUT ("trả") disposition from the row's voucher preview — the
+   *  payout eligibility the chip states. Absent keeps the bare approval face. */
+  payout?: Pick<PhoiPhieuVoucherSource, 'included' | 'reason'> | null;
+}
+
+/** The chip face for a CONFIRMED khoản: trạng thái duyệt + payout eligibility
+ *  in one read, so a slip that cannot be paid says WHY instead of silently
+ *  missing from the phiếu (the payable rule: only a confirmed khoản with
+ *  remaining payable money rides the phiếu chi; a settled one has none left;
+ *  lái-xe khai rows are not chi-hộ on the payout road). */
+export function phoiPayoutEligibilityFace(
+  payout: Pick<PhoiPhieuVoucherSource, 'included' | 'reason'> | null | undefined,
+): { label: string; title: string; style: CSSProperties } {
+  const muted: CSSProperties = {
+    display: 'inline-block', marginLeft: 6, padding: '1px 6px', borderRadius: 999,
+    fontSize: 11, fontWeight: 600, lineHeight: '16px', whiteSpace: 'nowrap',
+    background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db',
+  };
+  const ok: CSSProperties = {
+    ...muted, background: '#dcfce7', color: '#166534', border: '1px solid #86efac',
+  };
+  if (payout?.included) {
+    return { label: 'Đã đối chiếu · Lập được phiếu chi', title: 'Khoản đã đối chiếu, còn phải trả — lập được phiếu chi', style: ok };
+  }
+  if (payout?.reason === 'SETTLED') {
+    return { label: 'Đã đối chiếu · Đã trả đủ', title: 'Khoản đã trả đủ qua phiếu — không còn phải trả', style: muted };
+  }
+  if (payout?.reason === 'NOT_CHI_HO') {
+    return { label: 'Đã đối chiếu · Không phải chi hộ', title: 'Khoản lái xe khai không vào phiếu chi — tiền trả ghi ở tiền đường / chi phí chuyến', style: muted };
+  }
+  if (payout) {
+    return { label: 'Đã đối chiếu · Không có phải trả', title: 'Không còn tiền phải trả trên phiếu chi', style: muted };
+  }
+  return { label: 'Đã đối chiếu', title: 'Khoản đã đối chiếu', style: muted };
 }
 
 /**
@@ -46,11 +81,12 @@ interface Props {
  * updated in place). Empty input clears the stored number (null), matching
  * the nullable column.
  */
-export function PhoiPhieuInvoiceCell({ tripId, chiHoRow, ariaLabel }: Props) {
+export function PhoiPhieuInvoiceCell({ tripId, chiHoRow, ariaLabel, payout }: Props) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(chiHoRow.invoiceNumber ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const payoutFace = chiHoRow.confirmed ? phoiPayoutEligibilityFace(payout) : null;
 
   // The refetch after a save (or a colleague's edit landing through another
   // surface) is the truth — re-sync the draft so the stale local text can
@@ -150,6 +186,13 @@ export function PhoiPhieuInvoiceCell({ tripId, chiHoRow, ariaLabel }: Props) {
         <span className="ppc-invoice-flag" title="Khoản chưa xác nhận — sẽ không được lập phiếu cho tới khi đối chiếu">
           Chưa xác nhận
         </span>
+      )}
+      {/* The approval + payout-eligibility face of a confirmed khoản: the
+          board states the payable rule per line, so an approved slip is
+          discoverable (payable, settled, or the named reason it is not)
+          instead of silently missing from the phiếu. */}
+      {payoutFace && (
+        <span title={payoutFace.title} style={payoutFace.style}>{payoutFace.label}</span>
       )}
       {error && <span role="alert" className="ppc-invoice-error">{error}</span>}
     </div>

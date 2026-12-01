@@ -175,7 +175,15 @@ export function OpsExpenseHistory() {
                 <td data-label="Ngày">{row.paidAt.split('-').reverse().join('/')}</td>
                 <td className="ops-wallet__cell--bill" data-label="Bill / Booking">{opsBillReference(row.billRef)}</td>
                 <td data-label="Cont">{opsContainerScopeLabel(row.containerNumber, row.containerNumbers)}</td>
-                <td data-label="Loại phí">{row.feeName ?? row.expenseTypeName ?? row.expenseTypeCode}</td>
+                <td data-label="Loại phí">
+                  <div className="record-cell-stack">
+                    <span>{row.feeName ?? row.expenseTypeName ?? row.expenseTypeCode}</span>
+                    {/* Đối chiếu với bảng phơi phiếu: the wallet row names its
+                        Số HĐ so an invoiced expense can be matched across the
+                        two surfaces without opening the edit dialog. */}
+                    {(row.invoiceNumber ?? '').trim() !== '' && <small>Số HĐ: {row.invoiceNumber}</small>}
+                  </div>
+                </td>
                 <td className="ops-money" data-label="Số tiền">{`${formatMoney(row.amount)} ₫`}</td>
                 <td data-label="Chứng từ">
                   {/* QA 28/11 P2 — the chip is an ACTION, not a status: an
