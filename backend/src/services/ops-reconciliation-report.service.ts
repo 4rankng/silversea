@@ -1,11 +1,22 @@
-import { and, eq, gte, inArray, isNotNull, lte, notInArray, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, lte, notInArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { db } from '../db';
 import * as s from '../db/schema';
 import type { ExpenseActor } from './expense-accounting-write.service';
 import { requireExpenseFinance } from './expense-accounting-write.service';
 import { getOutstandingAdvanceBalances, getSettlementEligibleStaffBalances, getSignedOutstandingAdvanceBalances } from './advance-shared.service';
+import { getAdvanceDisbursementDates } from './advance-funding.service';
 import { ApiError } from '../errors';
 import { expenseDateSchema } from '@tingting/shared';
+
+/**
+ * Ngày lịch VN (YYYY-MM-DD) của một cột timestamp — dựng NGAY ở SQL để kết
+ * quả là chuỗi, không phải Date.toString() mà frontend formatDate đọc nhầm
+ * thành năm 2001 (SIL-1487). Wall của timestamp() là UTC (drizzle
+ * toISOString) nên quy đổi đúng là wall UTC → Asia/Ho_Chi_Minh.
+ */
+function vnDayOf(column: SQLWrapper): SQL<string | null> {
+  return sql<string | null>`to_char(${column} AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')`;
+}
 
 export const OPS_RECONCILIATION_DIRECTIONS = ['CTY_THANH_TOAN_HOAN_UNG', 'CTY_YEU_CAU_HOAN_TRA', 'CTY_YEU_CAU_THU_TIEN_UNG', 'KHONG_CON_GI'] as const;
 export type OpsReconciliationDirection = typeof OPS_RECONCILIATION_DIRECTIONS[number];
@@ -415,10 +426,11 @@ export async function getReconciliationReportDrillDown(
 
     const allocationRows = await db.select({
       id: s.expenseReconciliationAdvances.id,
+      advanceId: s.advanceRequests.id,
       amount: s.expenseReconciliationAdvances.amount,
       reason: s.advanceRequests.reason,
-      approvedAt: s.advanceRequests.approvedAt,
-      createdAt: s.advanceRequests.createdAt,
+      approvedDay: vnDayOf(s.advanceRequests.approvedAt),
+      createdDay: vnDayOf(s.advanceRequests.createdAt),
     }).from(s.expenseReconciliationAdvances)
       .innerJoin(s.advanceRequests, eq(s.advanceRequests.id, s.expenseReconciliationAdvances.advanceRequestId))
       .where(eq(s.expenseReconciliationAdvances.reconciliationId, lot.id));
@@ -439,11 +451,14 @@ export async function getReconciliationReportDrillDown(
         eq(s.opsExpenseEntries.approvalStatus, 'RECORDED'),
         sql`${s.opsExpenseEntries.amount} >= 0`,
       ));
+    const allocatedDisbursementDates = await getAdvanceDisbursementDates(db, allocationRows.map((row) => row.advanceId));
     const allocated = allocationRows
       .map((row) => ({
         id: row.id, code: null,
         label: row.reason ?? 'Tạm ứng phân bổ vào đợt',
-        date: row.approvedAt ? String(row.approvedAt).slice(0, 10) : String(row.createdAt).slice(0, 10),
+        // SIL-1487 — ngày giải ngân từ nguồn (value_date Sổ quỹ); thiếu dòng
+        // quỹ thì ngày lịch VN của approved_at ?? created_at.
+        date: allocatedDisbursementDates.get(row.advanceId) ?? row.approvedDay ?? row.createdDay,
         amount: Number(row.amount),
       }));
     const dntt = costRows.map((row) => ({
@@ -480,8 +495,8 @@ export async function getReconciliationReportDrillDown(
       id: s.advanceRequests.id,
       amount: s.advanceRequests.amount,
       reason: s.advanceRequests.reason,
-      approvedAt: s.advanceRequests.approvedAt,
-      createdAt: s.advanceRequests.createdAt,
+      approvedDay: vnDayOf(s.advanceRequests.approvedAt),
+      createdDay: vnDayOf(s.advanceRequests.createdAt),
     }).from(s.advanceRequests)
       .where(and(eq(s.advanceRequests.status, 'RECORDED'), eq(s.advanceRequests.requesterId, staffId))),
     db.select({
@@ -536,15 +551,18 @@ export async function getReconciliationReportDrillDown(
       id: s.advanceSettlements.id,
       code: s.advanceSettlements.code,
       refundAmount: s.advanceSettlements.refundAmount,
-      approvedAt: s.advanceSettlements.approvedAt,
-      createdAt: s.advanceSettlements.createdAt,
+      approvedDay: vnDayOf(s.advanceSettlements.approvedAt),
+      createdDay: vnDayOf(s.advanceSettlements.createdAt),
     }).from(s.advanceSettlements)
       .where(and(eq(s.advanceSettlements.status, 'RECORDED'), eq(s.advanceSettlements.forwarderId, staffId))),
   ]);
+  const disbursementDates = await getAdvanceDisbursementDates(db, recordedRows.map((row) => row.id));
   const recorded = recordedRows.map((row) => ({
     id: row.id, code: null,
     label: row.reason ?? 'Phiếu tạm ứng đã giải ngân',
-    date: row.approvedAt ? String(row.approvedAt).slice(0, 10) : String(row.createdAt).slice(0, 10),
+    // SIL-1487 — ngày giải ngân từ nguồn (value_date Sổ quỹ) khớp Treasury +
+    // phiếu tạm ứng gốc; thiếu dòng quỹ thì ngày lịch VN của approved_at.
+    date: disbursementDates.get(row.id) ?? row.approvedDay ?? row.createdDay,
     amount: Number(row.amount),
   }));
   const dntt = dnttRows.map((row) => ({
@@ -568,7 +586,9 @@ export async function getReconciliationReportDrillDown(
   const settled = settledRows.map((row) => ({
     id: row.id, code: row.code,
     label: 'Phiếu hoàn ứng',
-    date: row.approvedAt ? String(row.approvedAt).slice(0, 10) : String(row.createdAt).slice(0, 10),
+    // SIL-1487 — phiếu hoàn ứng cấn trừ, không có dòng quỹ: ngày lịch VN của
+    // approved_at ?? created_at (cùng luật với dòng đã giải ngân).
+    date: row.approvedDay ?? row.createdDay,
     amount: Number(row.refundAmount),
   }));
   return {

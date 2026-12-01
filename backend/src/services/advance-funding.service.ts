@@ -30,6 +30,31 @@ export async function getAdvanceFundedAmounts(executor: Tx | typeof db, requestI
 }
 
 /**
+ * Ngày giải ngân của từng yêu cầu tạm ứng — value_date của dòng quỹ OUT đã
+ * POST (không tính dòng đảo chiều), cùng phép nối sổ với
+ * getAdvanceFundedAmounts. Báo cáo hoàn ứng dùng làm "ngày giải ngân từ
+ * nguồn" của từng dòng: khớp ngày + năm với Sổ quỹ và phiếu tạm ứng gốc.
+ */
+export async function getAdvanceDisbursementDates(executor: Tx | typeof db, requestIds: readonly number[]): Promise<Map<number, string>> {
+  if (!requestIds.length) return new Map();
+  const movements = await executor.select({ requestId: s.advanceRequests.id, valueDate: s.treasuryMovements.valueDate })
+    .from(s.advanceRequests)
+    .innerJoin(s.ledger, and(eq(s.ledger.txnType, TxnType.OPS_ADVANCE), eq(s.ledger.txnId, s.advanceRequests.id),
+      eq(s.ledger.entityType, 'FORWARDER'), eq(s.ledger.entityId, s.advanceRequests.requesterId)))
+    .innerJoin(s.treasuryMovements, and(eq(s.treasuryMovements.ledgerEntryId, s.ledger.id),
+      eq(s.treasuryMovements.direction, 'OUT'), eq(s.treasuryMovements.status, 'POSTED'), isNull(s.treasuryMovements.reversalOfId)))
+    .where(inArray(s.advanceRequests.id, [...requestIds]))
+    .orderBy(asc(s.treasuryMovements.valueDate));
+  const result = new Map<number, string>();
+  for (const movement of movements) {
+    // Ngày gốc là lần giải ngân ĐẦU TIÊN của phiếu; cấp bổ sung sau đó không
+    // đổi ngày hiển thị.
+    if (!result.has(movement.requestId)) result.set(movement.requestId, String(movement.valueDate).slice(0, 10));
+  }
+  return result;
+}
+
+/**
  * Khoản chi tạm ứng một chạm (KP-148): duyệt = giải ngân. Vì body duyệt chỉ
  * mang expectedVersion nên chứng từ quỹ được hệ thống suy ra, không hỏi tay:
  * tiền tạm ứng chi từ tài khoản nguồn quỹ công ty (fundCode COMPANY) đang hoạt
