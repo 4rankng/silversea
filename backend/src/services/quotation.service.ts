@@ -8,10 +8,12 @@
 import { and, desc, eq, inArray, isNull, lte, ne } from 'drizzle-orm';
 import { db } from '../db';
 import * as s from '../db/schema';
+import { operationalName } from '../db/master-data-name';
 import { ApiError } from '../errors';
 import {
   QUOTATION_GRID_COLUMNS,
   defaultFeeRouting,
+  identityLabels,
   quotationBaseClassCode,
 } from '@tingting/shared';
 import type {
@@ -306,6 +308,8 @@ async function buildGrid(
   const termRows = await db.select({
     routeId: s.freightRateTerms.routeId,
     routeName: s.routes.name,
+    routeShortName: s.routes.shortName,
+    routeCode: s.routes.code,
     baseFuelPrice: s.freightRateTerms.baseFuelPrice,
     fuelLagDays: s.freightRateTerms.fuelLagDays,
     billingKmOneWay: s.freightRateTerms.billingKmOneWay,
@@ -325,6 +329,12 @@ async function buildGrid(
     seen.add(row.routeId);
     routes.push(row);
   }
+  // SIL-1511 — the grid names each route under the SAME identity label law
+  // as the tariff pickers (operationalName + same-name disambiguation), so
+  // 'KCN ĐÔNG VĂN, HÀ NAM' reads identically in picker and grid.
+  const routeLabels = identityLabels(routes.map((row) => ({
+    id: row.routeId, name: row.routeName, shortName: row.routeShortName, code: row.routeCode,
+  })));
 
   const BASE_CODES = [...new Set(QUOTATION_GRID_COLUMNS.map((c) => quotationBaseClassCode(c.vehicleSizeClassCode)))];
   const cells: QuotationCellView[] = [];
@@ -377,7 +387,7 @@ async function buildGrid(
       const heSo = heSoByKey.get(`${route.routeId}:${code}`) ?? 1;
       const col = {
         routeId: route.routeId,
-        routeName: route.routeName,
+        routeName: routeLabels.get(route.routeId) ?? route.routeName,
         vehicleSizeClassCode: code,
         heSo,
         baseFuelPrice: Number(route.baseFuelPrice),
@@ -553,6 +563,9 @@ export async function previewQuotationRate(
     const [site] = await db.select({
       id: s.operationalSites.id,
       name: s.operationalSites.name,
+      // SIL-1511 — operator text names the site by business identity (the
+      // house operationalName law), never a raw id.
+      displayName: operationalName(s.operationalSites.shortName, s.operationalSites.name),
       siteType: s.operationalSites.siteType,
       customerId: s.operationalSites.customerId,
       siteRouteId: s.operationalSites.routeId,
@@ -565,10 +578,12 @@ export async function previewQuotationRate(
       .limit(1);
     if (!site) throw new ApiError(404, `Không tìm thấy nhà máy #${input.factoryId}`);
     if (site.customerId !== input.customerId) {
-      throw new ApiError(400, `Nhà máy #${input.factoryId} không thuộc khách hàng #${input.customerId}`);
+      const [customer] = await db.select({ name: operationalName(s.customers.shortName, s.customers.name) })
+        .from(s.customers).where(eq(s.customers.id, input.customerId)).limit(1);
+      throw new ApiError(400, `Nhà máy ${site.displayName || `#${input.factoryId}`} không thuộc khách hàng ${customer?.name?.trim() || `#${input.customerId}`}`);
     }
     if (site.siteType !== 'FACTORY') {
-      throw new ApiError(400, `Địa điểm #${input.factoryId} không phải nhà máy (FACTORY)`);
+      throw new ApiError(400, `Địa điểm ${site.displayName || `#${input.factoryId}`} không phải nhà máy (FACTORY)`);
     }
     factoryName = site.name;
     // MasterDataNhaMay: a FACTORY has one canonical FCL route. The explicit

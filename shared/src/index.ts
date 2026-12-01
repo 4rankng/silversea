@@ -566,5 +566,9 @@ export * from './schemas/shipment-debit-detail';
 export { operationalSiteContacts } from './operational-site-contacts';
 export type { OperationalSiteContact } from './operational-site-contacts';
 
+// ─── SIL-1511 — master-data identity label law (picker/grid/quote parity) ──
+export { operationalLabel, identityLabels, identityLabel, identityLabelKey } from './master-data-label';
+export type { MasterDataNamed } from './master-data-label';
+
 export * from './types/fleet-productivity';
 export * from './schemas/fleet-productivity';

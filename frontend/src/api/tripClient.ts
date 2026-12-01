@@ -30,7 +30,7 @@ export interface CatalogData {
   externalCarriers: Array<{ id: number; name: string; fullName?: string; isActive: boolean }>;
   trucks: Array<{ id: number; licensePlate: string; trailerPlateNumber: string | null; trailerType: '20FT' | '40FT' | null; currentTrailerId: number | null }>;
   drivers: Array<{ id: number; name: string; assignedTruckId: number | null; baseSalary: string | null }>;
-  routes: Array<{ id: number; name: string; fullName?: string; shortName?: string; distanceKm: number | null; isMountain: boolean; fixedFuelAllowance: string | null; tollsStations: number | null; driverSalary: string | null; defaultLegs: Array<{ origin: string; destination: string; km: number; loadingType: string }> | null }>;
+  routes: Array<{ id: number; name: string; fullName?: string; shortName?: string; code?: string | null; distanceKm: number | null; isMountain: boolean; fixedFuelAllowance: string | null; tollsStations: number | null; driverSalary: string | null; defaultLegs: Array<{ origin: string; destination: string; km: number; loadingType: string }> | null }>;
   cargoTypes: Array<{ id: number; name: string; requiresPhotos: boolean }>;
   trailers: Array<{ id: number; licensePlate: string; type: string; status: string }>;
   containerTypes: Array<{ id: number; code: string; name: string }>;

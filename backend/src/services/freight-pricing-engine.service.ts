@@ -28,10 +28,11 @@
 
 import { db, type Executor } from '../db';
 import * as s from '../db/schema';
-import { and, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
-import { computeFreightRate, roundHalfAwayFromZero } from '@tingting/shared';
+import { and, desc, eq, inArray, isNull, lte, or } from 'drizzle-orm';
+import { computeFreightRate, identityLabel, roundHalfAwayFromZero } from '@tingting/shared';
 import type { ComputeFreightRateResult } from '@tingting/shared';
 import { ApiError } from '../errors';
+import { operationalName } from '../db/master-data-name';
 import { effectiveFuelLagDays } from './freight-lot-basis';
 import { partitionTablePricingLane } from './pricing-table-selection';
 import { pickHeSoCell, heSoInheritsLightOnHeavy, type HeSoCellSource } from './quotation-heso-family';
@@ -222,9 +223,26 @@ export async function resolveFreightRate(
     .then((rows) => rows[0]);
 
   if (!terms) {
+    // SIL-1511 (LCL-03) — house convention: no raw IDs in operator text. The
+    // missing RECORD is named by business identity, under the SAME label law
+    // the tariff picker and the tariff grid render (operationalName +
+    // same-name disambiguation — QA's two 'KCN Đồng Văn' routes, Hà Nam vs
+    // Ninh Bình, must not read as one), and the message leads to the edit
+    // action that creates the record. A row that no longer exists falls back
+    // to its id: with no business identity left, the id is the only anchor.
+    const routeRows = await db
+      .select({ id: s.routes.id, name: s.routes.name, shortName: s.routes.shortName, code: s.routes.code })
+      .from(s.routes)
+      .where(or(isNull(s.routes.deletedAt), eq(s.routes.id, routeId)));
+    const missedRoute = routeRows.find((row) => row.id === routeId);
+    const [missedCustomer] = await db
+      .select({ name: operationalName(s.customers.shortName, s.customers.name) })
+      .from(s.customers)
+      .where(eq(s.customers.id, customerId))
+      .limit(1);
     throw new ApiError(
       404,
-      `Không tìm thấy điều khoản cước cho khách hàng #${customerId}, tuyến #${routeId}`,
+      `Không tìm thấy điều khoản cước cho ${missedCustomer?.name?.trim() || `khách hàng #${customerId}`} trên tuyến ${missedRoute ? identityLabel(missedRoute, routeRows) : `#${routeId}`} (bổ sung tại danh mục Điều khoản cước theo tuyến)`,
     );
   }
 
@@ -315,7 +333,8 @@ export async function resolveFreightRate(
       sharePct: Number(terms.sharePct),
       heSo: 1,
       source: 'MANUAL',
-      formula: `Thiếu giá gốc cho ${priceClassCode} — cần nhập tay`,
+      // SIL-1511 — a missing price tier leads to the edit action that adds it.
+      formula: `Thiếu giá gốc cho ${priceClassCode} — cần nhập tay (bổ sung tại danh mục Bảng giá cước)`,
       quotationFrame: quotationFrame ?? undefined,
     };
   }

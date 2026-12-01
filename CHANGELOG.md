@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-12-02 — fix(pricing): SIL-1511 LCL-03 — identity khách × tuyến thống nhất picker/bảng giá/tra cước; chẩn đoán nêu tên nghiệp vụ + dẫn tới thao tác sửa
+
+Repro QA (board 2060): Admin lưu biểu giá 15T cho QA UI 1128 + mục
+'KCN ĐÔNG VĂN, HÀ NAM' (hiệu lực 1/12, 281.731 ₫) → bảng biểu giá hiện
+'KCN Đồng Văn, Ninh Bình' (picker đọc shortName, grid đọc name — cùng một
+route-id nhưng hai luật tên, mapping tuyến không xác minh được); form CUS vẫn
+"Chưa có bảng giá — cần nhập tay" + chẩn đoán lộ 'khách hàng #76, tuyến #9'
+không nêu record thiếu và không dẫn tới chỗ sửa; nhập Excel báo giá còn ghép
+tuyến theo tên/substring first-hit — hai tuyến 'KCN Đồng Văn' (Hà Nam/Ninh
+Bình) hoán vị theo thứ tự truy vấn.
+
+- **Shared** `master-data-label.ts` — MỘT luật nhãn identity (operationalName:
+  shortName đã trim, fallback name — cùng luật với backend
+  `master-data-name.ts`) + `identityLabels` phân biệt tường minh khi label
+  chuẩn hóa bằng nhau: tên đầy đủ (mang tỉnh) → name (code) → name (#id);
+  `identityLabelKey` là khóa so khớp dùng chung.
+- **FE** — Bảng giá cước · Điều khoản cước · Định mức nhiên liệu · Phí đường ·
+  Bảng giá nhà xe · Nhà máy: picker VÀ grid cùng `identityLabels` (hết "picker
+  chọn HÀ NAM, grid hiện Ninh Bình"); form tạo booking + ô tuyến trong dòng
+  container render identity label của đúng option đã chọn.
+- **BE** — engine 404 thiếu điều khoản nêu KH + tuyến theo identity law kèm
+  dẫn sửa "(bổ sung tại danh mục Điều khoản cước theo tuyến)";
+  'Thiếu giá gốc cho X — cần nhập tay' thêm "(bổ sung tại danh mục Bảng giá
+  cước)"; raw id chỉ còn làm fallback khi dòng đã mất tên. Lưới báo giá +
+  probe preview-rate dùng cùng law (`routeLabels`; "Nhà máy … không thuộc
+  khách hàng …" hết lộ id). quotation-import: `matchByName` UNIQUE-or-
+  ambiguous — hết `pool.find` first-hit; trùng tên báo "Nhiều tuyến khớp … —
+  viết đủ tên phân biệt", matchedRouteName = identity label.
+- **Test** — shared master-data-label 7/7 (fixture 2 tuyến Đồng Văn + cặp
+  trùng label) · BE sil1511-tariff-route-identity 6/6 (save route-id → quote
+  eq-key đúng id đó; message law; matcher hết positional) · FE
+  PricingTablesConfigPage.sil1511-route-identity 4/4 (chọn 'KCN ĐÔNG VĂN, HÀ
+  NAM' → onSave routeId 9; grid giữ nguyên identity sau save/reload) · BE
+  quote-engine/pricing family 62/62 (quote-engine-wiring, sil676, sil1152,
+  sil1509, sil1076, sil1039, …) · FE scoped 87/87 (9 config suites + crud-
+  table-feed-errors) · tsc: shared + BE `tsc -p tsconfig.build.json` + FE
+  `tsc -b` 0 lỗi.
+
 ## 2026-12-02 — fix(shipments): SIL-1509 LCL-01 — mở lại lô 15T thiếu giá giữ "Chưa có bảng giá — cần nhập tay" + dẫn nhập cước tay, hết "Chọn loại hàng"
 
 Repro QA (QA-1.docx LCL-01, lô QA-DEC01-15T-MANUAL Long Minh/NEWEB, loại xe

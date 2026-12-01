@@ -24,7 +24,7 @@ import {
   updateAdminOperationalSite,
   type AdminOperationalSite,
 } from '../../api/shipmentClient';
-import { operationalSiteContacts, type OperationalSiteContact, type Route } from '@tingting/shared';
+import { identityLabels, operationalSiteContacts, type OperationalSiteContact, type Route } from '@tingting/shared';
 import { OperationalSiteContactsEditor } from '../../components/shipment/OperationalSiteContactsEditor';
 import { telHref } from '../../components/TelLink';
 import { removeDiacritics } from '../../lib/format';
@@ -106,6 +106,10 @@ export default function FactoriesConfigPage() {
     queryFn: () => configClient.getAllCustomers(),
   });
   const routes: Route[] = routesQuery.data ?? [];
+  // SIL-1511 — factory→route binding reads the SAME identity labels as the
+  // tariff surfaces (+ same-name disambiguation); the row tooltip keeps the
+  // full catalog name.
+  const routeLabels = useMemo(() => identityLabels(routes), [routes]);
 
   const sites = useMemo(() => sitesQuery.data ?? [], [sitesQuery.data]);
   const customers = useMemo(() => {
@@ -352,7 +356,7 @@ export default function FactoriesConfigPage() {
                         {!site.isActive && <span className="factory-inactive-chip">Ngừng hoạt động</span>}
                       </div>
                     </td>
-                    <td data-label="Tuyến" className="factory-cell-cut" style={{ color: 'var(--fg-2)' }} title={site.siteType === 'FACTORY' ? (site.routeName ?? undefined) : undefined}>{site.siteType === 'FACTORY' ? (site.routeName ?? '—') : '—'}</td>
+                    <td data-label="Tuyến" className="factory-cell-cut" style={{ color: 'var(--fg-2)' }} title={site.siteType === 'FACTORY' ? (site.routeName ?? undefined) : undefined}>{site.siteType === 'FACTORY' ? ((site.routeId != null ? routeLabels.get(site.routeId) : undefined) ?? site.routeName ?? '—') : '—'}</td>
                     <td data-label="Địa chỉ · Liên hệ">
                       {/* K4.54 (SIL-1225): the group is ONE baseline — address,
                           contact person, SĐT và call affordance. The stacked
@@ -463,7 +467,7 @@ export default function FactoriesConfigPage() {
                     onChange={(e) => setDraft({ ...draft, routeId: e.target.value ? Number(e.target.value) : null })}
                     options={[
                       { value: '', label: '— Chọn tuyến —' },
-                      ...routes.map((route) => ({ value: String(route.id), label: route.name })),
+                      ...routes.map((route) => ({ value: String(route.id), label: routeLabels.get(route.id) ?? route.name })),
                     ]}
                   />
                 </>

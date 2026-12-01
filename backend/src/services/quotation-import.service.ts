@@ -12,6 +12,7 @@
 // Mappings (PM-verified): km = liters ÷ norm ÷ 2 ; base = Giá cos ÷ (1+share).
 import ExcelJS from 'exceljs';
 import { and, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { identityLabel, identityLabels, identityLabelKey, type MasterDataNamed } from '@tingting/shared';
 import { db } from '../db';
 import * as s from '../db/schema';
 import { ApiError } from '../errors';
@@ -210,8 +211,30 @@ export async function previewQuotationImport(buffer: Buffer): Promise<ImportPrev
   ), 0);
   return { sheets: previews, totalErrors };
 }
-function normalizeName(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+type NameMatch<T> = { kind: 'match'; entry: T } | { kind: 'ambiguous'; candidates: T[] };
+
+/**
+ * SIL-1511 — name matching must never bind a same-name sibling by position.
+ * The old matcher took the FIRST normalized/substring hit, so a sheet naming
+ * 'KCN Đồng Văn' landed on whichever of the Hà Nam / Ninh Bình routes the
+ * query returned first and the price bound to the wrong route-id. Now a hit
+ * resolves only while it is UNIQUE (exact name/shortName first, then the
+ * ≥3-char substring tier); an ambiguous hit is refused with the candidates
+ * named under the shared identity-label law, so the operator disambiguates
+ * explicitly instead of guessing.
+ */
+export function matchByName<T extends MasterDataNamed>(target: string | null, pool: readonly T[]): NameMatch<T> | null {
+  if (!target) return null;
+  const wanted = identityLabelKey(target);
+  const exact = pool.filter((entry) => identityLabelKey(entry.name) === wanted
+    || (entry.shortName != null && identityLabelKey(entry.shortName) === wanted));
+  const hits = exact.length > 0 ? exact : (wanted.length >= 3
+    ? pool.filter((entry) => identityLabelKey(entry.name).includes(wanted)
+      || (entry.shortName != null && identityLabelKey(entry.shortName).includes(wanted)))
+    : []);
+  if (hits.length === 0) return null;
+  if (hits.length > 1) return { kind: 'ambiguous', candidates: hits };
+  return { kind: 'match', entry: hits[0]! };
 }
 
 /** D1 single source of truth (card _57, Director ruling 2026-09-24): THE one
@@ -259,35 +282,40 @@ export function validateImportRows(route: ImportPreviewRoute): ImportRowIssue[] 
 
 /** Resolve catalog rows for a parsed sheet (customer + routes + norms). */
 async function enrichPreview(preview: ImportPreviewSheet): Promise<ImportPreviewSheet> {
-  const customers = await db.select({ id: s.customers.id, name: s.customers.name, taxCode: s.customers.taxCode })
+  const customers = await db.select({ id: s.customers.id, name: s.customers.name, shortName: s.customers.shortName, taxCode: s.customers.taxCode })
     .from(s.customers).where(isNull(s.customers.deletedAt));
-  const routes = await db.select({ id: s.routes.id, name: s.routes.name })
+  const routes = await db.select({ id: s.routes.id, name: s.routes.name, shortName: s.routes.shortName, code: s.routes.code })
     .from(s.routes).where(isNull(s.routes.deletedAt));
-  const byName = (target: string | null, pool: Array<{ id: number; name: string }>): { id: number; name: string } | null => {
-    if (!target) return null;
-    const wanted = normalizeName(target);
-    return pool.find((entry) => normalizeName(entry.name) === wanted)
-      ?? pool.find((entry) => normalizeName(entry.name).includes(wanted) && wanted.length >= 3)
-      ?? null;
-  };
-  const customer = byName(preview.customerName, customers)
+  const customerHit = matchByName(preview.customerName, customers);
+  const customer = (customerHit?.kind === 'match' ? customerHit.entry : null)
     ?? (preview.customerTaxCode
       ? customers.find((entry) => entry.taxCode === preview.customerTaxCode) ?? null
       : null);
   if (!customer) {
-    preview.errors.push('Không nhận diện được khách hàng trong danh mục (theo tên đầy đủ hoặc MST).');
+    if (customerHit?.kind === 'ambiguous') {
+      const labels = identityLabels(customerHit.candidates);
+      preview.errors.push(`Nhiều khách hàng khớp "${preview.customerName}": ${customerHit.candidates.map((c) => labels.get(c.id)).join(' · ')} — nhập MST để phân biệt.`);
+    } else {
+      preview.errors.push('Không nhận diện được khách hàng trong danh mục (theo tên đầy đủ hoặc MST).');
+    }
     return preview;
   }
-  preview.customerName = customer.name;
+  preview.customerName = identityLabel(customer, customers);
   preview.customerId = customer.id;
   for (const route of preview.routes) {
-    const match = byName(route.factoryName, routes);
-    if (!match) {
+    const hit = matchByName(route.factoryName, routes);
+    if (hit?.kind === 'ambiguous') {
+      const labels = identityLabels(hit.candidates);
+      route.errors.push(`Nhiều tuyến khớp "${route.factoryName}": ${hit.candidates.map((c) => labels.get(c.id)).join(' · ')} — viết đủ tên phân biệt trong file để chốt đúng tuyến.`);
+      continue;
+    }
+    if (!hit) {
       route.errors.push(`Không tìm thấy tuyến đường cho nhà máy "${route.factoryName}".`);
       continue;
     }
+    const match = hit.entry;
     route.routeId = match.id;
-    route.matchedRouteName = match.name;
+    route.matchedRouteName = identityLabel(match, routes);
     const [terms] = await db
       .select({ sharePct: s.freightRateTerms.sharePct })
       .from(s.freightRateTerms)

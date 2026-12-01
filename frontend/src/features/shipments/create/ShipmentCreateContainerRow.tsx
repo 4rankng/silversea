@@ -615,7 +615,7 @@ export function ShipmentCreateContainerRow({
       </ShipmentContainerCell>
       <ShipmentContainerCell
         label={isAdHoc ? 'Tuyến đường' : 'Tuyến đường *'}
-        value={(catalogs?.routes ?? []).find((item) => String(item.id) === row.routeId)?.name || (isAdHoc ? row.rawRouteName : '')}
+        value={routeOptions.find((item) => item.value === row.routeId)?.label || (isAdHoc ? row.rawRouteName : '')}
         placeholder={isAdHoc ? 'Chọn hoặc gõ tên tuyến' : (routeFollowsFactory ? '' : 'Chọn tuyến đường')}
         fieldId={`container-${row.key}-route`}
         error={issueByField.get(`container-${row.key}-route`)}

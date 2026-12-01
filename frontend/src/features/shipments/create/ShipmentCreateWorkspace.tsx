@@ -57,7 +57,7 @@ import { FreightPreviewCard } from './FreightPreviewCard';
 import { ShipmentCreateSection } from './ShipmentCreateSections';
 import { ShipmentContainerEditor } from './ShipmentContainerEditor';
 import { hasDateDraft } from './shipment-date-drafts';
-import { DEFAULT_SHIPPING_LINES, type Customer, type Port, type Route } from '@tingting/shared';
+import { DEFAULT_SHIPPING_LINES, identityLabels, type Customer, type Port, type Route } from '@tingting/shared';
 import { useShipmentCreateWorkflow } from './use-shipment-create-workflow';
 import { useShipmentCreateDraft, clearAllCreateDrafts, type ShipmentCreateDraftState } from './shipment-create-draft';
 import { usePageLeaveGuard } from '../../../hooks/usePageLeaveGuard';
@@ -367,7 +367,18 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
     () => (catalogs?.customers ?? []).map((item) => ({ id: item.id, name: item.name })),
     [catalogs],
   );
-  const routeOptions = useMemo(() => mapOptions(catalogs?.routes), [catalogs]);
+  // SIL-1511 — the booking route picker renders the SAME identity labels as
+  // the tariff picker/grid (+ same-name disambiguation), so the operator's
+  // 'KCN ĐÔNG VĂN, HÀ NAM' pick reads identically on every surface. Bootstrap
+  // `name` is already the operational label; `fullName` restores the raw
+  // name the label law reads.
+  const routeOptions = useMemo(() => {
+    const routeRows = catalogs?.routes ?? [];
+    const labels = identityLabels(routeRows.map((item) => ({
+      id: item.id, name: item.fullName ?? item.name, shortName: item.shortName, code: item.code,
+    })));
+    return routeRows.map((item) => ({ value: String(item.id), label: labels.get(item.id) ?? item.name }));
+  }, [catalogs]);
   const portOptions = useMemo(() => mapOptions(catalogs?.ports), [catalogs]);
   const shippingLineOptions = useMemo(() => {
     const list = catalogs?.shippingLines?.length

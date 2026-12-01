@@ -8,7 +8,7 @@ import { Field } from '../../components/config/Field';
 import { CrudTable } from '../../components/config/CrudTable';
 import { Alert } from '../../components/shared/Alert';
 import { useRoutesDropdown } from '../../hooks/useCatalogQueries';
-import type { RoadAllowance, Route as RouteType } from '@tingting/shared';
+import { identityLabels, type RoadAllowance, type Route as RouteType } from '@tingting/shared';
 import { TrailerType } from '@tingting/shared';
 
 const TRAILER_TYPE_LABELS: Record<string, string> = {
@@ -39,6 +39,8 @@ function RoadAllowanceForm({
   deleting?: boolean;
 }) {
   const [routeId, setRouteId] = useState(item?.routeId || 0);
+  // SIL-1511 — picker labels share the grid's identity law (+ disambiguation).
+  const routeLabels = useMemo(() => identityLabels(routes), [routes]);
   const [trailerType, setTrailerType] = useState(item?.trailerType || TrailerType.FT20);
   const [baseAmount, setBaseAmount] = useState(item?.baseAmount || '');
   return (
@@ -75,7 +77,7 @@ function RoadAllowanceForm({
                 ? 'Đang tải danh mục tuyến đường…'
                 : '-- Chọn --',
             },
-            ...routes.map(r => ({ value: String(r.id), label: r.shortName || r.name })),
+            ...routes.map(r => ({ value: String(r.id), label: routeLabels.get(r.id) ?? r.name })),
           ]}
         />
       </div>
@@ -98,11 +100,8 @@ function RoadAllowanceForm({
 export default function RoadAllowancesConfigPage() {
   const routesQuery = useRoutesDropdown();
   const { data: routes = [], isError: routesError, isLoading: routesLoading, refetch: refetchRoutes } = routesQuery;
-  const routeMap = useMemo(() => {
-    const m = new Map<number, string>();
-    routes.forEach(rt => m.set(rt.id, rt.name));
-    return m;
-  }, [routes]);
+  // SIL-1511 — grid identity labels = picker identity labels (one law).
+  const routeMap = useMemo(() => identityLabels(routes), [routes]);
 
   const { rootRef: pageRef } = usePageAnimations({ ready: true, selectors: ['.cfg-row'] });
   return (

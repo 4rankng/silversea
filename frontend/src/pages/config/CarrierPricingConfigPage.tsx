@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { usePageAnimations } from '../../hooks/animations';
 import { formatCurrency } from '../../lib/format';
 import { NumberField, UuiSelectField } from '../../design-system';
@@ -14,6 +14,7 @@ import {
   useVehicleSizeClasses,
 } from '../../hooks/useCatalogQueries';
 import type { CarrierRoutePricing, Route as RouteType, Supplier, VehicleSizeClass } from '@tingting/shared';
+import { identityLabels } from '@tingting/shared';
 
 function CarrierPricingForm({
   saving,
@@ -55,6 +56,8 @@ function CarrierPricingForm({
   deleting?: boolean;
 }) {
   const [routeId, setRouteId] = useState(item?.routeId || 0);
+  // SIL-1511 — picker labels share the grid's identity law (+ disambiguation).
+  const routeLabels = useMemo(() => identityLabels(routes), [routes]);
   const [vehicleSizeClassId, setVehicleSizeClassId] = useState(String(item?.vehicleSizeClassId ?? ''));
   const [supplierId, setSupplierId] = useState(String(item?.supplierId ?? ''));
   const [price, setPrice] = useState(item?.price || '');
@@ -97,7 +100,7 @@ function CarrierPricingForm({
                 ? 'Đang tải tuyến đường…'
                 : '-- Chọn --',
             },
-            ...routes.map(r => ({ value: String(r.id), label: r.shortName || r.name })),
+            ...routes.map(r => ({ value: String(r.id), label: routeLabels.get(r.id) ?? r.name })),
           ]}
         />
       </div>
@@ -170,7 +173,8 @@ export default function CarrierPricingConfigPage() {
   const { data: vehicleClasses = [], isError: vehicleClassesError, isLoading: vehicleClassesLoading, refetch: refetchVehicleClasses } = vehicleClassesQuery;
   const { data: suppliers = [], isError: suppliersError, isLoading: suppliersLoading, refetch: refetchSuppliers } = suppliersQuery;
 
-  const routeMap = new Map(routes.map(r => [r.id, r.shortName || r.name] as const));
+  // SIL-1511 — grid identity labels = picker identity labels (one law).
+  const routeMap = useMemo(() => identityLabels(routes), [routes]);
   const classMap = new Map(vehicleClasses.map(cls => [cls.id, cls] as const));
   const supplierMap = new Map(suppliers.map(sup => [sup.id, sup.shortName || sup.name] as const));
 

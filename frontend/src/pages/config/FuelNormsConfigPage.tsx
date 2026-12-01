@@ -6,7 +6,7 @@ import { FormActions } from '../../components/config/FormActions';
 import { Field } from '../../components/config/Field';
 import { CrudTable } from '../../components/config/CrudTable';
 import { useRoutesDropdown } from '../../hooks/useCatalogQueries';
-import type { Route as RouteType } from '@tingting/shared';
+import { identityLabels, type Route as RouteType } from '@tingting/shared';
 import { Alert } from '../../components/shared/Alert';
 import { DateInput } from '../../design-system/forms/DateInput';
 
@@ -73,6 +73,8 @@ function FuelNormForm({
   deleting?: boolean;
 }) {
   const [routeId, setRouteId] = useState(item?.routeId ?? 0);
+  // SIL-1511 — picker labels share the grid's identity law (+ disambiguation).
+  const routeLabels = useMemo(() => identityLabels(routes), [routes]);
   const [loaded, setLoaded] = useState(item?.loadedLitersPer100Km || '');
   const [empty, setEmpty] = useState(item?.emptyLitersPer100Km || '');
   const [flatRate, setFlatRate] = useState(item?.flatRateLiters || '');
@@ -139,7 +141,7 @@ function FuelNormForm({
                 ? 'Đang tải danh mục tuyến đường…'
                 : '-- Áp dụng chung --',
             },
-            ...routes.map(r => ({ value: String(r.id), label: r.shortName || r.name })),
+            ...routes.map(r => ({ value: String(r.id), label: routeLabels.get(r.id) ?? r.name })),
           ]}
         />
       </div>
@@ -208,11 +210,8 @@ function FuelNormForm({
 export default function FuelNormsConfigPage() {
   const routesQuery = useRoutesDropdown();
   const { data: routes = [], isError: routesError, isLoading: routesLoading, refetch: refetchRoutes } = routesQuery;
-  const routeMap = useMemo(() => {
-    const m = new Map<number, string>();
-    routes.forEach(r => m.set(r.id, r.name));
-    return m;
-  }, [routes]);
+  // SIL-1511 — grid identity labels = picker identity labels (one law).
+  const routeMap = useMemo(() => identityLabels(routes), [routes]);
 
   const { rootRef: pageRef } = usePageAnimations({ ready: true, selectors: ['.cfg-row'] });
   return (

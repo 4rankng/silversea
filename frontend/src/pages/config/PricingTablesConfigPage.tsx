@@ -9,6 +9,7 @@ import { CrudTable } from '../../components/config/CrudTable';
 import { Alert } from '../../components/shared/Alert';
 import { useAllCustomers, useContainerTypes, useRoutesDropdown, useVehicleSizeClasses } from '../../hooks/useCatalogQueries';
 import type { PricingTable, Customer, Route as RouteType, ContainerType, VehicleSizeClass } from '@tingting/shared';
+import { identityLabels } from '@tingting/shared';
 import { DateInput } from '../../design-system/forms/DateInput';
 
 function PricingForm({
@@ -67,7 +68,12 @@ function PricingForm({
     [vehicleClasses],
   );
   const initialVehicleClassId = item?.vehicleSizeClassId
-    ?? (item?.rateKey ? classIdByCode.get(item.rateKey) ?? null : null);
+    ?? (item?.rateKey ? classIdByCode.get(item?.rateKey) ?? null : null);
+  // SIL-1511 — picker options carry the SAME identity label law as the grid
+  // (and the quote diagnostics): operational name + explicit disambiguation
+  // for same-name routes ('KCN Đồng Văn', Hà Nam vs Ninh Bình).
+  const customerLabels = useMemo(() => identityLabels(customers), [customers]);
+  const routeLabels = useMemo(() => identityLabels(routes), [routes]);
   const [customerId, setCustomerId] = useState(item?.customerId || 0);
   const [routeId, setRouteId] = useState(item?.routeId || 0);
   const [price, setPrice] = useState(item?.price || '');
@@ -162,7 +168,7 @@ function PricingForm({
                 ? 'Đang tải khách hàng…'
                 : '-- Chọn --',
             },
-            ...customers.map(c => ({ value: String(c.id), label: c.shortName || c.name })),
+            ...customers.map(c => ({ value: String(c.id), label: customerLabels.get(c.id) ?? c.name })),
           ]}
         />
       </div>
@@ -181,7 +187,7 @@ function PricingForm({
                 ? 'Đang tải danh mục tuyến đường…'
                 : '-- Chọn --',
             },
-            ...routes.map(r => ({ value: String(r.id), label: r.shortName || r.name })),
+            ...routes.map(r => ({ value: String(r.id), label: routeLabels.get(r.id) ?? r.name })),
           ]}
         />
       </div>
@@ -262,16 +268,10 @@ export default function PricingTablesConfigPage() {
   const { data: routes = [], isError: routesError, isLoading: routesLoading, refetch: refetchRoutes } = routesQuery;
   const { data: containerTypes = [], isError: containerTypesError, isLoading: containerTypesLoading, refetch: refetchContainerTypes } = containerTypesQuery;
   const { data: vehicleClasses = [], isError: vehicleClassesError, isLoading: vehicleClassesLoading, refetch: refetchVehicleClasses } = vehicleClassesQuery;
-  const customerMap = useMemo(() => {
-    const m = new Map<number, string>();
-    customers.forEach(c => m.set(c.id, c.name));
-    return m;
-  }, [customers]);
-  const routeMap = useMemo(() => {
-    const m = new Map<number, string>();
-    routes.forEach(r => m.set(r.id, r.name));
-    return m;
-  }, [routes]);
+  // SIL-1511 — the grid renders the SAME identity labels as the picker, so
+  // a saved row always reads the option the operator picked.
+  const customerMap = useMemo(() => identityLabels(customers), [customers]);
+  const routeMap = useMemo(() => identityLabels(routes), [routes]);
   const vehicleClassMap = useMemo(() => {
     const m = new Map<number, VehicleSizeClass>();
     vehicleClasses.forEach(cls => m.set(cls.id, cls));

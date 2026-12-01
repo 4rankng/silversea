@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { usePageAnimations } from '../../hooks/animations';
 import { UuiSelectField } from '../../design-system';
 import { InlineForm } from '../../components/config/InlineForm';
@@ -7,7 +7,7 @@ import { Field } from '../../components/config/Field';
 import { CrudTable } from '../../components/config/CrudTable';
 import { Alert } from '../../components/shared/Alert';
 import { useAllCustomers, useRoutesDropdown } from '../../hooks/useCatalogQueries';
-import { CONFIG } from '@tingting/shared';
+import { CONFIG, identityLabels } from '@tingting/shared';
 import type { FreightRateTermRow } from '../../api/pricingClient';
 import { DateInput } from '../../design-system/forms/DateInput';
 import { formatNumber, formatMoney, businessDateISO, formatDate } from '../../lib/format';
@@ -53,6 +53,10 @@ function FreightRateTermsForm({ saving, item, onsave, oncancel, onDelete, deleti
   const { data: customers = [], isError: customersError, isLoading: customersLoading, refetch: refetchCustomers } = customersQuery;
   const { data: routes = [], isError: routesError, isLoading: routesLoading, refetch: refetchRoutes } = routesQuery;
   const radioName = useId();
+  // SIL-1511 — picker options carry the SAME identity label law as the grid
+  // and the quote diagnostics (operational name + same-name disambiguation).
+  const customerLabels = useMemo(() => identityLabels(customers), [customers]);
+  const routeLabels = useMemo(() => identityLabels(routes), [routes]);
 
   const [customerId, setCustomerId] = useState(String(item?.customerId ?? ''));
   const [routeId, setRouteId] = useState(String(item?.routeId ?? ''));
@@ -131,7 +135,7 @@ function FreightRateTermsForm({ saving, item, onsave, oncancel, onDelete, deleti
                 ? 'Đang tải khách hàng…'
                 : '— Chọn khách hàng —',
             },
-            ...customers.map(c => ({ value: String(c.id), label: c.name })),
+            ...customers.map(c => ({ value: String(c.id), label: customerLabels.get(c.id) ?? c.name })),
           ]}
         />
       </div>
@@ -150,7 +154,7 @@ function FreightRateTermsForm({ saving, item, onsave, oncancel, onDelete, deleti
                 ? 'Đang tải danh mục tuyến đường…'
                 : '— Chọn tuyến —',
             },
-            ...routes.map(r => ({ value: String(r.id), label: r.name })),
+            ...routes.map(r => ({ value: String(r.id), label: routeLabels.get(r.id) ?? r.name })),
           ]}
         />
       </div>
@@ -284,8 +288,9 @@ export default function FreightRateTermsConfigPage() {
   const { rootRef: pageRef } = usePageAnimations({ ready: true, selectors: ['.cfg-row'] });
   const { data: customers = [] } = useAllCustomers();
   const { data: routes = [] } = useRoutesDropdown();
-  const customerNames = new Map<number, string>(customers.map(c => [c.id, c.name] as const));
-  const routeNames = new Map<number, string>(routes.map(r => [r.id, r.name] as const));
+  // SIL-1511 — grid identity labels = picker identity labels (one law).
+  const customerNames = useMemo(() => identityLabels(customers), [customers]);
+  const routeNames = useMemo(() => identityLabels(routes), [routes]);
   return (
     <div ref={pageRef}>
       <CrudTable<FreightRateTermRow>
