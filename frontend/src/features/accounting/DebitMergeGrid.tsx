@@ -1073,19 +1073,20 @@ export function DebitMergeGrid({
                   {column.key === 'pick' ? (
                     <label
                       className="debit-merge__pick-all"
-                      // Spec alignment 24/11 (item 13): the short UI label stays
-                      // 'Tất cả'; the tooltip states the exact page scope so no
-                      // one expects later pages to be picked implicitly.
+                      // The tooltip states the exact page scope so no one
+                      // expects later pages to be picked implicitly. The
+                      // header carries no visible word — the checkbox alone
+                      // carries the meaning; the accessible name stays short.
                       title="Chọn tất cả các lô trên trang hiện tại"
                     >
                       <input
                         ref={selectAllRef}
                         type="checkbox"
+                        aria-label="Tất cả"
                         checked={allPageSelected}
                         disabled={pageRows.length === 0}
                         onChange={(event) => toggleSelectAllPage(event.target.checked)}
                       />
-                      <span className="debit-merge__head-label">Tất cả</span>
                     </label>
                   ) : (
                     <span className="debit-merge__head-label">

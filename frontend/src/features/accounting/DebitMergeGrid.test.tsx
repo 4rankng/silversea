@@ -1016,7 +1016,7 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
     // the cell keeps its opaque background, so nothing bleeds through).
     const tsx = readFileSync(resolve(process.cwd(), 'src/features/accounting/DebitMergeGrid.tsx'), 'utf8');
     const labelSpans = tsx.match(/className="debit-merge__head-label"/g) ?? [];
-    expect(labelSpans.length).toBe(3); // groups row, leaf row, SIL-901 pick header's «Tất cả» label
+    expect(labelSpans.length).toBe(2); // groups row, leaf row — the pick header carries a bare checkbox now
     expect(tsx).toMatch(/debitMergeHeadLabelOccluded\(labelRect\.left, labelRect\.right, zoneEdge\)/);
     expect(tsx).toMatch(/onScroll=\{onPaneScroll\}/);
     expect(tsx).toMatch(/requestAnimationFrame/);
@@ -1060,7 +1060,7 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
     // compressed to 96px with the th side (SIL-1180 R5: 16 × 14px off the
     // board; a longer amount still grows the column, floors are minimums).
     expect(css).toMatch(/\.debit-merge__table td\[data-col='tongTc'\] \{\s*text-align: right;\s*font-variant-numeric: tabular-nums;\s*min-width: 96px;/);
-    expect(css).toMatch(/\.debit-merge__table td\.debit-merge-cell--pick \{[^}]*min-width: 72px;/);
+    expect(css).toMatch(/\.debit-merge__table td\.debit-merge-cell--pick \{[^}]*min-width: 40px;/);
   });
 
   it('SIL-1180 R6: a band title whose band starts under the dock clamps to the dock edge instead of hiding', () => {
