@@ -463,6 +463,10 @@ async function buildSupplierPaymentLines(supplierId: number, from: string, to: s
       typeLabel: 'Phí chi hộ',
       unit: 'lần',
       routeName: null, containerNumbers: null,
+      // SIL-1482 — sourceId ở đây là id SỔ CÁI (expenses.id), không phải
+      // trip_expenses.id. Khai báo renderData trống để bản xuất giữ trống
+      // biển số/tuyến/mã chứng từ khi nguồn không có — không tra chuyến lạ.
+      renderData: { truckPlate: null, vehicleType: null, documentCode: null },
       baseAmount: credit, amountOverride: null, excluded: false, sortOrder: sortOrder++,
     });
   }

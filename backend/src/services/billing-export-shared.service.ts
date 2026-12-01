@@ -289,7 +289,12 @@ export async function enrichLinesForDebitNoteRender(
     .filter((line) => line.sourceType === 'TRIP' && line.sourceId && !line.renderData)
     .map((line) => Number(line.sourceId))
     .filter((id) => Number.isFinite(id) && id > 0);
-  const expenseIds = Array.from(new Set(normalizedLines
+  // SIL-1482 — dòng khấu hao bảng kê NCC mang sourceId là id SỔ CÁI
+  // (expenses.id), KHÔNG phải trip_expenses.id. Bên AP không tra bảng
+  // trip_expenses: va chạm id sẽ gắn nhầm biển số/tuyến của chuyến khác
+  // (dữ liệu lạ). Bên AR giữ nguyên luật sửa dòng phí legacy
+  // (sourceId = trip_expenses.id).
+  const expenseIds = perspective === 'AP' ? [] : Array.from(new Set(normalizedLines
     .filter((line) => line.sourceType === 'EXPENSE' && line.sourceId)
     .map((line) => Number(line.sourceId))
     .filter((id) => Number.isFinite(id) && id > 0)));
@@ -378,14 +383,17 @@ export async function enrichLinesForDebitNoteRender(
     if (line.renderData) {
       // SIL-172: the frozen plate/class is a cache — re-stamp the LIVE lot
       // identity before render so a cleared or renamed BKS báo khách (saved
-      // after issue, FB-141's tail) reaches the file. documentCode keeps its
-      // fill-only-if-missing contract; money fields are never touched here.
+      // after issue, FB-141's tail) reaches the file. SIL-1482 — documentCode
+      // chỉ trám khi KHÓA thiếu (undefined); bản khai null = nguồn không có
+      // chứng từ → giữ trống, không để `??` trám mã từ bảng sai khi id va
+      // chạm. Money fields are never touched here.
       const liveLine = applyLiveLotIdentityToFrozenLine(line, lotClaims);
+      const stampedDocumentCode = liveLine.renderData?.documentCode;
       return {
         ...liveLine,
         renderData: {
           ...liveLine.renderData!,
-          documentCode: liveLine.renderData?.documentCode ?? documentCode,
+          documentCode: stampedDocumentCode !== undefined ? stampedDocumentCode : documentCode,
         },
       };
     }

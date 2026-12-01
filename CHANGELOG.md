@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026-12-01 — fix(accounting): bảng kê NCC hết chèn dữ liệu lạ, đúng vai trò 2 bên, VAT theo nguồn (SIL-1482)
+
+Repro QA: tạo bảng kê NCC 38.157 ₫ / 48.263 ₫ → Xuất Excel — workbook chèn
+biển số 15H-174.23 + tuyến KCN Đồng Văn (không có trong preview), NCC ghi "Bên
+thuê dịch vụ" / Silver Sea ghi "Bên cung cấp dịch vụ" (đảo vai trò), và tính
+VAT 8% (K22 = K21×0,08) dù form không có ô thuế.
+
+- **Dữ liệu lạ (BE)** — dòng khấu hao NCC mang `sourceId` là id SỔ CÁI
+  (`expenses.id`), không phải `trip_expenses.id`; enrich trước đây tra bảng
+  trip_expenses theo id này nên va chạm id gắn nhầm biển số/tuyến của chuyến
+  khác vào bản xuất. Bên AP không tra bảng đó nữa (AR giữ luật sửa dòng phí
+  legacy); dòng NCC khai báo renderData trống — biển số/tuyến/mã chứng từ để
+  TRỐNG khi nguồn không có (documentCode chỉ trám khi khóa thiếu, bản khai
+  null giữ trống).
+- **Vai trò (BE)** — mẫu bên NCC: NCC = "BÊN B (BÊN CUNG CẤP DỊCH VỤ)",
+  Silver Sea = "BÊN A (BÊN THUÊ DỊCH VỤ)" — theo cấu trúc hợp đồng (A = bên
+  thuê, B = bên cung cấp) nên câu đối chiếu "Bên B đã hoàn thành cung cấp cho
+  Bên A" đúng cả hai chiều; AR giữ nguyên.
+- **VAT theo nguồn (BE)** — hết `*0.08` và nhãn "THUẾ GTGT 8%" chết cứng: ô
+  thuế = thuế tổng chứng từ tự mang (net/tax/gross dòng), nguồn không có thuế
+  thì nhãn + ô + biến mẫu để TRỐNG (luật 0-vs-missing); nhãn suất lấy từ thuế
+  suất dòng khi nguồn mang.
+- **Preview = workbook** — dòng không mang định danh không gộp: nguồn không có
+  dữ kiện "cùng chuyến" thì mỗi khoản mục giữ một dòng như bản xem trước.
+
+Tests: unit source-scan `backend/src/tests/unit/sil1482-supplier-statement-export.test.ts`
+(8 pin — renderData trống, không tra trip_expenses bên AP, documentCode null
+giữ trống, ô render ?? null, không gộp dòng không định danh, vai trò 2 bên,
+VAT không `*0.08` và trống khi nguồn không thuế; không import chuỗi db).
+
 ## 2026-12-01 — fix(accounting): trả NCC bắt quỹ chi + phân bổ vào chi phí + đúng 1 dòng Sổ quỹ (SIL-1477)
 
 Repro QA: thanh toán NCC 38.157 ₫ (QA-DEC01-COMPANY-PAY-38157) — AP đóng về

@@ -8,6 +8,7 @@
 import type { BillingDocument, BillingDocumentLine, DebitNoteTemplateSnapshot, DebitNoteTemplateColumn } from '@tingting/shared';
 import { loadLogoBytes } from './lib/export-company';
 import { DEFAULT_PAYMENT_STATEMENT_COLUMNS, effectiveAmount, normalizeTemplateColumns } from './billing-document.service';
+import { documentVatTotals } from './billing-document-shared.service';
 import {
   renderColumnValue,
   enrichLinesForDebitNoteRender,
@@ -105,7 +106,11 @@ function aggregateDebitNoteExportLines(lines: BillingDocumentLine[]): BillingDoc
       data.container20Count ?? '',
       data.container40Count ?? '',
     ];
-    const canGroup = line.sourceType === 'TRIP' || line.sourceType === 'EXPENSE';
+    // SIL-1482 — dòng không mang định danh (nguồn không có chuyến/xe/tuyến)
+    // không được gộp: nguồn không có dữ kiện "cùng chuyến" thì mỗi khoản mục
+    // giữ một dòng như bản xem trước, không đoán chúng là một chuyến.
+    const canGroup = (line.sourceType === 'TRIP' || line.sourceType === 'EXPENSE')
+      && keyParts.some((part) => part !== '');
     if (!canGroup) {
       passthrough.push(line);
       continue;
@@ -171,7 +176,16 @@ export async function renderTemplatedXlsx(
     ws.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: 150, height: 40 } });
   }
   const amountSubtotal = dataLines.reduce((sum, line) => sum + effectiveAmount(line), 0);
-  const vatAmount = Math.round(amountSubtotal * 0.08);
+  // SIL-1482 — VAT lấy từ thuế chứng từ TỰ MANG (net/tax/gross dòng): nguồn
+  // không có thuế thì ô thuế TRỐNG — không bịa suất 8% (luật 0-vs-missing).
+  const vatDeclared = doc.lines.some((line) => !line.excluded && line.taxAmount != null);
+  const vatRates = [...new Set(doc.lines
+    .filter((line) => !line.excluded && line.taxAmount != null && line.vatRate != null)
+    .map((line) => Number(line.vatRate)))];
+  const vatLabel = vatDeclared
+    ? (vatRates.length === 1 ? `THUẾ GTGT ${Math.round(vatRates[0] * 100)}%` : 'THUẾ GTGT')
+    : '';
+  const vatAmount = vatDeclared ? documentVatTotals(doc.lines).tax : 0;
   const grandTotal = amountSubtotal + vatAmount;
   const customerName = partner?.name || doc.entityName || '';
   const issuerName = issuer?.name || '';
@@ -192,7 +206,7 @@ export async function renderTemplatedXlsx(
     issuerRepresentative: issuer?.representative || '',
     issuerPosition: issuer?.representativeTitle || '',
     subtotal: amountSubtotal.toLocaleString('en-US'),
-    vatAmount: vatAmount.toLocaleString('en-US'),
+    vatAmount: vatDeclared ? vatAmount.toLocaleString('en-US') : '',
     grandTotal: grandTotal.toLocaleString('en-US'),
     amountInWords: amountToVietnameseWords(grandTotal),
   };
@@ -240,13 +254,18 @@ export async function renderTemplatedXlsx(
     snap.termsText ?? `- Số TK ${issuer?.bankAccount || ''}\n- Tại ngân hàng ${issuer?.bankName || ''}`,
     templateVariables,
   ).split('\n');
+  // SIL-1482 — mẫu bên NCC (AP): NCC cung cấp dịch vụ, Silver Sea thuê dịch
+  // vụ. Ghép vai theo cấu trúc hợp đồng (A = bên thuê, B = bên cung cấp) để
+  // câu đối chiếu dòng 16 ("Bên B ... cho Bên A") đúng cả hai chiều; AR giữ
+  // nguyên ghép vai khách hàng.
+  const apRoles = perspective === 'AP';
   const introRows: Array<{ row: number; value: string; bold?: boolean }> = [
-    { row: 4, value: 'BÊN A (BÊN THUÊ DỊCH VỤ): {customerName}', bold: true },
+    { row: 4, value: apRoles ? 'BÊN B (BÊN CUNG CẤP DỊCH VỤ): {customerName}' : 'BÊN A (BÊN THUÊ DỊCH VỤ): {customerName}', bold: true },
     { row: 5, value: 'Địa chỉ: {customerAddress}' },
     { row: 6, value: 'Mã số thuế: {customerTaxCode}' },
     { row: 7, value: 'Đại diện bởi : {customerRepresentative}' },
     { row: 8, value: 'Chức vụ: {customerPosition}' },
-    { row: 9, value: 'BÊN B (BÊN CUNG CẤP DỊCH VỤ): {issuerName}', bold: true },
+    { row: 9, value: apRoles ? 'BÊN A (BÊN THUÊ DỊCH VỤ): {issuerName}' : 'BÊN B (BÊN CUNG CẤP DỊCH VỤ): {issuerName}', bold: true },
     { row: 10, value: 'Địa chỉ: {issuerAddress}' },
     { row: 11, value: 'Mã số thuế: {issuerTaxCode}' },
     { row: 12, value: 'Đại diện bởi : {issuerRepresentative}' },
@@ -333,7 +352,7 @@ export async function renderTemplatedXlsx(
     ws.mergeCells(grandRow, 1, grandRow, Math.min(6, nCols));
   }
   ws.getCell(subtotalRow, 1).value = 'CỘNG';
-  ws.getCell(vatRow, 1).value = 'THUẾ GTGT 8%';
+  ws.getCell(vatRow, 1).value = vatLabel;
   ws.getCell(grandRow, 1).value = 'TỔNG THANH TOÁN';
   for (const { col, idx } of totalColumns) {
     const totalCell = ws.getCell(subtotalRow, idx);
@@ -349,11 +368,16 @@ export async function renderTemplatedXlsx(
     if (col.variable === 'amount') totalCell.numFmt = moneyFmt;
   }
   if (amountIdx > 0) {
-    ws.getCell(vatRow, amountIdx).value = { formula: `${colLetter(amountIdx)}${subtotalRow}*0.08` };
+    // SIL-1482 — ô thuế = thuế TỔNG chứng từ tự mang (không công thức *suất);
+    // nguồn không có thuế thì ô TRỐNG. Tổng thanh toán giữ công thức cộng 2 dòng.
+    if (vatDeclared) {
+      ws.getCell(vatRow, amountIdx).value = vatAmount;
+      ws.getCell(vatRow, amountIdx).numFmt = moneyFmt;
+      widthSamples[amountIdx - 1]?.push(vatAmount);
+    }
     ws.getCell(grandRow, amountIdx).value = { formula: `${colLetter(amountIdx)}${subtotalRow}+${colLetter(amountIdx)}${vatRow}` };
-    ws.getCell(vatRow, amountIdx).numFmt = moneyFmt;
     ws.getCell(grandRow, amountIdx).numFmt = moneyFmt;
-    widthSamples[amountIdx - 1]?.push(vatAmount, grandTotal);
+    widthSamples[amountIdx - 1]?.push(grandTotal);
   }
 
   ws.getCell(wordsRow, 1).value = renderTemplateText('Bằng chữ: {amountInWords}', templateVariables);
