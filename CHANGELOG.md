@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026-12-02 — fix(driver): SIL-1516 DRI-01 — IMPORT không chọn cảng hạ: fallback hiện tên điểm trả + địa chỉ đầy đủ (trước/sau accept)
+
+Repro QA (build 0a91b366, QA-1201-SS-RETEST): chuyến IMPORT không chọn cảng hạ,
+nhà máy trả hàng "QA DEC NO PHONE" đã cấu hình điểm trả về "QA Address Only Test
+Site" (mang địa chỉ) → đơn lái xe hiện "Cảng hạ: QA DEC NO PHONE" và "Địa chỉ
+giao hàng: QA DEC NO PHONE" chỉ có TÊN, thiếu địa chỉ đầy đủ cả trước lẫn sau
+khi nhận lệnh — dù API fulfillment vẫn trả địa chỉ trong
+siteSnapshot.deliverySite.address. "Địa chỉ nhà máy" dash là đúng (nhà máy
+không có địa chỉ riêng — không bịa).
+
+- **BE driver.service** — fulfillment detail bổ sung cột `deliverySiteAddress`
+  (địa chỉ của điểm trả: snapshot deliverySite.address trước, thiếu thì tra
+  master operational_sites.address — không drift, không bịa). Chuỗi
+  resolveDeliveryStage ghép 'tên, địa chỉ' cho stage-3 snapshot như cũ (26/26
+  delivery-stage tests giữ xanh).
+- **FE DriverTaskInfoSections** — fallback IMPORT ghép 'tên điểm trả/nhà máy +
+  địa chỉ đầy đủ' (Folio DRI-04): `Cảng hạ` và `Địa chỉ giao hàng` cùng đọc
+  composite name + full address — địa chỉ nhà máy thắng khi có, thiếu thì lấy
+  địa chỉ điểm trả; ô `Địa chỉ nhà máy` giữ "—" trung thực. Điểm Hạ của LCL là
+  direction-owned (FB-105 §3) nên luôn fallback-composite; FCL có cảng hạ/depot
+  dẫn đầu giữ tên trần (FB-082 — không ghép địa chỉ của chỗ khác); EXPORT giữ
+  nguyên luật riêng (test pin không cho địa chỉ điểm trả rò rỉ vào 2 cột).
+- **driver-display** — helper composite không bao giờ ghép lại địa chỉ mà tên
+  đã mang sẵn (wire stage-3 đã compose sẵn 'tên, địa chỉ').
+- **Test** — DriverTaskInfoSections 3 pin mới (repro "QA DEC NO PHONE" 2 cột
+  composite + 'Địa chỉ nhà máy' dash; precedence địa chỉ nhà máy thắng; EXPORT
+  không leak) · driver-display 1 pin dedup · e2e fb020 TC-FB020-001 đổi kỳ
+  vọng Cảng hạ sang tên + địa chỉ đầy đủ (fixture portless không free-text —
+  producer compose).
+
 ## 2026-12-02 — fix(config): SIL-1474 follow-up — nhãn dải hàng nặng trên LƯỚI BÁO GIÁ đọc ">= 20 tấn"
 
 Repro QA (build 0a91b366, comment 13745): /config/quotations → frame "QA P2-DATA

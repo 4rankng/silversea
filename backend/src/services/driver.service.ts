@@ -694,6 +694,12 @@ export interface DriverFulfillmentDetail {
   factoryFullName: string | null;
   /** Factory site street address (own "Địa chỉ nhà máy" row on the driver grid). */
   factoryAddress: string | null;
+  /** SIL-1516 (DRI-01) — the drop point's own full address: the fulfillment
+   *  snapshot's deliverySite street address, falling back to the live master
+   *  site when the snapshot froze none. The portless-IMPORT fallback rows pair
+   *  their name with this address when the factory carries none (Folio DRI-04
+   *  "tên điểm trả/nhà máy + địa chỉ đầy đủ") — configured data, never invented. */
+  deliverySiteAddress: string | null;
   /** Legacy site phone; the UI uses one combined named contact row. */
   khoPhone: string | null;
   factoryContacts: OperationalSiteContact[];
@@ -937,6 +943,21 @@ export async function getDriverFulfillmentDetail(
     }));
 
   const siteSnapshot = projectSiteSnapshot(shipmentRow.siteSnapshot ?? {});
+  // SIL-1516 (DRI-01) — Folio DRI-04: the IMPORT fallback return site shows
+  // name AND full address. The snapshot carries the address only when it was
+  // frozen at issue time; when it is missing, resolve the LIVE master site
+  // address (operational_sites.address is NOT NULL) so a configured return
+  // site never renders as a bare name with 'Địa chỉ nhà máy' dash.
+  const snapshotDeliveryAddress = readSnapshotDeliverySiteAddress(siteSnapshot);
+  let deliverySiteAddress = snapshotDeliveryAddress;
+  const snapshotDeliverySiteId = Number((siteSnapshot.deliverySite as { id?: unknown } | null | undefined)?.id);
+  if (deliverySiteAddress == null && Number.isFinite(snapshotDeliverySiteId) && snapshotDeliverySiteId > 0) {
+    const [masterSite] = await db.select({ address: s.operationalSites.address })
+      .from(s.operationalSites)
+      .where(eq(s.operationalSites.id, snapshotDeliverySiteId))
+      .limit(1);
+    deliverySiteAddress = masterSite?.address?.trim() || null;
+  }
   // The driver portal shows the trip's pickup / drop / factory in three
   // dedicated facts. Top-level shipment columns (`pickupLocation`,
   // `deliveryLocation`, `factoryName`) are not always populated for every
@@ -975,7 +996,7 @@ export async function getDriverFulfillmentDetail(
     shipmentRow.deliveryLocation,
     shipmentRow.containerDropoffPortName,
     shipmentRow.tradeDirection,
-    readSnapshotDeliverySiteAddress(siteSnapshot),
+    deliverySiteAddress,
   );
   // SIL-1091 (K3.103): the frozen factory labels lead their live join — a
   // master-data rename never leaks into a running trip's factory facts.
@@ -1001,6 +1022,10 @@ export async function getDriverFulfillmentDetail(
     // TC-DA-002: street address of the container's factory/kho site (Tuyến row
     // on the driver screen). Null-safe: the site join is left.
     factoryAddress: shipmentRow.containerFactoryAddress ?? null,
+    // SIL-1516 (DRI-01): the drop point's own address, already resolved above
+    // (snapshot-first, live master fallback) — the FE's portless-IMPORT
+    // fallback rows complete their 'name, address' composite with it.
+    deliverySiteAddress,
     // Kho site phone — the FE warehouse-phone row always renders (tel link or "—").
     khoPhone: shipmentRow.siteContactPhone ?? null,
     factoryContacts: shipmentRow.siteContacts ?? [],

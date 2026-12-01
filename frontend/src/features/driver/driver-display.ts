@@ -42,5 +42,10 @@ export function driverDeliveryDestination(factory: {
   const name = factory.fullName?.trim() || factory.name?.trim() || null;
   const address = factory.address?.trim() || null;
   if (!name && !address) return null;
-  return name && address ? `${name}, ${address}` : (name ?? address);
+  // SIL-1516 (DRI-01): never pair a value with an address it already carries —
+  // the producer composes 'name, address' into the delivery-stage label when
+  // the snapshot closes the drop chain, and appending again would print the
+  // same address twice.
+  if (name && address && !name.includes(address)) return `${name}, ${address}`;
+  return name ?? address;
 }

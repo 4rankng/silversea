@@ -104,7 +104,12 @@ test('TC-FB020-001: portless IMPORT — Cảng hạ = tên điểm trả, Địa
     const cangHa = rows.find((r) => r.label === 'Cảng hạ')?.value ?? null;
     const diaChi = rows.find((r) => r.label === 'Địa chỉ giao hàng')?.value ?? null;
     const siteName = `NM REGPK ${serial}`;
-    expect(cangHa, `Cảng hạ phải là tên điểm trả (${siteName}), không phải "Chưa có cảng hạ"`).toBe(siteName);
+    // SIL-1516 (DRI-01, Folio DRI-04): the portless-IMPORT fallback cell is
+    // 'tên điểm trả + địa chỉ đầy đủ' — the producer composes the snapshot
+    // site name with its own address into the delivery-stage label (snapshot
+    // address first, live master address when the snapshot froze none).
+    expect(cangHa, `Cảng hạ phải là tên điểm trả (${siteName}) + địa chỉ đầy đủ, không phải "Chưa có cảng hạ"`).toContain(siteName);
+    expect(cangHa, 'Cảng hạ kèm địa chỉ đầy đủ của điểm trả').toContain('Khu 2, Phường Võ Cường');
     expect(diaChi, 'Địa chỉ giao hàng = tên đầy đủ + địa chỉ nhà máy').toContain(siteName);
     expect(diaChi).toContain('Khu 2, Phường Võ Cường');
     await shot(drv.page, 'fb020-01-portless-cang-ha');

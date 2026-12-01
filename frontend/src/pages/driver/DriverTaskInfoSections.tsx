@@ -177,11 +177,25 @@ function tripRouteFacts(trip: DriverTaskDetail) {
   // another stage's address).
   const dropPortChosen = Boolean(fulfillment?.dropPortName?.trim());
   const depotLeadsImport = trip.tradeDirection === 'IMPORT' && Boolean(fulfillment?.returnDepotName?.trim());
-  const deliveryBackedDrop = trip.tradeDirection === 'IMPORT' && !dropPortChosen && !depotLeadsImport && locations.drop != null;
+  // SIL-1516 (DRI-01) — Folio DRI-04: the fallback name carries the FULL
+  // address. The factory's own address is the "địa chỉ giao riêng" (SIL-1399);
+  // when the factory carries none, the resolved drop point's own site address
+  // completes the composite ('tên điểm trả/nhà máy + địa chỉ đầy đủ') —
+  // configured data on the wire, never invented, while 'Địa chỉ nhà máy' keeps
+  // its honest "—" for the genuinely missing factory address.
+  const factoryAddress = fulfillment?.factoryAddress?.trim() || null;
+  const dropSiteAddress = fulfillment?.deliverySiteAddress?.trim() || null;
+  const fullAddress = factoryAddress ?? dropSiteAddress;
+  // The drop name is delivery-backed (the tên điểm trả/nhà máy of Folio Ch.4
+  // §4.2.2 — never a chosen port) when no dropoff port is recorded, and ALWAYS
+  // for an LCL lot: its Hạ point is direction-owned (FB-105 §3) and cannot be
+  // a chosen port even though the wire's resolved label is non-empty.
+  const lclDropBacked = trip.tradeDirection === 'IMPORT' && !depotLeadsImport && cargoMode === 'LCL' && locations.drop != null;
+  const deliveryBackedDrop = (trip.tradeDirection === 'IMPORT' && !dropPortChosen && !depotLeadsImport && locations.drop != null) || lclDropBacked;
   const cangHa = locations.drop == null
     ? (directionUndetermined ? 'Chưa có thông tin' : 'Chưa có cảng hạ')
     : deliveryBackedDrop
-      ? driverDeliveryDestination({ fullName: locations.drop, address: fulfillment?.factoryAddress })
+      ? driverDeliveryDestination({ fullName: locations.drop, address: fullAddress })
       : locations.drop;
   // K4.42 — the supplementary guidance follows the viewer's rights: the
   // driver app has no lot-edit permission, so the line points at dispatch.
@@ -202,7 +216,10 @@ function tripRouteFacts(trip: DriverTaskDetail) {
     : driverDeliveryDestination({
       fullName: fulfillment?.factoryFullName,
       name: fulfillment?.factoryName,
-      address: fulfillment?.factoryAddress,
+      // SIL-1516 (DRI-01): the factory's own address leads; when it is absent
+      // the drop point's site address completes the composite so the row reads
+      // 'name + địa chỉ đầy đủ' instead of a bare name (Folio DRI-04).
+      address: fullAddress,
     });
   const deliveryRowTitle = isExportTrip
     ? 'Lô xuất khẩu: hạ và giao hàng tại cảng — địa chỉ giao chính là điểm Cảng hạ.'

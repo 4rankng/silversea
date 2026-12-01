@@ -60,5 +60,12 @@ describe('driverDeliveryDestination — the delivery row is destination-owned', 
     expect(driverDeliveryDestination({ name: null, address: 'KCN Đồng Văn III' })).toBe('KCN Đồng Văn III');
     expect(driverDeliveryDestination({ fullName: null, name: '   ', address: '' })).toBeNull();
   });
+
+  it('SIL-1516: never appends an address the name already carries (wire-composed labels keep their recorded form)', () => {
+    // The producer composes 'name, address' into the delivery-stage label when
+    // the snapshot closes the drop chain — feeding it back through the
+    // composite must not print the same address twice.
+    expect(driverDeliveryDestination({ fullName: 'NEWEB, KCN Đồng Văn', address: 'KCN Đồng Văn' })).toBe('NEWEB, KCN Đồng Văn');
+  });
 });
 

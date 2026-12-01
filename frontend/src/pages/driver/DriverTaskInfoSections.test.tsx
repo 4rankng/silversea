@@ -650,6 +650,72 @@ describe('DriverTaskInfoSections', () => {
     expect(valueOf('Cảng hạ')).toBe('Bãi JJ LOGISTICS');
   });
 
+  it('SIL-1516 (DRI-01): factory không địa chỉ — fallback IMPORT hiện tên điểm trả + địa chỉ đầy đủ trên CẢNG HẠ và ĐỊA CHỈ GIAO HÀNG', () => {
+    // QA-1201-SS-RETEST repro (fixture 'QA DEC NO PHONE' / 'QA Address Only
+    // Test Site'): the return factory carries NO address of its own — 'Địa
+    // chỉ nhà máy' keeps its honest '—' — while the factory's configured
+    // return site carries the full address on the wire (deliverySiteAddress).
+    // Folio DRI-04: every portless-IMPORT fallback cell reads 'tên điểm trả/
+    // nhà máy + địa chỉ đầy đủ', pre- AND post-accept (one read path feeds
+    // both views of the driver order).
+    render(<DriverDetailSections trip={makeTrip({
+      tradeDirection: 'IMPORT',
+      fulfillment: {
+        modeLabel: 'LCL',
+        type: 'LCL_SHIPMENT',
+        factoryName: 'QA DEC NO PHONE',
+        factoryFullName: 'QA DEC NO PHONE',
+        factoryAddress: null,
+        deliverySiteAddress: 'Khu 2, Phường Võ Cường, Tỉnh Bắc Ninh',
+        pickupPortName: 'CFS Test',
+        dropPortName: 'QA Address Only Test Site',
+        dropWarehouseName: 'QA Address Only Test Site',
+        returnDepotName: null,
+      },
+    })} />);
+
+    expect(valueOf('Cảng hạ')).toBe('QA DEC NO PHONE, Khu 2, Phường Võ Cường, Tỉnh Bắc Ninh');
+    expect(valueOf('Địa chỉ giao hàng')).toBe('QA DEC NO PHONE, Khu 2, Phường Võ Cường, Tỉnh Bắc Ninh');
+    // The factory address is genuinely absent — the row must NOT invent one.
+    expect(valueOf('Địa chỉ nhà máy')).toBe('—');
+  });
+
+  it('SIL-1516: địa chỉ nhà máy thắng địa chỉ điểm trả — composite cũ (SIL-1399) không drift', () => {
+    render(<DriverDetailSections trip={makeTrip({
+      tradeDirection: 'IMPORT',
+      fulfillment: {
+        factoryFullName: 'CÔNG TY TNHH NEWEB VIỆT NAM',
+        factoryName: 'NEWEB',
+        factoryAddress: 'Lô đất CN01, KCN Đồng Văn III, Phường Đồng Văn, Tỉnh Ninh Bình',
+        deliverySiteAddress: 'ĐỊA CHỈ ĐIỂM TRẢ KHÁC — KHÔNG ĐƯỢC GHÉP',
+        dropPortName: null,
+        dropWarehouseName: 'NEWEB',
+        returnDepotName: null,
+      },
+    })} />);
+
+    expect(valueOf('Cảng hạ')).toBe('NEWEB, Lô đất CN01, KCN Đồng Văn III, Phường Đồng Văn, Tỉnh Ninh Bình');
+    expect(valueOf('Địa chỉ giao hàng')).toBe('CÔNG TY TNHH NEWEB VIỆT NAM, Lô đất CN01, KCN Đồng Văn III, Phường Đồng Văn, Tỉnh Ninh Bình');
+    expect(valueOf('Cảng hạ')).not.toContain('KHÔNG ĐƯỢC GHÉP');
+    expect(valueOf('Địa chỉ giao hàng')).not.toContain('KHÔNG ĐƯỢC GHÉP');
+  });
+
+  it('SIL-1516: EXPORT giữ nguyên luật riêng — địa chỉ điểm trả không bao giờ ghép vào cột Hạ/Giao hàng', () => {
+    render(<DriverDetailSections trip={makeTrip({
+      tradeDirection: 'EXPORT',
+      fulfillment: {
+        dropPortName: 'Cảng ICD Sóng Thần',
+        factoryAddress: null,
+        deliverySiteAddress: 'Khu 2, Phường Võ Cường, Tỉnh Bắc Ninh',
+      },
+    })} />);
+
+    expect(valueOf('Cảng hạ')).toBe('Cảng ICD Sóng Thần');
+    expect(valueOf('Địa chỉ giao hàng')).toBe('Cảng ICD Sóng Thần');
+    expect(valueOf('Cảng hạ')).not.toContain('Khu 2');
+    expect(valueOf('Địa chỉ giao hàng')).not.toContain('Khu 2');
+  });
+
   it('card 091026190530 (FB-082): IMPORT with no distinct depot carries the drop point as Cảng hạ — DRV-R02 superseded by the 2026-09-18 ruling (return-depot stage dead BE-side, factory excluded from the drop chain there)', () => {
     render(<DriverDetailSections trip={makeTrip({
       tradeDirection: 'IMPORT',

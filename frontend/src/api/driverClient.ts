@@ -297,6 +297,10 @@ export interface DriverTaskDetail {
     factoryFullName?: string | null;
     /** Factory site street address (own "Địa chỉ nhà máy" row in the grid). */
     factoryAddress: string | null;
+    /** SIL-1516 (DRI-01) — the drop point's own full address (snapshot
+     *  deliverySite, live-master fallback): completes the portless-IMPORT
+     *  fallback rows' 'name, address' composite when the factory has none. */
+    deliverySiteAddress?: string | null;
     /** Kho site phone — the warehouse-phone row always renders, tel link or "—". */
     khoPhone: string | null;
     factoryContacts?: OperationalSiteContact[];
@@ -383,6 +387,7 @@ interface DriverFulfillmentDetailResponse {
   factoryShortName: string | null;
   factoryFullName: string | null;
   factoryAddress: string | null;
+  deliverySiteAddress?: string | null;
   khoPhone: string | null;
   factoryContacts?: OperationalSiteContact[];
   invoiceMaster: DriverInvoiceMaster | null;
@@ -471,6 +476,7 @@ function mapFulfillmentDetail(wire: DriverFulfillmentDetailResponse): DriverTask
       factoryShortName: wire.factoryShortName,
       factoryFullName: wire.factoryFullName ?? null,
       factoryAddress: wire.factoryAddress,
+      deliverySiteAddress: wire.deliverySiteAddress ?? null,
       khoPhone: wire.khoPhone,
       factoryContacts: wire.factoryContacts ?? [],
       pickupPortName: wire.pickupLocation,
