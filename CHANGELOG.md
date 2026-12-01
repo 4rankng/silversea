@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-02 — fix(billing): PDF Giấy báo nợ khớp phục tổng — Tạm tính + VAT (kèm %) + Tổng thanh toán (SIL-1504)
+
+Repro QA: note Long Minh 15/12 — PDF cộng 2 dòng charge 4.160.000 ₫ + 550.000 ₫
+= 4.710.000 ₫ nhưng "Tổng cộng: 5.086.800 ₫" không có dòng thuế hay giải thích
+(VAT 8% 376.800 ₫ đã gom trong line amount theo Excel). Note 28/11 lặp lại.
+
+- **Khối tổng (BE)** — PDF in Tạm tính trước VAT + VAT + Tổng thanh toán (bao
+  gồm VAT): 4.710.000 + 376.800 = 5.086.800 khớp phục không cần suy diễn (2
+  format cùng câu chuyện: Excel có "VAT đã bao gồm trong các dòng"). Nhãn VAT
+  mang % từ dữ liệu dòng (`vatRate` 0.08 → "VAT (8%)") — hết hardcode 8%;
+  tỷ lệ hỗn hợp/thiếu → "VAT" trơn; dòng miễn thuế không bịa %.
+- **Fallback, không bịa 0 (BE)** — totalNet/totalTax/totalGross là optional
+  (legacy rows chưa stamp) → fallback tổng dòng effective (amountOverride ??
+  baseAmount, loại excluded) + totalInclVat; trước đây money(undefined) in
+  "0 ₫" bịa. Pure seams `resolveDebitNotePdfTotals` +
+  `customerDebitNotePdfTotalLines`.
+- **Test** — BE unit 33/33 (6 pin mới `sil1504-debit-note-pdf-totals.test.ts`
+  + 7 sil1503 + 10 sil1502 + 10 debit-note-live-bks) · `tsc --noEmit` 0 lỗi.
+  (Đồng tác giả một phần: lane "SSCONS fin+portal" dựng khung khối tổng ban
+  đầu trong lúc 2 lane cùng file; ownership đã trao đổi, hoàn thiện theo spec.)
+
 ## 2026-12-01 — fix(billing): PDF Giấy báo nợ có tên khách + trạng thái localize từ record portal (SIL-1503)
 
 Repro QA: cùng note Long Minh 28/11 + 15/12 — PDF ghi "Khách hàng: Chưa xác

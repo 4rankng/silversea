@@ -106,6 +106,41 @@ export function customerDebitNotePdfHeaderLines(
   ];
 }
 
+/** SIL-1504 (EXP-06) — the PDF's closing arithmetic with explicit fallbacks:
+ *  the optional document totals (totalNet/totalTax/totalGross) may be
+ *  unstamped on legacy rows — fall back to the line sums (effective amount =
+ *  amountOverride ?? baseAmount) and totalInclVat, never a fabricated 0.
+ *  vatRatePercent is the single uniform tax rate behind the tax amount, read
+ *  from the lines' vatRate data (never a hardcoded 8%), else null. */
+export function resolveDebitNotePdfTotals(
+  docData: Pick<BillingDocument, 'lines' | 'totalNet' | 'totalTax' | 'totalGross' | 'totalInclVat'>,
+): { net: number; tax: number; gross: number; vatRatePercent: number | null } {
+  const lines = docData.lines.filter((line) => !line.excluded);
+  const net = docData.totalNet
+    ?? lines.reduce((sum, line) => sum + (line.amountOverride ?? line.baseAmount ?? 0), 0);
+  const tax = docData.totalTax
+    ?? lines.reduce((sum, line) => sum + (line.taxAmount ?? 0), 0);
+  const gross = docData.totalGross ?? docData.totalInclVat;
+  const rates = [...new Set(lines
+    .filter((line) => (line.taxAmount ?? 0) !== 0 && line.vatRate != null)
+    .map((line) => line.vatRate))];
+  const vatRatePercent = rates.length === 1 && rates[0]! > 0 ? Math.round(rates[0]! * 100) : null;
+  return { net, tax, gross, vatRatePercent };
+}
+
+/** SIL-1504 (EXP-06) — the pre-VAT subtotal + VAT lines that make the charge
+ *  rows sum to the printed total without inference (4.160.000 + 550.000 +
+ *  376.800 = 5.086.800). The rate label comes from the data; a missing or
+ *  mixed rate prints plain "VAT". */
+export function customerDebitNotePdfTotalLines(
+  totals: { net: number; tax: number; gross: number; vatRatePercent: number | null },
+): string[] {
+  return [
+    `Tạm tính trước VAT: ${money(totals.net)}`,
+    `VAT${totals.vatRatePercent != null ? ` (${totals.vatRatePercent}%)` : ''}: ${money(totals.tax)}`,
+  ];
+}
+
 export async function exportDebitNotePdf(docData: BillingDocument, customerName?: string | null): Promise<Buffer> {
   return collectPdf((doc) => {
     heading(
@@ -141,12 +176,13 @@ export async function exportDebitNotePdf(docData: BillingDocument, customerName?
     doc.moveDown(0.6);
     // SIL-1504 (EXP-06) — the charge lines above print pre-VAT amounts, so the
     // total block must reconcile without manual inference: net + VAT = gross.
-    doc.font('Regular').fontSize(10).fillColor('#52635b')
-      .text(`Tạm tính trước VAT: ${money(docData.totalNet)}`, { align: 'right' });
-    doc.font('Regular').fontSize(10).fillColor('#52635b')
-      .text(`VAT: ${money(docData.totalTax)}`, { align: 'right' });
+    const totals = resolveDebitNotePdfTotals(docData);
+    for (const line of customerDebitNotePdfTotalLines(totals)) {
+      doc.font('Regular').fontSize(10).fillColor('#52635b')
+        .text(line, { align: 'right' });
+    }
     doc.font('Bold').fontSize(13).fillColor('#0b5d3b')
-      .text(`Tổng thanh toán (bao gồm VAT): ${money(docData.totalGross)}`, { align: 'right' });
+      .text(`Tổng thanh toán (bao gồm VAT): ${money(totals.gross)}`, { align: 'right' });
     doc.moveDown(1);
     doc.font('Regular').fontSize(8).fillColor('#708078')
       .text(`Xuất ngày ${new Date().toLocaleDateString('vi-VN')}`, { align: 'right' });
