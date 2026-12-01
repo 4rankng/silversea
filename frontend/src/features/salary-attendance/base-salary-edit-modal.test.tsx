@@ -114,7 +114,10 @@ describe('BaseSalaryEditModal', () => {
     await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(1));
     const expectedDate = new Date();
     // Local-field ISO build — toISOString on local midnight slips a day in +07.
-    const firstOfNext = `${expectedDate.getFullYear()}-${String(expectedDate.getMonth() + 2).padStart(2, '0')}-01`;
+    // Roll over via Date(y, m+1, 1) so December (m=11) wraps to next January
+    // instead of producing an invalid month-13 string.
+    const firstOfNextDate = new Date(expectedDate.getFullYear(), expectedDate.getMonth() + 1, 1);
+    const firstOfNext = `${firstOfNextDate.getFullYear()}-${String(firstOfNextDate.getMonth() + 1).padStart(2, '0')}-01`;
     expect(apiPut).toHaveBeenCalledWith('/drivers/39', { baseSalary: 9_500_000, salaryEffectiveDate: firstOfNext, salaryMode: 'PER_TRIP' }, { expectedUpdatedAt: DRIVER_UPDATED_AT });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });

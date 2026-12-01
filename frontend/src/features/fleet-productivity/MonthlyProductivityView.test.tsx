@@ -141,8 +141,11 @@ describe('MonthlyProductivityView export respects the selected tractor', () => {
     await screen.findByText('Sản lượng');
     fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel (theo tháng)' }));
 
+    // Default period = current month (1-based) — never hardcode the month;
+    // a literal (2026, 11) pin went stale at the Nov→Dec rollover.
+    const now = new Date();
     await waitFor(() =>
-      expect(getMonthlyExportBlob).toHaveBeenLastCalledWith(2026, 11, undefined),
+      expect(getMonthlyExportBlob).toHaveBeenLastCalledWith(now.getFullYear(), now.getMonth() + 1, undefined),
     );
   });
 });
