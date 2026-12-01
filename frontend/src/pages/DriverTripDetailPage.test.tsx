@@ -78,11 +78,16 @@ const {
   useDriverTaskProgressMock,
   useDriverEvidenceStatusMock,
   toastMock,
+  useEpodConfigMock,
 } = vi.hoisted(() => ({
   useDriverTaskDetailMock: vi.fn(),
   useDriverTaskProgressMock: vi.fn(),
   useDriverEvidenceStatusMock: vi.fn(),
   toastMock: vi.fn(),
+  // SIL-1515 (EPOD-01) — the completion switch is test-controlled: the
+  // default ({ data: undefined }) keeps the fail-safe REQUIRED law armed
+  // exactly like the live hook does before the wire answers.
+  useEpodConfigMock: vi.fn(),
 }));
 
 vi.mock('../hooks/useDriverQueries', () => ({
@@ -104,6 +109,12 @@ vi.mock('../hooks/useBackShortcut', () => ({
 
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ user: { userId: 88, role: 'DRIVER' } }),
+}));
+
+vi.mock('../hooks/useEpodConfig', () => ({
+  useEpodConfig: useEpodConfigMock,
+  useAdminEpodConfig: vi.fn(),
+  useSaveEpodConfig: vi.fn(),
 }));
 
 vi.mock('../components/shared/Toast', () => ({
@@ -277,6 +288,7 @@ function PodRouteStub() {
 
 describe('DriverTripDetailPage', () => {
   beforeEach(() => {
+    useEpodConfigMock.mockReset().mockReturnValue({ data: undefined });
     getDriverTripMock.mockResolvedValue({
       id: TRIP_ID, shipmentId: null, fulfillmentId: FULFILLMENT_ID, tripCode: 'TRP-88',
       departureDate: null, plannedStartAt: null, status: 'IN_TRANSIT',
@@ -563,6 +575,48 @@ describe('DriverTripDetailPage', () => {
     // The label interpolates across text nodes — read the span's full text.
     expect(within(strip).getByTestId('progress-pod').textContent?.replace(/\s+/g, ' ').trim()).toBe('Chứng từ 0/1');
     expect(within(strip).queryByTestId('progress-photos')).toBeNull();
+  });
+
+  // SIL-1515 (EPOD-01) — OFF law on the trip-detail view: with
+  // require_epod_on_complete off, every missing-document wording reads
+  // optional and Hoàn tất opens with 0 files. The ON wording stays pinned
+  // by the SIL-697 tests above.
+  it('EPOD-01 OFF (FCL): the Chứng từ card reads optional on every line and Hoàn tất opens with 0 files', async () => {
+    useEpodConfigMock.mockReturnValue({ data: { requireEpodOnComplete: false, updatedAt: null } });
+    renderPage();
+
+    await screen.findByTestId('complete-sticky-bar');
+    // No blocking wording survives anywhere on the view.
+    expect(screen.queryByText('Thiếu 2 file e-POD — cần bổ sung đủ trước khi nộp và hoàn thành chuyến.')).toBeNull();
+    expect(screen.queryByText(/cần bổ sung đủ trước khi nộp/)).toBeNull();
+    expect(screen.queryByText('Bắt buộc')).toBeNull();
+    // The missing categories read optional beside the optional notice.
+    expect(screen.getByText('Ảnh chứng từ đang tùy chọn theo cấu hình hiện tại.')).toBeTruthy();
+    expect(screen.getByText('Thiếu Phiếu bãi / phiếu hạ (tùy chọn)')).toBeTruthy();
+    expect(screen.getByText('Thiếu Biên bản giao nhận (tùy chọn)')).toBeTruthy();
+    // The checklist states the optional status and the CTA is OPEN.
+    expect(screen.getByText(/Tùy chọn \/ Chưa có/)).toBeTruthy();
+    expect(within(screen.getByTestId('complete-sticky-bar')).getByRole('button', { name: 'Hoàn tất' })).toBeEnabled();
+  });
+
+  it('EPOD-01 OFF (LCL): the biên bản-only gap reads optional and Hoàn tất opens with 0 files', async () => {
+    useEpodConfigMock.mockReturnValue({ data: { requireEpodOnComplete: false, updatedAt: null } });
+    const base = makeTaskDetail();
+    useDriverTaskDetailMock.mockReturnValue({
+      data: { ...base, fulfillment: { ...base.fulfillment, modeLabel: 'LCL' } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    await screen.findByTestId('complete-sticky-bar');
+    expect(screen.queryByText(/cần bổ sung đủ trước khi nộp/)).toBeNull();
+    expect(screen.queryByText('Bắt buộc')).toBeNull();
+    // The mode's own set alone: the FCL phiếu bãi gap never appears.
+    expect(screen.getByText('Thiếu Biên bản giao nhận (tùy chọn)')).toBeTruthy();
+    expect(screen.queryByText(/Thiếu Phiếu bãi \/ phiếu hạ/)).toBeNull();
+    expect(within(screen.getByTestId('complete-sticky-bar')).getByRole('button', { name: 'Hoàn tất' })).toBeEnabled();
   });
 
   it('navigates to the e-POD page when the driver taps the footer document link', async () => {

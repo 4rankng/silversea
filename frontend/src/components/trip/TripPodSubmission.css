@@ -169,6 +169,14 @@
   white-space: nowrap;
 }
 
+/* SIL-1515 (EPOD-01) — the OFF face of the same chip: the category is
+   optional under the completion switch, so it paints with the neutral
+   "Chưa có" state tone, never the red requirement tone. */
+.trip-pod__required--optional {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--ink-3);
+}
+
 .trip-pod__card-help {
   margin: 6px 0 0;
   font-size: var(--text-body-size);

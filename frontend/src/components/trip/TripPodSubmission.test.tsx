@@ -74,6 +74,37 @@ describe('TripPodSubmission', () => {
     expect(screen.getAllByText('Nên có đầy đủ chữ ký giao nhận.').length).toBeGreaterThan(0);
   });
 
+  // SIL-1515 (EPOD-01) — OFF face of the same card: with the completion
+  // switch off EVERY missing-document wording reads optional in both
+  // evidence sets (FCL two-group, LCL biên bản-only).
+  it.each([
+    { label: 'FCL', cargoMode: null, badgeCount: 2, missing: /Thiếu 2 file e-POD — đang tùy chọn theo cấu hình hiện tại/ },
+    { label: 'LCL', cargoMode: 'LCL', badgeCount: 1, missing: /Thiếu 1 file e-POD — đang tùy chọn theo cấu hình hiện tại/ },
+  ])('EPOD-01 OFF ($label): categories read Tùy chọn and no blocking wording remains', ({ cargoMode, badgeCount, missing }) => {
+    render(
+      <TripPodSubmission
+        tripVersion={3}
+        cargoMode={cargoMode}
+        epodRequired={false}
+        currentSubmission={draftSubmission()}
+        history={[]}
+        creatingDraft={false}
+        uploading={false}
+        onEnsureDraft={vi.fn()}
+        onUploadFile={vi.fn()}
+      />,
+    );
+
+    // The per-category badge flips to the optional claim…
+    expect(screen.getAllByText('Tùy chọn')).toHaveLength(badgeCount);
+    expect(screen.queryByText('Bắt buộc')).toBeNull();
+    // …the missing-count line reads optional…
+    expect(screen.getByText(missing)).toBeTruthy();
+    // …and no blocking wording survives anywhere on the card.
+    expect(screen.queryByText(/cần bổ sung đủ trước khi nộp/)).toBeNull();
+    expect(screen.queryByText(/trước khi hoàn thành/)).toBeNull();
+  });
+
   it('SIL-918: an LCL trip renders the biên bản card alone — no FCL phiếu bãi card', () => {
     render(
       <TripPodSubmission

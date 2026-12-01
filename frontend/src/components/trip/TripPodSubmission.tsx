@@ -34,6 +34,11 @@ export interface TripPodSubmissionProps {
    *  evidence set — the biên bản giao nhận card alone; the FCL "Phiếu bãi /
    *  phiếu hạ" card does not apply to hàng lẻ. Absent/unknown = FCL set. */
   cargoMode?: string | null;
+  /** SIL-1515 (EPOD-01) — when the completion flag is OFF the evidence set is
+   *  optional: missing files read as tùy chọn, never as a submit blocker.
+   *  Defaults to true (the completion-layer law) so unaware callers keep the
+   *  blocking wording. */
+  epodRequired?: boolean;
   currentSubmission: DriverTaskPodSubmission | null;
   history: DriverTaskPodSubmission[];
   creatingDraft: boolean;
@@ -101,6 +106,7 @@ function triggerInput(ref: React.RefObject<HTMLInputElement | null>) {
 export function TripPodSubmission({
   documentNumber,
   cargoMode,
+  epodRequired,
   currentSubmission,
   history,
   creatingDraft,
@@ -412,8 +418,8 @@ export function TripPodSubmission({
         <div>
           {/* SIL-697 RE-OPEN (owner 07:42 27/11): the evidence set is
               BẮT BUỘC at the completion layer (KB §4.2.4) — the title stays
-              the neutral section name and the per-card "Bắt buộc" badges
-              carry the claim. */}
+              the neutral section name and the per-card badges carry the
+              claim (SIL-1515: Tùy chọn while the switch is OFF). */}
           <h2 className="trip-pod__title">Chứng từ giao hàng</h2>
           <p className="trip-pod__subtitle">{documentNumber?.trim() || 'Chưa có số Bill/Booking'}</p>
         </div>
@@ -465,12 +471,19 @@ export function TripPodSubmission({
                   <h3 className="trip-pod__card-title">
                     {/* The label is its own wrapping element: a long title
                         wraps INSIDE this span on the badge's line — the
-                        "Bắt buộc" badge never drops alone onto a second line
-                        under the title. SIL-697 RE-OPEN (owner 07:42 27/11,
-                        KB §4.2.4): the evidence set is required at the
-                        completion layer — the badge says so. */}
+                        required/optional badge never drops alone onto a
+                        second line under the title. SIL-697 RE-OPEN (owner
+                        07:42 27/11, KB §4.2.4): the evidence set is required
+                        at the completion layer and the badge says so — while
+                        the SIL-1515 switch keeps the claim OFF as optional. */}
                     <span className="trip-pod__card-title-text">{TRIP_POD_FILE_LABELS[fileType]}</span>
-                    <span className="trip-pod__required">Bắt buộc</span>
+                    {/* SIL-1515 (EPOD-01) — the claim follows the completion
+                        switch: OFF marks the category Tùy chọn (neutral
+                        --optional face), ON keeps the per-category Bắt buộc
+                        wording. */}
+                    <span className={`trip-pod__required${epodRequired === false ? ' trip-pod__required--optional' : ''}`}>
+                      {epodRequired === false ? 'Tùy chọn' : 'Bắt buộc'}
+                    </span>
                   </h3>
                   <p className="trip-pod__card-help">{FILE_TYPE_HELP[fileType]}</p>
                 </div>
@@ -737,7 +750,9 @@ export function TripPodSubmission({
                   files — state the fact without the bổ-sung call to action. */}
               {isLocked
                 ? `Thiếu ${missingRequired.length} file e-POD.`
-                : `Thiếu ${missingRequired.length} file e-POD — cần bổ sung đủ trước khi nộp và hoàn thành chuyến.`}
+                : epodRequired === false
+                  ? `Thiếu ${missingRequired.length} file e-POD — đang tùy chọn theo cấu hình hiện tại, có thể bổ sung nếu cần.`
+                  : `Thiếu ${missingRequired.length} file e-POD — cần bổ sung đủ trước khi nộp và hoàn thành chuyến.`}
             </span>
           )}
         </div>

@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-12-02 — fix(driver): SIL-1515 EPOD-01 — cờ e-POD OFF thì mọi wording thiếu chứng từ đọc là Tùy chọn; ON giữ nguyên wording chặn theo từng category
+
+Repro QA (build 0a91b366, cờ e-POD OFF, chuyến FCL/LCL đủ mốc, 0 file): trang
+chi tiết lẫn trang tải chứng từ vừa nói file là "TÙY CHỌN / Đủ điều kiện hoàn
+thành chuyến" vừa gắn badge đỏ "Bắt buộc" cho từng loại file và dòng đỏ
+"Thiếu N file e-POD — cần bổ sung đủ trước khi nộp và hoàn thành chuyến." —
+cùng một trang tự mâu thuẫn. Mong đợi: khi cờ OFF, thiếu chứng từ là Tùy chọn
+trên toàn bộ wording; giữ nguyên wording chặn theo từng category khi cờ ON.
+
+- **FE** — `TripPodSubmission`: badge từng category lật theo công tắc
+  (`Bắt buộc` khi ON — wording chặn theo category giữ nguyên theo product
+  law QA-DEC01-EPOD-ON; `Tùy chọn` + face trung tính khi OFF), dòng "Thiếu N
+  file e-POD" khi OFF đọc "đang tùy chọn theo cấu hình hiện tại, có thể bổ
+  sung nếu cần" (không còn "cần bổ sung đủ trước khi nộp và hoàn thành
+  chuyến"). `DriverTripDetailPage`: footer Chứng từ không còn câu chặn khi
+  OFF — các mục thiếu ghi "(tùy chọn)", dòng notice "Ảnh chứng từ đang tùy
+  chọn theo cấu hình hiện tại.", không render list-item rỗng (dấu "·" thừa);
+  CTA Hoàn tất mở với 0 file. `DriverTripPodPage`: truyền `epodRequired`
+  xuống card chứng từ; copy Hoàn thành chuyến phía OFF ("TÙY CHỌN theo cấu
+  hình giai đoạn này") giữ nguyên. FCL (2 nhóm) + LCL (biên bản) đều đọc
+  đúng ở cả 2 view. Gate phía server không đổi (OFF = optional đã đúng).
+- **Test** — `TripPodSubmission.test` +2 (OFF FCL/LCL: badge Tùy chọn, không
+  'Bắt buộc', không câu chặn) · `DriverTripDetailPage.test` +2 (OFF FCL/LCL:
+  footer optional, không wording chặn, Hoàn tất enable) ·
+  `DriverTripPodPage.test` +2 (OFF FCL/LCL: copy TÙY CHỌN, không list thiếu
+  chặn, `epodRequired=false` + `cargoMode` xuống card, Hoàn tất enable chạy
+  được); các test ON hiện hữu (badge Bắt buộc, "Thiếu … cần bổ sung đủ trước
+  khi nộp", "bắt buộc — thiếu nhóm nào") giữ xanh.
+
 ## 2026-12-02 — fix(accounting): SIL-1512 LCL-04 — cước trả deferred nói rõ khi nào giá xuất hiện (editor + Kiểm soát lô hàng + Chọn Debit)
 
 Repro QA (fixture QA-DEC01-15T-GROUP-A/B — nhóm Xe 15 tấn + QA UI Carrier

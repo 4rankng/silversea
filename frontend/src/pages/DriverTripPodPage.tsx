@@ -510,6 +510,7 @@ export function DriverTripPodPage() {
             documentNumber={documentNumber}
             tripVersion={trip.version}
             cargoMode={trip.fulfillment?.modeLabel ?? null}
+            epodRequired={epodRequired}
             currentSubmission={currentSubmission}
             history={podHistory}
             creatingDraft={creatingDraft}

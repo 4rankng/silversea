@@ -24,6 +24,7 @@ const {
   completeTripMock,
   getDriverTripMock,
   podSubmissionMock,
+  useEpodConfigMock,
 } = vi.hoisted(() => ({
   useDriverTaskDetailMock: vi.fn(),
   useDriverTaskProgressMock: vi.fn(),
@@ -33,6 +34,10 @@ const {
   completeTripMock: vi.fn(),
   getDriverTripMock: vi.fn(),
   podSubmissionMock: vi.fn((_props: TripPodSubmissionProps) => <div data-testid="trip-pod-submission">pod</div>),
+  // SIL-1515 (EPOD-01) — the completion switch is test-controlled: the
+  // default ({ data: undefined }) keeps the fail-safe REQUIRED law armed
+  // exactly like the live hook does before the wire answers.
+  useEpodConfigMock: vi.fn(),
 }));
 
 vi.mock('../api/driverClient', () => ({
@@ -60,6 +65,12 @@ vi.mock('../hooks/useBackShortcut', () => ({
 
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ user: { userId: 88, role: 'DRIVER' } }),
+}));
+
+vi.mock('../hooks/useEpodConfig', () => ({
+  useEpodConfig: useEpodConfigMock,
+  useAdminEpodConfig: vi.fn(),
+  useSaveEpodConfig: vi.fn(),
 }));
 
 vi.mock('../components/shared/Toast', () => ({
@@ -154,6 +165,7 @@ function renderPage(
 
 describe('DriverTripPodPage', () => {
   beforeEach(() => {
+    useEpodConfigMock.mockReset().mockReturnValue({ data: undefined });
     refetchMock.mockReset();
     refetchMock.mockResolvedValue(undefined);
     toastMock.mockReset();
@@ -435,6 +447,56 @@ describe('DriverTripPodPage', () => {
     fireEvent.click(complete);
     expect(submitPodMock).not.toHaveBeenCalled();
     expect(completeTripMock).not.toHaveBeenCalled();
+  });
+
+  // SIL-1515 (EPOD-01) — OFF law on the standalone e-POD view ("trang tải
+  // chứng từ"): with require_epod_on_complete off the completion card reads
+  // TÙY CHỌN, no blocking wording survives, and Hoàn tất opens with 0 files.
+  it('EPOD-01 OFF (FCL): the e-POD view reads optional everywhere and Hoàn tất opens with 0 files', async () => {
+    useEpodConfigMock.mockReturnValue({ data: { requireEpodOnComplete: false, updatedAt: null } });
+    renderPage();
+
+    expect(await screen.findByTestId('trip-pod-submission')).toBeTruthy();
+    // The completion card states the optional status…
+    expect(screen.getByText(/TÙY CHỌN theo cấu hình giai đoạn này/)).toBeTruthy();
+    // …no blocking wording and no missing-category list survives…
+    expect(screen.queryByText(/bắt buộc — thiếu nhóm nào/)).toBeNull();
+    expect(screen.queryByText(/cần bổ sung đủ trước khi nộp/)).toBeNull();
+    expect(screen.queryByText('Chưa có Phiếu bãi / phiếu hạ')).toBeNull();
+    expect(screen.queryByText('Chưa có Biên bản giao nhận có ký nhận')).toBeNull();
+    // …the evidence card receives the switch so its badges flip too…
+    expect(podSubmissionMock.mock.calls.at(-1)?.[0].epodRequired).toBe(false);
+    // …and the CTA is OPEN with zero files.
+    const complete = screen.getByRole('button', { name: 'HOÀN THÀNH CHUYẾN' });
+    expect(complete).toBeEnabled();
+    fireEvent.click(complete);
+    await waitFor(() => expect(completeTripMock).toHaveBeenCalled());
+  });
+
+  it('EPOD-01 OFF (LCL): the biên bản-only view reads optional and passes the switch to the evidence card', async () => {
+    useEpodConfigMock.mockReturnValue({ data: { requireEpodOnComplete: false, updatedAt: null } });
+    useDriverTaskDetailMock.mockReturnValue({
+      data: makeTaskDetail({
+        currentPod: makePod([]),
+        podHistory: [],
+        fulfillment: { id: FULFILLMENT_ID, documentNumber: 'BILL-LCL-55', driverNotes: null, modeLabel: 'LCL' },
+      }),
+      isLoading: false,
+      error: null,
+      isError: false,
+      refetch: refetchMock,
+    });
+    renderPage();
+
+    await screen.findByTestId('trip-pod-submission');
+    expect(screen.getByText(/TÙY CHỌN theo cấu hình giai đoạn này/)).toBeTruthy();
+    expect(screen.queryByText(/bắt buộc — thiếu nhóm nào/)).toBeNull();
+    expect(screen.queryByText(/cần bổ sung đủ trước khi nộp/)).toBeNull();
+    expect(screen.queryByText(/Phiếu bãi \/ phiếu hạ/)).toBeNull();
+    expect(podSubmissionMock.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ cargoMode: 'LCL', epodRequired: false }),
+    );
+    expect(screen.getByRole('button', { name: 'HOÀN THÀNH CHUYẾN' })).toBeEnabled();
   });
 
   // SIL-697 re-open (owner 27/11): thiếu 1 trong 2 loại file → không nộp

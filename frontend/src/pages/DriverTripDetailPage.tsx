@@ -476,7 +476,10 @@ function DriverTripDetailContent() {
   // (KB §4.2.4/§4.2.6) and gates THIS CTA too — `podReady` feeds the
   // disabled state and the Chứng từ card names what is missing.
   const { hasYardReceipt, hasSignedNote, podReady } = podRequiredFilesReady(currentSubmission, trip?.fulfillment?.modeLabel);
-  const podMissingMessage = missingPodFilesMessage(currentSubmission, trip?.fulfillment?.modeLabel);
+  // SIL-1515 (EPOD-01) — with the flag OFF the proof set is optional: the
+  // footer must not print the blocking wording beside a 'Tùy chọn / Chưa có'
+  // section (QA: both shown together on the same view).
+  const podMissingMessage = epodRequired ? missingPodFilesMessage(currentSubmission, trip?.fulfillment?.modeLabel) : null;
 
   // Card 20260926_28 item 10: live completion state for the sticky bar (and
   // the top progress strip). SIL-697 RE-OPEN: the strip NAMES the missing
@@ -875,10 +878,13 @@ function DriverTripDetailContent() {
               <p className="driver-task-footer__issues" role="list">
                 {/* SIL-697 RE-OPEN (owner 07:42 27/11) — the notice carries
                     the blocking law wording (evidence BẮT BUỘC before nộp +
-                    hoàn thành). */}
-                <span role="listitem">{podMissingMessage}</span>
-                {!hasYardReceipt && <span role="listitem">Thiếu Phiếu bãi / phiếu hạ</span>}
-                {!hasSignedNote && <span role="listitem">Thiếu Biên bản giao nhận</span>}
+                    hoàn thành). SIL-1515 (EPOD-01): with the switch OFF the
+                    whole list reads optional — no blocking sentence beside a
+                    'Tùy chọn / Chưa có' section. */}
+                {podMissingMessage && <span role="listitem">{podMissingMessage}</span>}
+                {!epodRequired && <span role="listitem">Ảnh chứng từ đang tùy chọn theo cấu hình hiện tại.</span>}
+                {!hasYardReceipt && <span role="listitem">Thiếu Phiếu bãi / phiếu hạ{epodRequired ? '' : ' (tùy chọn)'}</span>}
+                {!hasSignedNote && <span role="listitem">Thiếu Biên bản giao nhận{epodRequired ? '' : ' (tùy chọn)'}</span>}
               </p>
             ) : !closed && (
               <p className="driver-task-footer__ready">
