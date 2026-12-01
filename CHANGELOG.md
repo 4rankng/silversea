@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-02 — fix(payables): SIL-1477 FIN-03 — mã giao dịch thực tế mỗi lần trả NCC/NVX là DUY NHẤT (hết chặn khoản trả thứ 2 trong ngày)
+
+Repro QA (build 0a91b366, comments 13713/13728): "Ghi thanh toán" gửi
+physicalReference `NCC-<ngày>` CỐ ĐỊNH cho mọi khoản trả NCC trong cùng ngày →
+khoản trả thứ 2 (mã biên lai nhập mới hoàn toàn) vẫn 409 "Mã giao dịch thực tế
+đã được ghi nhận trên tài khoản này", AP/chi phí/Sổ quỹ đứng yên. Backend
+(abdf4189) đúng: cùng payload với reference duy nhất → 201, chi phí chuyển Đã
+trả, đúng 1 dòng Sổ quỹ.
+
+- **PayableDetailPage (FE)** — physicalReference = mã biên lai người dùng nhập
+  (ô "Mã biên lai *" — đúng bản chất "tham chiếu giao dịch thực tế để đối
+  chiếu sao kê ngân hàng / phiếu chi"), không còn hằng theo ngày. Cùng body
+  cho NCC lẫn nhà vận tải (PAYMENTS_VENDOR/PAYMENTS_CARRIER) — 1 fix 2 đường.
+  Nhập trùng mã = trùng giao dịch thật, 409 khi đó là đúng luật
+  (treasury_movements_physical_posted_uniq: tài khoản × chiều × mã).
+- **Test** — PayableDetailPage.payment-reference 2/2 (payload mang đúng mã
+  biên lai, không bao giờ `NCC-<ngày>`; 2 khoản trả cùng ngày cùng quỹ mang 2
+  reference khác nhau) · PayableDetailPage (pay-seed/export/ledger-sort/styles)
+  + PayableListPage + debt-payable-aging xanh · FE tsc 0 lỗi trong file ticket.
+- **Lưu ý (ngoài scope, đã báo lane liên quan)** — fallback `LUONG-<ngày>` của
+  màn chi lương (salary-attendance-components.tsx) cùng họ lỗi: 2 lần chi
+  lương/ngày để trống tham chiếu sẽ vấp cùng khóa unique.
+
 ## 2026-12-02 — fix(driver): SIL-1516 DRI-01 — IMPORT không chọn cảng hạ: fallback hiện tên điểm trả + địa chỉ đầy đủ (trước/sau accept)
 
 Repro QA (build 0a91b366, QA-1201-SS-RETEST): chuyến IMPORT không chọn cảng hạ,

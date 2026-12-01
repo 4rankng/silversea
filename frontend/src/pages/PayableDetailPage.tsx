@@ -259,7 +259,14 @@ export default function PayableDetailPage() {
         // ⇒ đúng một dòng Sổ quỹ; allocations ⇒ chi phí chuyển Đã trả).
         treasuryAccountId: Number(paymentFundId),
         valueDate: paymentDate,
-        physicalReference: `NCC-${paymentDate}`,
+        // SIL-1477 (QA 13713/13728) — mã giao dịch thực tế phải DUY NHẤT cho
+        // mỗi lần trả: 'NCC-<ngày>' cố định chặn mọi khoản trả thứ 2 trong
+        // ngày (treasury_movements_physical_posted_uniq: tài khoản × chiều ×
+        // mã). Mã biên lai người dùng nhập chính là tham chiếu giao dịch thực
+        // tế ("đối chiếu sao kê ngân hàng / phiếu chi") — dùng nó làm
+        // physicalReference; nhập trùng mã là trùng giao dịch thật và 409 khi
+        // đó là đúng luật.
+        physicalReference: paymentReceiptId.trim(),
         allocations: paymentAllocations,
       };
       // Backend returns `{ ...ledgerEntry, warning?, overpayment? }`. If the
