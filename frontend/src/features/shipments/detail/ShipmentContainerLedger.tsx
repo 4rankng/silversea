@@ -106,6 +106,11 @@ export interface ShipmentVehicleDraft {
   /** Explicit removal: an emptied plate alone is NOT a clear on EXTERNAL
    *  rows (the service falls back to the carrier vehicle's stored plate). */
   clearVehicle?: boolean;
+  /** SIL-1508 (DIS-09) — 'Tên/SĐT tài xế (nhà xe ngoài)': external-vehicle
+   *  drafts carry the pair; omitted = the save must not touch it (an OWN
+   *  draft never names an external driver). */
+  externalDriverName?: string | null;
+  externalDriverPhone?: string | null;
 }
 
 export interface ShipmentScheduleDraft {
@@ -379,6 +384,11 @@ function InlineEditor({
   const [carrierId, setCarrierId] = useState(initialCarrier);
   const [newCarrierName, setNewCarrierName] = useState('');
   const [plateNumber, setPlateNumber] = useState(line.plateNumber ?? '');
+  // SIL-1508 (DIS-09) — 'Tên/SĐT tài xế (nhà xe ngoài)': seeded from the
+  // line's contact readback, so save + reopen keeps the stored pair beside
+  // the plate (the same round-trip law as the dispatch plan editor).
+  const [externalDriverName, setExternalDriverName] = useState(line.externalDriverName ?? '');
+  const [externalDriverPhone, setExternalDriverPhone] = useState(line.externalDriverPhone ?? '');
   // 20260916_6: an explicit clear action — an emptied plate alone is NOT a
   // clear on EXTERNAL rows (the service falls back to the carrier vehicle's
   // stored plate), so the save must carry the clearVehicle flag.
@@ -525,6 +535,8 @@ function InlineEditor({
       || dropoffSiteId !== (line.dropoffSiteId ? String(line.dropoffSiteId) : '')
     : mode === 'vehicle'
       ? carrierId !== initialCarrier || plateNumber.trim() !== (line.plateNumber ?? '') || newCarrierName.trim() !== ''
+        || externalDriverName.trim() !== (line.externalDriverName ?? '')
+        || externalDriverPhone.trim() !== (line.externalDriverPhone ?? '')
     : mode === 'schedule'
         ? appointmentScheduleDirty || transportDate !== (row.transportDate ?? '')
         : customerNotes.trim() !== (row.customerNotes ?? '').trim()
@@ -596,6 +608,12 @@ function InlineEditor({
           dropoffSiteId: dropoffSiteId ? Number(dropoffSiteId) : null,
         });
       } else if (mode === 'vehicle') {
+        // SIL-1508 (DIS-09) — external drafts carry 'Tên/SĐT tài xế (nhà xe
+        // ngoài)'; the wire builder drops an untouched pair (omit = unchanged).
+        const externalContact = {
+          externalDriverName: externalDriverName.trim() || null,
+          externalDriverPhone: externalDriverPhone.trim() || null,
+        };
         if (carrierId === 'OWN') {
           await onSaveVehicle(line, {
             carrierType: 'OWN',
@@ -620,6 +638,7 @@ function InlineEditor({
             plateNumber: null,
             newExternalCarrier: null,
             clearVehicle: true,
+            ...externalContact,
           });
           return;
         }
@@ -631,6 +650,7 @@ function InlineEditor({
           newExternalCarrier: carrierId === 'NEW_EXTERNAL'
             ? { name: newCarrierName.trim(), plateNumber: plateNumber.trim() }
             : null,
+          ...externalContact,
         });
       } else if (mode === 'schedule') {
         if (scheduleTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduleTime)) throw new Error('Nhập giờ từ 00:00 đến 23:59 (HH:mm).');
@@ -874,6 +894,18 @@ function InlineEditor({
             <small className="shipment-container-ledger__plate-clear">
               <button type="button" disabled={saving} onClick={() => { setPlateNumber(''); setClearVehicleRequested(true); }}>Xóa biển số</button>
             </small>
+          )}
+          {/* SIL-1508 (DIS-09) — 'Tên/SĐT tài xế (nhà xe ngoài)' in the SAME
+              vehicle cluster (external picks incl. the inline new vendor):
+              the pair records the carrier's driver beside the plate and
+              persists through this editor's save into the plan PATCH's
+              contact stores. Gated exactly like the carrier/plate pair —
+              whoever may update the carrier/plate may update the contact. */}
+          {carrierId !== 'OWN' && carrierId && (
+            <>
+              <label><span>Tên tài xế (nhà xe ngoài)</span><input value={externalDriverName} onChange={(event) => setExternalDriverName(event.target.value)} maxLength={100} autoComplete="off" disabled={saving || (!line.permissions.carrierEditable && !line.permissions.plateEditable)} /></label>
+              <label><span>SĐT tài xế (nhà xe ngoài)</span><input value={externalDriverPhone} onChange={(event) => setExternalDriverPhone(event.target.value)} maxLength={20} inputMode="tel" autoComplete="off" disabled={saving || (!line.permissions.carrierEditable && !line.permissions.plateEditable)} /></label>
+            </>
           )}
           {carrierId === 'OWN' && <small data-testid="plate-plan-note">Biển số ở đây là kế hoạch; lệnh điều xe là nguồn xác nhận cuối.</small>}
           {carrierId !== 'OWN' && carrierId && <small>Biển số ở đây là kế hoạch; lệnh điều xe là nguồn xác nhận cuối.</small>}
@@ -2103,6 +2135,14 @@ export function ShipmentContainerLedger({
                             </button>
                           )}
                         </>
+                      )}
+                      {/* SIL-1508 (DIS-09) — discoverable readback: the saved
+                          external driver contact prints beside carrier + plate
+                          on every cell shape (one line, no fetch). */}
+                      {(row.externalDriverName || row.externalDriverPhone) && (
+                        <span className="shipment-container-ledger__driver-contact">
+                          {`Tài xế: ${[row.externalDriverName, row.externalDriverPhone].filter(Boolean).join(' · ')}`}
+                        </span>
                       )}
                     </div>)}
                   </td>)}

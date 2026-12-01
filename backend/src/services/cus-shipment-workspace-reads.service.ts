@@ -170,6 +170,10 @@ export type AssignmentRow = {
   plannedExternalCarrierId: number | null;
   plannedExternalCarrierVehicleId: number | null;
   plannedVehiclePlateNumber: string | null;
+  /** SIL-1508 (DIS-09) — planned external driver contact (the plan-save
+   *  store; the live trip's contact outranks it when a trip runs). */
+  plannedExternalDriverName: string | null;
+  plannedExternalDriverPhone: string | null;
   plannedEndAt: Date | null;
   plannedCarrierName: string | null;
   plannedCarrierShortName: string | null;
@@ -185,6 +189,10 @@ export type AssignmentRow = {
   tripExternalCarrierName: string | null;
   tripExternalCarrierShortName: string | null;
   tripExternalPlateNumber: string | null;
+  /** SIL-1508 (DIS-09) — the live trip's external driver contact
+   *  (trip_carrier_info). */
+  tripExternalDriverName: string | null;
+  tripExternalDriverPhone: string | null;
   tripTruckId: number | null;
   tripTruckPlate: string | null;
   /** SIL-1020 round 27 (K3.40) — the leg's ACTIVE pair kind/status: the
@@ -487,6 +495,8 @@ async function loadSupportRows(shipmentIds: number[], executor: Executor = db) {
       plannedExternalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
       plannedExternalCarrierVehicleId: s.shipmentFulfillments.plannedExternalCarrierVehicleId,
       plannedVehiclePlateNumber: s.shipmentFulfillments.plannedVehiclePlateNumber,
+      plannedExternalDriverName: s.shipmentFulfillments.plannedExternalDriverName,
+      plannedExternalDriverPhone: s.shipmentFulfillments.plannedExternalDriverPhone,
       plannedEndAt: s.shipmentFulfillments.plannedEndAt,
       plannedCarrierName: plannedCarrier.name,
       plannedCarrierShortName: plannedCarrier.shortName,
@@ -500,6 +510,8 @@ async function loadSupportRows(shipmentIds: number[], executor: Executor = db) {
       tripExternalCarrierName: actualCarrier.name,
       tripExternalCarrierShortName: actualCarrier.shortName,
       tripExternalPlateNumber: s.tripCarrierInfo.externalPlateNumber,
+      tripExternalDriverName: s.tripCarrierInfo.externalDriverName,
+      tripExternalDriverPhone: s.tripCarrierInfo.externalDriverPhone,
       tripTruckId: s.trips.truckId,
       tripTruckPlate: s.trucks.licensePlate,
       // SIL-1020 round 27 (K3.40) — the ACTIVE pair rides the assignment so
@@ -1350,6 +1362,10 @@ function buildLotFlatRow(
       ? support.paymentTermWarningByCarrierId.get(lotAssignment.tripExternalCarrierId) ?? null
       : null,
     plateNumber: identity.plateNumber,
+    // SIL-1508 (DIS-09) — flat-row driver-contact readback (live trip else
+    // planned): the PHÂN XE cell prints the pair beside carrier + plate.
+    externalDriverName: identity.externalDriverName,
+    externalDriverPhone: identity.externalDriverPhone,
     // Card 161026232339 — the FB-092/093 group truck + the two billing classes
     // the settlement strip already prints. The Điều vận assignment's planned
     // plate stays `plateNumber`; these two are the LOT's own billing identity.
@@ -1638,6 +1654,10 @@ export async function listCusShipmentContainers(
       // flat row so the status cell explains an undetermined hạn thanh toán.
       paymentTermWarning: line.paymentTermWarning,
       plateNumber: line.plateNumber,
+      // SIL-1508 (DIS-09) — same driver-contact readback the lot rows carry,
+      // so the flat schema stays one shape.
+      externalDriverName: line.externalDriverName,
+      externalDriverPhone: line.externalDriverPhone,
       // Card 161026232339: same fields the lot rows carry, so the flat
       // schema stays one shape. FCL containers never bill into an LCL group —
       // these read null and the ledger keeps rendering FCL rows unchanged.

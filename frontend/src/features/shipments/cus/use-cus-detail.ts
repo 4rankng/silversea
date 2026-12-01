@@ -410,6 +410,19 @@ export function useCusDetail(params: CusDetailListParams) {
 
   const saveVehicle = useCallback(async (line: ShipmentCusWorkspaceContainerLine, draft: ShipmentVehicleDraft) => {
     if (!activeEdit) throw new Error('Phiên chỉnh sửa không còn hiệu lực.');
+    // SIL-1508 (DIS-09) — 'Tên/SĐT tài xế (nhà xe ngoài)' ride the save with
+    // the dispatch plan PATCH's touch-gating law (SIL-1138): an untouched
+    // field must never reach the wire and clobber a value another editor
+    // saved — omit = unchanged, a carried ''/null clears (the service maps
+    // them to the plan's two contact stores).
+    const externalDriverName = draft.externalDriverName !== undefined
+      && (draft.externalDriverName ?? '') !== (line.externalDriverName ?? '')
+      ? draft.externalDriverName
+      : undefined;
+    const externalDriverPhone = draft.externalDriverPhone !== undefined
+      && (draft.externalDriverPhone ?? '') !== (line.externalDriverPhone ?? '')
+      ? draft.externalDriverPhone
+      : undefined;
     const signature = JSON.stringify(['vehicle', activeEdit.detail.summary.id, line.id, line.shipmentVersion, draft]);
     const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
     editIdempotencyKeys.current[signature] = key;
@@ -425,6 +438,8 @@ export function useCusDetail(params: CusDetailListParams) {
               plateNumber: draft.plateNumber,
               ...(draft.clearVehicle ? { clearVehicle: true } : {}),
             }),
+        ...(externalDriverName !== undefined ? { externalDriverName } : {}),
+        ...(externalDriverPhone !== undefined ? { externalDriverPhone } : {}),
       }, key);
     } catch (error) {
       if (!isOptimisticShipmentConflict(error)) throw error;

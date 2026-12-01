@@ -2544,6 +2544,11 @@ export interface LclCostGroupMemberFact {
   externalCarrierId: number | null;
   carrierName: string | null;
   assignedPlate: string | null;
+  /** SIL-1508 (DIS-09) — external driver contact (live trip contact else the
+   *  planned one — the plate's read law): the group form's prefill source so
+   *  reopen shows saved values for off-page members too. */
+  assignedDriverName: string | null;
+  assignedDriverPhone: string | null;
   actualTruckNo: string | null;
 }
 
@@ -2575,6 +2580,8 @@ export async function listLclCostGroupMembers(groupId: string): Promise<LclCostG
     plannedCarrierType: s.shipmentFulfillments.plannedCarrierType,
     plannedExternalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
     plannedVehiclePlateNumber: s.shipmentFulfillments.plannedVehiclePlateNumber,
+    plannedExternalDriverName: s.shipmentFulfillments.plannedExternalDriverName,
+    plannedExternalDriverPhone: s.shipmentFulfillments.plannedExternalDriverPhone,
   }).from(s.shipmentFulfillments)
     .where(and(
       inArray(s.shipmentFulfillments.shipmentId, members.map((member) => member.shipmentId)),
@@ -2602,10 +2609,13 @@ export async function listLclCostGroupMembers(groupId: string): Promise<LclCostG
 
   const fulfillmentIds = [...fulfillmentByShipment.values()].map((row) => row.id);
   const tripExternalPlates = new Map<number, string | null>();
+  const tripExternalDrivers = new Map<number, { name: string | null; phone: string | null }>();
   if (fulfillmentIds.length > 0) {
     const trips = await db.select({
       fulfillmentId: s.tripsComposite.fulfillmentId,
       externalPlateNumber: s.tripsComposite.externalPlateNumber,
+      externalDriverName: s.tripsComposite.externalDriverName,
+      externalDriverPhone: s.tripsComposite.externalDriverPhone,
     }).from(s.tripsComposite)
       .where(and(
         inArray(s.tripsComposite.fulfillmentId, fulfillmentIds),
@@ -2615,6 +2625,7 @@ export async function listLclCostGroupMembers(groupId: string): Promise<LclCostG
     for (const trip of trips) {
       if (trip.fulfillmentId != null && !tripExternalPlates.has(trip.fulfillmentId)) {
         tripExternalPlates.set(trip.fulfillmentId, trip.externalPlateNumber);
+        tripExternalDrivers.set(trip.fulfillmentId, { name: trip.externalDriverName, phone: trip.externalDriverPhone });
       }
     }
   }
@@ -2645,6 +2656,16 @@ export async function listLclCostGroupMembers(groupId: string): Promise<LclCostG
         : carrierType === 'EXTERNAL' && tripExternalPlates.has(fulfillment.id)
           ? tripExternalPlates.get(fulfillment.id) ?? fulfillment.plannedVehiclePlateNumber
           : fulfillment.plannedVehiclePlateNumber,
+      // SIL-1508 (DIS-09) — contact readback, the plate's law: a live EXTERNAL
+      // trip's contact outranks the planned one, both fall back to it.
+      assignedDriverName: fulfillment == null ? null
+        : carrierType === 'EXTERNAL' && tripExternalDrivers.has(fulfillment.id)
+          ? tripExternalDrivers.get(fulfillment.id)?.name ?? fulfillment.plannedExternalDriverName ?? null
+          : fulfillment.plannedExternalDriverName ?? null,
+      assignedDriverPhone: fulfillment == null ? null
+        : carrierType === 'EXTERNAL' && tripExternalDrivers.has(fulfillment.id)
+          ? tripExternalDrivers.get(fulfillment.id)?.phone ?? fulfillment.plannedExternalDriverPhone ?? null
+          : fulfillment.plannedExternalDriverPhone ?? null,
       actualTruckNo: member.actualTruckNo,
     };
   });

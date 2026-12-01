@@ -3,7 +3,7 @@
  * Extracted from dispatch-planning.service.ts (structure-only split, no behavior change).
  * Layering: utils <- queries <- detail; utils <- commands <- detail (keep acyclic).
  */
-import { CUSTOMER_OPERATIONAL_NAME, DispatchActor, INTERNAL_FLEET_CARRIER_NAME, Tx, assertDispatchActor, assertExpectedVersion, assertUpdatedRow, parseIsoWithZone, toIsoOrNull } from './dispatch-planning-utils.service';
+import { CUSTOMER_OPERATIONAL_NAME, DispatchActor, INTERNAL_FLEET_CARRIER_NAME, Tx, assertDispatchActor, assertExpectedVersion, assertUpdatedRow, parseIsoWithZone, toIsoOrNull, trimBounded } from './dispatch-planning-utils.service';
 import {
   describeRigHolders,
   resolvePlanRowWindow,
@@ -166,6 +166,10 @@ export interface AssignFulfillmentCarrierInput {
   expectedVersion: number;
   carrierType: 'OWN' | 'EXTERNAL';
   externalCarrierId: number | null;
+  /** SIL-1508 (DIS-09) — post-issue driver contact; undefined = unchanged,
+   *  null/'' = clear (SIL-1138 touch-gating). */
+  externalDriverName?: string | null;
+  externalDriverPhone?: string | null;
   idempotencyKey: string;
   actor: DispatchActor;
 }
@@ -261,6 +265,8 @@ export async function assignFulfillmentCarrierWriteCommand(input: AssignFulfillm
       expectedVersion: input.expectedVersion,
       carrierType: input.carrierType,
       externalCarrierId: input.externalCarrierId,
+      externalDriverName: input.externalDriverName ?? undefined,
+      externalDriverPhone: input.externalDriverPhone ?? undefined,
     },
     createdBy: input.actor.userId,
     entityType: 'shipment_fulfillments',
@@ -393,6 +399,15 @@ export async function assignFulfillmentCarrierInTx(tx: Tx, input: AssignFulfillm
       // form's BKS write).
       externalPlateNumber: null,
       externalCarrierVehicleId: null,
+      // SIL-1508 (DIS-09) — the post-issue form records the external driver
+      // contact here: SIL-1138 touch-gating (undefined = unchanged,
+      // ''/null = clear), same law as the full-plan editor sync.
+      ...(input.externalDriverName !== undefined
+        ? { externalDriverName: trimBounded(input.externalDriverName, 'Tên tài xế ngoài', 100) }
+        : {}),
+      ...(input.externalDriverPhone !== undefined
+        ? { externalDriverPhone: trimBounded(input.externalDriverPhone, 'SĐT tài xế ngoài', 20) }
+        : {}),
     });
   }
 

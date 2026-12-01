@@ -328,6 +328,11 @@ export interface LclCostGroupMemberFact {
   externalCarrierId: number | null;
   carrierName: string | null;
   assignedPlate: string | null;
+  /** SIL-1508 (DIS-09) — external driver contact (live trip contact else the
+   *  planned one) for the group form's prefill. Optional for producers
+   *  predating the field. */
+  assignedDriverName?: string | null;
+  assignedDriverPhone?: string | null;
   actualTruckNo: string | null;
 }
 
@@ -624,6 +629,9 @@ export function assignDispatchDetailCarrier(fulfillmentId: number, body: {
   expectedVersion: number;
   carrierType: 'OWN' | 'EXTERNAL';
   externalCarrierId?: number | null;
+  /** SIL-1508 (DIS-09) — post-issue driver contact; undefined = unchanged. */
+  externalDriverName?: string | null;
+  externalDriverPhone?: string | null;
 }) {
   return api.patch<{
     fulfillmentId: number;

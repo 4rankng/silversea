@@ -537,6 +537,13 @@ export const shipmentCusWorkspaceContainerLineSchema = z.object({
   externalCarrierVehicleId: z.number().int().positive().nullable(),
   carrierName: z.string().nullable(),
   plateNumber: z.string().nullable(),
+  // SIL-1508 (DIS-09) — external driver contact readback: the live trip's
+  // contact else the planned one (the dispatch read law), so the CUS detail
+  // surfaces can show and reseed the pair saved through the vehicle editor.
+  // Optional while wire producers predate the field (same escape hatch as
+  // paymentTermWarning above).
+  externalDriverName: z.string().nullable().optional(),
+  externalDriverPhone: z.string().nullable().optional(),
   liftSiteId: z.number().int().positive().nullable(),
   liftSite: z.string().nullable(),
   dropoffSiteId: z.number().int().positive().nullable(),
@@ -701,6 +708,12 @@ export const shipmentCusContainerLineUpdateSchema = z.object({
     name: z.string().trim().min(1, 'Tên nhà xe là bắt buộc').max(255),
     plateNumber: z.string().trim().min(1, 'Biển số xe là bắt buộc').max(20),
   }).strict().optional(),
+  // SIL-1508 (DIS-09) — 'Tên/SĐT tài xế (nhà xe ngoài)': same touch-gating
+  // law and the same two stores as the dispatch plan PATCH's contact fields
+  // (SIL-1138) — omit = unchanged, ''/null = clear. Bounds mirror the plan
+  // schema (shared/src/schemas/index.ts).
+  externalDriverName: z.string().trim().max(100, 'Tên tài xế không được quá 100 ký tự').nullish(),
+  externalDriverPhone: z.string().trim().max(20, 'SĐT tài xế không được quá 20 ký tự').nullish(),
   containerTypeId: z.coerce.number().int().positive().nullable().optional(),
   routeId: z.coerce.number().int().positive().nullable().optional(),
   liftSiteId: z.coerce.number().int().positive().nullable().optional(),
@@ -965,6 +978,12 @@ export const shipmentCusContainerFlatRowSchema = z.object({
   // Optional for producers predating the field.
   paymentTermWarning: z.string().nullable().optional(),
   plateNumber: z.string().nullable(),
+  // SIL-1508 (DIS-09) — flat-row twin of the container line's driver-contact
+  // readback (live trip contact else planned): the workboard PHÂN XE cell
+  // prints the pair and the vehicle editor reseeds from it without a
+  // per-row fetch. Optional like paymentTermWarning for older producers.
+  externalDriverName: z.string().nullable().optional(),
+  externalDriverPhone: z.string().nullable().optional(),
   // Card 161026232339 (DEV SPEC Hàng lẻ §II.3.1) — the FB-092/093 group truck
   // and the two BILLING classes ride the row, so the Chi Tiết workboard can
   // print "Lô hàng lẻ | Thu: Xe 3.5T | Trả: Xe 10T" and the two-line phân xe

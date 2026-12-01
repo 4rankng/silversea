@@ -45,6 +45,8 @@ import { lockShipmentFreightRate } from './freight-rate-snapshot-lifecycle.servi
 import { CUSTOMER_OPERATIONAL_NAME, buildWorkspaceDetail, deriveTransportDateFromContainerAppointments, formatPlate, loadShipmentRow, normalizeCarrierName, normalizePlate, trimOrNull, type ShipmentFulfillmentRow } from './cus-shipment-workspace-reads.service';
 import { assertContainerDeclarationNumberAvailable, operationalSiteDisplayLabel } from './shipment-lifecycle-shared.service';
 import { syncTripSnapshotIdentityFromShipmentContainer } from './shipment-containers.service';
+import { upsertTripCarrierInfo } from './trip-composite.service';
+import { driverChangesAfterAcknowledgement, tripHasDriverAcknowledgement } from './trip-lifecycle-ops.service';
 
 function requireWorkspaceWriter(actor: AuthUser) {
   if (
@@ -796,6 +798,69 @@ export async function updateCusShipmentContainerLine(args: {
         // to fall through every branch and drop the plate while reporting
         // success (2026-09-16 QA finding: 200 + version bump, plate null).
         throw new ApiError(400, 'Cần chọn nhà xe trước khi cập nhật biển số.');
+      }
+      touched = true;
+    }
+
+    // SIL-1508 (DIS-09) — 'Tên/SĐT tài xế (nhà xe ngoài)': the CUS vehicle
+    // editor's contact pair lands in the SAME two stores the dispatch plan
+    // PATCH writes (SIL-1138 — shipment_fulfillments.planned* plus the live
+    // trip's trip_carrier_info), under that path's touch-gating law: an
+    // omitted field stays untouched, ''/null clears it. Contact is not an
+    // operational mutation — like the ports carve-out (card 20261005_358) it
+    // stays recordable after dispatch, which is exactly when the pair goes
+    // missing (DIS-09). SIL-1236 still holds: once the driver acknowledged
+    // the order the driver identity is frozen ('tài xế giữ nguyên').
+    const contactProvided = args.input.externalDriverName !== undefined
+      || args.input.externalDriverPhone !== undefined;
+    if (contactProvided) {
+      const [tripCarrier] = trip == null ? [] : await tx.select({
+        carrierType: s.tripCarrierInfo.carrierType,
+        externalDriverName: s.tripCarrierInfo.externalDriverName,
+        externalDriverPhone: s.tripCarrierInfo.externalDriverPhone,
+      }).from(s.tripCarrierInfo)
+        .where(eq(s.tripCarrierInfo.tripId, trip.id))
+        .limit(1);
+      if (trip != null) {
+        const tripCarrierType: 'OWN' | 'EXTERNAL' = (tripCarrier?.carrierType ?? 'OWN') === 'EXTERNAL' ? 'EXTERNAL' : 'OWN';
+        if (await tripHasDriverAcknowledgement(tx, trip.id) && driverChangesAfterAcknowledgement(
+          {
+            carrierType: tripCarrierType,
+            driverId: trip.driverId,
+            externalDriverName: tripCarrier?.externalDriverName ?? null,
+            externalDriverPhone: tripCarrier?.externalDriverPhone ?? null,
+          },
+          {
+            carrierType: tripCarrierType,
+            externalDriverName: args.input.externalDriverName ?? undefined,
+            externalDriverPhone: args.input.externalDriverPhone ?? undefined,
+          },
+        )) {
+          throw new ApiError(409, 'Lái xe đã nhận việc — chỉ được đổi xe, giữ lái xe.');
+        }
+      }
+      await tx.update(s.shipmentFulfillments).set({
+        ...(args.input.externalDriverName !== undefined
+          ? { plannedExternalDriverName: args.input.externalDriverName === '' ? null : args.input.externalDriverName }
+          : {}),
+        ...(args.input.externalDriverPhone !== undefined
+          ? { plannedExternalDriverPhone: args.input.externalDriverPhone === '' ? null : args.input.externalDriverPhone }
+          : {}),
+        version: fulfillment.version + 1,
+        updatedAt: now,
+      }).where(eq(s.shipmentFulfillments.id, fulfillment.id));
+      if (trip != null) {
+        await upsertTripCarrierInfo(tx, trip.id, {
+          // Keep the sidecar's carrierType on every write — the upsert's
+          // insert-default is 'OWN' and must never relabel an external trip.
+          ...(tripCarrier?.carrierType != null ? { carrierType: tripCarrier.carrierType } : {}),
+          ...(args.input.externalDriverName !== undefined
+            ? { externalDriverName: args.input.externalDriverName === '' ? null : args.input.externalDriverName }
+            : {}),
+          ...(args.input.externalDriverPhone !== undefined
+            ? { externalDriverPhone: args.input.externalDriverPhone === '' ? null : args.input.externalDriverPhone }
+            : {}),
+        });
       }
       touched = true;
     }

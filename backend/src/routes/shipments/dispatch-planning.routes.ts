@@ -384,6 +384,10 @@ const assignFulfillmentCarrierSchema = z.object({
   expectedVersion: z.number().int().positive(),
   carrierType: z.enum(['OWN', 'EXTERNAL']),
   externalCarrierId: z.number().int().positive().nullish(),
+  // SIL-1508 (DIS-09) — post-issue driver contact for external carriers:
+  // undefined = unchanged; ''/null = clear (SIL-1138 touch-gating law).
+  externalDriverName: z.string().max(100).nullish(),
+  externalDriverPhone: z.string().max(20).nullish(),
 }).strict().superRefine((value, ctx) => {
   if (value.carrierType === 'OWN' && value.externalCarrierId != null) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['externalCarrierId'], message: 'Xe nội bộ không dùng mã nhà xe ngoài.' });
@@ -419,6 +423,8 @@ dispatchPlanningRoutes.patch(
       expectedVersion: parsed.data.expectedVersion,
       carrierType: parsed.data.carrierType,
       externalCarrierId: parsed.data.externalCarrierId ?? null,
+      externalDriverName: parsed.data.externalDriverName,
+      externalDriverPhone: parsed.data.externalDriverPhone,
       idempotencyKey: getRequestIdempotencyKey(req) ?? '',
       actor: user as typeof user & { role: Role.ADMIN | Role.MANAGER | Role.DISPATCHER },
     }));

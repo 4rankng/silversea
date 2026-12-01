@@ -19,7 +19,7 @@ import { detectSaveSoftConfirm, type SoftSaveConfirmFlag } from './dispatchSoftC
 import { DisabledActionTip } from '../../../components/shared/DisabledActionTip';
 import { WaitingPlateChip } from '../../../components/shared/WaitingPlateChip';
 import { billBookingReference } from '../../../lib/business-reference';
-import { DateTimeField, NumberField, SearchableSelect, type SearchableSelectOption } from '../../../design-system';
+import { DateTimeField, NumberField, SearchableSelect, TextField, type SearchableSelectOption } from '../../../design-system';
 import {
   CURRENT_PLATE_PREFIX,
   DEFERRED_PLATE_PREFIX,
@@ -529,6 +529,14 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
     || issueStatus === 'PLATED_NOT_ISSUED'
     || issueStatus === 'AWAITING_PLATE'
     || issueStatus === 'UNASSIGNED';
+  // SIL-1508 (DIS-09) — the external driver-contact pair ('Tên/SĐT tài xế
+  // (nhà xe ngoài)') is recordable AFTER issuance too: pre-issuance it lives
+  // in the 'Phát lệnh cho tài xế' fieldset (IssueOrderFields), and once that
+  // fieldset unmounts on 'Đã phát lệnh' the SAME shared draft (useIssueOrder)
+  // renders it in the Nhà xe / Xe-biển số cluster — one source of truth for
+  // the pair wherever it shows. The pair belongs to external vehicles only.
+  const showsPostIssueContact = (issueStatus === 'ISSUED' || issueStatus === 'ACCEPTED')
+    && (row.dispatch.carrierType === 'EXTERNAL' || selectedCarrier?.carrierType === 'EXTERNAL');
 
   const {
     ownTruck,
@@ -996,10 +1004,13 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
     // SIL-1138 — 'Tên/SĐT tài xế (nhà xe ngoài)' of the 'Phát lệnh cho tài
     // xế' section ride the plan save when the draft differs from the row's
     // stored contact (an untouched field must never reach the wire and
-    // clobber a value another editor saved).
+    // clobber a value another editor saved). SIL-1508 (DIS-09): the gate
+    // follows wherever the shared pair RENDERS — the pre-issue fieldset or
+    // the post-issue Nhà xe / Xe-biển số cluster — so a post-issuance edit
+    // reaches the wire instead of dying with the unmounted fieldset.
     const driverNameDraft = issueDraft.externalDriverName.trim();
     const driverPhoneDraft = issueDraft.externalDriverPhone.trim();
-    const driverContactChanged = showsIssueFlow
+    const driverContactChanged = (showsIssueFlow || showsPostIssueContact)
       && (driverNameDraft !== (row.dispatch.assignedDriverName ?? '')
         || driverPhoneDraft !== (row.dispatch.assignedDriverPhone ?? ''));
     // SIL-1241 — 'Moóc cho chuyến (ghi đè)' rides the plan save under the
@@ -1470,6 +1481,34 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
                 loadingMore={loadingVehicles && vehicleOptions.length > 0}
                 size="sm"
               />
+              {/* SIL-1508 (DIS-09) — 'Tên/SĐT tài xế (nhà xe ngoài)' rides the
+                  Nhà xe / Xe-biển số cluster (the DIS-10 pair) after issuance:
+                  the 'Phát lệnh cho tài xế' fieldset has unmounted, and the
+                  external order still needs its driver contact recordable —
+                  same shared issueDraft the fieldset edits, never a second
+                  source of truth. Locked with the carrier dimension once the
+                  driver accepted (SIL-1236: 'tài xế giữ nguyên'). */}
+              {showsPostIssueContact && (
+                <>
+                  <TextField
+                    id={`dispatch-post-issue-driver-name-${row.fulfillmentId}`}
+                    label="Tên tài xế (nhà xe ngoài)"
+                    autoComplete="off"
+                    value={issueDraft.externalDriverName}
+                    onChange={(event) => { setIssueDraft((current) => ({ ...current, externalDriverName: event.target.value })); setIssueError(null); }}
+                    disabled={saving || tripAccepted}
+                  />
+                  <TextField
+                    id={`dispatch-post-issue-driver-phone-${row.fulfillmentId}`}
+                    label="SĐT tài xế (nhà xe ngoài)"
+                    autoComplete="off"
+                    inputMode="tel"
+                    value={issueDraft.externalDriverPhone}
+                    onChange={(event) => { setIssueDraft((current) => ({ ...current, externalDriverPhone: event.target.value })); setIssueError(null); }}
+                    disabled={saving || tripAccepted}
+                  />
+                </>
+              )}
             </div>
             {vehicleError ? (
               <p className="dispatch-assignment-dialog__error" role="status">

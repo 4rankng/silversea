@@ -59,7 +59,14 @@ export type AssignmentPlannedIdentity = Pick<AssignmentRow,
   | 'tripStatus'
   | 'tripExternalPlateNumber'
   | 'plannedCarrierName'
->;
+  // SIL-1508 (DIS-09) — external driver contact joins the identity (optional:
+  // the status census feeds trimmed rows that predate the fields).
+> & Partial<Pick<AssignmentRow,
+  | 'plannedExternalDriverName'
+  | 'plannedExternalDriverPhone'
+  | 'tripExternalDriverName'
+  | 'tripExternalDriverPhone'
+>>;
 
 function currentAssignmentIdentity(assignment?: AssignmentPlannedIdentity | null): {
   carrierType: 'OWN' | 'EXTERNAL' | null;
@@ -67,6 +74,12 @@ function currentAssignmentIdentity(assignment?: AssignmentPlannedIdentity | null
   externalCarrierVehicleId: number | null;
   carrierName: string | null;
   plateNumber: string | null;
+  /** SIL-1508 (DIS-09) — external driver contact: the live trip's contact
+   *  else the planned one (the plate's read-through law), so the CUS detail
+   *  surfaces show — and the vehicle editor reseeds — exactly what a save
+   *  stored next to the plate. */
+  externalDriverName: string | null;
+  externalDriverPhone: string | null;
 } {
   const carrierType = (assignment?.plannedCarrierType as 'OWN' | 'EXTERNAL' | null) ?? null;
   // SIL-714 read-through — a live EXTERNAL trip's actual plate (filled via
@@ -78,6 +91,8 @@ function currentAssignmentIdentity(assignment?: AssignmentPlannedIdentity | null
     && (assignment?.tripStatus === 'CREATED' || assignment?.tripStatus === 'IN_TRANSIT')
     ? trimOrNull(assignment?.tripExternalPlateNumber)
     : null;
+  const liveExternalTrip = assignment?.tripCarrierType === 'EXTERNAL'
+    && (assignment?.tripStatus === 'CREATED' || assignment?.tripStatus === 'IN_TRANSIT');
   return {
     carrierType,
     externalCarrierId: assignment?.plannedExternalCarrierId ?? null,
@@ -88,6 +103,10 @@ function currentAssignmentIdentity(assignment?: AssignmentPlannedIdentity | null
         ? 'SilverSea'
         : (assignment?.plannedCarrierShortName?.trim() || assignment?.plannedCarrierName) ?? null,
     plateNumber: liveTripPlate ?? trimOrNull(assignment?.plannedVehiclePlateNumber),
+    externalDriverName: (liveExternalTrip ? trimOrNull(assignment?.tripExternalDriverName) : null)
+      ?? trimOrNull(assignment?.plannedExternalDriverName),
+    externalDriverPhone: (liveExternalTrip ? trimOrNull(assignment?.tripExternalDriverPhone) : null)
+      ?? trimOrNull(assignment?.plannedExternalDriverPhone),
   };
 }
 
@@ -697,7 +716,7 @@ function buildContainerLine(
   // currentAssignmentIdentity): the dispatch plan is the shared source of
   // truth, so CUS and dispatch can never disagree about the current
   // carrier/vehicle; trip resources stay status-only.
-  const { carrierType, externalCarrierId, externalCarrierVehicleId, carrierName, plateNumber } = currentAssignmentIdentity(assignment);
+  const { carrierType, externalCarrierId, externalCarrierVehicleId, carrierName, plateNumber, externalDriverName, externalDriverPhone } = currentAssignmentIdentity(assignment);
   // CUS may plan the plate for BOTH external carriers and the internal fleet
   // (customer ask, Cap_nhat_UI_va_logic 1.3): the value is a plan; the
   // executed trip never overrides it — dispatch shows the planned value too.
@@ -747,6 +766,10 @@ function buildContainerLine(
     externalCarrierVehicleId,
     carrierName,
     plateNumber,
+    // SIL-1508 (DIS-09) — the external driver contact readback (live trip
+    // else planned) so the drawer shows and the editor reseeds the pair.
+    externalDriverName,
+    externalDriverPhone,
     liftSiteId: container.pickupPortId ?? liftSite?.id ?? null,
     liftSite: liftSite?.name ?? null,
     dropoffSiteId: container.dropoffPortId ?? dropoffSite?.id ?? null,

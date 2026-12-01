@@ -60,6 +60,11 @@ interface GroupTruckMemberDraft {
   initialCarrierValue: string;
   actual: string;
   carrierValue: string;
+  /** SIL-1508 (DIS-09) — post-issue driver contact (external carriers). */
+  externalDriverName: string;
+  externalDriverPhone: string;
+  initialExternalDriverName: string;
+  initialExternalDriverPhone: string;
 }
 
 /** Same carrier-option vocabulary as 'Gán xe nhóm' / quick-assign. */
@@ -392,6 +397,14 @@ export function DetailedPlanGrid({
           initialCarrierValue,
           actual: initialActual,
           carrierValue: initialCarrierValue,
+          // SIL-1508 (DIS-09) — prefill the external driver contact the row
+          // already carries so reopen shows saved values, not blanks (the
+          // assignedDriverName/Phone echo — the same law the issue-order
+          // draft seeds from).
+          externalDriverName: member.dispatch.assignedDriverName ?? '',
+          externalDriverPhone: member.dispatch.assignedDriverPhone ?? '',
+          initialExternalDriverName: member.dispatch.assignedDriverName ?? '',
+          initialExternalDriverPhone: member.dispatch.assignedDriverPhone ?? '',
         };
       }));
     setGroupTruckError(null);
@@ -422,6 +435,12 @@ export function DetailedPlanGrid({
               initialCarrierValue,
               actual: initialActual,
               carrierValue: initialCarrierValue,
+              // SIL-1508 (DIS-09) — same contact prefill chain the on-page
+              // drafts read (member facts carry the echo; '' = none recorded).
+              externalDriverName: member.assignedDriverName ?? '',
+              externalDriverPhone: member.assignedDriverPhone ?? '',
+              initialExternalDriverName: member.assignedDriverName ?? '',
+              initialExternalDriverPhone: member.assignedDriverPhone ?? '',
             };
           })].sort((a, b) => a.order - b.order);
         });
@@ -1647,6 +1666,20 @@ export function DetailedPlanGrid({
                               externalCarrierId: isOwn ? null : Number(draft.carrierValue.slice(EXTERNAL_CARRIER_PREFIX.length)),
                             });
                           }
+                          // SIL-1508 (DIS-09) — touched driver contact rides the
+                          // same per-lot channel; untouched members send nothing
+                          // (SIL-1138: undefined = unchanged).
+                          const driverTouched = draft.externalDriverName !== draft.initialExternalDriverName
+                            || draft.externalDriverPhone !== draft.initialExternalDriverPhone;
+                          if (driverTouched && draft.fulfillmentId != null && draft.carrierValue !== OWN_CARRIER_VALUE && draft.carrierValue !== '') {
+                            await assignDispatchDetailCarrier(draft.fulfillmentId, {
+                              expectedVersion: draft.fulfillmentVersion ?? 0,
+                              carrierType: 'EXTERNAL',
+                              externalCarrierId: Number(draft.carrierValue.slice(EXTERNAL_CARRIER_PREFIX.length)),
+                              externalDriverName: draft.externalDriverName.trim(),
+                              externalDriverPhone: draft.externalDriverPhone.trim(),
+                            });
+                          }
                           if (draft.actual.trim() !== draft.initialActual.trim()) {
                             await updateLclTruck({
                               shipmentId: draft.shipmentId,
@@ -1750,6 +1783,28 @@ export function DetailedPlanGrid({
                       value={draft.actual}
                       onChange={(event) => setGroupTruckDrafts((current) => (current == null ? current : current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, actual: event.target.value } : entry))))}
                     />
+                    {/* SIL-1508 (DIS-09) — external-carrier members record the
+                        driver's name and phone here; internal members keep
+                        their internal driver assignment (fields hidden). */}
+                    {draft.carrierValue !== OWN_CARRIER_VALUE && draft.carrierValue !== '' && (
+                      <>
+                        <TextField
+                          id={`lcl-group-driver-name-${draft.shipmentId}`}
+                          label="Tên tài xế (nhà xe ngoài)"
+                          autoComplete="off"
+                          value={draft.externalDriverName}
+                          onChange={(event) => setGroupTruckDrafts((current) => (current == null ? current : current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, externalDriverName: event.target.value } : entry))))}
+                        />
+                        <TextField
+                          id={`lcl-group-driver-phone-${draft.shipmentId}`}
+                          label="SĐT tài xế"
+                          autoComplete="off"
+                          inputMode="tel"
+                          value={draft.externalDriverPhone}
+                          onChange={(event) => setGroupTruckDrafts((current) => (current == null ? current : current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, externalDriverPhone: event.target.value } : entry))))}
+                        />
+                      </>
+                    )}
                   </div>
                 ))}
                 {!groupTruckMembersPending && groupTruckFormMissing > 0 && (

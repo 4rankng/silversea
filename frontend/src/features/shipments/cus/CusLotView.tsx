@@ -124,7 +124,14 @@ function FactCell({ label, children }: { label: string; children: React.ReactNod
 const dash = '—';
 
 function carrierLine(line: ShipmentCusWorkspaceContainerLine): string {
-  return [line.carrierName, line.plateNumber].filter(Boolean).join(' · ') || dash;
+  // SIL-1508 (DIS-09) — the recorded external driver contact rides the
+  // Nhà xe / BKS line ('Tài xế: …'), so the lot detail is the discoverable
+  // readback of the pair saved beside the plate. Blank pair adds nothing.
+  const contact = [line.externalDriverName, line.externalDriverPhone].filter(Boolean).join(' · ');
+  return [line.carrierName, line.plateNumber]
+    .filter(Boolean)
+    .concat(contact ? [`Tài xế: ${contact}`] : [])
+    .join(' · ') || dash;
 }
 
 const DISPATCH_CHIP_CLASS: Record<ShipmentCusWorkspaceContainerLine['dispatchStatus'], string> = {
