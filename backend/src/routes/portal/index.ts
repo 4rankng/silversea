@@ -18,6 +18,7 @@ import {
   buildLegacyXlsx,
   renderTemplatedXlsx,
 } from '../../services/billing-export.service';
+import { enrichLinesForDebitNoteRender } from '../../services/billing-export-shared.service';
 import { transitionDebitNoteStatus } from '../../services/debit-note-lifecycle.service';
 import {
   attachmentDisposition,
@@ -390,6 +391,12 @@ router.post('/debit-notes/:id/dispute', declareMaterialWrite('portal.debit-notes
 router.get('/debit-notes/:id/export', asyncHandler(async (req: Request, res: Response) => {
   const doc = await getOwnDebitNote(req);
   const format = String(req.query.format ?? 'xlsx').toLowerCase();
+  // SIL-1502 (EXP-04) — every export format re-resolves the LIVE lot identity
+  // through the same claims channel the accounting renderers use: the fee
+  // descriptions print the customer's Bill/Booking (not the internal lot
+  // code) and the SO BILL column fills from that one source. Money stays
+  // frozen.
+  doc.lines = await enrichLinesForDebitNoteRender(doc.lines);
 
   if (format === 'pdf') {
     const buffer = await exportDebitNotePdf(doc);

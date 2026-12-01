@@ -24,6 +24,12 @@ export type DebitNoteLotBillingIdentity = {
   cargoMode: string | null;
   /** THU billing class (rev) — name, else code, else null. */
   vehicleType: string | null;
+  /** SIL-1502 (EXP-04) — the CUSTOMER's Bill/Booking (shipments.blNumber ??
+   *  bookingRef; at most one is set per lot). Prints in the fee descriptions
+   *  and fills the SO BILL column — one source for every format. Absent ⇒
+   *  frozen description text and an empty SO BILL cell (never a fabricated
+   *  ref). */
+  billNumber?: string | null;
 };
 
 /** Claim keys a frozen line can name its lot by: the lot code the frozen
@@ -50,6 +56,24 @@ export function resolveDebitNoteLotIdentity(
   return lots.size === 1 ? lots.get(lotKeys[0]!) ?? null : null;
 }
 
+/** SIL-1502 (EXP-04) — the frozen description names the lot by its INTERNAL
+ *  code ("— lô SHP-… (chốt từ snapshot khóa lô)"). Customer documents print
+ *  the customer's own Bill/Booking reference in its place, from the same
+ *  live-lot channel as the SO BILL column. The STORED description (and its
+ *  lot-code claim key) is untouched — only the rendered line is re-stated —
+ *  and a lot without a Bill/Booking keeps the frozen text verbatim. */
+export function restateFrozenDescriptionWithBillRef(
+  description: string,
+  billNumber: string | null | undefined,
+): string {
+  const ref = billNumber?.trim();
+  if (!ref) return description;
+  return description.replace(
+    FROZEN_LOT_CODE_IN_DESCRIPTION,
+    () => `— Bill/Booking ${ref} (chốt từ snapshot khóa lô)`,
+  );
+}
+
 /** The plate the note prints for this lot RIGHT NOW: BKS báo khách, else the
  *  ĐV-assigned BKS thực (SIL-1093 — every cargoMode), else blank — the exact
  *  law the freeze path stamped, re-read live at export time. */
@@ -71,10 +95,14 @@ export function applyLiveLotIdentityToFrozenLine(
   if (!identity) return line;
   return {
     ...line,
+    // SIL-1502 (EXP-04): customer-facing lot identity — Bill/Booking where
+    // the frozen text carried the internal lot code.
+    description: restateFrozenDescriptionWithBillRef(line.description ?? '', identity.billNumber),
     renderData: {
       ...line.renderData,
       truckPlate: liveReportedPlate(identity),
       vehicleType: identity.vehicleType,
+      billNumber: identity.billNumber ?? null,
     },
   };
 }

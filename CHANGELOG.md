@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-01 — fix(billing): Giấy báo nợ portal hết mất Bill khách — mô tả phí + SO BILL cùng 1 nguồn (SIL-1502)
+
+Repro QA: Long Minh → Giấy báo nợ → tải cả 2 định dạng note 28/11 (4.510.000 ₫)
+và note 15/12 (5.086.800 ₫) — PDF chèn mã lô nội bộ "lô SHP-2611-01011 (chốt
+từ snapshot khóa lô)" vào CẢ 2 mô tả phí (mất Bill/Booking khách), Excel cột
+SO BILL trống trên dòng charge; lặp lại ở note thứ 2 (mã khác, SO BILL vẫn
+trống).
+
+- **Cùng một nguồn (BE)** — Bill/Booking khách (shipments.blNumber ??
+  bookingRef, tối đa 1 cái/lô) đi vào kênh live-lot claims cạnh BKS/loại xe:
+  `DebitNoteLotBillingIdentity.billNumber` được loader cấp và
+  `applyLiveLotIdentityToFrozenLine` re-stamp cả `renderData.billNumber` (cột
+  SO BILL đọc đúng ô này) lẫn mô tả phí: thân `— lô <mã nội bộ> (chốt từ
+  snapshot khóa lô)` thành `— Bill/Booking <ref> (chốt từ snapshot khóa lô)`.
+  Dòng lưu KHÔNG đổi (regex claim key giữ nguyên) — chỉ dòng render; re-stamp
+  idempotent (route + renderer enrich chồng nhau vô hại). Lô không có ref giữ
+  nguyên văn bản đóng băng + SO BILL trống — không bịa ref.
+- **Mọi format (BE)** — portal `/debit-notes/:id/export` enrich dòng qua
+  `enrichLinesForDebitNoteRender` TRƯỚC khi render mọi format (PDF trước đây
+  là đường render thô duy nhất không enrich); 2 renderer XLSX (templated +
+  LongMinh) đã enrich sẵn. Tiền đóng băng không đổi.
+- **Test** — BE unit 20/20 (10 pin mới `sil1502-debit-note-bill-booking.test.ts`
+  + 10 debit-note-live-bks giữ xanh) · `tsc --noEmit` không lỗi ở file touched
+  (1 lỗi sẵn có `portal-event-ack-roundtrip.test.ts` app.listen overload —
+  ngoài phạm vi diff).
+
 ## 2026-12-01 — fix(accounting): CR12-02 — báo cáo Phải trả & drawer "Lô chưa thanh toán" bám cửa sổ đang xem, dòng in trọn (SIL-1463)
 
 Repro QA (build 0a91b366): /accounting/phoi-phieu đặt Từ 01/11 – Đến 30/11

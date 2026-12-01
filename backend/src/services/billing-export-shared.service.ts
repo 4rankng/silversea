@@ -204,6 +204,8 @@ async function loadDebitNoteLotClaims(
     billingTruckNo: s.shipments.billingTruckNo,
     actualTruckNo: s.shipments.actualTruckNo,
     cargoMode: s.shipments.cargoMode,
+    blNumber: s.shipments.blNumber,
+    bookingRef: s.shipments.bookingRef,
     revVehicleClassName: s.vehicleSizeClasses.name,
     revVehicleClassCode: s.vehicleSizeClasses.code,
   }).from(s.debitNoteLots)
@@ -221,6 +223,9 @@ async function loadDebitNoteLotClaims(
       actualTruckNo: row.actualTruckNo ?? null,
       cargoMode: row.cargoMode ?? null,
       vehicleType: row.revVehicleClassName ?? row.revVehicleClassCode ?? null,
+      // SIL-1502 (EXP-04) — the customer's Bill/Booking; at most one of the
+      // two is set per lot (schema), so the union is the lot's customer ref.
+      billNumber: row.blNumber?.trim() || row.bookingRef?.trim() || null,
     };
     let lots = claims.get(row.documentId);
     if (!lots) {
