@@ -410,8 +410,16 @@ export async function recomputeShipmentCompletion(
       const latestSubmissionStatus = trip == null ? null : latestSubmissionByTripId.get(trip.id) ?? null;
       return trip != null
         && trip.status === 'COMPLETED'
-        && latestSubmissionStatus != null
-        && (latestSubmissionStatus === TripPodStatus.SUBMITTED || latestSubmissionStatus === TripPodStatus.ACCEPTED);
+        && (latestSubmissionStatus != null
+          // SIL-1514/1495 — CR12-05: with require_epod_on_complete OFF the
+          // driver full-close records NO submission row (photos stay optional
+          // server-side, driver-fulfillment.service skips the POD gate). A
+          // COMPLETED internal-driver trip without an evidence row is still a
+          // driver close — demanding a submission here froze the shipment in
+          // Đang xử lý/Đã phát lệnh forever (QA: the flag-off lot never
+          // reached Hoàn tất while its flag-ON twin did; PORTAL-02/UX-09).
+          ? (latestSubmissionStatus === TripPodStatus.SUBMITTED || latestSubmissionStatus === TripPodStatus.ACCEPTED)
+          : trip.driverId != null);
     };
     const allCompletedViaDriverClose = requiredFulfillments.every(completedViaDriver);
     // External carriers have no app driver/e-POD. Their authorized staff
