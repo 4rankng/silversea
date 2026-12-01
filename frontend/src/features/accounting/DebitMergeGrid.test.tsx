@@ -1016,7 +1016,7 @@ describe('CR-010.1 — SIL-897 sticky hardening + SIL-900 dropdown picker + SIL-
     // the cell keeps its opaque background, so nothing bleeds through).
     const tsx = readFileSync(resolve(process.cwd(), 'src/features/accounting/DebitMergeGrid.tsx'), 'utf8');
     const labelSpans = tsx.match(/className="debit-merge__head-label"/g) ?? [];
-    expect(labelSpans.length).toBe(2); // groups row, leaf row — the pick header carries a bare checkbox now
+    expect(labelSpans.length).toBe(3); // groups row pinned band + unpinned band (the dock-prefix split), leaf row — the pick header carries a bare checkbox now
     expect(tsx).toMatch(/debitMergeHeadLabelOccluded\(labelRect\.left, labelRect\.right, zoneEdge\)/);
     expect(tsx).toMatch(/onScroll=\{onPaneScroll\}/);
     expect(tsx).toMatch(/requestAnimationFrame/);
@@ -1325,9 +1325,25 @@ describe('DebitMergeGrid — dock-width policy: the sticky zone yields to a sque
     expect(document.querySelector<HTMLElement>('tbody td[data-col="pick"][data-sticky]')).toBeTruthy();
     expect(document.querySelector<HTMLElement>('tbody td[data-col="contType"][data-sticky]')).toBeTruthy();
     expect(document.querySelector<HTMLElement>('tbody td[data-col="thongSo"][data-sticky]')).toBeNull();
-    // Both identity group headers keep their dock.
+    // Both identity group headers keep a dock — but the CONTAINER band pins
+    // ONLY across its own docked leaves (Số cont · Loại cont). The old
+    // full-colSpan pin painted past the dock's edge while scrolled and
+    // covered the CƯỚC PHẢI THU headers beside it (QA 01/12): the band now
+    // splits — a pinned prefix cell at Số cont's chained offset plus an
+    // UNPINNED tail cell for the scrolling Thông số leaf.
     const groupHeaders = [...document.querySelectorAll<HTMLElement>('.debit-merge__groups-row th[data-sticky]')];
     expect(groupHeaders.length).toBeGreaterThanOrEqual(2);
+    const containerBand = groupHeaders.find((th) => th.textContent === 'Container');
+    expect(containerBand?.getAttribute('colspan')).toBe('2');
+    // Số cont's chained offset (stub rects: pick 0 → … → route 1000 → cont 1200).
+    expect(containerBand?.style.left).toBe('1200px');
+    // The tail rides beside the band, never pinned over the money headers.
+    const containerTail = [...document.querySelectorAll<HTMLElement>('.debit-merge__groups-row th:not([data-sticky])')]
+      .find((th) => !th.textContent && th.getAttribute('colspan') === '1');
+    expect(containerTail).toBeTruthy();
+    // The identity band (group 1) is wholly docked — one pinned cell, no tail.
+    const identityBand = groupHeaders.find((th) => th.textContent === 'Thông tin Lô hàng');
+    expect(identityBand?.getAttribute('colspan')).toBe('6');
   });
 
   it('a roomy pane keeps the full dock — the policy never narrows on a guess', () => {

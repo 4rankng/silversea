@@ -29,7 +29,7 @@
 // never an empty face QA reads as a broken cell and never a fabricated 0; a
 // known 0 renders muted '0 ₫' (computed zero is a value). The amber law
 // (SIL-801): a known non-zero Tổng TC wears var(--warning-text).
-import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DebitMergeContainer, DebitMergeInvoiceFee, DebitMergeItem, DebitMergeNoInvoice } from '@tingting/shared';
 import type { LedgerColumn } from '../../lib/column-visibility';
 import { formatVietnamDateTimeInput } from '../../lib/shipment-operations';
@@ -900,10 +900,6 @@ export function DebitMergeGrid({
         ? 'Chọn ít nhất một lô.'
         : pendingFeeReason('xuất Debit Note');
 
-  // Header geometry: per group, the visible leaf count + sub-group buckets.
-  const groupSpan = (group: 1 | 2 | 3 | 4 | 5 | 6) =>
-    visibleColumns.filter((column) => column.group === group).length;
-
   // 28/11 audit — the selection actions render TWICE: in the toolbar and in
   // the floating bulk bar that appears while rows are picked. The id scope
   // keeps every DisabledActionTip description id unique per mount.
@@ -1043,21 +1039,56 @@ export function DebitMergeGrid({
           <thead>
             <tr className="debit-merge__groups-row">
               {([1, 2, 3, 4, 5, 6] as const).map((group) => {
-                const span = groupSpan(group);
-                if (span === 0) return null;
-                // Groups 1+2 sit wholly inside the sticky zone (SIL-891):
-                // dock each at its leading leaf's measured offset.
+                const leaves = visibleColumns.filter((column) => column.group === group);
+                if (leaves.length === 0) return null;
+                // Groups 1+2 sit inside the sticky zone (SIL-891), but a band
+                // th may only PIN across leaves that are THEMSELVES docked:
+                // a colSpan cell pinned across a partially-docked group
+                // paints past the dock's edge (data-sticky-last) and covers
+                // the scrolled money headers beside it — the CONTAINER band
+                // rode over CƯỚC PHẢI THU at the required band (QA 01/12),
+                // where the dock stops at Loại cont while Thông số scrolls.
+                // A pinned cell also lays out over consecutive leaf columns,
+                // so it can only span a CONTIGUOUS PREFIX of the group's
+                // leaves: scattered docks (compact/phone keep Số cont while
+                // middle group-1 leaves scroll) and single-leaf prefixes
+                // stay unpinned — the whole band scrolls and its title
+                // rides the SIL-1180 R6 dock-edge clamp instead.
                 const leadingKey = group === 1 || group === 2 ? stickyLeadingKey[group] : undefined;
+                let pinned: { span: number; left: number } | null = null;
+                if (leadingKey != null) {
+                  let prefix = 0;
+                  while (prefix < leaves.length && stickyKeySet.has(leaves[prefix]!.key)) prefix += 1;
+                  const scattered = leaves.slice(prefix).some((column) => stickyKeySet.has(column.key));
+                  if (!scattered && prefix >= 2) {
+                    pinned = { span: prefix, left: stickyLefts[leadingKey] ?? 0 };
+                  }
+                }
+                if (pinned == null) {
+                  return (
+                    <th key={group} colSpan={leaves.length} scope="colgroup" className="debit-merge__group">
+                      <span className="debit-merge__head-label">{GROUP_HEADERS[group]}</span>
+                    </th>
+                  );
+                }
                 return (
-                  <th
-                    key={group}
-                    colSpan={span}
-                    scope="colgroup"
-                    className="debit-merge__group"
-                    {...(leadingKey != null ? { 'data-sticky': '', style: { left: stickyLefts[leadingKey] ?? 0 } } : {})}
-                  >
-                    <span className="debit-merge__head-label">{GROUP_HEADERS[group]}</span>
-                  </th>
+                  <Fragment key={group}>
+                    <th
+                      colSpan={pinned.span}
+                      scope="colgroup"
+                      className="debit-merge__group"
+                      data-sticky=""
+                      style={{ left: pinned.left }}
+                    >
+                      <span className="debit-merge__head-label">{GROUP_HEADERS[group]}</span>
+                    </th>
+                    {/* The group's scrolling tail: same band face (the 2px
+                        bottom border stays continuous), no label — the leaf
+                        headers beneath carry the identity. */}
+                    {pinned.span < leaves.length && (
+                      <th colSpan={leaves.length - pinned.span} scope="colgroup" className="debit-merge__group" />
+                    )}
+                  </Fragment>
                 );
               })}
             </tr>
