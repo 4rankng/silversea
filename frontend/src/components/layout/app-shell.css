@@ -140,6 +140,24 @@ html.pwa-standalone .app-main {
     transition: opacity var(--t-normal);
   }
 
+  /* Rail-only logo scale: the 37px glyph sat edge-to-edge in the 48px track
+     (≈5px margins) and read as clipped. Only the img shrinks — the 40px box
+     keeps the brand row's height, so SIL-899 Y parity (rail == bloom ==
+     expanded) is untouched. :not() keeps the hover bloom at the expanded
+     glyph size; same scoping pattern as the Pin rule in sidebar-hover.css. */
+  .app.sidebar-closed:not(.sidebar-hover-open) .sidebar-brand-logo img {
+    width: 30px;
+    height: 30px;
+  }
+
+  /* The section gap carries a border-top from the expanded sidebar; on the
+     rail it would sit ~21px above the ::after hairline and read as a doubled
+     rule. Keep its 1px of height (SIL-899 Y parity), drop only its paint.
+     :not() keeps the hover bloom's expanded look intact. */
+  .app.sidebar-closed:not(.sidebar-hover-open) .sidebar-section + .sidebar-section {
+    border-top-color: transparent;
+  }
+
   /* Collapsed nav: show icons only. SIL-899 — top/bottom padding copies the
      expanded sidebar so the first icon lands on the same Y in all states. */
   .app.sidebar-closed .sidebar-nav {
@@ -167,11 +185,21 @@ html.pwa-standalone .app-main {
     display: none;
   }
 
+  /* The rail reads the header as a full-width hairline. `margin-inline` cancels
+     the label's 10px side padding so the rule spans the nav's content width
+     (the same 4px inset the item pills keep); `top` centers the 1px line in
+     the header's 44px expanded box — the 16/8 padding would otherwise park it
+     against the following group. The old short dim flex:1 dash read as a
+     stray mark. Test contract (Sidebar.styles.test.ts): height stays 1px, no
+     min-height/padding overrides on the header box (SIL-899 Y parity). */
   .app.sidebar-closed .sidebar-section-label::after {
     content: '';
     flex: 1;
     height: 1px;
-    background: color-mix(in srgb, var(--sb-line) 72%, transparent);
+    margin-inline: -10px;
+    position: relative;
+    top: -4px;
+    background: rgba(255, 255, 255, 0.16);
   }
 
   .app.sidebar-closed .sidebar-item {
