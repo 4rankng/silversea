@@ -7,21 +7,24 @@ trang: header + kỳ + 2 phép đối chiếu + thẻ Cần theo dõi; mất to�
 "Chi tiết giao dịch" (gồm dòng phiếu thu 17.454 ₫ + số dư chạy). PDF/XLSX
 tải riêng vẫn đủ 7 trang.
 
-- **Nguyên nhân (FE)** — shell khách ≤1023px là flex column cao cố định
-  100dvh với `.customer-shell__content` là scrollport (`overflow-y: auto`);
-  browser print cắt scrollport theo khung nhìn nên nội dung dưới nếp gấp
-  không được phân trang (cùng họ defect với clip cuộn app-shell).
-- **Print layout (FE)** — `@media print` scoped `body:has(.portal-ledger)`:
-  bỏ chiều cao cố định + overflow của shell khi in để nội dung phân trang
-  đầy đủ; ẩn chrome màn hình (sidebar, header, bottom nav, form lọc + nút
-  Áp dụng kỳ/XLSX/PDF); giữ nhãn "Kỳ đã áp dụng"; thead hết dính offset cuộn
-  màn hình; dòng giao dịch + thẻ theo dõi không bị cắt giữa trang. Bảng
-  ledger KHÔNG bị ẩn khi in (contract pin). Số phiếu thu
-  (`.portal-table__receipt`) in cùng dòng.
-- **Test** — FE portal 59/59 (10 files, 4 pin mới
+- **Nguyên nhân (FE)** — 2 lớp clip khi in: (1) root chain
+  `html, body, #root { height: 100%; overflow: hidden }` (base.css — "app root
+  giữ 844px + hidden overflow", QA-2: override riêng shell KHÔNG đủ) và
+  (2) shell khách ≤1023px là flex column cao cố định 100dvh với
+  `.customer-shell__content` là scrollport (`overflow-y: auto`). Browser print
+  cắt cả hai theo khung nhìn nên nội dung dưới nếp gấp không được phân trang.
+- **Print layout (FE)** — `@media print` scoped `body:has(.portal-ledger)` +
+  `html:has(.portal-ledger)`: trả root chain + shell về normal flow khi in
+  (đủ dòng giao dịch + số phiếu thu + số dư chạy, hết kẹt 1 trang summary);
+  bỏ control tương tác + thẻ "Cần theo dõi" khỏi bản in (QA-2 verified
+  direction: bản in = 2 phép đối chiếu + Chi tiết giao dịch), giữ nhãn
+  "Kỳ đã áp dụng"; thead hết offset dính; dòng không cắt giữa trang. Bảng
+  ledger KHÔNG bị ẩn khi in (contract pin).
+- **Test** — FE portal 60/60 (10 files, 5 pin mới
   `PortalStatementPage.sil1501-print.test.tsx`) · `tsc -b` clean · smoke
-  Playwright print-emulation 390px: screen kẹt 786/6.255px (đúng defect),
-  print đủ 40/40 dòng + ẩn chrome + thead static.
+  Playwright print-emulation 390px với root chain thật: screen kẹt
+  (root 844px + hidden, scroller 786/6.231px — đúng defect QA-2), print đủ
+  40/40 dòng + ẩn chrome/cards + thead static.
 
 ## 2026-12-01 — fix(accounting): bảng kê NCC hết chèn dữ liệu lạ, đúng vai trò 2 bên, VAT theo nguồn (SIL-1482)
 

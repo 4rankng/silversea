@@ -13,6 +13,20 @@
    content cannot programmatically scroll these layers), while height:100%
    lets the dvh-sized shell reach whatever the dynamic viewport becomes. */
 html, body, #root { height: 100%; overflow: hidden; }
+/* SIL-1501 (EXP-03) — "shell owns scrolling" is a SCREEN contract: the fixed
+   height + overflow:hidden root chain clips browser print to one viewport
+   (QA-2: "app root giữ 844px + hidden overflow"; overriding only the customer
+   shell's overflow/height is not enough). Print paginates from normal document
+   flow, so the statement print un-clip must cover the whole root chain
+   html → body → #root. Scoped to the statement page (.portal-ledger). */
+@media print {
+  html:has(.portal-ledger),
+  html:has(.portal-ledger) body,
+  html:has(.portal-ledger) #root {
+    height: auto;
+    overflow: visible;
+  }
+}
 /* iOS standalone bottom-gap (consult Gemini+DeepSeek 23/10, fix #1): every
    canvas layer paints the SAME page token — html (the propagated canvas),
    body (the visible box) and #root (the shell's parent, previously
