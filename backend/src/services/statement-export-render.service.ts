@@ -335,9 +335,10 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
 
     for (const item of config.unpaidTrips) {
       const values = [
-        // SIL-1489 — customer statements carry the Bill (Số B/L); the internal
-        // trip code only appears when the shipment has no Bill at all.
-        item.billNumber ?? item.tripCode ?? 'Chuyến chưa có mã',
+        // SIL-1489 — customer statements carry the Bill/Booking (Số B/L) only;
+        // the internal trip code is never customer-facing (QA-2: mã chuyến lan
+        // tỏan toàn worksheet), so no-Bill rows fall back to the neutral label.
+        item.billNumber ?? 'Chuyến chưa có mã',
         item.date,
         item.originalDueDate ?? 'Chưa có dữ liệu lịch sử',
         item.processingDueDate ?? 'Chưa có dữ liệu lịch sử',
@@ -487,7 +488,7 @@ export async function buildStatementHtml(config: StatementExportConfig, dateStr:
 
   const contactHtml = config.contactLines.map(l => escapeHtml(l)).join('<br>\n  ');
   const dueDateRows = (config.unpaidTrips ?? []).map(item => `<tr>
-    <td>${escapeHtml(item.billNumber ?? item.tripCode ?? 'Chuyến chưa có mã')}</td>
+    <td>${escapeHtml(item.billNumber ?? 'Chuyến chưa có mã')}</td>
     <td>${escapeHtml(item.date)}</td>
     <td>${escapeHtml(item.originalDueDate ?? 'Chưa có dữ liệu lịch sử')}</td>
     <td>${escapeHtml(item.processingDueDate ?? 'Chưa có dữ liệu lịch sử')}</td>

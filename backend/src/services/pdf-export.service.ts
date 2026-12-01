@@ -59,7 +59,8 @@ function ensureSpace(doc: PDFKit.PDFDocument, height = 48): void {
 // (Folio §6.2 chứng từ), the same law as the web/print/XLSX outputs. Pure
 // seam so the line composition is unit-testable without PDFKit/fonts.
 export function customerStatementPdfRowLines(row: CustomerStatementData['ledgerRows'][number]): string[] {
-  const lines = [`${viDate(row.timestamp)} · ${row.note || row.tripCode || row.txnType}`];
+  // SIL-1489 (QA-2) — không bao giờ rơi xuống mã chuyến nội bộ trên mặt khách.
+  const lines = [`${viDate(row.timestamp)} · ${row.note || row.billNumber || row.txnType}`];
   const receiptCode = statementReceiptCode(row);
   if (receiptCode) lines.push(receiptCode);
   lines.push(`Ghi nợ: ${money(row.debit)}   Thanh toán: ${money(row.credit)}   Số dư: ${money(row.balance)}`);

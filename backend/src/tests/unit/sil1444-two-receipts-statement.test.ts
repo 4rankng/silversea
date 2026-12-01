@@ -493,3 +493,35 @@ describe('SIL-1444 round 2 — QA two unallocated receipts (17.453 ₫ + 17.863 
     assert.ok(html.includes('296.817.482 ₫'), 'closing metric on the letter');
   });
 });
+
+describe('SIL-1489 (PORTAL-01) QA-2 — follow-up rows never leak the internal trip code', () => {
+  it('dòng unpaidTrips thiếu Bill/Booking rơi về nhãn trung lập, không mã chuyến (HTML + XLSX)', async () => {
+    const config = xlsxConfig([], 0, 1000, 0);
+    config.unpaidTrips = [{
+      tripId: 1,
+      tripCode: 'TRP-LEAK-0001',
+      billNumber: null,
+      date: '2026-12-01',
+      issueTimestamp: '2026-12-01T00:00:00.000Z',
+      outstanding: 1000,
+      note: '',
+      originalDueDate: null,
+      processingDueDate: null,
+      dueDateAdjusted: false,
+    }];
+
+    const html = await buildStatementHtml(config, '01/12/2026');
+    assert.ok(html.includes('Chuyến chưa có mã'), 'thiếu Bill thì dùng nhãn trung lập');
+    assert.ok(!html.includes('TRP-LEAK-0001'), 'mã chuyến nội bộ không được ra mặt khách (HTML)');
+
+    const scan = await xlsxScan(config);
+    assert.ok(scan.stringCells.some((cell) => cell.includes('Chuyến chưa có mã')));
+    assert.ok(!scan.stringCells.some((cell) => cell.includes('TRP-LEAK-0001')), 'mã chuyến nội bộ không được ra mặt khách (XLSX)');
+
+    // Có Bill/Booking thì Bill/Booking là nhãn — vẫn không mã chuyến.
+    config.unpaidTrips = [{ ...config.unpaidTrips![0], billNumber: 'LM-BILL/001' }];
+    const htmlWithBill = await buildStatementHtml(config, '01/12/2026');
+    assert.ok(htmlWithBill.includes('LM-BILL/001'));
+    assert.ok(!htmlWithBill.includes('TRP-LEAK-0001'));
+  });
+});
