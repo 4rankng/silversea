@@ -430,6 +430,10 @@ export async function getCustomerReceivableSnapshots(
   const issuedTripIdsByCustomer = new Map<number, Set<number>>();
   const issuedExpenseIdsByCustomer = new Map<number, Set<number>>();
   const issuedDocIdsByCustomer = new Map<number, Set<number>>();
+  // FIN 09 (SIL-1488) — trip → issued bill lookup so a trip-AR adjustment
+  // recorded after issuance folds into that bill's obligation (same money
+  // home the GBN-ADJ rows use).
+  const issuedDocIdByCustomerTrip = new Map<string, number>();
   for (const [documentId, doc] of docById.entries()) {
     if (!issuedTripIdsByCustomer.has(doc.customerId)) {
       issuedTripIdsByCustomer.set(doc.customerId, new Set<number>());
@@ -443,6 +447,7 @@ export async function getCustomerReceivableSnapshots(
     issuedDocIdsByCustomer.get(doc.customerId)!.add(documentId);
     for (const tripId of doc.sourceTripIds) {
       issuedTripIdsByCustomer.get(doc.customerId)!.add(tripId);
+      issuedDocIdByCustomerTrip.set(`${doc.customerId}:${tripId}`, documentId);
     }
     for (const expenseId of doc.sourceExpenseIds) {
       issuedExpenseIdsByCustomer.get(doc.customerId)!.add(expenseId);
@@ -545,6 +550,26 @@ export async function getCustomerReceivableSnapshots(
     if (!authorityType) continue;
     if (authorityType === 'BILLING_DOCUMENT') continue;
     if (authorityType === 'TRIP' && (issuedTripIdsByCustomer.get(row.customerId)?.has(row.txnId) ?? false)) {
+      // FIN 09 (SIL-1488) — a trip-AR adjustment recorded AFTER the trip's
+      // debit note was issued must not vanish: its money home is the issued
+      // bill, so fold the signed delta into that bill's obligation the same
+      // way GBN-ADJ rows fold. Otherwise the customer balance counts it while
+      // obligations, unpaidTrips and OLDEST_DUE allocation all read 0
+      // (QA: "1.231 ₫ due, zero unpaid trips, payment recorded unallocated").
+      // Same marker law as the receipt engine's fold: ADJUSTMENT rows carrying
+      // the `(HĐ: ` note marker, never the GBN-ADJ document rows (their fold
+      // is docAdjustmentRows above) and never payment/revenue rows.
+      if (
+        row.txnType === 'ADJUSTMENT'
+        && !(row.receiptId ?? '').startsWith('GBN-ADJ:')
+        && isTripArAdjustmentRow(row.note)
+      ) {
+        const issuedDocumentId = issuedDocIdByCustomerTrip.get(`${row.customerId}:${row.txnId}`);
+        const issuedDoc = issuedDocumentId != null ? docById.get(issuedDocumentId) : undefined;
+        if (issuedDoc) {
+          issuedDoc.adjustmentDelta += Number(row.debit ?? 0) - Number(row.credit ?? 0);
+        }
+      }
       continue;
     }
     if (authorityType === 'SERVICE_FEE' && (issuedExpenseIdsByCustomer.get(row.customerId)?.has(row.txnId) ?? false)) {

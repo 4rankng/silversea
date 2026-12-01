@@ -10,6 +10,8 @@ import { financialClient, type CustomerAging } from '../api/financialClient';
 import { api } from '../lib/api';
 import { Modal } from '../components/UI';
 import { FilterBar, NumberField, Tabs } from '../design-system';
+import { UuiSelectField } from '../design-system/forms/UuiSelectField';
+import { expenseAccountingClient } from '../api/expenseAccountingClient';
 import type { TabItem } from '../design-system';
 import { Breadcrumbs } from '../components/shared/Breadcrumbs';
 import { FilterDropdown } from '../components/FilterDropdown';
@@ -114,6 +116,11 @@ export default function DebtDetailPage() {
   const [showPay, setShowPay] = useState(() => searchParams.get('pay') === '1');
   const [payAmount, setPayAmount] = useState('');
   const [payReceipt, setPayReceipt] = useState('');
+  // FIN 09 (SIL-1488) — Quỹ thu (optional): with a fund chosen the receipt
+  // posts the treasury triple and lands on Sổ quỹ (exactly one dòng thu, the
+  // SIL-1477 vendor-payment shape); without it the receipt keeps the v1
+  // contract — công nợ only, no Sổ quỹ movement.
+  const [payFundId, setPayFundId] = useState('');
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payError, setPayError] = useState('');
   // Which field the banner is complaining about. Empty means the error is not
@@ -218,6 +225,15 @@ export default function DebtDetailPage() {
     },
     enabled: !!profileStatement && customerId != null,
     staleTime: 2 * 60 * 1000,
+  });
+
+  // FIN 09 (SIL-1488) — Quỹ thu catalog for the payment dialog (same feed as
+  // the SIL-1477 vendor-payment and payroll dialogs: expenseAccountingClient).
+  const payFundCatalog = useQuery({
+    queryKey: qk.expenseAccounting.catalog,
+    queryFn: expenseAccountingClient.catalog,
+    enabled: showPay,
+    staleTime: 60_000,
   });
 
   // ── Derived data ────────────────────────────────────────────────────────
@@ -337,6 +353,7 @@ export default function DebtDetailPage() {
   const openPaymentModal = () => {
     setPayAmount('');
     setPayReceipt('');
+    setPayFundId('');
     setPayError('');
     setPayInvalidField(null);
     setPayResult(null);
@@ -363,10 +380,21 @@ export default function DebtDetailPage() {
     }
     setPaySubmitting(true);
     try {
+      // FIN 09 (SIL-1488) — with a Quỹ thu chosen the receipt carries the
+      // treasury triple (SIL-1477 shape: fund + ngày giá trị + mã giao dịch
+      // thực tế = mã phiếu thu, unique per receipt), so the apply step posts
+      // exactly one Sổ quỹ dòng thu. No fund = v1 contract: công nợ only.
       const response = await api.post<PaymentReceiptResponse>('/payments/receive', {
         customerId: Number(id),
         receiptId: payReceipt.trim(),
         amount,
+        ...(payFundId
+          ? {
+            treasuryAccountId: Number(payFundId),
+            valueDate: new Date().toISOString().slice(0, 10),
+            physicalReference: payReceipt.trim(),
+          }
+          : {}),
       }, {
         headers: { 'Idempotency-Key': payRequestKey },
       });
@@ -948,6 +976,22 @@ export default function DebtDetailPage() {
               Bắt buộc để đối chiếu với sao kê ngân hàng / sổ quỹ. Giữ nguyên mã và nội dung nếu bạn chỉ đang gửi lại cùng một phiếu thu.
             </p>
           </div>
+          {/* FIN 09 (SIL-1488) — Quỹ thu (SIL-1477 shape): chọn quỹ = tiền vào
+              Sổ quỹ (một dòng thu theo mã phiếu); bỏ trống = v1, chỉ ghi công nợ. */}
+          <UuiSelectField
+            id="pay-fund"
+            label="Quỹ thu"
+            value={payFundId}
+            onChange={e => setPayFundId(e.target.value)}
+            options={[
+              { value: '', label: '— Chọn quỹ thu —' },
+              ...(payFundCatalog.data?.accounts ?? []).map(a => ({ value: String(a.id), label: a.name })),
+            ]}
+            wrapperClassName="field"
+          />
+          <p style={{ fontSize: 'var(--text-caption-size)', lineHeight: 1.35, color: 'var(--fg-3)', margin: 0 }}>
+            Chọn quỹ thu để ghi tiền vào Sổ quỹ (một dòng thu theo mã phiếu). Bỏ trống: phiếu thu chỉ ghi công nợ — chưa ghi Sổ quỹ.
+          </p>
           </>)}
         </div>
       </Modal>

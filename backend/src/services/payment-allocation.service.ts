@@ -456,7 +456,48 @@ export async function getTripReceivableState(
         sql`coalesce(${s.billingDocuments.debitNoteStatus}, 'DRAFT') not in ('DRAFT', 'CANCELED')`,
       ))).map((row) => ({ ...row, sourceTripId: null }));
 
-  const authorityRows = resolvedTripIds.length === 0 ? [] : await executor.select({
+  // FIN 09 (SIL-1488) — every 'điều chỉnh tăng' (trip-AR adjustment: the
+  // `(HĐ: ` note marker, never a GBN-ADJ document row) has exactly one money
+  // home: its trip's issued bill when one anchors the trip (the fold below),
+  // else the trip's own TRIP authority. The QA shape: the adjustment
+  // outlives its trip — only CREATED trips can be deleted and the adjustment
+  // apply does not gate on status — while the receivable authority still
+  // counts the row as due. The allocator must see the same rows or the exact
+  // payment records "phân bổ 0 ₫ vào 0 khoản nợ" and the debt never drops.
+  const tripAdjustmentRows = await executor.select({
+    tripId: s.ledger.txnId,
+    delta: sql<string>`coalesce(sum(${s.ledger.debit}), 0) - coalesce(sum(${s.ledger.credit}), 0)`,
+  })
+    .from(s.ledger)
+    .where(and(
+      eq(s.ledger.entityType, 'CUSTOMER'),
+      eq(s.ledger.entityId, customerId),
+      eq(s.ledger.txnType, TxnType.ADJUSTMENT),
+      sql`${s.ledger.txnId} > 0`,
+      sql`coalesce(${s.ledger.receiptId}, '') not like 'GBN-ADJ:%'`,
+      sql`${s.ledger.note} like '%(HĐ: %'`,
+    ))
+    .groupBy(s.ledger.txnId);
+  // Orphan adjustment trips (no live trip row) join the same authority law as
+  // live ones on the customer-wide read; an explicit trip-scoped read stays
+  // trip-scoped. An issued bill still wins as their money home.
+  const resolvedTripIdSet = new Set(resolvedTripIds);
+  const orphanAdjustmentTripIds = tripScopedInstructions
+    ? []
+    : [...new Set(tripAdjustmentRows
+      .map((row) => row.tripId)
+      .filter((tripId): tripId is number => tripId != null && !resolvedTripIdSet.has(tripId)))];
+  const collectibleTripIds = [...resolvedTripIds, ...orphanAdjustmentTripIds];
+  if (orphanAdjustmentTripIds.length > 0) {
+    const orphanTripRows = await executor.select({
+      tripId: s.trips.id,
+      tripCode: s.trips.tripCode,
+    }).from(s.trips)
+      .where(inArray(s.trips.id, orphanAdjustmentTripIds));
+    for (const row of orphanTripRows) tripCodeById.set(row.tripId, row.tripCode || '');
+  }
+
+  const authorityRows = collectibleTripIds.length === 0 ? [] : await executor.select({
     tripId: s.ledger.txnId,
     ledgerId: s.ledger.id,
     issueTimestamp: s.ledger.timestamp,
@@ -466,7 +507,7 @@ export async function getTripReceivableState(
     .where(and(
       eq(s.ledger.entityType, 'CUSTOMER'),
       eq(s.ledger.entityId, customerId),
-      inArray(s.ledger.txnId, resolvedTripIds),
+      inArray(s.ledger.txnId, collectibleTripIds),
       sql`${s.ledger.txnType} IN ('TRIP_REVENUE', 'ADJUSTMENT')`,
     ));
 
@@ -506,14 +547,14 @@ export async function getTripReceivableState(
     }
   }
 
-  const directOutstandingRows = resolvedTripIds.length === 0 ? [] : await executor.select({
+  const directOutstandingRows = collectibleTripIds.length === 0 ? [] : await executor.select({
     tripId: s.ledger.txnId,
     outstanding: sql<string>`coalesce(sum(${s.ledger.debit}), 0) - coalesce(sum(${s.ledger.credit}), 0)`,
   }).from(s.ledger)
     .where(and(
       eq(s.ledger.entityType, 'CUSTOMER'),
       eq(s.ledger.entityId, customerId),
-      inArray(s.ledger.txnId, resolvedTripIds),
+      inArray(s.ledger.txnId, collectibleTripIds),
       sql`${s.ledger.txnType} IN ('TRIP_REVENUE', 'PAYMENT_RECEIVED', 'ADJUSTMENT', 'UNLOCK_REVERSAL')`,
     ))
     .groupBy(s.ledger.txnId);
@@ -524,7 +565,7 @@ export async function getTripReceivableState(
     directOutstandingByTripId.set(row.tripId, Math.max(0, Number(row.outstanding ?? 0)));
   }
 
-  const documentRows = resolvedTripIds.length === 0 ? [] : await executor.select({
+  const documentRows = collectibleTripIds.length === 0 ? [] : await executor.select({
     documentId: s.billingDocuments.id,
     sourceTripId: s.billingDocumentLines.sourceId,
     originalDueDate: s.billingDocuments.originalDueDate,
@@ -536,7 +577,7 @@ export async function getTripReceivableState(
     .innerJoin(s.billingDocuments, eq(s.billingDocuments.id, s.billingDocumentLines.documentId))
     .where(and(
       eq(s.billingDocumentLines.sourceType, 'TRIP'),
-      inArray(s.billingDocumentLines.sourceId, resolvedTripIds),
+      inArray(s.billingDocumentLines.sourceId, collectibleTripIds),
       eq(s.billingDocuments.entityType, 'CUSTOMER'),
       eq(s.billingDocuments.type, 'DEBIT_NOTE'),
       isNull(s.billingDocuments.deletedAt),
@@ -636,6 +677,23 @@ export async function getTripReceivableState(
       (documentOutstandingById.get(row.documentId) ?? 0) + Number(row.delta),
     );
   }
+  // FIN 09 (SIL-1488) — post-issuance trip-AR adjustments land on their
+  // issued bill. Accumulate per document first: several trips can share one
+  // bill, and the candidate loop below overwrites the per-document key.
+  const documentExtraDelta = new Map<number, number>();
+  const documentIdByTrip = new Map<number, number>();
+  for (const row of allDocumentRows) {
+    if (row.sourceTripId != null) documentIdByTrip.set(row.sourceTripId, row.documentId);
+  }
+  for (const row of tripAdjustmentRows) {
+    if (row.tripId == null) continue;
+    const documentId = documentIdByTrip.get(row.tripId);
+    if (documentId == null) continue;
+    documentExtraDelta.set(
+      documentId,
+      (documentExtraDelta.get(documentId) ?? 0) + Number(row.delta ?? 0),
+    );
+  }
   for (const row of documentPayments) {
     const documentId = row.billingDocumentId ?? (row.targetType === 'BILLING_DOCUMENT' ? row.targetId : null);
     if (documentId == null) continue;
@@ -676,7 +734,7 @@ export async function getTripReceivableState(
     }
   }
 
-  for (const tripId of resolvedTripIds) {
+  for (const tripId of collectibleTripIds) {
     const documentAuthority = documentAuthorityByTripId.get(tripId);
     if (documentAuthority) {
       authorityByTripId.set(tripId, {
@@ -692,7 +750,11 @@ export async function getTripReceivableState(
       });
       outstandingByTargetKey.set(
         `BILLING_DOCUMENT:${documentAuthority.documentId}`,
-        Math.max(0, documentOutstandingById.get(documentAuthority.documentId) ?? 0),
+        Math.max(
+          0,
+          (documentOutstandingById.get(documentAuthority.documentId) ?? 0)
+            + (documentExtraDelta.get(documentAuthority.documentId) ?? 0),
+        ),
       );
       continue;
     }
@@ -1012,11 +1074,15 @@ async function createOrReplayPaymentReceiptTx(
   }
 
   if (unappliedAmount > 0) {
+    // FIN 09 (SIL-1488) — "chưa phân bổ", never "thanh toán thừa": the receipt
+    // money is not an overpayment, it just has no allocation yet (the debt may
+    // still stand — SIL-1361 keeps unapplied cash out of FIFO netting). This
+    // note renders verbatim into the statement UI/PDF/XLSX.
     ledgerCredits.push({
       txnId: 0,
       receiptId: input.receiptId,
       credit: unappliedAmount,
-      note: 'Thanh toán thừa — giữ ở trạng thái chưa phân bổ',
+      note: 'Thanh toán chưa phân bổ — chờ phân bổ vào công nợ',
     });
   }
 

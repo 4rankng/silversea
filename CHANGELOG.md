@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-12-02 — fix(accounting): SIL-1488 FIN-09 — điều chỉnh tăng thu được qua phiếu thu; "chưa phân bổ" thay "Thanh toán thừa"; chọn Quỹ thu ghi Sổ quỹ
+
+Repro QA (QA-1.docx FIN-09, khách 'QA Silversea UI 1128'): xác nhận điều chỉnh
+tăng +1.231 ₫ rồi 'Ghi nhận thanh toán' 1.231 ₫ (QA-DEC01/001231) → hộp thoại
+"phân bổ 0 đ vào 0 khoản nợ. Còn lại chưa phân bổ: 1.231 đ", nợ vẫn 1.231 ₫;
+sao kê (UI/PDF/XLSX) dán nhãn giao dịch "Thanh toán thừa – giữ ở trạng thái
+chưa phân bổ" dù nợ còn đúng bằng tiền chưa ghép; 2 phiếu thu mất khỏi Sổ quỹ.
+
+- **BE payment-allocation** — mỗi dòng 'điều chỉnh tăng' (marker `(HĐ: `) có
+  đúng một nơi "để tiền": sau khi phát hành Giấy báo nợ thì fold vào số còn
+  lại của chính bill đó (cả 2 bề đọc); chuyến đã xóa (chỉ CREATED xóa được,
+  apply không chặn trạng thái) vẫn thành mốc TRIP để OLDEST_DUE phân bổ —
+  hết cảnh "0 đ vào 0 khoản nợ". Tiền chưa ghép không bao giờ bị FIFO bù trừ
+  (SIL-1361 giữ nguyên). Nhãn dòng chưa phân bổ: "Thanh toán chưa phân bổ —
+  chờ phân bổ vào công nợ" — mọi bề (dialog/sao kê UI/PDF/XLSX in nguyên note)
+  đều nói "chưa phân bổ", không còn "Thanh toán thừa".
+- **BE customer-receivable-authority** — fold điều chỉnh sau phát hành vào
+  obligation của bill, gate đúng luật marker (ADJUSTMENT, không GBN-ADJ).
+- **FE DebtDetailPage** — ô Quỹ thu (không bắt buộc, hình dạng SIL-1477): chọn
+  quỹ = phiếu thu mang bộ treasury triple (mã giao dịch thực tế = mã phiếu thu,
+  duy nhất từng phiếu) ⇒ đúng một dòng Sổ quỹ IN; bỏ trống = hợp đồng v1, chỉ
+  ghi công nợ. Hint trước khi lưu nêu rõ tiền ghi vào quỹ nào/Sổ quỹ hay chỉ
+  công nợ.
+- **Test** — sil1488 6/6 (fold bill, adjustment mồ côi, phiếu thu đúng 1.231 ₫
+  → phân bổ hết + số dư về 0 + 1 dòng Sổ quỹ, tiền thừa đọc "chưa phân bổ",
+  quét chuỗi cấm "Thanh toán thừa" trên mọi source) · payment-allocation +
+  SIL-1445 unit 53/53 · receivable/statement 29/29 · DebtDetailPage.payment
+  (+filters/ledger-sort/receipt-code) 25/25 · BE+FE tsc 0 lỗi · eslint sạch.
+
 ## 2026-12-02 — fix(fleet): SIL-1483 DSP-01 — báo cáo năng suất & chuyến cũ gom theo ngày NGHIỆP VỤ VN (đọc tự sửa + backfill)
 
 Repro QA (build 0a91b366, comments 13730/13736): fix f1116dbc đúng cho slot

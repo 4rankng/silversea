@@ -33,6 +33,9 @@ vi.mock('../lib/api', () => ({
     post: apiPostMock,
     getBlob: vi.fn(),
   },
+  // expenseAccountingClient (the Quỹ thu catalog) re-exports this from the
+  // same module — a factory mock must declare every named export it uses.
+  fileCommandFingerprint: vi.fn(),
 }));
 
 vi.mock('../components/shared/Toast', () => ({
@@ -582,5 +585,61 @@ describe('DebtDetailPage payment flow', () => {
     expect(alert.textContent).not.toMatch(/dùng mã/i);
     // No re-record on conflict: exactly one POST, dialog stays editable.
     expect(apiPostMock).toHaveBeenCalledTimes(1);
+  });
+
+  // FIN 09 (SIL-1488) — Quỹ thu: with a fund chosen the receipt carries the
+  // treasury triple (SIL-1477 shape) so the money lands on Sổ quỹ; the hint
+  // names where the receipt posts before saving.
+  it('FIN 09: chọn Quỹ thu — phiếu thu mang bộ treasury triple; hint nêu nơi tiền ghi', { timeout: 15000 }, async () => {
+    apiGetMock.mockImplementation((url: string) =>
+      (String(url).includes('expense-accounting')
+        ? Promise.resolve({ accounts: [{ id: 3, name: 'Quỹ tiền mặt Công ty' }] })
+        : Promise.resolve([])));
+    apiPostMock.mockResolvedValueOnce({
+      replayed: false,
+      result: {
+        id: 95,
+        receiptId: 'QA-DEC01/001231',
+        customerId: 7,
+        receivedAmount: 1_231,
+        allocations: [
+          { tripId: 11, amount: 1_231, processingDueDate: '2026-07-25', issueTimestamp: '2026-07-20T08:00:00.000Z' },
+        ],
+        allocatedTotal: 1_231,
+        unappliedAmount: 0,
+        allocationMethod: 'OLDEST_DUE',
+        createdAt: '2026-12-01T09:00:00.000Z',
+      },
+    });
+
+    renderPage('/debt/7?pay=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Ghi nhận thanh toán — Công ty Minh Hải' });
+    // Pre-save truth: the form names where the money posts (Sổ quỹ) and what
+    // happens without a fund.
+    expect(within(dialog).getByText(/Chọn quỹ thu để ghi tiền vào Sổ quỹ/)).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText(/Số tiền nhận/), { target: { value: '1231' } });
+    fireEvent.change(within(dialog).getByLabelText(/Mã biên lai/), { target: { value: 'QA-DEC01/001231' } });
+    // UuiSelectField's plain/combobox variants differ in role (house helper).
+    const fundTrigger = [...document.querySelectorAll('button[aria-haspopup="listbox"], [role="combobox"]')]
+      .find((node) => (node.textContent ?? '').toLowerCase().includes('quỹ thu'));
+    if (!fundTrigger) throw new Error('Quỹ thu trigger not found');
+    fireEvent.click(fundTrigger);
+    fireEvent.click(await screen.findByRole('option', { name: 'Quỹ tiền mặt Công ty' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ghi nhận' }));
+
+    await waitFor(() => expect(apiPostMock).toHaveBeenCalledTimes(1));
+    const [path, body] = apiPostMock.mock.calls[0] as [string, Record<string, unknown>];
+    expect(path).toBe('/payments/receive');
+    expect(body).toMatchObject({
+      customerId: 7,
+      receiptId: 'QA-DEC01/001231',
+      amount: 1_231,
+      treasuryAccountId: 3,
+    });
+    expect(String(body.valueDate)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // The receipt code is the physical transaction reference (unique per
+    // receipt — the SIL-1477 fixed shape, never a per-day constant).
+    expect(body.physicalReference).toBe('QA-DEC01/001231');
   });
 });
