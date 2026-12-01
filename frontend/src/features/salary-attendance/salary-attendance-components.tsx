@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Truck, Coffee, XCircle, DollarSign, Info, Edit, ArrowRightLeft, Clock3 } from 'lucide-react';
 import { Money } from '../../components/shared/Money';
 import { Modal } from '../../components/UI';
 import { usePostDriverPayout } from '../../hooks/useFinancialQueries';
+import { configClient } from '../../api/configClient';
 import { expenseAccountingClient } from '../../api/expenseAccountingClient';
 import { financialClient } from '../../api/financialClient';
 import { qk } from '../../api/keys';
@@ -11,6 +12,7 @@ import type {
   WorkDayRecord,
   AttendanceSalary,
   SalaryPeriodAdjustmentItem,
+  SalaryPeriodRange,
 } from '../../api/salaryClient';
 import { useToast } from '../../components/shared/Toast';
 import { toastActionError } from '../../lib/api/action-error';
@@ -523,6 +525,35 @@ export interface DriverPayoutForm {
   physicalReference: string;
 }
 
+/** Kỳ lương đích của một khoản chi = kỳ có khoảng [start, end] chứa ngày chi —
+ *  cùng luật ghi nhận với bucket "Đã thanh toán" của backend (ngày dòng tiền
+ *  nằm trong khoảng kỳ). Chưa resolve được cấu hình kỳ thì đọc theo tháng của
+ *  ngày chi (mặc định kỳ lương là 1 → cuối tháng). */
+export function payoutPeriodLabel(dayISO: string, ranges: SalaryPeriodRange[]): string {
+  for (const range of ranges) {
+    if (range.start && range.end && dayISO >= range.start && dayISO <= range.end) {
+      return `${String(range.month).padStart(2, '0')}/${range.year}`;
+    }
+  }
+  return `${dayISO.slice(5, 7)}/${dayISO.slice(0, 4)}`;
+}
+
+/** (tháng, năm) quanh mỗi ngày chi cần gắn nhãn — kỳ cấu hình lệch
+ *  (default_start_day/end_day) có thể khiến ngày chi thuộc kỳ của tháng kề. */
+function candidatePeriodMonths(days: string[]): Array<{ month: number; year: number }> {
+  const seen = new Map<string, { month: number; year: number }>();
+  for (const day of days) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const year = Number(day.slice(0, 4));
+    const month = Number(day.slice(5, 7));
+    for (const m of [month - 1, month, month + 1]) {
+      const norm = m === 0 ? { month: 12, year: year - 1 } : m === 13 ? { month: 1, year: year + 1 } : { month: m, year };
+      seen.set(`${norm.year}-${norm.month}`, norm);
+    }
+  }
+  return [...seen.values()];
+}
+
 export function DriverPayoutModal({
   isOpen,
   onClose,
@@ -608,6 +639,23 @@ export function DriverPayoutModal({
     ? Math.round(Number(selectedSalary?.adjustment ?? 0)) + Math.round(Number(selectedSalary?.postCloseAdjustment ?? 0))
     : 0;
 
+  // SIL-1478 — "kỳ lương đích của mỗi thanh toán": khoảng [start, end] của kỳ
+  // quyết định khoản chi thuộc kỳ nào (cùng luật với bucket backend).
+  const formDay = form.payoutDate.trim();
+  const periodCandidates = candidatePeriodMonths([
+    ...payoutRows.slice(0, 5).map((entry) => entry.timestamp.slice(0, 10)),
+    formDay,
+  ]);
+  const periodQueries = useQueries({
+    queries: periodCandidates.map(({ month, year }) => ({
+      queryKey: qk.catalogs.salaryPeriod(month, year),
+      queryFn: () => configClient.getSalaryPeriodResolve(month, year),
+      staleTime: 60_000,
+      enabled: isOpen,
+    })),
+  });
+  const periodRanges: SalaryPeriodRange[] = periodQueries.flatMap((q) => (q.data ? [q.data] : []));
+
   const amountNum = Number(form.amount);
   const overLimit = Number.isFinite(amountNum) && amountNum > 1_000_000_000;
   const canSubmit =
@@ -683,14 +731,14 @@ export function DriverPayoutModal({
           <div
             className="field commission-form__field--full"
             role="status"
-            aria-label={`Tình hình thanh toán lương ${periodLabel}`}
+            aria-label={`Tình hình thanh toán lương kỳ ${periodLabel} — lương kỳ này và số tích lũy mọi kỳ`}
             style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--text-data-size)', color: 'var(--fg-2)' }}
           >
             <strong style={{ fontSize: 'var(--text-body-size)', color: 'var(--fg-1)' }}>
-              Tình hình thanh toán lương · {periodLabel}
+              Tình hình thanh toán lương · kỳ lương {periodLabel}
             </strong>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-              <span>Lương đã xác nhận</span>
+              <span>Lương đã xác nhận (kỳ {periodLabel})</span>
               <strong>{confirmedNet !== null ? formatCurrency(confirmedNet) : 'Chưa xác nhận'}</strong>
             </div>
             {confirmedNet !== null && confirmedAdjustment !== 0 && (
@@ -699,8 +747,13 @@ export function DriverPayoutModal({
                 <span>{formatCurrency(confirmedAdjustment)}</span>
               </div>
             )}
+            {/* SIL-1478 — sổ cái DRIVER là sổ chạy: các số bên dưới là TÍCH LŨY
+                qua mọi kỳ lương, không thuộc riêng kỳ đang mở. */}
+            <div style={{ fontWeight: 600, color: 'var(--fg-1)', paddingTop: 2 }}>
+              Số TÍCH LŨY — mọi kỳ lương đến hôm nay
+            </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-              <span>Đã thanh toán</span>
+              <span>Đã thanh toán (tích lũy)</span>
               <strong>{formatCurrency(paidTotal)}</strong>
             </div>
             {payoutRows.slice(0, 5).map((entry) => (
@@ -708,25 +761,29 @@ export function DriverPayoutModal({
                 key={entry.id}
                 style={{ display: 'flex', justifyContent: 'space-between', gap: 12, paddingLeft: 12, overflow: 'hidden' }}
               >
-                <span style={{ whiteSpace: 'nowrap' }}>• {new Date(entry.timestamp).toLocaleDateString('vi-VN')}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  • {new Date(entry.timestamp).toLocaleDateString('vi-VN')} · kỳ lương {payoutPeriodLabel(entry.timestamp.slice(0, 10), periodRanges)}
+                </span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {formatCurrency(entry.debit)}{entry.note ? ` · ${entry.note}` : ''}
                 </span>
               </div>
             ))}
-            {payoutRows.length > 5 && <div style={{ paddingLeft: 12 }}>+{payoutRows.length - 5} khoản khác</div>}
+            {payoutRows.length > 5 && <div style={{ paddingLeft: 12 }}>+{payoutRows.length - 5} khoản khác (tích lũy)</div>}
             <div
               style={{
                 display: 'flex', justifyContent: 'space-between', gap: 12,
                 borderTop: '1px solid var(--border, rgba(128,128,128,0.35))', paddingTop: 4,
               }}
             >
-              <span>Còn được thanh toán</span>
+              <span>Còn được thanh toán (tích lũy)</span>
               <strong style={{ color: 'var(--fg-1)' }}>{formatCurrency(payable)}</strong>
             </div>
             <div>
               Số dư trên sổ cái DRIVER: lương đã xác nhận được ghi có khi xác nhận bảng lương, mỗi
-              khoản thanh toán ghi nợ. Khoản vượt số dư còn lại sẽ bị từ chối.
+              khoản thanh toán ghi nợ. "Đã thanh toán" và "Còn được thanh toán" là số TÍCH LŨY qua
+              mọi kỳ lương — không riêng kỳ {periodLabel}; kỳ lương đích của từng khoản theo ngày chi.
+              Khoản vượt số dư còn lại sẽ bị từ chối.
             </div>
           </div>
         )}
@@ -784,6 +841,13 @@ export function DriverPayoutModal({
             value={form.payoutDate}
             onChange={(value) => setForm(f => ({ ...f, payoutDate: value }))}
           />
+          {/* SIL-1478 — kỳ lương đích của khoản chi follow ngày thanh toán
+              (cùng luật ghi nhận với bucket backend), nói trước khi gửi. */}
+          {/^\d{4}-\d{2}-\d{2}$/.test(formDay) && (
+            <p id="payout-period-hint" style={{ fontSize: 'var(--text-caption-size)', lineHeight: 1.35, color: 'var(--fg-3)', marginTop: 4 }}>
+              Kỳ lương đích của khoản chi này: kỳ lương {payoutPeriodLabel(formDay, periodRanges)} — theo ngày thanh toán.
+            </p>
+          )}
         </div>
         <div className="field">
           <label htmlFor="payout-note">Ghi chú (tuỳ chọn)</label>
