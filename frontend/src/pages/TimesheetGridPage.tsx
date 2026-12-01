@@ -66,6 +66,14 @@ export default function TimesheetGridPage() {
   const cellRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const [driverId, setDriverId] = useState<number | null>(null);
+  // SIL-1479 (ATT-01, Folio ch.6) — MỖI lần chọn lái xe (kể cả chọn lại chính
+  // lái xe đó) là một lần thử mở lưới mới: React bỏ qua setState cùng giá trị,
+  // nonce đi kèm để effect tự khởi tạo chạy lại khi người dùng chọn lại.
+  const [selectNonce, setSelectNonce] = useState(0);
+  const selectDriver = (id: number) => {
+    setSelectNonce(n => n + 1);
+    setDriverId(id);
+  };
   // Keyed by period+driver: a month switch must not carry October's edits into
   // November's grid (the service rejects the cross-month batch as 400).
   const [pending, setPending] = useState<Record<string, TimesheetSymbol | null>>({});
@@ -100,23 +108,34 @@ export default function TimesheetGridPage() {
   // salaryMode — service chốt theo chế độ mặc định của chính lái xe (FB-103).
   // Dialog "Mở bảng chấm công" vẫn là đường mở bằng tay (kế toán chủ động chọn
   // hình thức lương, hoặc tự khởi tạo lỗi thì vai trò thao tác tự mở lại).
-  const autoInitAttempted = useRef(new Set<string>());
+  //
+  // SIL-1479 (ATT-01, Folio ch.6) — hai sửa:
+  // 1. Mọi ghế mở được bảng (canOpenBoard, gồm cả Kế toán) đều tự mở lưới khi
+  //    chọn lái xe — trước đây Kế toán (ngoài canEditGrid) luôn thấy "thiếu
+  //    lưới" + nút mở thủ công, lưới chỉ mở sau xác nhận dialog.
+  // 2. Khóa chống bắn kép chỉ sống khi ĐANG POST hoặc lần thử trước THÀNH CÔNG
+  //    (thành công thì monthId khác null nên effect tự dừng); lỗi thì gỡ khóa
+  //    để CHỌN LẠI xe là tự thử mở lại, không kẹt ở dialog khởi tạo thủ công.
+  const autoInitInFlight = useRef(new Set<string>());
   const autoInitMutation = useMutation({
     mutationFn: (input: { driverId: number; year: number; month: number }) => createTimesheetMonth(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.timesheet.all });
     },
-    onError: (error) => toastActionError(toast, 'Khởi tạo bảng chấm công', error, 'Không khởi tạo được bảng chấm công.'),
+    onError: (error, variables) => {
+      autoInitInFlight.current.delete(`${variables.year}-${variables.month}:${variables.driverId}`);
+      toastActionError(toast, 'Khởi tạo bảng chấm công', error, 'Không khởi tạo được bảng chấm công.');
+    },
   });
   useEffect(() => {
-    if (!canEditGrid) return;
+    if (!canOpenBoard) return;
     if (activeDriverId === null || !driversQuery.isSuccess || !monthQuery.isSuccess) return;
     if (activeDriver?.monthId != null) return;
     const key = `${year}-${month}:${activeDriverId}`;
-    if (autoInitAttempted.current.has(key)) return;
-    autoInitAttempted.current.add(key);
+    if (autoInitInFlight.current.has(key)) return;
+    autoInitInFlight.current.add(key);
     autoInitMutation.mutate({ driverId: activeDriverId, year, month });
-  }, [canEditGrid, activeDriverId, activeDriver?.monthId, driversQuery.isSuccess, monthQuery.isSuccess, year, month, autoInitMutation.mutate]);
+  }, [canOpenBoard, selectNonce, activeDriverId, activeDriver?.monthId, driversQuery.isSuccess, monthQuery.isSuccess, year, month, autoInitMutation.mutate]);
 
   // Local edits layer over the saved month so typing never waits on the network.
   const timesheet: TimesheetMonth | null = monthQuery.data ?? null;
@@ -211,14 +230,15 @@ export default function TimesheetGridPage() {
   }
 
   // SIL-1429 — stepper ‹ › duyệt driversQuery.data theo thứ tự trả về, vòng
-  // đầu↔cuối (modulo hai chiều); setDriverId là đường đổi lái xe duy nhất,
-  // pending tự reset theo periodKey.
+  // đầu↔cuối (modulo hai chiều); selectDriver là đường đổi lái xe duy nhất,
+  // pending tự reset theo periodKey. SIL-1479 — chọn lại xe (kể cùng xe) vẫn
+  // kích hoạt thử mở lưới.
   function stepDriver(delta: 1 | -1) {
     const drivers = driversQuery.data ?? [];
     if (drivers.length === 0) return;
     const index = drivers.findIndex(row => row.id === activeDriverId);
     const next = drivers[(((index === -1 ? 0 : index) + delta) % drivers.length + drivers.length) % drivers.length];
-    setDriverId(next.id);
+    selectDriver(next.id);
   }
 
   const weeks = useMemo(() => (days.length > 0 ? chunkDays(days) : []), [days]);
@@ -278,7 +298,7 @@ export default function TimesheetGridPage() {
                 hideLabel
                 ariaLabel="Chọn lái xe"
                 value={activeDriverId === null ? '' : String(activeDriverId)}
-                onChange={event => setDriverId(Number(event.target.value))}
+                onChange={event => selectDriver(Number(event.target.value))}
                 options={(driversQuery.data ?? []).map(driver => ({ value: String(driver.id), label: driver.name }))}
               />
             </div>

@@ -207,14 +207,16 @@ describe('SIL-842 — tự khởi tạo lưới chấm công cho vai trò thao t
     await waitFor(() => expect(createMonth).toHaveBeenCalledWith({ driverId: 1, year: 2026, month: 10 }));
   });
 
-  it('Kế toán không bị tự mở — vẫn chủ động mở bảng qua dialog (FB-102/FB-103 giữ nguyên)', async () => {
+  it('Kế toán cũng TỰ mở lưới khi chọn lái xe — không cần dialog khởi tạo thủ công (SIL-1479)', async () => {
+    // ATT-01/Folio ch.6: "Accounting tương tự" — trước đây ghế này luôn thấy
+    // thông báo thiếu lưới + nút mở tay, lưới chỉ mở sau xác nhận dialog.
     currentUser.role = Role.ACCOUNTANT;
     listDrivers.mockReset().mockResolvedValue([{ ...driver, monthId: null }]);
     listMonths.mockReset().mockResolvedValue([]);
     page();
-    fireEvent.click(await screen.findByRole('button', { name: /Mở bảng chấm công/ }));
-    await screen.findByRole('dialog');
-    expect(createMonth).not.toHaveBeenCalled();
+    await waitFor(() => expect(createMonth).toHaveBeenCalledWith({ driverId: 1, year: 2026, month: 10 }));
+    expect(createMonth.mock.calls[0][0]).not.toHaveProperty('salaryMode');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('tự khởi tạo lỗi thì Điều vận vẫn mở bảng được bằng tay — không chết màn hình', async () => {
@@ -228,6 +230,37 @@ describe('SIL-842 — tự khởi tạo lưới chấm công cho vai trò thao t
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /^Mở bảng$/ }));
     await waitFor(() => expect(createMonth).toHaveBeenCalledTimes(2));
+  });
+});
+
+// SIL-1479 (ATT-01, Folio ch.6) — "Luoi cham cong thang hien tai phai tu mo khi
+// chon lai xe": chọn lái xe → lưới mở NGAY, không cần dialog khởi tạo thủ công.
+describe('SIL-1479 — lưới tháng tự mở khi chọn lái xe', () => {
+  it('chọn lái xe khác (tháng chưa có bảng) là lưới tự mở ngay cho lái xe đó', async () => {
+    listDrivers.mockReset().mockResolvedValue([
+      { ...driver, monthId: null },
+      { ...driver, id: 2, name: 'Tài xế B', monthId: null },
+    ]);
+    listMonths.mockReset().mockResolvedValue([]);
+    page();
+    await waitFor(() => expect(createMonth).toHaveBeenCalledWith({ driverId: 1, year: 2026, month: 10 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tài xế sau' }));
+    await waitFor(() => expect(createMonth).toHaveBeenCalledWith({ driverId: 2, year: 2026, month: 10 }));
+    // Tự mở — không dialog khởi tạo thủ công nào xuất hiện.
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('tự khởi tạo lỗi thì CHỌN LẠI xe là tự thử mở lại — không kẹt ở nút mở tay', async () => {
+    listDrivers.mockReset().mockResolvedValue([{ ...driver, monthId: null }]);
+    listMonths.mockReset().mockResolvedValue([]);
+    createMonth.mockReset().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(month);
+    page();
+    await waitFor(() => expect(createMonth).toHaveBeenCalledTimes(1));
+    // Chọn lại chính lái xe đó (stepper một xe quay về chính nó) — lần thử mới.
+    fireEvent.click(screen.getByRole('button', { name: 'Tài xế sau' }));
+    await waitFor(() => expect(createMonth).toHaveBeenCalledTimes(2));
+    expect(createMonth.mock.calls[1][0]).toEqual({ driverId: 1, year: 2026, month: 10 });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
