@@ -18,6 +18,7 @@ import {
   loadDebitNoteChargeSources,
 } from './receivable-doc-charge-rows';
 import { checkCreditLimit } from './credit-limit.service';
+import { billOrBookNumberFor } from './cus-workspace-mapping.service';
 import {
   type LedgerRow,
   type EnrichedLedgerRow,
@@ -48,6 +49,37 @@ function serviceFeeLabel(expenseType: string, billingLabel?: string | null, name
     || OPS_EXPENSE_TYPE_DEFAULTS[expenseType]?.billingLabel
     || expenseType
   );
+}
+
+/**
+ * SIL-1489 (PORTAL-01) — mô tả giao dịch NGOÀI trên sao kê (UI/PDF/XLSX): chỉ
+ * lộ Bill/Booking của khách; mã nội bộ (mã chuyến TRP-…, 'Giấy báo nợ #<id>')
+ * thuộc màn kế toán. Các writer nội bộ (payment-allocation, ledger.service,
+ * source-change, advance-settlement-reversal) vẫn ghi note gốc cho kế toán —
+ * chỉ lớp sao kê khách dựng lại mô tả ở đây; cả ba bề mặt xuất đọc cùng
+ * row.note nên một phép dựng là đủ. Số phiếu thu khách tự nhập đi kèm ở
+ * statementReceiptCode và giữ nguyên (SIL-1443).
+ */
+export function customerStatementNote(
+  note: string | null,
+  tripCode: string | null,
+  billNumber: string | null,
+): string | null {
+  const original = note?.trim();
+  if (!original) return note ?? null;
+  const bill = billNumber?.trim() || null;
+  let text = original
+    // ' — Giấy báo nợ #<id>' cuối dòng = tham chiếu hóa đơn nội bộ của dòng
+    // thanh toán — khách không dùng số nội bộ.
+    .replace(/\s*[—–-]\s*Giấy báo nợ #\d+\s*$/u, '')
+    // 'Giấy báo nợ #<id>' giữa câu → bỏ số nội bộ, giữ khái niệm chứng từ.
+    .replace(/Giấy báo nợ #\d+/gu, 'Giấy báo nợ');
+  if (tripCode) {
+    text = bill
+      ? text.split(`chuyến ${tripCode}`).join(`chuyến ${bill}`).split(tripCode).join(bill)
+      : text.split(`chuyến ${tripCode}`).join('chuyến').split(tripCode).join('');
+  }
+  return text.replace(/\s{2,}/gu, ' ').trim();
 }
 
 function isLegacyServiceFeeRevenueRow(row: LedgerRow): boolean {
@@ -205,6 +237,8 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       departureDate: s.trips.departureDate,
       routeName: s.routes.name,
       blNumber: s.shipments.blNumber,
+      bookingRef: s.shipments.bookingRef,
+      tradeDirection: s.shipments.tradeDirection,
     }).from(s.trips)
       .leftJoin(s.routes, eq(s.trips.routeId, s.routes.id))
       .leftJoin(s.shipments, eq(s.trips.shipmentId, s.shipments.id))
@@ -231,7 +265,9 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
         routeName: t.routeName,
         departureDate: t.departureDate,
         containerNumbers: containersByTrip.get(t.tripId) ?? [],
-        billNumber: t.blNumber ?? null,
+        // SIL-1489 (PORTAL-01) — cùng luật Chứng từ với dòng Giấy báo nợ:
+        // IMPORT thấy Bill, EXPORT thấy Booking, thiếu cái này dùng cái kia.
+        billNumber: billOrBookNumberFor(t.tradeDirection, t.blNumber, t.bookingRef),
       });
     }
   }
@@ -264,6 +300,8 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       tripCode: details?.tripCode ?? null,
       billNumber: details?.billNumber ?? null,
       serviceFeeLabel: feeDetails?.label ?? legacyFeeDetails?.label ?? null,
+      // SIL-1489 (PORTAL-01) — mô tả khách: Bill/Booking, không mã nội bộ.
+      note: customerStatementNote(r.note, details?.tripCode ?? null, details?.billNumber ?? null),
     };
   });
 
@@ -306,9 +344,13 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
         ?? obligation.sourceTripIds[0]
         ?? obligation.authorityId;
       const directRevenue = revenueAuthorityByTrip.get(tripId);
-      const note = obligation.authorityType === 'BILLING_DOCUMENT'
-        ? obligation.label ?? 'Giấy báo nợ chưa có số chứng từ'
-        : tripNotes.get(tripId) || directRevenue?.note || '';
+      const note = customerStatementNote(
+        obligation.authorityType === 'BILLING_DOCUMENT'
+          ? obligation.label ?? 'Giấy báo nợ chưa có số chứng từ'
+          : tripNotes.get(tripId) || directRevenue?.note || '',
+        tripDetailsMap.get(tripId)?.tripCode ?? null,
+        tripDetailsMap.get(tripId)?.billNumber ?? null,
+      ) ?? '';
       return {
         tripId,
         tripCode: tripDetailsMap.get(tripId)?.tripCode ?? null,
