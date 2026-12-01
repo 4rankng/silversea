@@ -18,6 +18,7 @@ import { emitNotification } from './notification.service';
 import {
   AdvanceError,
   assertCurrentForwarderExpenseAssignments,
+  getCashPaidTripExpenseIds,
   validateSettlementInputs,
 } from './settlement-validation';
 import { listUnlinkedTripExpenses } from './forwarder.service';
@@ -33,11 +34,13 @@ import {
   enrichWithNames,
   expenseSnapshot,
   generateSettlementCode,
+  getSettlementEligibleStaffBalances,
   getSettlementOpsExpenseLinks,
   isBalanceOnlyOverspendSettlement,
   type DbLike,
   type SettlementOpsExpenseWire,
 } from './advance-shared.service';
+import { getExpenseCashTotalsBatch } from './expense-accounting-voucher.service';
 
 export async function createAdvanceSettlement(
   forwarderId: number,
@@ -103,6 +106,12 @@ export async function createAdvanceSettlement(
     let totalExpenseAmount = data.totalExpenseAmount ?? 0;
     if (tripExpenseRows.length > 0) {
       totalExpenseAmount = sumExcludingNegative(tripExpenseRows, (exp: typeof s.tripExpenses.$inferSelect) => exp.buyAmount);
+    }
+
+    // Chặn trả 2 lần (SIL-1476): phiếu cân đối số dư không được đẩ số dư
+    // "Còn phải hoàn ứng" sang phía đối diện.
+    if (advanceRequestIds.length === 0 && tripExpenseRows.length === 0 && Number(data.refundAmount ?? 0) !== 0) {
+      await assertRefundWithinBalance(forwarderId, Number(data.refundAmount ?? 0));
     }
 
     const code = await generateSettlementCode(tx);
@@ -192,6 +201,7 @@ async function claimOverspendOpsExpenseLinks(
   ), 0)`;
   const claimable = await tx.select({
     id: s.opsExpenseEntries.id,
+    accountingSourceId: s.expenseAccountingSources.id,
     amount: s.opsExpenseEntries.amount,
     liveSliceSum,
     paidAt: s.opsExpenseEntries.paidAt,
@@ -225,10 +235,14 @@ async function claimOverspendOpsExpenseLinks(
     ))
     .orderBy(desc(s.opsExpenseEntries.paidAt), desc(s.opsExpenseEntries.id));
   let remaining = targetAmount;
+  const cashTotalsBySource = await getExpenseCashTotalsBatch(tx, claimable.map((entry) => entry.accountingSourceId));
   const inserts: Array<typeof s.advanceSettlementOpsExpenses.$inferInsert> = [];
   for (const entry of claimable) {
     if (remaining <= 0) break;
-    const slice = Math.min(Number(entry.amount) - Number(entry.liveSliceSum), remaining);
+    // Chặn trả 2 lần (SIL-1476): phần đã trả bằng tiền mặt (phiếu chi OUT)
+    // không còn là khoản phải hoàn ứng — không được claim lại.
+    const cashPaid = cashTotalsBySource.get(entry.accountingSourceId)?.OUT ?? 0;
+    const slice = Math.min(Number(entry.amount) - Number(entry.liveSliceSum) - cashPaid, remaining);
     if (slice <= 0) continue;
     remaining -= slice;
     inserts.push({
@@ -1007,7 +1021,9 @@ export async function getAdvanceSettlement(id: number, executor: DbLike = db) {
       )).orderBy(desc(s.tripExpenses.createdAt)),
   ]);
   const eligibleAdvanceRequests = await filterWholeSettlementAdvances(executor, requestCandidates, id);
+  const cashPaidExpenseIds = await getCashPaidTripExpenseIds(executor);
   const blockedExpenseIds = new Set(blockedExpenses.map(item => item.id));
+  for (const id of cashPaidExpenseIds) blockedExpenseIds.add(id);
   const trace = await getAdvanceSettlementTrace(id, row.forwarderId, executor);
   return {
     ...detail,
@@ -1040,6 +1056,20 @@ function assertSettlementBalanced(input: {
     throw new AdvanceError(400, `Phiếu chưa cân đối: tạm ứng ${advanceTotal}, chi phí ${expenseTotal}, hoàn lại ${input.refundAmount}`);
   }
   return { advanceTotal, expenseTotal };
+}
+
+/** SIL-1476 — chặn trả 2 lần: phiếu cân đối số dư (không gắn tạm ứng/khoản
+ *  chi) chỉ được ghi trong phạm vi số "Còn phải hoàn ứng" của nhân viên —
+ *  số tiền không được đẩ số dư sang phía đối diện (quá đà = trả/đòi lại lần
+ *  thứ hai cho phần đã tất toán bằng tiền mặt hoặc phiếu khác). */
+async function assertRefundWithinBalance(forwarderId: number, refundAmount: number) {
+  const { items } = await getSettlementEligibleStaffBalances(forwarderId);
+  const balance = items.find((row) => row.forwarderId === forwarderId)?.outstanding ?? 0;
+  const projected = round2dp(balance - refundAmount);
+  if (balance * projected < 0) {
+    throw new AdvanceError(400,
+      `Số tiền hoàn ứng vượt quá số còn phải hoàn ứng của nhân viên (còn ${balance.toLocaleString('vi-VN')} ₫, nhập ${refundAmount.toLocaleString('vi-VN')} ₫)`);
+  }
 }
 
 export async function updateAdvanceSettlement(
@@ -1087,6 +1117,10 @@ export async function updateAdvanceSettlement(
         ? { ...expense, buyAmount: existing.adjustedBuyAmount }
         : expense;
     });
+    // Chặn trả 2 lần (SIL-1476) — cùng luật với lúc tạo phiếu.
+    if (validated.advanceRequests.length === 0 && effectiveTripExpenses.length === 0 && data.refundAmount !== 0) {
+      await assertRefundWithinBalance(settlement.forwarderId, data.refundAmount);
+    }
     const { expenseTotal } = assertSettlementBalanced({
       advanceRequests: validated.advanceRequests,
       tripExpenses: effectiveTripExpenses,

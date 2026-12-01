@@ -45,24 +45,27 @@ describe('SIL-1396 — một luật dân số cho cả ba mặt (báo cáo, choo
   test('the QA repro nets to exactly 0 and still counts as activity', () => {
     // PT-2611-0028 shape: đã ứng 1.000.000 − ĐNTT 968.068 − tất toán qua phiếu
     // 31.932 = 0. The staff keeps their row at this balance.
-    assert.equal(canonicalSignedBalance({ recorded: 1_000_000, dntt: 968_068, returned: 0, settled: 31_932 }), 0);
+    assert.equal(canonicalSignedBalance({ recorded: 1_000_000, dntt: 968_068, returned: 0, settled: 31_932, paidOut: 0 }), 0);
     // And the report's two zero-balance staff were exactly this shape —
     // canonicalSignedBalance returning 0 is the balance, not an exclusion.
-    assert.equal(canonicalSignedBalance({ recorded: 0, dntt: 0, returned: 0, settled: 0 }), 0);
+    assert.equal(canonicalSignedBalance({ recorded: 0, dntt: 0, returned: 0, settled: 0, paidOut: 0 }), 0);
   });
 
   test('the settlement authority no longer drops zero-balance rows', () => {
     // The old defect: `.filter((row) => row.outstanding !== 0)` inside this
     // function silently shrank the chooser/KPI population against the report.
-    assert.doesNotMatch(fnBody, /filter\(\(?row\)?\s*=>\s*row\.outstanding/);
+    // Line-anchored: the retirement comment quotes the old call mid-sentence
+    // and is not a call site.
+    assert.doesNotMatch(fnBody, /\n\s*\.filter\(\(row\)\s*=>\s*row\.outstanding/);
   });
 
-  test('the population is the ACTIVITY union of all four footprints', () => {
+  test('the population is the ACTIVITY union of all five footprints', () => {
     assert.match(fnBody, /const staffIds = new Set<number>\(\[/);
     assert.match(fnBody, /\.\.\.recordedByStaff\.keys\(\)/, '(a) RECORDED advance phiếu');
     assert.match(fnBody, /\.\.\.costsByStaff\.keys\(\)/, '(b) confirmed OPS expense');
     assert.match(fnBody, /\.\.\.returnedByStaff\.keys\(\)/, '(c) returned phiếu thu');
     assert.match(fnBody, /\.\.\.settledByStaff\.keys\(\)/, '(d) settlement phiếu');
+    assert.match(fnBody, /\.\.\.paidOutByStaff\.keys\(\)/, '(e) cash-paid phiếu chi');
     // Zero rows add zero: the signed total the KPI reconciles on is Σ items.
     assert.match(fnBody, /totalOutstanding: round2dp\(items\.reduce/);
   });

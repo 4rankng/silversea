@@ -33,12 +33,14 @@ export interface OpsReconciliationReportRow {
   remainingSigned: number;
   /** SIL-1146 — the whole-book components `remainingSigned` computes from,
    *  carried ON the row so every surface can show inputs that sum to the
-   *  total: recordedTotal − dnttTotal − returnedTotal − settledTotal ==
-   *  remainingSigned (scoped đợt: allocations − lot ĐNTT, no returns). */
+   *  total: recordedTotal − dnttTotal − returnedTotal − settledTotal +
+   *  paidOutTotal == remainingSigned (scoped đợt: allocations − lot ĐNTT,
+   *  no returns, no cash payments). */
   recordedTotal: number;
   dnttTotal: number;
   returnedTotal: number;
   settledTotal: number;
+  paidOutTotal: number;
   /** Số dư tạm ứng CÓ DẤU (card 141026230770) — the BOOKKEEPING authority:
    *  min(đã cấp, đã giải ngân) − đã tiêu − đã trả, không kẹp về 0. Âm = nhân
    *  viên nắm/đã tiêu vượt số được cấp. Khác `remainingSigned` (số dư tất
@@ -293,6 +295,7 @@ export async function listMonthlyReconciliationReport(actor: ExpenseActor, query
     const dnttTotal = batchInfo ? dntt : (canonicalComponentsByStaff.get(key)?.dntt ?? 0);
     const returnedTotal = batchInfo ? 0 : (canonicalComponentsByStaff.get(key)?.returned ?? 0);
     const settledTotal = batchInfo ? 0 : (canonicalComponentsByStaff.get(key)?.settled ?? 0);
+    const paidOutTotal = batchInfo ? 0 : (canonicalComponentsByStaff.get(key)?.paidOut ?? 0);
     if (dntt === 0 && advanced === 0 && remaining === 0 && outstandingSigned === 0 && advancedRecorded === 0 && remainingSigned === 0) continue;
     // 'Đề nghị thu tiền ứng' theo đúng DẤU của cột: DƯƠNG = cá nhân còn
     // nắm tiền phải hoàn trả về công ty. Âm (công ty trả thêm) không bao
@@ -305,7 +308,7 @@ export async function listMonthlyReconciliationReport(actor: ExpenseActor, query
       staffId,
       staffName: nameByStaff.get(staffId) ?? `NV #${staffId}`,
       dntt, advanced, advancedRecorded, remaining, remainingSigned, outstandingSigned, needsCollection, direction, note,
-      recordedTotal, dnttTotal, returnedTotal, settledTotal,
+      recordedTotal, dnttTotal, returnedTotal, settledTotal, paidOutTotal,
     });
   }
   // Card 20260928_169 — the employee axis: unscoped, a single staff filter
@@ -337,7 +340,8 @@ export async function listMonthlyReconciliationReport(actor: ExpenseActor, query
 //
 //   unscoped  CANONICAL      Đã ứng (RECORDED phiếu) − ĐNTT (chi đã xác nhận)
 //                          − đã nộp lại (phiếu THU IN) − đã tất toán qua phiếu
-//                          (advanceSettlements.refundAmount, đúng dấu) — the
+//                          (advanceSettlements.refundAmount, đúng dấu) + đã chi
+//                          tiền mặt (phiếu chi OUT áp vào chi phí) — the
 //                          settlement authority's own number, read from
 //                          {@link getSettlementEligibleStaffBalances} so the
 //                          footer cannot drift from the cell.
@@ -376,6 +380,7 @@ export interface OpsReconciliationDrillDown {
     dntt: OpsReconciliationDrillGroup;
     returned: OpsReconciliationDrillGroup;
     settled: OpsReconciliationDrillGroup;
+    paidOut: OpsReconciliationDrillGroup;
   };
   /** The ONE number the clicked cell shows — Σ groups must equal it. */
   signedBalance: number;
@@ -458,6 +463,7 @@ export async function getReconciliationReportDrillDown(
         dntt: drillGroup('ĐNTT đợt (chi đã xác nhận)', dntt),
         returned: empty,
         settled: empty,
+        paidOut: empty,
       },
       // The batch branch's own law (listMonthlyReconciliationReport: advanced
       // − dntt) — the same number the scoped cell renders.
@@ -467,8 +473,8 @@ export async function getReconciliationReportDrillDown(
   }
 
   // Unscoped — whole-book canonical. The authority supplies the footer number;
-  // the groups list the exact rows its four sums count.
-  const [canonical, recordedRows, dnttRows, returnedRows, settledRows] = await Promise.all([
+  // the groups list the exact rows its five sums count.
+  const [canonical, recordedRows, dnttRows, returnedRows, paidOutRows, settledRows] = await Promise.all([
     getSettlementEligibleStaffBalances(staffId),
     db.select({
       id: s.advanceRequests.id,
@@ -508,6 +514,24 @@ export async function getReconciliationReportDrillDown(
         eq(s.expenseCashVouchers.status, 'RECORDED'),
         eq(s.treasuryMovements.direction, 'IN'),
       )),
+    // SIL-1476 — "Đã chi tiền mặt": phiếu chi FORWARDER OUT, mỗi phiếu cộng
+    // đúng phần đã áp vào chi phí (expenseCashAllocations) — Σ groups vẫn bằng
+    // số ô được click.
+    db.select({
+      id: s.expenseCashVouchers.id,
+      code: s.expenseCashVouchers.code,
+      amount: sql<number>`coalesce(sum(${s.expenseCashAllocations.amount}), 0)::int`,
+      valueDate: s.treasuryMovements.valueDate,
+    }).from(s.expenseCashVouchers)
+      .innerJoin(s.treasuryMovements, eq(s.treasuryMovements.id, s.expenseCashVouchers.treasuryMovementId))
+      .innerJoin(s.expenseCashAllocations, eq(s.expenseCashAllocations.voucherId, s.expenseCashVouchers.id))
+      .where(and(
+        eq(s.expenseCashVouchers.counterpartyType, 'FORWARDER'),
+        eq(s.expenseCashVouchers.counterpartyId, staffId),
+        eq(s.expenseCashVouchers.status, 'RECORDED'),
+        eq(s.treasuryMovements.direction, 'OUT'),
+      ))
+      .groupBy(s.expenseCashVouchers.id, s.expenseCashVouchers.code, s.treasuryMovements.valueDate),
     db.select({
       id: s.advanceSettlements.id,
       code: s.advanceSettlements.code,
@@ -535,6 +559,12 @@ export async function getReconciliationReportDrillDown(
     date: row.valueDate ? String(row.valueDate).slice(0, 10) : null,
     amount: Number(row.amount),
   }));
+  const paidOut = paidOutRows.map((row) => ({
+    id: row.id, code: row.code,
+    label: 'Phiếu chi hoàn chi phí',
+    date: row.valueDate ? String(row.valueDate).slice(0, 10) : null,
+    amount: Number(row.amount),
+  }));
   const settled = settledRows.map((row) => ({
     id: row.id, code: row.code,
     label: 'Phiếu hoàn ứng',
@@ -550,6 +580,7 @@ export async function getReconciliationReportDrillDown(
       dntt: drillGroup('Tổng ĐNTT (chi đã xác nhận)', dntt),
       returned: drillGroup('Đã nộp lại (phiếu thu hoàn ứng)', returned),
       settled: drillGroup('Đã tất toán qua phiếu hoàn ứng', settled),
+      paidOut: drillGroup('Đã chi tiền mặt (phiếu chi áp vào chi phí)', paidOut),
     },
     signedBalance: canonical.items.find((row) => row.forwarderId === staffId)?.outstanding ?? 0,
   };

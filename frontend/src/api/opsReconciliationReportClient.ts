@@ -30,12 +30,14 @@ export interface OpsReconciliationReportRow {
    *  (?includeAll=true). Scoped đợt = ĐÃ ỨNG phân bổ − ĐNTT đợt. */
   remainingSigned: number;
   /** SIL-1146 — the whole-book components the balance computes from, carried
-   *  on the row: recordedTotal − dnttTotal − returnedTotal − settledTotal ==
-   *  remainingSigned (scoped đợt: allocations − lot ĐNTT, no returns). */
+   *  on the row: recordedTotal − dnttTotal − returnedTotal − settledTotal +
+   *  paidOutTotal == remainingSigned (scoped đợt: allocations − lot ĐNTT,
+   *  no returns, no cash payments). */
   recordedTotal: number;
   dnttTotal: number;
   returnedTotal: number;
   settledTotal: number;
+  paidOutTotal: number;
   /** Số dư tạm ứng CÓ DẤU (card 141026230770) — the BOOKKEEPING authority:
    *  min(đã cấp, đã giải ngân) − đã tiêu − đã trả, không kẹp về 0. Khác
    *  `remainingSigned`; dùng cho nút thu hồi, không dùng cho cột hiển thị. */
@@ -104,6 +106,7 @@ export interface OpsReconciliationDrillDown {
     dntt: OpsReconciliationDrillGroup;
     returned: OpsReconciliationDrillGroup;
     settled: OpsReconciliationDrillGroup;
+    paidOut: OpsReconciliationDrillGroup;
   };
   signedBalance: number;
 }

@@ -40,7 +40,7 @@ export function ReconciliationDrillDownDialog({ staffId, staffName, cellValue, r
   // Scoped law nets allocations against the lot's own ĐNTT only — the
   // returned/settled groups are whole-book concepts and never render there.
   const groups = data
-    ? [data.groups.recorded, data.groups.dntt, ...(scoped ? [] : [data.groups.returned, data.groups.settled])]
+    ? [data.groups.recorded, data.groups.dntt, ...(scoped ? [] : [data.groups.returned, data.groups.settled, data.groups.paidOut])]
       .filter((group) => group.items.length > 0)
     : [];
   const matchesCell = data != null && data.signedBalance === cellValue;
@@ -93,7 +93,7 @@ export function ReconciliationDrillDownDialog({ staffId, staffName, cellValue, r
             <span>
               {scoped
                 ? 'Còn phải hoàn ứng = Tạm ứng phân bổ − ĐNTT đợt'
-                : 'Còn phải hoàn ứng = Tổng đã ứng − ĐNTT − Đã nộp lại − Đã tất toán qua phiếu'}
+                : 'Còn phải hoàn ứng = Tổng đã ứng − ĐNTT − Đã nộp lại − Đã tất toán qua phiếu + Đã chi tiền mặt'}
             </span>
             <strong>
               <Money value={Math.abs(data.signedBalance)} sign={data.signedBalance > 0 ? '+' : data.signedBalance < 0 ? '−' : undefined} /> ₫

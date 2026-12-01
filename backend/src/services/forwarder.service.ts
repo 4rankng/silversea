@@ -12,6 +12,7 @@ import {
   toNoInvoicePolicySnapshotValue,
 } from './no-invoice-disbursement.service';
 import { assertForwarderMutableTripScope } from './forwarder-trip-query.service';
+import { getCashPaidTripExpenseIds } from './settlement-validation';
 export {
   getForwarderTrips,
   latestTripPhotoKey,
@@ -870,6 +871,9 @@ export async function listUnlinkedTripExpenses(forwarderId: number) {
     .innerJoin(s.advanceSettlements, eq(s.advanceSettlements.id, s.settlementExpenses.settlementId))
     .where(notInArray(s.advanceSettlements.status, ['VOIDED', 'REVERSED']));
   const linkedIds = new Set(linked.map(l => l.tripExpenseId));
+  // SIL-1476 — chi phí đã thanh toán bằng tiền mặt (phiếu chi) không được
+  // chọn lại để quyết toán: chặn trả 2 lần.
+  for (const id of await getCashPaidTripExpenseIds(db)) linkedIds.add(id);
 
   const rows = await db.select({
     id: s.tripExpenses.id,

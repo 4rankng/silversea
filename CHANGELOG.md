@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-01 — fix(accounting): phiếu chi áp khoản trả vào nghĩa vụ nhân viên, chặn trả 2 lần (SIL-1476)
+
+Repro QA: phí 29.371 ₫ (QA-CASH-DEC01-1710) trả bằng phiếu chi — Sổ quỹ + ví
+OPS đúng — nhưng "Còn phải hoàn ứng" vẫn −94.376 ₫ (kỳ vọng −65.005 ₫) và vẫn
+mời Lập phiếu hoàn ứng cho toàn bộ (nguy cơ trả 2 lần).
+
+- **paidOut — thành phần thứ năm của công thức** (Folio ch.6): `Còn phải hoàn
+  ứng = Tổng đã ứng − ĐNTT − Đã nộp lại − Đã tất toán qua phiếu + Đã chi tiền
+  mặt`. Khoản trả bằng tiền thật (phiếu chi FORWARDER OUT đã áp vào chi phí —
+  expenseCashAllocations) làm GIẢM nghĩa vụ của đúng nhân viên. Một nguồn cho
+  canonical balance, Tồn tạm ứng và roster quyết toán; báo cáo + drill mang
+  đủ thành phần (thêm cột "Đã chi tiền mặt" ở Quỹ cá nhân, thêm nhóm giao
+  dịch trong drill; Σ nhóm = ô click).
+- **Chặn trả 2 lần**: phần đã trả tiền mặt không claim/đòi lại lần hai —
+  claim lát chi phí của phiếu chi-bù trừ phần đã trả (getExpenseCashTotalsBatch);
+  picker khoản chi + validator từ chối chi phí đã thanh toán; phiếu cân đối số
+  dư vượt "số còn phải hoàn ứng" bị 400 — không đẩ số dư sang phía đối diện.
+- Đảo phiếu/REVERSED tự khôi phục (luật theo status); ví OPS, Sổ quỹ và nhánh
+  cấn trừ (phiếu hoàn ứng không phát sinh tiền quỹ) giữ nguyên hành vi.
+
+Tests: story DB 1/1 (−94.376 → −65.005 → refund −94.376 bị chặn → phiếu
+−65.005 claim đúng 1 lát 65.005 → dư 0) · sil1420 7/7 · hàng xóm DB 15/15 ·
+unit 49/49 · FE 40/40 · tsc FE+BE 0 lỗi.
+
 ## 2026-12-01 — fix(accounting): chặn thanh toán lương vượt số dư payable CÒN LẠI trước khi post (SIL-1475)
 
 Repro QA: kỳ còn 84.761 ₫, nhập 84.762 ₫ + quỹ tiền mặt R2-F2 → thanh toán

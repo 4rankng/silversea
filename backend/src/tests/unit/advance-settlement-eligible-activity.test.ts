@@ -20,24 +20,24 @@ const rowOf = (components: CanonicalSignedComponents) => ({
 
 test('a 0-balance staff WITH activity stays eligible — 5 report = 5 selection', () => {
   // PT-2611-0027: ứng 1.000.000, ĐNTT + nộp lại + tất toán = đúng 1.000.000.
-  const settledExactly = rowOf({ recorded: 1_000_000, dntt: 600_000, returned: 200_000, settled: 200_000 });
+  const settledExactly = rowOf({ recorded: 1_000_000, dntt: 600_000, returned: 200_000, settled: 200_000, paidOut: 0 });
   assert.equal(settledExactly.outstanding, 0);
   assert.equal(isSettlementEligibleRow(settledExactly), true);
 
   // A single side of activity is a seat even when the balance nets to zero.
-  const zeroedPair = rowOf({ recorded: 500_000, dntt: 500_000, returned: 0, settled: 0 });
+  const zeroedPair = rowOf({ recorded: 500_000, dntt: 500_000, returned: 0, settled: 0, paidOut: 0 });
   assert.equal(zeroedPair.outstanding, 0);
   assert.equal(isSettlementEligibleRow(zeroedPair), true);
 });
 
 test('a non-zero signed balance keeps its seat in both directions', () => {
-  assert.equal(isSettlementEligibleRow(rowOf({ recorded: 500_000, dntt: 0, returned: 0, settled: 0 })), true);
+  assert.equal(isSettlementEligibleRow(rowOf({ recorded: 500_000, dntt: 0, returned: 0, settled: 0, paidOut: 0 })), true);
   // Deficit (chi vượt ứng): ĐNTT alone signs negative — still a roster row.
-  assert.equal(isSettlementEligibleRow(rowOf({ recorded: 0, dntt: 70_000, returned: 0, settled: 0 })), true);
+  assert.equal(isSettlementEligibleRow(rowOf({ recorded: 0, dntt: 70_000, returned: 0, settled: 0, paidOut: 0 })), true);
 });
 
 test('only a phantom all-zero row drops', () => {
-  assert.equal(isSettlementEligibleRow(rowOf({ recorded: 0, dntt: 0, returned: 0, settled: 0 })), false);
+  assert.equal(isSettlementEligibleRow(rowOf({ recorded: 0, dntt: 0, returned: 0, settled: 0, paidOut: 0 })), false);
 });
 
 test('the settlement roster filter routes through the eligibility law (source pin)', () => {

@@ -8,10 +8,28 @@ import { acquireAdvisoryLocks, lockKeys } from './advisory-lock.service';
 import { getAdvanceFundedAmounts } from './advance-funding.service';
 import { getAdvanceConsumedAmounts } from './advance-consumption.service';
 import * as s from '../db/schema';
-import { eq, and, inArray, notInArray, isNull, ne, sql } from 'drizzle-orm';
+import { eq, and, inArray, notInArray, isNull, isNotNull, ne, sql } from 'drizzle-orm';
 
 /** Minimal type that accepts both `db` and `tx` (transaction). */
 type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** SIL-1476 — trip expense ids already settled with real cash (their
+ *  expenseAccountingSources link carries FORWARDER OUT RECORDED allocations).
+ *  A cash-paid expense must never be claimed again by a phiếu hoàn ứng —
+ *  the settlement validator and both pickers read this one set. */
+export async function getCashPaidTripExpenseIds(dbOrTx: DbOrTx): Promise<Set<number>> {
+  const rows = await dbOrTx.select({ tripExpenseId: s.expenseAccountingSources.linkedTripExpenseId })
+    .from(s.expenseCashAllocations)
+    .innerJoin(s.expenseCashVouchers, eq(s.expenseCashVouchers.id, s.expenseCashAllocations.voucherId))
+    .innerJoin(s.treasuryMovements, eq(s.treasuryMovements.id, s.expenseCashVouchers.treasuryMovementId))
+    .innerJoin(s.expenseAccountingSources, eq(s.expenseAccountingSources.id, s.expenseCashAllocations.expenseAccountingSourceId))
+    .where(and(
+      eq(s.expenseCashVouchers.status, 'RECORDED'),
+      eq(s.treasuryMovements.direction, 'OUT'),
+      isNotNull(s.expenseAccountingSources.linkedTripExpenseId),
+    ));
+  return new Set(rows.flatMap((row) => (row.tripExpenseId != null ? [row.tripExpenseId] : [])));
+}
 
 // ─── Error class ────────────────────────────────────────────────────────────
 
@@ -168,6 +186,13 @@ export async function validateSettlementInputs(opts: {
         .where(and(inArray(s.expenseAccountingSources.linkedTripExpenseId, tripExpenseIds),
           sql`${s.expenseAccountingSources.reconciliationId} is not null`)).limit(1);
       if (currentClaim) throw new AdvanceError(409, 'Chi phí đã được đối chiếu hoàn ứng trên bảng chi phí.');
+      // SIL-1476 — chi phí đã thanh toán bằng tiền mặt (phiếu chi OUT) không
+      // được quyết toán lại qua phiếu hoàn ứng: chặn trả 2 lần.
+      const cashPaidTripExpenses = await getCashPaidTripExpenseIds(dbOrTx);
+      const paidAlready = tripExpenseIds.filter((id) => cashPaidTripExpenses.has(id));
+      if (paidAlready.length) {
+        throw new AdvanceError(409, `Chi phí đã được thanh toán bằng tiền mặt, không thể quyết toán lại: ${paidAlready.join(', ')}`);
+      }
       const activeExpenseConditions = [
         inArray(s.settlementExpenses.tripExpenseId, tripExpenseIds),
         notInArray(s.advanceSettlements.status, ['VOIDED', 'REVERSED']),

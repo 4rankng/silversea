@@ -317,7 +317,7 @@ export default function CostReconciliationPage() {
       <section aria-label="Quỹ cá nhân từng nhân sự" className="cost-reconciliation-page__funds">
         <h2>Quỹ cá nhân từng nhân sự</h2>
         <p className="cost-reconciliation-page__fund-note">
-          Số dư quỹ = Tổng đã ứng − Tổng chi phí ĐNTT đã xác nhận − Đã nộp lại − Đã tất toán qua phiếu (toàn thời gian) — cùng đúng số "Còn phải hoàn ứng" của thẻ Báo cáo hoàn ứng và cửa sổ lập phiếu hoàn ứng. (−) công ty phải hoàn trả thêm cho nhân viên; (+) cá nhân còn giữ tiền phải hoàn trả về công ty.
+          Số dư quỹ = Tổng đã ứng − Tổng chi phí ĐNTT đã xác nhận − Đã nộp lại − Đã tất toán qua phiếu + Đã chi tiền mặt (phiếu chi áp vào chi phí) (toàn thời gian) — cùng đúng số "Còn phải hoàn ứng" của thẻ Báo cáo hoàn ứng và cửa sổ lập phiếu hoàn ứng. (−) công ty phải hoàn trả thêm cho nhân viên; (+) cá nhân còn giữ tiền phải hoàn trả về công ty.
         </p>
         {funds.isPending && <SkeletonTable rows={3} cols={4} />}
         {funds.isError && <p role="alert">{funds.error.message} <Btn variant="secondary" size="sm" onClick={() => void funds.refetch()}>Thử lại</Btn></p>}
@@ -334,6 +334,7 @@ export default function CostReconciliationPage() {
                   <th className="num">Chi ĐNTT đã xác nhận</th>
                   <th className="num">Đã nộp lại</th>
                   <th className="num">Đã tất toán qua phiếu</th>
+                  <th className="num">Đã chi tiền mặt</th>
                   <th className="num">Số dư quỹ</th>
                   <th>Cảnh báo</th>
                 </tr>
@@ -354,8 +355,9 @@ export default function CostReconciliationPage() {
                   //
                   // SIL-1146 (b) — the row's own visible math must reconcile:
                   // the columns read the row's WHOLE-BOOK components
-                  // (recordedTotal − dnttTotal − returnedTotal − settledTotal),
-                  // not the report window's flows, so the four displayed
+                  // (recordedTotal − dnttTotal − returnedTotal − settledTotal
+                  // + paidOutTotal),
+                  // not the report window's flows, so the five displayed
                   // inputs always sum to the displayed balance — the
                   // prior-period / settled amounts that used to hide behind
                   // −322.000₫-style balances now sit in their own columns.
@@ -380,6 +382,7 @@ export default function CostReconciliationPage() {
                       <td data-label="Chi ĐNTT đã xác nhận" className="num"><Money value={row.dnttTotal} /></td>
                       <td data-label="Đã nộp lại" className="num"><Money value={row.returnedTotal} /></td>
                       <td data-label="Đã tất toán qua phiếu" className="num"><Money value={row.settledTotal} /></td>
+                      <td data-label="Đã chi tiền mặt" className="num"><Money value={row.paidOutTotal} /></td>
                       <td data-label="Số dư quỹ" className="num" style={balance < 0 ? { color: 'var(--danger)' } : undefined}>
                         <button
                           type="button"

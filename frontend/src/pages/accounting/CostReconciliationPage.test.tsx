@@ -47,7 +47,7 @@ function fundRow(overrides: Partial<OpsReconciliationReportRow> = {}): OpsReconc
     staffId: 5, staffName: 'NV A', dntt: 300000, advanced: 500000, advancedRecorded: 500000, remaining: 200000,
     remainingSigned: 200000, outstandingSigned: 200000, needsCollection: true,
     direction: 'CTY_YEU_CAU_HOAN_TRA', note: 'Công ty yêu cầu nhân viên hoàn trả tạm ứng',
-    recordedTotal: 500000, dnttTotal: 300000, returnedTotal: 0, settledTotal: 0,
+    recordedTotal: 500000, dnttTotal: 300000, returnedTotal: 0, settledTotal: 0, paidOutTotal: 0,
     ...overrides,
   };
 }
@@ -354,7 +354,7 @@ describe('CostReconciliationPage (SIL-779)', () => {
     // is on the row — no hidden prior-period component left.
     expect(within(balanceRow as HTMLElement).getByText('2.144.000 ₫')).toBeInTheDocument();
     expect(within(balanceRow as HTMLElement).getByText('2.466.000 ₫')).toBeInTheDocument();
-    expect(within(balanceRow as HTMLElement).getAllByText('0 ₫')).toHaveLength(2);
+    expect(within(balanceRow as HTMLElement).getAllByText('0 ₫')).toHaveLength(3);
     expect(within(balanceRow as HTMLElement).getByText('−322.000 ₫')).toBeInTheDocument();
   });
 
@@ -376,6 +376,7 @@ describe('CostReconciliationPage (SIL-779)', () => {
         dntt: { label: 'Tổng ĐNTT (chi đã xác nhận)', items: [{ id: 2, code: null, label: 'Khoản chi ĐNTT', date: '2026-11-05', amount: 2466000 }], total: 2466000 },
         returned: { label: 'Đã nộp lại (phiếu thu hoàn ứng)', items: [], total: 0 },
         settled: { label: 'Đã tất toán qua phiếu hoàn ứng', items: [], total: 0 },
+        paidOut: { label: 'Đã chi tiền mặt (phiếu chi)', items: [], total: 0 },
       },
       signedBalance: -322000,
     });

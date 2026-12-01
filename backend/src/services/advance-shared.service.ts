@@ -678,22 +678,25 @@ export interface OutstandingAdvanceBalances {
   items: Array<{ forwarderId: number; name: string | null; outstanding: number }>;
 }
 
-/** The four whole-book sums one staff's signed settlement balance is built
- *  from (SIL-1146): Tổng đã ứng (RECORDED phiếu) − Tổng ĐNTT (confirmed OPS
- *  ≥ 0) − Đã nộp lại (phiếu thu hoàn ứng IN) − Đã tất toán qua phiếu
- *  (RECORDED advanceSettlements.refundAmount, đúng dấu). */
+/** The whole-book sums one staff's signed settlement balance is built from
+ *  (SIL-1146): Tổng đã ứng (RECORDED phiếu) − Tổng ĐNTT (confirmed OPS ≥ 0)
+ *  − Đã nộp lại (phiếu thu hoàn ứng IN) − Đã tất toán qua phiếu (RECORDED
+ *  advanceSettlements.refundAmount, đúng dấu) + Đã chi tiền mặt (phiếu chi
+ *  FORWARDER OUT đã áp vào chi phí — khoản trả bằng tiền mặt làm GIẢM nghĩa
+ *  vụ phải hoàn ứng của đúng nhân viên, không để nhân viên bị tính nợ 2 lần). */
 export interface CanonicalSignedComponents {
   recorded: number;
   dntt: number;
   returned: number;
   settled: number;
+  paidOut: number;
 }
 
 /** The pure identity behind 'Còn phải hoàn ứng' — one formula, unit-pinned,
  *  so the row's own visible math can always be recomputed from the numbers
  *  the report carries. */
 export function canonicalSignedBalance(components: CanonicalSignedComponents): number {
-  return round2dp(components.recorded - components.dntt - components.returned - components.settled);
+  return round2dp(components.recorded - components.dntt - components.returned - components.settled + components.paidOut);
 }
 
 /** SIL-1396 (FIN-06) — the roster law of 'Nhân viên được quyết toán': a staff
@@ -710,7 +713,8 @@ export function isSettlementEligibleRow(
     || row.components.recorded !== 0
     || row.components.dntt !== 0
     || row.components.returned !== 0
-    || row.components.settled !== 0;
+    || row.components.settled !== 0
+    || row.components.paidOut !== 0;
 }
 
 /** One staff's signed settlement balance WITH the whole-book components it
@@ -726,6 +730,30 @@ export interface SettlementEligibleStaffBalanceItem {
 export interface SettlementEligibleStaffBalances {
   totalOutstanding: number;
   items: SettlementEligibleStaffBalanceItem[];
+}
+
+/** SIL-1476 — "Đã chi tiền mặt" per staff: Σ expenseCashAllocations of
+ *  FORWARDER OUT RECORDED vouchers (phiếu chi đã áp vào chi phí). The one
+ *  owner of the sum — the canonical balance, the held-money law and the
+ *  settlement-eligible roster all read it, so a cash payment can never move
+ *  one surface without the others. REVERSED vouchers drop out via status. */
+export async function getCashPaidExpenseTotalsByStaff(executor: DbLike = db, forwarderUserId?: number): Promise<Map<number, number>> {
+  const rows = await executor.select({
+    staffId: s.expenseCashVouchers.counterpartyId,
+    paidOut: sql<number>`coalesce(sum(${s.expenseCashAllocations.amount}), 0)::int`,
+  }).from(s.expenseCashAllocations)
+    .innerJoin(s.expenseCashVouchers, eq(s.expenseCashVouchers.id, s.expenseCashAllocations.voucherId))
+    .innerJoin(s.treasuryMovements, eq(s.treasuryMovements.id, s.expenseCashVouchers.treasuryMovementId))
+    .where(and(
+      eq(s.expenseCashVouchers.counterpartyType, 'FORWARDER'),
+      eq(s.expenseCashVouchers.status, 'RECORDED'),
+      eq(s.treasuryMovements.direction, 'OUT'),
+      forwarderUserId ? eq(s.expenseCashVouchers.counterpartyId, forwarderUserId) : undefined,
+    ))
+    .groupBy(s.expenseCashVouchers.counterpartyId);
+  const totals = new Map<number, number>();
+  for (const row of rows) if (row.staffId != null) totals.set(row.staffId, Number(row.paidOut));
+  return totals;
 }
 
 /** The SIGNED per-staff advance balance: per request
@@ -826,6 +854,7 @@ export async function getOutstandingAdvanceBalances(forwarderUserId?: number): P
       ))
       .groupBy(s.advanceSettlements.forwarderId),
   ]);
+  const paidOutByStaff = await getCashPaidExpenseTotalsByStaff(db, forwarderUserId);
   const costsByStaff: Record<number, number> = {};
   for (const row of costRows) if (row.staffId != null) costsByStaff[row.staffId] = Number(row.dntt);
   const returnedByStaff: Record<number, number> = {};
@@ -837,7 +866,8 @@ export async function getOutstandingAdvanceBalances(forwarderUserId?: number): P
       forwarderId: row.staffId,
       name: row.name,
       outstanding: Math.max(0, Number(row.recorded) - (costsByStaff[row.staffId] ?? 0)
-        - (returnedByStaff[row.staffId] ?? 0) - (settledByStaff[row.staffId] ?? 0)),
+        - (returnedByStaff[row.staffId] ?? 0) - (settledByStaff[row.staffId] ?? 0)
+        + (paidOutByStaff.get(row.staffId) ?? 0)),
     }))
     .filter((row) => row.outstanding > 0);
   return { items, totalOutstanding: items.reduce((total, row) => total + row.outstanding, 0) };
@@ -908,6 +938,7 @@ export async function getSettlementEligibleStaffBalances(forwarderUserId?: numbe
       ))
       .groupBy(s.advanceSettlements.forwarderId),
   ]);
+  const paidOutByStaff = await getCashPaidExpenseTotalsByStaff(db, forwarderUserId);
 
   const recordedByStaff = new Map<number, number>();
   for (const row of recordedRows) recordedByStaff.set(row.staffId, Number(row.recorded));
@@ -923,6 +954,7 @@ export async function getSettlementEligibleStaffBalances(forwarderUserId?: numbe
     ...costsByStaff.keys(),
     ...returnedByStaff.keys(),
     ...settledByStaff.keys(),
+    ...paidOutByStaff.keys(),
   ]);
   const staffIdList = [...staffIds].filter((id) => Number.isInteger(id) && id > 0);
   const userRows = staffIdList.length
@@ -937,7 +969,8 @@ export async function getSettlementEligibleStaffBalances(forwarderUserId?: numbe
       const dntt = costsByStaff.get(staffId) ?? 0;
       const returned = returnedByStaff.get(staffId) ?? 0;
       const settled = settledByStaff.get(staffId) ?? 0;
-      const components = { recorded, dntt, returned, settled };
+      const paidOut = paidOutByStaff.get(staffId) ?? 0;
+      const components = { recorded, dntt, returned, settled, paidOut };
       return {
         forwarderId: staffId,
         name: nameById.get(staffId) ?? `NV #${staffId}`,
