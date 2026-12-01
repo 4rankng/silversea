@@ -361,3 +361,29 @@
 }
 .customer-shell__unlinked h1 { margin: 0; font-size: var(--text-title-size); line-height: 1.4; }
 .customer-shell__unlinked p { margin: 0; max-width: 58ch; color: var(--ink-3); }
+
+/* SIL-1501 (EXP-03) — browser print of the statement must paginate the FULL
+   page. The ≤1023px shell is a fixed 100dvh flex column whose
+   .customer-shell__content scrolls, so print clipped that scrollport to one
+   viewport (summary + first follow-up cards) and dropped every transaction
+   row below the fold. Un-clip the shell for print and keep navigation chrome
+   off the paper. Scoped to the statement page (.portal-ledger). */
+@media print {
+  body:has(.portal-ledger) .customer-shell {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+  body:has(.portal-ledger) .customer-shell__content {
+    overflow: visible;
+    margin-left: 0;
+    padding-bottom: 0;
+  }
+  body:has(.portal-ledger) .customer-shell__sidebar,
+  body:has(.portal-ledger) .customer-shell__mobile-header,
+  body:has(.portal-ledger) .customer-shell__desktop-topbar,
+  body:has(.portal-ledger) .customer-shell__bottom-nav,
+  body:has(.portal-ledger) .customer-shell__account-popover {
+    display: none;
+  }
+}

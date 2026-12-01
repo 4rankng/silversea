@@ -900,3 +900,22 @@ a.portal-list__row:focus-visible {
 
 /* The statement's filter controls take their height from the shared bar
    (`--filter-control-h`, touch floor on coarse pointers) — see FilterBar.css. */
+
+/* SIL-1501 (EXP-03) — the printed statement is a document, not the screen:
+   the filter form (date inputs + Áp dụng kỳ/XLSX/PDF actions) is chrome and
+   stays off paper while the applied-period label in the panel heading keeps
+   identifying the kỳ. Rows print whole with their receipt refs, and the
+   sticky thead drops its screen scrollport offset so headers paginate
+   normally. The ledger itself is never hidden in print. */
+@media print {
+  body:has(.portal-ledger) .portal-panel form {
+    display: none;
+  }
+  body:has(.portal-ledger) .portal-ledger .record-table thead th {
+    position: static;
+  }
+  body:has(.portal-ledger) .portal-ledger .record-table tbody tr,
+  body:has(.portal-ledger) .portal-due-list .portal-due-row {
+    break-inside: avoid;
+  }
+}

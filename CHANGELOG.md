@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-01 — fix(portal): in sao kê từ browser ra đủ dòng giao dịch + số phiếu thu (SIL-1501)
+
+Repro QA: Sao kê công nợ Long Minh → In từ browser (điện thoại) — ra đúng 1
+trang: header + kỳ + 2 phép đối chiếu + thẻ Cần theo dõi; mất toàn bộ mục
+"Chi tiết giao dịch" (gồm dòng phiếu thu 17.454 ₫ + số dư chạy). PDF/XLSX
+tải riêng vẫn đủ 7 trang.
+
+- **Nguyên nhân (FE)** — shell khách ≤1023px là flex column cao cố định
+  100dvh với `.customer-shell__content` là scrollport (`overflow-y: auto`);
+  browser print cắt scrollport theo khung nhìn nên nội dung dưới nếp gấp
+  không được phân trang (cùng họ defect với clip cuộn app-shell).
+- **Print layout (FE)** — `@media print` scoped `body:has(.portal-ledger)`:
+  bỏ chiều cao cố định + overflow của shell khi in để nội dung phân trang
+  đầy đủ; ẩn chrome màn hình (sidebar, header, bottom nav, form lọc + nút
+  Áp dụng kỳ/XLSX/PDF); giữ nhãn "Kỳ đã áp dụng"; thead hết dính offset cuộn
+  màn hình; dòng giao dịch + thẻ theo dõi không bị cắt giữa trang. Bảng
+  ledger KHÔNG bị ẩn khi in (contract pin). Số phiếu thu
+  (`.portal-table__receipt`) in cùng dòng.
+- **Test** — FE portal 59/59 (10 files, 4 pin mới
+  `PortalStatementPage.sil1501-print.test.tsx`) · `tsc -b` clean · smoke
+  Playwright print-emulation 390px: screen kẹt 786/6.255px (đúng defect),
+  print đủ 40/40 dòng + ẩn chrome + thead static.
+
 ## 2026-12-01 — fix(accounting): bảng kê NCC hết chèn dữ liệu lạ, đúng vai trò 2 bên, VAT theo nguồn (SIL-1482)
 
 Repro QA: tạo bảng kê NCC 38.157 ₫ / 48.263 ₫ → Xuất Excel — workbook chèn
