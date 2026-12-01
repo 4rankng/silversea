@@ -34,7 +34,7 @@ vi.mock('../../../hooks/useCatalogQueries', () => ({
     data: [
       { id: 1, code: '8T', name: 'Xe 8 tấn', isContainer: false },
       { id: 2, code: 'CONT20', name: 'Container 20 feet', isContainer: true },
-      { id: 3, code: 'CONT20.HEAVY', name: 'Cont 20 nặng - Trọng tải > 20 tấn', isContainer: true },
+      { id: 3, code: 'CONT20.HEAVY', name: 'Cont 20 nặng - Trọng tải >= 20 tấn', isContainer: true },
     ],
   }),
 }));

@@ -32,12 +32,15 @@ export type ContainerPriceClassResolution =
   | { ok: true; code: ContainerPriceClassCode }
   | { ok: false; reason: 'MISSING_WEIGHT'; message: string };
 
-// VN labels exactly as the customer's sheet names the four columns.
+// VN labels for the four split columns. The light pair is the customer sheet
+// verbatim; the heavy pair reads ">= 20 tấn" — the sheet's "> 20 tấn" spelling
+// contradicted the boundary law above (exactly 20.0t is HEAVY), so Folio 9.2/9.3
+// ("từ 20 tấn trở lên") ruled the label to the >= spelling (SIL-1474).
 export const CONTAINER_PRICE_CLASS_LABELS: Record<ContainerPriceClassCode, string> = {
   'CONT20.LIGHT': 'Cont 20 - Trọng tải < 20 tấn',
-  'CONT20.HEAVY': 'Cont 20 - Trọng tải > 20 tấn',
+  'CONT20.HEAVY': 'Cont 20 - Trọng tải >= 20 tấn',
   'CONT40.LIGHT': 'Cont 40 nhẹ - Trọng tải < 20 tấn',
-  'CONT40.HEAVY': 'Cont 40 nặng - Trọng tải > 20 tấn',
+  'CONT40.HEAVY': 'Cont 40 nặng - Trọng tải >= 20 tấn',
 };
 
 export const MISSING_WEIGHT_MESSAGE = 'Thiếu trọng tải';

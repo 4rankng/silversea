@@ -36,12 +36,12 @@ test('missing weight blocks: null / undefined / NaN / 0 / negative → MISSING_W
   }
 });
 
-test('labels are the customer sheet verbatim', () => {
+test('labels: heavy band reads >= 20 tấn — the label must not contradict the boundary law (SIL-1474)', () => {
   assert.deepEqual(CONTAINER_PRICE_CLASS_LABELS, {
     'CONT20.LIGHT': 'Cont 20 - Trọng tải < 20 tấn',
-    'CONT20.HEAVY': 'Cont 20 - Trọng tải > 20 tấn',
+    'CONT20.HEAVY': 'Cont 20 - Trọng tải >= 20 tấn',
     'CONT40.LIGHT': 'Cont 40 nhẹ - Trọng tải < 20 tấn',
-    'CONT40.HEAVY': 'Cont 40 nặng - Trọng tải > 20 tấn',
+    'CONT40.HEAVY': 'Cont 40 nặng - Trọng tải >= 20 tấn',
   });
 });
 

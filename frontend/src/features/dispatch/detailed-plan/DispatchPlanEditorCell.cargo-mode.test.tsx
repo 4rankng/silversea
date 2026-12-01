@@ -74,9 +74,9 @@ vi.mock('../../../hooks/usePricingQueries', () => ({
 const { sizeClassesFixture } = vi.hoisted(() => ({
   sizeClassesFixture: [
     { id: 1, code: 'CONT20.LIGHT', name: 'Cont 20 - Trọng tải < 20 tấn' },
-    { id: 2, code: 'CONT20.HEAVY', name: 'Cont 20 - Trọng tải > 20 tấn' },
+    { id: 2, code: 'CONT20.HEAVY', name: 'Cont 20 - Trọng tải >= 20 tấn' },
     { id: 3, code: 'CONT40.LIGHT', name: 'Cont 40 nhẹ - Trọng tải < 20 tấn' },
-    { id: 4, code: 'CONT40.HEAVY', name: 'Cont 40 nặng - Trọng tải > 20 tấn' },
+    { id: 4, code: 'CONT40.HEAVY', name: 'Cont 40 nặng - Trọng tải >= 20 tấn' },
   ],
 }));
 vi.mock('../../../hooks/useCatalogQueries', () => ({

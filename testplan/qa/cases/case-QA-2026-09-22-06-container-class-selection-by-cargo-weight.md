@@ -47,9 +47,13 @@ row-action sweeps; no batch weight edits; no quotation grid edits in this case.
 
 ## Steps and expected values
 
-1. **Labels verbatim** (staging): the vehicle-class catalog/grid shows the four labels exactly as the
-   customer file writes them: **"Cont 20 - Trọng tải < 20 tấn"**, **"Cont 20 - Trọng tải > 20 tấn"**,
-   **"Cont 40 nhẹ - Trọng tải < 20 tấn"**, **"Cont 40 nặng - Trọng tải > 20 tấn"** (card criterion 1).
+1. **Labels verbatim** (staging): the vehicle-class catalog/grid shows the four labels exactly:
+   **"Cont 20 - Trọng tải < 20 tấn"**, **"Cont 20 - Trọng tải >= 20 tấn"**,
+   **"Cont 40 nhẹ - Trọng tải < 20 tấn"**, **"Cont 40 nặng - Trọng tải >= 20 tấn"** (card criterion 1).
+   Note (SIL-1474, 01/12/2026): the heavy pair's "> 20 tấn" spelling was reworded to ">= 20 tấn" per
+   Folio 9.2/9.3 ("từ 20 tấn trở lên") — the sheet's spelling contradicted ruling 4a (exactly 20,0 t is
+   NẶNG). The fixture price columns quoted in later steps ("Cont 20 >20t") keep the customer sheet's own
+   column names and are NOT the catalog labels.
 2. **18 t → nhẹ column.** On fixture lot A (Cont20): enter cargo weight **18**; read the priced amount.
    Expected: price from column **"Cont 20 <20t"** — fixture amount 3.900.000; liters stay **64** (fuel norms
    unchanged). (Card criterion 2.)
@@ -76,7 +80,8 @@ row-action sweeps; no batch weight edits; no quotation grid edits in this case.
   the basis is the entered cargo weight; missing weight blocks with "Thiếu trọng tải" and never defaults;
   revert restores the baseline selections.
 - FAIL = 20,0 → nhẹ; any liters change on reclass; gross-based classification; missing weight silently
-  defaulting to nhẹ; label drift from the customer's verbatim strings; revert drift.
+  defaulting to nhẹ; label drift from the canonical strings (heavy band must read ">= 20 tấn", SIL-1474);
+  revert drift.
 
 ## Rungs
 

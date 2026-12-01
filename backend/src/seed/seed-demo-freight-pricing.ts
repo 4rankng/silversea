@@ -75,17 +75,19 @@ const CANONICAL_CLASSES = [
 ] as const;
 
 // Card 20260922_58 (catalog half): four container PRICE classes split by
-// cargo weight — labels verbatim from the customer sheet (BÁO GIÁ MẪU 1,
-// LONG MINH). Weight does not split fuel norms (sheet pairs share
+// cargo weight — light labels verbatim from the customer sheet (BÁO GIÁ MẪU 1,
+// LONG MINH); heavy labels read ">= 20 tấn" per Folio 9.2/9.3 (the sheet's
+// "> 20 tấn" spelled a boundary its own pricing law excludes — exactly 20.0t
+// is HEAVY, SIL-1474). Weight does NOT split fuel norms (sheet pairs share
 // lít/chuyến: 64/64 and 70/70), so norms stay keyed on CONT20/CONT40 and
 // the price-selection half (card _66) resolves the class via shared
 // resolveContainerPriceClass (boundary: <20t light, >=20t heavy, missing
 // weight blocks).
 const CANONICAL_CONTAINER_PRICE_CLASSES = [
   { code: 'CONT20.LIGHT', name: 'Cont 20 - Trọng tải < 20 tấn', isContainer: true, sortOrder: 10 },
-  { code: 'CONT20.HEAVY', name: 'Cont 20 - Trọng tải > 20 tấn', isContainer: true, sortOrder: 11 },
+  { code: 'CONT20.HEAVY', name: 'Cont 20 - Trọng tải >= 20 tấn', isContainer: true, sortOrder: 11 },
   { code: 'CONT40.LIGHT', name: 'Cont 40 nhẹ - Trọng tải < 20 tấn', isContainer: true, sortOrder: 12 },
-  { code: 'CONT40.HEAVY', name: 'Cont 40 nặng - Trọng tải > 20 tấn', isContainer: true, sortOrder: 13 },
+  { code: 'CONT40.HEAVY', name: 'Cont 40 nặng - Trọng tải >= 20 tấn', isContainer: true, sortOrder: 13 },
 ] as const;
 
 // Design liters/km ladder (CuocPhiThietKeDB.docx §3.3) — DEMO until the

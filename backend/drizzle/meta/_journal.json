@@ -1347,6 +1347,13 @@
       "when": 1796028001000,
       "tag": "20261130220000_sil1470_driver_cost_receipt_number",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1796116800000,
+      "tag": "20261201120000_sil1474_heavy_label_ge_20",
+      "breakpoints": true
     }
   ]
 }

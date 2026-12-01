@@ -22,9 +22,9 @@ type QuotationViewShape = QuotationView;
 
 function classLabel(code: string): string {
   if (code === 'CONT20.LIGHT') return 'Cont 20 - Trọng tải < 20 tấn';
-  if (code === 'CONT20.HEAVY') return 'Cont 20 - Trọng tải > 20 tấn';
+  if (code === 'CONT20.HEAVY') return 'Cont 20 - Trọng tải >= 20 tấn';
   if (code === 'CONT40.LIGHT') return 'Cont 40 nhẹ - Trọng tải < 20 tấn';
-  if (code === 'CONT40.HEAVY') return 'Cont 40 nặng - Trọng tải > 20 tấn';
+  if (code === 'CONT40.HEAVY') return 'Cont 40 nặng - Trọng tải >= 20 tấn';
   if (code === 'CONT20') return 'Cont 20';
   if (code === 'CONT40') return 'Cont 40';
   return `Xe ${code}`;

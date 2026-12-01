@@ -36,11 +36,15 @@ function cellNumber(sheet: ExcelJS.Worksheet, row: number, col: number): number 
   const text = cellText(sheet, row, col).replace(/\./g, '').replace(/,/g, '.');
   return text ? (Number.isFinite(Number(text)) ? Number(text) : null) : null;
 }
-function classCodeFromLabel(label: string): string | null {
+// Sheet labels → class codes. The heavy patterns accept both the old sheet
+// spelling ('> 20') and the Folio-ruled '>= 20' (SIL-1474) — a system export
+// writes the canonical label and a re-import must resolve it back to the same
+// code (round-trip law, card 20260922_57).
+export function classCodeFromLabel(label: string): string | null {
   const text = label.trim().replace(/\s+/g, ' ');
-  if (/cont(ainer)?\s*20.*(>\s*20|nặng)/i.test(text)) return 'CONT20.HEAVY';
+  if (/cont(ainer)?\s*20.*(>=?\s*20|nặng)/i.test(text)) return 'CONT20.HEAVY';
   if (/cont(ainer)?\s*20.*(<\s*20|nhẹ)/i.test(text)) return 'CONT20.LIGHT';
-  if (/cont(ainer)?\s*40.*(>\s*20|nặng)/i.test(text)) return 'CONT40.HEAVY';
+  if (/cont(ainer)?\s*40.*(>=?\s*20|nặng)/i.test(text)) return 'CONT40.HEAVY';
   if (/cont(ainer)?\s*40.*(<\s*20|nhẹ)/i.test(text)) return 'CONT40.LIGHT';
   if (/^cont(ainer)?\s*20$/i.test(text)) return 'CONT20';
   if (/^cont(ainer)?\s*40$/i.test(text)) return 'CONT40';
