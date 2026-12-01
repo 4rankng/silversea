@@ -9,9 +9,11 @@
 // Status is derived, never stored: invoiceNumber null → CHO_DOI (chờ đổi),
 // non-null → DA_DOI (đã đổi). The [Đổi sang Hóa đơn] conversion overwrites
 // the source row IN PLACE (never a second cost row, never a money movement),
-// applying the V17 invoice-number ledger law (invoice-number-conflict.service)
-// so the new Số HĐ cannot collide with one already live anywhere in the
-// ledger. is_receipt stays true after the conversion so the row remains
+// applying the V17 invoice-number dedup ON THE CONVERTING ROW'S LOT (CR12-04
+// SIL-1465: "áp chống trùng Số HĐ trên cùng lô theo V17" — Folio Ch.6 checks
+// the lot; one paper may cover two lots, the CR-011 §5.1.6 rationale. The
+// SIL-1101 ledger-wide law — K2.119's duplicate-payment harm — stays on every
+// CREATION lane). is_receipt stays true after the conversion so the row remains
 // listed — now as DA_DOI — and every wire reading invoice numbers (phoi-phieu,
 // wallet, debit) sees the new number after a refetch.
 //
@@ -19,7 +21,7 @@
 // middleware captures actor + payload, and the conversion writes an
 // EXPENSE_ACCOUNTING_UPDATED-style auditLogs row with old -> new values.
 
-import { aliasedTable, and, eq, isNull, notInArray, sql } from 'drizzle-orm';
+import { aliasedTable, and, eq, isNotNull, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { db, type Executor } from '../db';
 import * as s from '../db/schema';
 import { ApiError } from '../errors';
@@ -27,10 +29,9 @@ import {
   assertInvoiceNumberAvailable,
   withInvoiceNumberUniqueGuard,
 } from './invoice-number-conflict.service';
-import {
-  duplicateOpsInvoiceMessage,
-  findLiveDuplicateOpsInvoiceNumber,
-} from './ops-expenses.service';
+import { acquireAdvisoryLock, lockKeys } from './advisory-lock.service';
+import { normalizeOpsInvoiceNumber } from './ops-invoice-number';
+import { duplicateOpsInvoiceMessage } from './ops-expenses.service';
 
 export type ReceiptSourceKind = 'OPS' | 'TRIP' | 'EXPENSE' | 'DRIVER';
 export type ReceiptTrackingStatus = 'CHO_DOI' | 'DA_DOI';
@@ -249,10 +250,14 @@ const driverSelection = {
   // The declaration IS evidence_kind='RECEIPT' (SIL-769); SIL-1470 added the
   // paper số the accounting drawer declares alongside it (receipt_number).
   receiptNumber: s.driverIncidentalCosts.receiptNumber,
-  // Card 20261005 payer law: an undecided (null) or company-paid driver cost
-  // names nobody; a driver-paid one names the driver's account.
-  payerName: sql<string | null>`case when ${s.driverIncidentalCosts.payerKind} is null or ${s.driverIncidentalCosts.payerKind} = 'COMPANY'
-    then null else ${driverUsers.fullName} end`,
+  // SIL-1465 QA retest (comment 13738) — "Người chi / Bộ phận" must identify
+  // the spender of a driver-created row: the driver, whatever the settlement
+  // later decides (the sheet's follow-up handle — "—" failed the retest on
+  // both driver rows). Card 20261005's "company-paid names nobody" display
+  // rule is superseded for THIS column only; payerKind keeps its settlement
+  // semantics. A driver without a linked account falls back to the drivers
+  // sheet name.
+  payerName: sql<string | null>`coalesce(${driverUsers.fullName}, ${s.drivers.name})`,
   invoiceNumber: s.driverIncidentalCosts.invoiceNumber,
   invoiceDate: s.driverIncidentalCosts.invoiceDate,
   updatedAt: s.driverIncidentalCosts.createdAt,
@@ -362,6 +367,66 @@ function missingRowError(kind: ReceiptSourceKind): ApiError {
   return new ApiError(404, `Không tìm thấy khoản chi cần đổi (${kind}).`);
 }
 
+/** CR12-04 (SIL-1465) — the [Đổi sang Hóa đơn] dedup scope is THE LOT ("áp
+ *  chống trùng Số HĐ trên cùng lô theo V17"; Folio Ch.6 checks the lot). The
+ *  convert labels an obligation that already exists — no second row, no money
+ *  movement — so the SIL-1101 ledger-wide law (K2.119's duplicate-payment
+ *  harm) stays on every CREATION lane while here one paper may legitimately
+ *  cover two lots (the CR-011 §5.1.6 rationale, already law for the driver
+ *  store). The lot's live rows in the OPS + TRIP stores conflict — the driver
+ *  store stays exempt from conflict scans (CR-011). A row with no lot
+ *  (supplier bills, shipmentless trips) keeps the ledger-wide law: there is
+ *  no lot to scope to. Same case/space-insensitive fold as everywhere;
+ *  voided/rejected rows never conflict. The folded-number advisory lock
+ *  serializes this check against the creation lanes' check-then-insert the
+ *  same way assertInvoiceNumberAvailable does. */
+async function assertInvoiceNumberFreeOnLot(
+  executor: Executor,
+  invoiceNumber: string,
+  shipmentId: number | null,
+  exclude: { sourceKind: ReceiptSourceKind; sourceId: number },
+): Promise<void> {
+  const normalized = normalizeOpsInvoiceNumber(invoiceNumber);
+  if (normalized === '') return;
+  await acquireAdvisoryLock(executor, lockKeys.invoiceNumber(normalized));
+  if (shipmentId == null) {
+    await assertInvoiceNumberAvailable(executor, invoiceNumber,
+      exclude.sourceKind === 'TRIP' ? { excludeTripExpenseId: exclude.sourceId } : {});
+    return;
+  }
+  const [opsHit] = await executor.select({ invoiceNumber: s.opsExpenseEntries.invoiceNumber })
+    .from(s.opsExpenseEntries)
+    .where(and(
+      eq(s.opsExpenseEntries.shipmentId, shipmentId),
+      isNotNull(s.opsExpenseEntries.invoiceNumber),
+      notInArray(s.opsExpenseEntries.approvalStatus, ['VOIDED', 'REJECTED']),
+      sql`regexp_replace(lower(${s.opsExpenseEntries.invoiceNumber}), '[[:space:]]+', '', 'g') = ${normalized}`,
+      exclude.sourceKind === 'OPS' ? ne(s.opsExpenseEntries.id, exclude.sourceId) : undefined,
+    ))
+    .orderBy(s.opsExpenseEntries.id)
+    .limit(1);
+  if (opsHit) {
+    throw new ApiError(409, duplicateOpsInvoiceMessage(invoiceNumber), undefined,
+      { code: 'INVOICE_NUMBER_DUPLICATE_ON_LOT', invoiceNumber: opsHit.invoiceNumber });
+  }
+  const [tripHit] = await executor.select({ invoiceNumber: s.tripExpenses.invoiceNumber })
+    .from(s.tripExpenses)
+    .innerJoin(s.trips, eq(s.trips.id, s.tripExpenses.tripId))
+    .where(and(
+      eq(s.trips.shipmentId, shipmentId),
+      isNotNull(s.tripExpenses.invoiceNumber),
+      notInArray(s.tripExpenses.approvalStatus, ['VOIDED', 'REJECTED']),
+      sql`regexp_replace(lower(${s.tripExpenses.invoiceNumber}), '[[:space:]]+', '', 'g') = ${normalized}`,
+      exclude.sourceKind === 'TRIP' ? ne(s.tripExpenses.id, exclude.sourceId) : undefined,
+    ))
+    .orderBy(s.tripExpenses.id)
+    .limit(1);
+  if (tripHit) {
+    throw new ApiError(409, duplicateOpsInvoiceMessage(invoiceNumber), undefined,
+      { code: 'INVOICE_NUMBER_DUPLICATE_ON_LOT', invoiceNumber: tripHit.invoiceNumber });
+  }
+}
+
 /**
  * Overwrite the source row's invoice identity IN PLACE. The is_receipt flag
  * and every amount/fund posting stay untouched — no second cost row is ever
@@ -381,14 +446,10 @@ export async function convertReceiptTrackingRow(
         invoiceNumber: s.opsExpenseEntries.invoiceNumber, invoiceDate: s.opsExpenseEntries.invoiceDate,
       }).from(s.opsExpenseEntries).where(eq(s.opsExpenseEntries.id, input.sourceId)).limit(1);
       if (!row) throw missingRowError('OPS');
-      // CR-010 E2 (SIL-882) — the one-invoice-per-lot law, self-excluding:
-      // re-entering the row's own paper number never 409s.
-      const lotHit = await findLiveDuplicateOpsInvoiceNumber(row.shipmentId, invoiceNumber, executor);
-      if (lotHit && lotHit.id !== row.id) {
-        throw new ApiError(409, duplicateOpsInvoiceMessage(invoiceNumber), undefined,
-          { code: 'OPS_EXPENSE_INVOICE_DUPLICATE', invoiceNumber: lotHit.invoiceNumber });
-      }
-      await assertInvoiceNumberAvailable(executor, invoiceNumber, { excludeShipmentId: row.shipmentId });
+      // CR-010 E2 (SIL-882) + CR12-04 (SIL-1465) — the one-invoice-per-lot law,
+      // self-excluding (re-entering the row's own paper number never 409s);
+      // the lot is the whole scope of the convert dedup (Folio Ch.6).
+      await assertInvoiceNumberFreeOnLot(executor, invoiceNumber, row.shipmentId, { sourceKind: 'OPS', sourceId: row.id });
       await executor.update(s.opsExpenseEntries)
         .set({ invoiceNumber, invoiceDate: input.invoiceDate, updatedAt: new Date() })
         .where(eq(s.opsExpenseEntries.id, row.id));
@@ -401,9 +462,12 @@ export async function convertReceiptTrackingRow(
       const [row] = await executor.select({
         id: s.tripExpenses.id,
         invoiceNumber: s.tripExpenses.invoiceNumber, invoiceDate: s.tripExpenses.invoiceDate,
-      }).from(s.tripExpenses).where(eq(s.tripExpenses.id, input.sourceId)).limit(1);
+        shipmentId: s.trips.shipmentId,
+      }).from(s.tripExpenses)
+        .leftJoin(s.trips, eq(s.trips.id, s.tripExpenses.tripId))
+        .where(eq(s.tripExpenses.id, input.sourceId)).limit(1);
       if (!row) throw missingRowError('TRIP');
-      await assertInvoiceNumberAvailable(executor, invoiceNumber, { excludeTripExpenseId: row.id });
+      await assertInvoiceNumberFreeOnLot(executor, invoiceNumber, row.shipmentId, { sourceKind: 'TRIP', sourceId: row.id });
       await executor.update(s.tripExpenses)
         .set({ invoiceNumber, invoiceDate: input.invoiceDate, updatedAt: new Date() })
         .where(eq(s.tripExpenses.id, row.id));
@@ -416,12 +480,16 @@ export async function convertReceiptTrackingRow(
       const [row] = await executor.select({
         id: s.driverIncidentalCosts.id,
         invoiceNumber: s.driverIncidentalCosts.invoiceNumber, invoiceDate: s.driverIncidentalCosts.invoiceDate,
-      }).from(s.driverIncidentalCosts).where(eq(s.driverIncidentalCosts.id, input.sourceId)).limit(1);
+        shipmentId: s.trips.shipmentId,
+      }).from(s.driverIncidentalCosts)
+        .innerJoin(s.trips, eq(s.trips.id, s.driverIncidentalCosts.tripId))
+        .where(eq(s.driverIncidentalCosts.id, input.sourceId)).limit(1);
       if (!row) throw missingRowError('DRIVER');
-      // The driver store left the DB-level unique index (SIL-1109 follow-up),
-      // so the ledger-wide pre-check IS the law here; the guard still wraps
+      // The driver store left the DB-level unique index (SIL-1109 follow-up /
+      // CR-011) and stays exempt from conflict scans; the lot's OPS + TRIP
+      // rows still conflict (CR12-04 same-lot law), and the guard still wraps
       // the update for the exotic race.
-      await assertInvoiceNumberAvailable(executor, invoiceNumber);
+      await assertInvoiceNumberFreeOnLot(executor, invoiceNumber, row.shipmentId, { sourceKind: 'DRIVER', sourceId: row.id });
       await executor.update(s.driverIncidentalCosts)
         .set({ invoiceNumber, invoiceDate: input.invoiceDate })
         .where(eq(s.driverIncidentalCosts.id, row.id));
@@ -437,8 +505,9 @@ export async function convertReceiptTrackingRow(
     if (!row) throw missingRowError('EXPENSE');
     // The store has no invoice columns: its reference (receipt_id) IS the
     // invoice field the conversion overwrites (audit.service names it Số hóa
-    // đơn); invoice_date stays null per store shape.
-    await assertInvoiceNumberAvailable(executor, invoiceNumber);
+    // đơn); invoice_date stays null per store shape. Supplier bills carry no
+    // lot, so the helper falls back to the SIL-1101 ledger-wide law.
+    await assertInvoiceNumberFreeOnLot(executor, invoiceNumber, null, { sourceKind: 'EXPENSE', sourceId: row.id });
     await executor.update(s.expenses)
       .set({ receiptId: invoiceNumber, updatedAt: new Date() })
       .where(eq(s.expenses.id, row.id));

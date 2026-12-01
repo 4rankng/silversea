@@ -182,4 +182,13 @@ describe('driver cost draft table — derived evidence kind + all-or-nothing bat
     expect(screen.getByText('Phiếu thu')).toBeTruthy();
     expect(screen.getByText('Chưa phân loại chứng từ')).toBeTruthy();
   });
+
+  it('SIL-1465 QA 13738: a converted receipt row shows its official invoice number, never the stale Phiếu thu caption', async () => {
+    api.listIncidentalCosts.mockResolvedValue([
+      { id: 5, tripId: 42, driverId: 7, costType: DriverIncidentalCostType.CONTAINER_WELD, costGroup: 'DRIVER_SHIPMENT', feeName: 'Hàn container', amount: '70000', occurredAt: '2026-09-16', note: null, receiptStorageKey: null, evidenceKind: 'RECEIPT', invoiceNumber: 'HD-202', invoiceDate: '2026-09-20', createdAt: '2026-09-16T02:00:00Z' },
+    ]);
+    setup();
+    expect(await screen.findByText('HĐ HD-202')).toBeTruthy();
+    expect(screen.queryByText('Phiếu thu')).toBeNull();
+  });
 });

@@ -21,6 +21,21 @@ describe('driver own-cost correction', () => {
     // number untouched.
     expect(api.update.mock.calls[0][1]).not.toHaveProperty('invoiceNumber'); expect(api.update.mock.calls[0][1]).not.toHaveProperty('invoiceDate');
   });
+  it('SIL-1465 QA 13738: a Phiếu-thu row offers "Số phiếu thu (tùy chọn)" and the update ships receiptNumber', async () => {
+    const receiptRow = { ...entry, id: 42, sourceId: 9, costGroup: 'DRIVER_SHIPMENT', expenseTypeCode: 'CONTAINER_WASH', feeName: 'Phí vệ sinh', isReceipt: true, receiptNumber: 'PT-9' } as ExpenseAccountingEntry;
+    form(receiptRow);
+    const field = screen.getByLabelText('Số phiếu thu (tùy chọn)');
+    fireEvent.change(field, { target: { value: 'PT-2026-777' } });
+    fireEvent.change(screen.getByLabelText(/Thực chi/), { target: { value: '110000' } });
+    fireEvent.change(screen.getByLabelText(/Lý do điều chỉnh/), { target: { value: 'Sửa số phiếu thu' } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Sửa khoản chi Phí vệ sinh' }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(api.update.mock.calls[0][1]).toMatchObject({ receiptNumber: 'PT-2026-777' });
+    // The invoice pair still never rides the driver edit surface (card
+    // 141026230700) — the receipt số is a different lane.
+    expect(api.update.mock.calls[0][1]).not.toHaveProperty('invoiceNumber');
+    expect(api.update.mock.calls[0][1]).not.toHaveProperty('invoiceDate');
+  });
   it('card 141026230700: a lot row correction mounts no Số/Ngày hóa đơn and preserves the stored number', async () => {
     const lot = { ...entry, id: 41, sourceId: 8, costGroup: 'DRIVER_SHIPMENT', expenseTypeCode: 'LIFTING', feeName: 'Nâng container', invoiceNumber: 'HD-101', invoiceDate: '2026-09-20' } as ExpenseAccountingEntry;
     form(lot);

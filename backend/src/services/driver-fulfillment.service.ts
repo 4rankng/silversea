@@ -566,6 +566,10 @@ export async function insertDriverIncidentalCostTx(
     note: input.note ?? null,
     receiptStorageKey: input.receiptStorageKey ?? null,
     evidenceKind: input.evidenceKind ?? null,
+    // SIL-1465 — the Phiếu-thu paper số rides the create body (the "Số phiếu
+    // thu (tùy chọn)" the driver form offers when the tick is Phiếu thu) and
+    // lands on the row the receipt-tracking sheet reads.
+    receiptNumber: input.receiptNumber?.trim() || null,
     recordedBy,
     // Card 20261005 — "Người chi" is gone from driver costs: the driver records
     // what they actually paid, accounting decides the payer later. No payer

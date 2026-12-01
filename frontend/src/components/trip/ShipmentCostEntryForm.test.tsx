@@ -436,6 +436,23 @@ describe('driver expense workflow — TC-CP-LX', () => {
     expect(api.createIncidentalCosts.mock.calls[0][1][0].invoiceNumber).toBeUndefined();
   });
 
+  it('SIL-1465 QA 13738: the Phiếu-thu tick reveals "Số phiếu thu (tùy chọn)" and the batch ships receiptNumber', async () => {
+    setup(); await open();
+    const kindGroup = screen.getByRole('group', { name: 'Loại chứng từ' });
+    // Invoiced default (Phí nâng): the receipt-số field stays hidden — card
+    // 141026230700 removed the INVOICE pair, and this is not it.
+    expect(screen.queryByLabelText('Số phiếu thu (tùy chọn)')).toBeNull();
+    fireEvent.click(within(kindGroup).getByRole('button', { name: 'Phiếu thu' }));
+    const receiptField = screen.getByLabelText('Số phiếu thu (tùy chọn)');
+    fireEvent.change(receiptField, { target: { value: 'PT-2026-555' } });
+    fireEvent.change(screen.getByLabelText(/Số tiền/), { target: { value: '500000' } });
+    await uploadReceipt();
+    fireEvent.click(screen.getByRole('button', { name: /^Lưu tất cả/ }));
+    await waitFor(() => expect(api.createIncidentalCosts).toHaveBeenCalledTimes(1));
+    expect(api.createIncidentalCosts.mock.calls[0][1][0]).toMatchObject({ evidenceKind: 'RECEIPT', receiptNumber: 'PT-2026-555' });
+    expect(api.createIncidentalCosts.mock.calls[0][1][0].invoiceNumber).toBeUndefined();
+  });
+
   it('card 20260928_164: a no-invoice lot-cost fee offers no Số hóa đơn and never sends one', async () => {
     setup(); await open();
     await choose('Đảo vỏ');

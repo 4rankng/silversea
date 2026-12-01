@@ -224,17 +224,24 @@ describe('SIL-1109 — race số hóa đơn trùng đóng ở tầng khóa/DB (B
     assert.ok(b.sourceId != null, 'khoản chuyến 2 phải ghi nhận được (khác chuyến, cùng số HĐ giấy)');
   });
 
-  test('DB-level partial unique indexes exist on the three obligation stores (migration landed; driver store exempt per CR-011)', async () => {
+  test('DB-level partial unique indexes: ledger-wide on invoice_tracking, per-lô/per-chuyến on the cost stores (SIL-1465 convert law); driver exempt per CR-011', async () => {
     const indexNames = [
       'invoice_tracking_live_invoice_number_key',
-      'trip_expenses_live_invoice_number_key',
-      'ops_expense_entries_live_invoice_number_key',
+      'trip_expenses_trip_invoice_number_key',
+      'ops_expense_entries_lot_invoice_number_key',
     ];
     for (const name of indexNames) {
       const rows = await db.execute(sql`select 1 from pg_indexes where indexname = ${name}`);
-      assert.ok(rows.length === 1, `missing index ${name} — chưa chạy migration SIL-1109`);
+      assert.ok(rows.length === 1, `missing index ${name} — chưa chạy migration SIL-1109/SIL-1465`);
     }
-    const dropped = await db.execute(sql`select 1 from pg_indexes where indexname = 'driver_incidental_costs_live_invoice_number_key'`);
-    assert.ok(dropped.length === 0, 'driver index phải đã DROP — CR-011 cho phép cùng số HĐ trải nhiều chuyến');
+    // SIL-1465 (CR12-04) — the two cost-store indexes rescope to the lot/trip
+    // so [Đổi sang Hóa đơn] can let one paper cover two lots (same-lot law);
+    // the old ledger-wide names must be gone. The creation lanes keep their
+    // global law through assertInvoiceNumberAvailable + the advisory lock —
+    // the races above stay exactly-one-winner.
+    for (const gone of ['trip_expenses_live_invoice_number_key', 'ops_expense_entries_live_invoice_number_key', 'driver_incidental_costs_live_invoice_number_key']) {
+      const rows = await db.execute(sql`select 1 from pg_indexes where indexname = ${gone}`);
+      assert.ok(rows.length === 0, `${gone} phải đã DROP (driver: CR-011; hai kho còn lại: rescope SIL-1465)`);
+    }
   });
 });

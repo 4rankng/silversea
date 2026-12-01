@@ -227,6 +227,9 @@ export interface DriverIncidentalCostItem {
   /** Lot costs only (the evidence selector is scoped to `DRIVER_SHIPMENT`).
    *  `RECEIPT` without a photo is refused server-side. */
   evidenceKind?: 'INVOICE' | 'RECEIPT';
+  /** SIL-1465 — the Phiếu-thu paper số ("Số phiếu thu (tùy chọn)"), RECEIPT
+   *  lane only. */
+  receiptNumber?: string;
   invoiceNumber?: string; invoiceDate?: string;
 }
 

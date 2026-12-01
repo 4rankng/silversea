@@ -13,6 +13,8 @@
 //      (row count + treasury untouched), refuses duplicates with 409 + the
 //      Vietnamese message, replays idempotently, and 403s non-office roles.
 import { after, before, describe, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import express from 'express';
@@ -127,6 +129,11 @@ before(async () => {
   await restore.unsafe(dumpSql);
   await restore.end();
   sql = postgres(TMP_URL);
+  // SIL-1465 — apply the per-lot convert-index migration on top of the prod
+  // schema so the cross-lot convert law (and its rescoped 23505 backstop) is
+  // exercised exactly as the deploy leaves it. Idempotent SQL (DROP IF EXISTS).
+  await sql.unsafe(readFileSync(
+    resolve(process.cwd(), 'drizzle/20261202000000_sil1465_convert_invoice_dup_per_lot.sql'), 'utf8'));
 
   // ── fixture: two lots (A carries the phiếu-thu story, B the V17 rival),
   //    one trip, one container, catalogs, and the two accounts. ──
@@ -505,6 +512,14 @@ describe('CR12-04 — GET /api/accounting/receipt-tracking gộp bốn kho', () 
     assert.equal(grand.count, grand.choDoiCount + grand.daDoiCount);
   });
 
+  test('SIL-1465 QA 13738 — dòng lái xe mang tên người chi, không còn "—"', async () => {
+    const { rows } = await getTracking('');
+    const driverRow = rows.find((row) => row.sourceKind === 'DRIVER' && row.sourceId === driverRowId);
+    assert.ok(driverRow, 'dòng DRIVER phải có trong bảng');
+    assert.ok(driverRow.payerName && driverRow.payerName.startsWith('Lái xe CR012'),
+      `dòng lái xe phải hiện tên người chi (tên lái xe), nhận: ${JSON.stringify(driverRow.payerName)}`);
+  });
+
   test('bộ lọc status, customerId, q và from/to đúng luật', async () => {
     const choDoi = await getTracking('?status=CHO_DOI');
     assert.ok(choDoi.rows.every((row) => row.status === 'CHO_DOI'));
@@ -625,6 +640,36 @@ describe('CR12-04 — PUT /receipt-tracking/convert', () => {
     assert.match(String(body.error), /HD-DOI-1/);
     const [native] = await sql`select invoice_number from trip_expenses where id = ${tripRowId}`;
     assert.equal(native.invoice_number, null, 'dòng bị chặn không được ghi số HĐ');
+  });
+
+  test('đổi số HĐ đang sống ở LÔ KHÁC → thành công (luật per-lô: một hóa đơn giấy có thể che nhiều lô)', async () => {
+    // QA 13494: "Số … thuộc lô khác … cũng bị chặn, dù Folio Ch.6 quy định
+    // kiểm tra trùng trên cùng lô" — the cross-lot convert is legal; HD-DOI-1
+    // is live on lot A since the first test above.
+    const [contB] = await sql`insert into shipment_containers (shipment_id, container_number) values (${fx.lotB}, ${'CR012B0001'}) returning id`;
+    const ops = await services.createOpsExpense(fx.opsUserId, {
+      shipmentId: fx.lotB,
+      shipmentContainerIds: [contB.id],
+      expenseTypeCode: fx.typeCodeC,
+      amount: '450000',
+      paidAt: DAY,
+      hasInvoice: false,
+      isReceipt: true,
+      receiptNumber: 'PT-CVT-XLOT',
+    });
+    const { status, body } = await postConvert({
+      sourceKind: 'OPS',
+      sourceId: ops.id,
+      invoiceNumber: 'HD-DOI-1',
+      invoiceDate: DAY,
+      note: null,
+    }, 'cr012-convert-xlot');
+    assert.equal(status, 200, `cross-lot convert phải thành công, nhận ${status}: ${JSON.stringify(body)}`);
+    assert.ok(body.row, 'convert phải trả row');
+    assert.equal(body.row.invoiceNumber, 'HD-DOI-1');
+    assert.equal(body.row.status, 'DA_DOI');
+    const [native] = await sql`select invoice_number from ops_expense_entries where id = ${ops.id}`;
+    assert.equal(native.invoice_number, 'HD-DOI-1');
   });
 
   test('gửi lại cùng Idempotency-Key + cùng nội dung → đúng kết quả đã ghi', async () => {

@@ -70,8 +70,11 @@ function receiptStillNeeded(selected: DriverExpenseOption): boolean {
  *  for kế toán phơi phiếu). */
 function evidenceCaption(entry: DriverIncidentalCostView): string {
   if (entry.evidenceKind == null) return 'Chưa phân loại chứng từ';
-  if (entry.evidenceKind === 'INVOICE') return entry.invoiceNumber ? `HĐ ${entry.invoiceNumber}` : 'Hóa đơn';
-  return 'Phiếu thu';
+  // SIL-1465 QA retest (comment 13738) — a converted receipt must show its
+  // official invoice number ("dòng gốc … không thấy số hóa đơn mới" was the
+  // fail): the caption prefers the live Số HĐ whatever the declared kind.
+  if (entry.invoiceNumber) return `HĐ ${entry.invoiceNumber}`;
+  return entry.evidenceKind === 'INVOICE' ? 'Hóa đơn' : 'Phiếu thu';
 }
 
 /** Which of the two card-141026230700 tables a SAVED row belongs to. Rows
@@ -150,6 +153,13 @@ function CostDraftRow({ index, row, options, disabled, uploading, pendingFile, o
           and rides the create body. Số/Ngày hóa đơn stay gone (card
           141026230700): the number lives on the photographed paper. */}
       <EvidenceKindTicks value={row.evidenceKind} disabled={disabled} onSelect={(kind) => onPatch({ evidenceKind: kind })} />
+      {/* SIL-1465 (QA 13738 — Folio Ch.6 / §10.6.2): a Phiếu-thu row offers
+          its optional paper số. The removed card-141026230700 pair is the
+          INVOICE pair (Số/Ngày hóa đơn) — this one is the receipt lane. */}
+      {row.evidenceKind === 'RECEIPT' && (
+        <TextField controlSize="sm" label="Số phiếu thu (tùy chọn)" value={row.receiptNumber} disabled={disabled} maxLength={100}
+          placeholder="Để trống nếu chưa có số" onChange={(event) => onPatch({ receiptNumber: event.target.value })} />
+      )}
       {!catalogClassified && (
         <TextField controlSize="sm" label="Tên khoản chi" value={row.feeName} disabled={disabled} maxLength={200} placeholder={selected.label} onChange={(event) => onPatch({ feeName: event.target.value })} />
       )}

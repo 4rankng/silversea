@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-02 — fix(accounting): CR12-04 — phiếu thu đủ 3 vai trò: Số phiếu thu trên app lái xe, người chi đủ tên, đổi HĐ theo luật per-lô (SIL-1465)
+
+Repro QA (build 0a91b366, comment 13738): cả 2 nhánh lái xe vẫn đỏ — form chi
+phí /my-trips thiếu ô "Số phiếu thu (tùy chọn)" khi chọn Phiếu thu (form mới
+chỉ Tên chi phí/Số tiền; form sửa chỉ Tên khoản chi/Thực chi/Ngày chi/Ghi
+chú/Lý do điều chỉnh); dòng lái xe trên Theo dõi phiếu thu + Excel trống
+"Người chi / Bộ phận"; sau [Đổi sang Hóa đơn] dòng gốc /my-trips vẫn chỉ hiện
+nhãn "Phiếu thu", không thấy số HĐ mới. Cộng UAT 13494: đổi HĐ sang SỐ ĐÃ SỐNG
+Ở LÔ KHÁC bị chặn "dù Folio Ch.6 quy định kiểm tra trùng trên cùng lô".
+
+- **App lái xe (FE + BE)** — ô "Số phiếu thu (tùy chọn)" trên cả form nhập mới
+  (khi tick Phiếu thu) lẫn form "Sửa khoản chi"; batch create + đường ghi
+  driver (insertDriverIncidentalCostTx) lưu receipt_number (cột SIL-1470 có
+  sẵn, trước chỉ màn kế toán ghi). Cặp Số/Ngày hóa đơn của card 141026230700
+  vẫn cấm trên màn lái xe — đây là lane phiếu thu, khác cặp đó.
+- **Người chi / Bộ phận (BE)** — dòng lái xe hiện tên lái xe (không còn "—"):
+  coalesce(users.fullName, drivers.name). Card 20261005 ("company-paid names
+  nobody") bị QA 13738 vô hiệu CHO CỘT NÀY (cột theo dõi phải gọi được người
+  chi); payerKind giữ nguyên ngữ nghĩa quyết toán. UI + Excel dùng chung 1
+  nguồn.
+- **Caption đồng bộ (FE)** — dòng đã lưu ưu tiên Số HĐ sống: RECEIPT đã đổi →
+  "HĐ <số>" như dòng Hóa đơn, hết "không thấy số hóa đơn mới" trên /my-trips.
+- **[Đổi sang Hóa đơn] dedup per-lô (BE + migration)** — convert chỉ chặn
+  TRÙNG TRÊN CÙNG LÔ (409 "đã tồn tại trên lô này", cross-store ops+trip của
+  lô, tự loại trừ dòng đang đổi, kho driver miễn theo CR-011); số đã sống ở
+  LÔ KHÁC đổi được (Folio Ch.6). Luật SIL-1101 ledger-wide GIỮ NGUYÊN trên
+  mọi đường TẠO (assert + advisory lock + pin test không đổi); 2 index backing
+  của chi phí rescope per-lô/per-chuyến (20261202000000) — dòng không có lô
+  (supplier bills) vẫn theo luật ledger-wide.
+- **Test** — cr012-receipt-tracking 15/15 (3 pin mới: cross-lot convert 200,
+  driver payerName, migration apply-on-schema) · sil1109-invoice-number-race
+  xanh (races đúng 1 winner; pin index rescope: tên mới có, tên ledger-wide
+  của 2 kho chi phí phải gone) · sil1470 + sil1465-ops-receipt-invoice-optional
+  + invoice-number-conflict + ops-expense-duplicate-gate xanh — BE cluster
+  56/56 · FE driver cluster 55/55 (4 pin mới) · FE tsc 0 lỗi trong file của
+  ticket (2 nhóm lỗi sẵn trong WIP song song của lane khác) · BE tsc 0 lỗi.
+
 ## 2026-12-02 — fix(billing): Sao kê export hết lệch ngày UTC — 1 ngày nghiệp vụ (Asia/Ho_Chi_Minh) cho lọc + UI + PDF + XLSX (SIL-1506)
 
 Repro QA: Sao kê Long Minh lọc 29/11→29/11 — UI + bảng giao dịch đúng 29/11

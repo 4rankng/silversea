@@ -22,6 +22,10 @@ export interface DriverExpenseDraft {
   option: string; amount: number | ''; occurredAt: string;
   feeName: string; receiptStorageKey: string | null;
   evidenceKind: DriverEvidenceKind;
+  /** SIL-1465 (QA 13738 — Folio Ch.6 / §10.6.2) — the Phiếu-thu paper số,
+   *  optional ("Số phiếu thu (tùy chọn)"). Card 141026230700 removed the
+   *  INVOICE pair (Số/Ngày hóa đơn), not this one. */
+  receiptNumber: string;
 }
 
 /** SIL-1132 — the DEFAULT document kind of a fee pick: the SIL-759 catalog
@@ -33,7 +37,7 @@ export function derivedEvidenceKind(option: DriverExpenseOption): DriverEvidence
 }
 
 const blankDraft = (): DriverExpenseDraft => ({
-  option: 'lift', amount: '', occurredAt: businessDateISO(), feeName: '', receiptStorageKey: null,
+  option: 'lift', amount: '', occurredAt: businessDateISO(), feeName: '', receiptStorageKey: null, receiptNumber: '',
   // 'lift' (Phí nâng — LIFTING, catalog-invoiced) derives Hóa đơn — same law
   // the picker applies on every later option change.
   evidenceKind: derivedEvidenceKind(driverExpenseOption('lift')),
@@ -163,6 +167,7 @@ export function useDriverExpenseEntry(tripId: number, readOnly: boolean) {
         costType: option.type, costGroup: option.group, feeName: row.feeName.trim() || option.label,
         amount: row.amount, occurredAt: row.occurredAt,
         ...(lotCost ? { evidenceKind: row.evidenceKind } : {}),
+        ...(row.evidenceKind === 'RECEIPT' ? { receiptNumber: row.receiptNumber.trim() || undefined } : {}),
         receiptStorageKey: row.receiptStorageKey ?? undefined });
     }
     // Idempotency discipline unchanged: the key is regenerated the moment the

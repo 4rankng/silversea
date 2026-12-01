@@ -30,6 +30,10 @@ export function DriverExpenseCorrectionForm({ entry, onSaved, onClose, onReload 
   const [amount, setAmount] = useState<number | ''>(entry.amount);
   const [name, setName] = useState(entry.feeName);
   const [date, setDate] = useState(entry.expenseDate);
+  // SIL-1465 (QA 13738 — Folio Ch.6 / §10.6.2) — the Phiếu-thu paper số ("Số
+  // phiếu thu (tùy chọn)") belongs on this form too; it is the receipt lane,
+  // not the removed invoice pair below.
+  const [receiptNumber, setReceiptNumber] = useState(entry.receiptNumber ?? '');
   // Card 141026230700 — Số/Ngày hóa đơn rời MỌI màn hình lái xe, kể khâu sửa
   // dòng đã lưu: số HĐ sống trên tờ giấy trong ảnh biên lai, kế toán đọc và
   // sửa nó tại phơi phiếu. Payload điều chỉnh KHÔNG gửi hai khóa này — gửi
@@ -45,7 +49,8 @@ export function DriverExpenseCorrectionForm({ entry, onSaved, onClose, onReload 
     event.preventDefault();
     if (blocked || lock.current) return;
     const parsed = expenseAccountingUpdateSchema.safeParse({ expectedVersion: entry.version, amount, feeName: name, expenseDate: date,
-      note: note.trim() || null, reason });
+      note: note.trim() || null, reason,
+      ...(entry.isReceipt ? { receiptNumber: receiptNumber.trim() || null } : {}) });
     if (!parsed.success) { setError('Kiểm tra số tiền nguyên dương, tên khoản chi, ngày hợp lệ và lý do điều chỉnh.'); return; }
     lock.current = true; setBusy(true); setError(null);
     try {
@@ -66,6 +71,10 @@ export function DriverExpenseCorrectionForm({ entry, onSaved, onClose, onReload 
         <TextField controlSize="sm" label="Tên khoản chi" value={name} required maxLength={200} disabled={busy} onChange={event => setName(event.target.value)} />
         <NumberField controlSize="sm" label="Thực chi (₫)" value={amount} min={-999_999_999_999} max={999_999_999_999} step={1} grouped signed required disabled={busy} onChange={setAmount} />
         <DateField controlSize="sm" label="Ngày chi" value={date} required disabled={busy} onChange={setDate} />
+        {entry.isReceipt && (
+          <TextField controlSize="sm" label="Số phiếu thu (tùy chọn)" value={receiptNumber} maxLength={100} disabled={busy}
+            placeholder="Để trống nếu chưa có số" onChange={event => setReceiptNumber(event.target.value)} />
+        )}
       </div>
       <TextField controlSize="sm" label="Ghi chú khoản chi" value={note} maxLength={2000} disabled={busy} onChange={event => setNote(event.target.value)} />
       <TextField controlSize="sm" label="Lý do điều chỉnh" value={reason} required maxLength={1000} disabled={busy} onChange={event => setReason(event.target.value)} />
