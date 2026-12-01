@@ -47,7 +47,23 @@ describe('UnattachedTripsTable (card 20260924_3)', () => {
     render(<UnattachedTripsTable trips={[trip({ tripCode: null, billOrBooking: null, customerName: null, departureDate: null, status: null })]} />);
     const table = document.querySelector('.csc-debit-table--unattached') as HTMLElement;
     expect(within(table).getByText('OTHER')).toBeTruthy();
-    expect(within(table).getAllByText('—').length).toBeGreaterThanOrEqual(3);
+    // The identity column keeps its ghost face; the all-ghost value columns
+    // (Ngày chạy / Trạng thái) are not columns any more (the law below).
+    expect(within(table).getAllByText('—')).toHaveLength(1);
+    expect(within(table).queryByRole('columnheader', { name: 'Ngày chạy' })).toBeNull();
+    expect(within(table).queryByRole('columnheader', { name: 'Trạng thái' })).toBeNull();
+    expect(within(table).getByRole('columnheader', { name: 'Phí phát sinh' })).toBeTruthy();
+  });
+
+  it('Phí phát sinh (all-empty) hides itself and returns the moment one trip carries a fee line', () => {
+    const { rerender } = render(<UnattachedTripsTable trips={[trip({ items: [], feeTotal: 0 })]} />);
+    const table = () => document.querySelector('.csc-debit-table--unattached') as HTMLElement;
+    expect(table()).toBeTruthy();
+    expect(within(table()).queryByRole('columnheader', { name: 'Phí phát sinh' })).toBeNull();
+    expect(within(table()).getByRole('columnheader', { name: 'Tổng phí chuyến' })).toBeTruthy();
+    rerender(<UnattachedTripsTable trips={[trip({ items: [], feeTotal: 0 }), trip({ tripId: 9002 })]} />);
+    expect(within(table()).getByRole('columnheader', { name: 'Phí phát sinh' })).toBeTruthy();
+    expect(within(table()).getByText('Hải quan giám sát')).toBeTruthy();
   });
 });
 
