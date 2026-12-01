@@ -16,6 +16,8 @@ export type EnrichedLedgerRow = LedgerRow & {
   containerNumbers?: string[];
   tripId?: number | null;
   tripCode?: string | null;
+  /** Customer-facing Bill (Số B/L) — SIL-1489 prefers it over tripCode in customer views. */
+  billNumber?: string | null;
   serviceFeeLabel?: string | null;
   fuelDetails?: {
     departureDate: string;
@@ -79,6 +81,8 @@ export interface CustomerStatementData {
   unpaidTrips: Array<{
     tripId: number;
     tripCode: string | null;
+    /** Customer-facing Bill (Số B/L) — SIL-1489: render this before tripCode. */
+    billNumber: string | null;
     date: string;
     outstanding: number;
     note: string;

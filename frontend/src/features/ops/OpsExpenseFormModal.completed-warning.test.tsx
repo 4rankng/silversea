@@ -91,3 +91,18 @@ describe('ops expense form — completed-lot warning (SIL-1246 Ops-path)', { tim
     expect(screen.queryByText(/Lô hàng đã hoàn thành/)).not.toBeInTheDocument();
   });
 });
+
+// SIL-1494 (UX-08) — lô COMPLETED nhưng ĐÃ KHÓA chi phí: form không được vừa
+// hứa "khoản chi vẫn được ghi nhận" vừa từ chối 409 khi lưu. Kết quả khóa nói
+// TRƯỚC khi nhập (banner + nút Lưu chết + lý do cạnh nút); hướng dẫn điều
+// chỉnh sau hoàn thành chỉ giữ cho record khả hành.
+describe('ops expense form — cost-locked lot names the lock before entry (SIL-1494)', { timeout: 20_000 }, () => {
+  const lockedOrder: OpsOrderItem = { ...completedOrder, id: 1602, accountingLocked: true };
+
+  it('COMPLETED + khóa chi phí: banner khóa hiện ngay khi mở, không hứa ghi nhận, Lưu bị khóa', async () => {
+    await show(lockedOrder);
+    expect(screen.getByText(/Lô hàng đã khóa kế toán — khai chi phí bị từ chối/)).toBeVisible();
+    expect(screen.queryByText(/khoản chi vẫn được ghi nhận/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+  });
+});

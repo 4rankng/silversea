@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-02 — fix(billing): Sao kê export hết lệch ngày UTC — 1 ngày nghiệp vụ (Asia/Ho_Chi_Minh) cho lọc + UI + PDF + XLSX (SIL-1506)
+
+Repro QA: Sao kê Long Minh lọc 29/11→29/11 — UI + bảng giao dịch đúng 29/11
+(14/14 dòng khớp), nhưng PDF vẫn chứa phiếu thu P2-R101-1247 100.000 ₫ ngày
+28/11, Excel 13 dòng 29/11 + 1 dòng 2026-11-28; export riêng 28/11 KHÔNG
+chứa phiếu này. Portal row + Accounting ledger ghi 29/11 cho cùng ref. QA-2:
+chỉ 1 dòng sai ngày trong sample, lặp lại cả browser Asia/Ho_Chi_Minh.
+
+- **Root cause (BE)** — các bề mặt export cắt NGÀY UTC của instant
+  (`new Date(ts).toISOString().slice(0,10)` trong ô ngày XLSX/HTML + due-sort
+  keys; `toLocaleDateString('vi-VN')` host-tz trong PDF) trong khi UI +
+  bộ lọc dùng ngày Asia/Ho_Chi_Minh — instant 17:00Z in 28/11, UI 29/11.
+- **Một định nghĩa ngày nghiệp vụ (BE)** — `isoDateVn` (lib/vn-date,
+  Asia/Ho_Chi_Minh, không phụ thuộc host TZ) cho ô ngày XLSX + HTML,
+  "Ngày phát sinh" unpaidTrips + due-sort keys, và PDF `viDate` pin cùng
+  timezone. Mỗi ngày export nằm trong kỳ đã lọc; ranh giới ngày VN +07:00
+  (16:59Z còn hôm nay, 17:00Z sang hôm sau).
+- **Test** — BE unit 88/88 (7 pin mới `sil1506-statement-export-date.test.ts`
+  gồm case P2-R101-1247 + ranh giới + wiring scans; 81 sil144x/sil150x/live-bks
+  giữ xanh) · `tsc --noEmit` 0 lỗi.
+- **Đồng tác giả** — row-plumbing `billNumber` (SIL-1489/PORTAL-01 của lane
+  "SSCONS fin+portal") đi kèm trong commit này để cây build xanh được giữa
+  race với session WIP thứ ba (type + fill bắt buộc cùng commit); phần
+  description-composition của SIL-1489 vẫn do lane đó layer tiếp. WIP date-law
+  ban đầu (isoDateVn + ô ngày) của session WIP thứ ba được giữ nguyên.
+
 ## 2026-12-02 — fix(billing): Giấy báo nợ ĐÃ HỦY đánh dấu nổi bật cả 2 export, số tiền là lịch sử (SIL-1505)
 
 Repro QA: note Long Minh đã hủy 15/09/2027 (3.780.000 ₫) → tải cả 2 định dạng

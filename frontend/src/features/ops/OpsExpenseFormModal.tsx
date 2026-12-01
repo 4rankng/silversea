@@ -701,7 +701,8 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
     return names.length > 0 ? names.join(', ') : 'phí cùng loại';
   }, [panelHits]);
   const canSubmit = typesReady && hasAnyRow && invalidKeys.size === 0 && !rowsMissingAmount
-    && !scopeBlocked && !createExpense.isPending && !anyPendingFiles && !duplicatePanelOpen;
+    && !scopeBlocked && !createExpense.isPending && !anyPendingFiles && !duplicatePanelOpen
+    && !order.accountingLocked;
   // SIL-723 — Lưu must never be disabled in silence: when a non-blank draft
   // blocks the save, the footer repeats the row's message (which NAMES the
   // missing field) right beside the button, so the dead state always says
@@ -722,6 +723,7 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
     if (!hasAnyRow) return 'Chưa điền khoản chi nào — "Loại phí" và "Số tiền" là bắt buộc.';
     // Ticket 18/11 Task 4.1 — the no-invoice hard gates speak first: their
     // messages are the ones the disabled Lưu must name.
+    if (order.accountingLocked) return 'Lô đã khóa kế toán — cần kế toán mở khóa lô trước khi ghi chi phí.';
     if (scopeBlocked) return 'Bắt buộc chọn Số container';
     if (noInvoiceDuplicateTypes.size > 0) {
       const code = [...noInvoiceDuplicateTypes][0];
@@ -973,8 +975,20 @@ export function OpsExpenseFormModal({ order, onClose }: Props) {
               cùng cảnh báo đối soát với drawer kế toán — lưu KHÔNG bị chặn,
               số liệu đã quyết toán giữ nguyên, phần điều chỉnh ghi nhận có
               kiểm soát. Chuỗi dùng chung lib/shipment-completed-expense-warning. */}
-          {order.status === ShipmentStatus.COMPLETED && (
+          {/* SIL-1494 (UX-08) — hướng dẫn "điều chỉnh sau hoàn thành" chỉ giữ
+              cho record KHẢ HÀNH: lô đã khóa thì kết quả khóa phải là lời nói
+              TRƯỚC khi nhập, không vừa hứa "khoản chi vẫn được ghi nhận" vừa
+              từ chối 409 khi lưu. */}
+          {order.status === ShipmentStatus.COMPLETED && !order.accountingLocked && (
             <p className="ops-modal__warning" role="alert">{SHIPMENT_COMPLETED_EXPENSE_WARNING}</p>
+          )}
+          {/* SIL-1494 (UX-08) — khóa chi phí/kế toán chặn lưu ở server (409).
+              Nói ra kết quả TRƯỚC khi nhập: form cảnh báo khóa và khóa nút
+              Lưu, thay vì để hộp thoại mở mà không xác nhận được gì. */}
+          {order.accountingLocked && (
+            <p className="ops-modal__warning" role="alert">
+              Lô hàng đã khóa kế toán — khai chi phí bị từ chối. Cần kế toán (vai được ủy quyền) mở khóa lô trước khi ghi khoản chi mới.
+            </p>
           )}
           <fieldset className="ops-modal__fieldset">
           {typesQuery.isPending && <p role="status">Đang tải danh mục loại phí…</p>}

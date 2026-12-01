@@ -26,6 +26,13 @@ function vnParts(now: Date = new Date(Date.now())): VnParts {
   return { year: get('year'), month: get('month'), day: get('day') };
 }
 
+/** Any timestamp's date as YYYY-MM-DD in Vietnam (SIL-1506 — one business-date law across UI, PDF and XLSX). */
+export function isoDateVn(value: Date | string | number): string {
+  const { year, month, day } = vnParts(new Date(value));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
 /** Today's date as YYYY-MM-DD in Vietnam. */
 export function todayIsoVn(now: Date = new Date()): string {
   const { year, month, day } = vnParts(now);

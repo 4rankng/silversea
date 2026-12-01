@@ -5,6 +5,7 @@
 import { TxnType, statementClosingBalance, statementReconciliation } from '@tingting/shared';
 import type { PeriodSummary } from '@tingting/shared';
 import { escapeHtml } from '../lib/format';
+import { isoDateVn } from '../lib/vn-date';
 import { getCompanyInfo } from './company-info.service';
 import { stampCompanyHeaderXlsx, companyHeaderHtml, loadLogoDataUrl } from './lib/export-company';
 import type { EnrichedLedgerRow, CustomerStatementData } from './statement-shared.service';
@@ -322,7 +323,7 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
     dueHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
     currentOffset++;
 
-    const dueHeaders = ['Chuyến', 'Ngày phát sinh', 'Hạn hợp đồng', 'Ngày xử lý', 'Còn phải thu'];
+    const dueHeaders = ['B/L · Chuyến', 'Ngày phát sinh', 'Hạn hợp đồng', 'Ngày xử lý', 'Còn phải thu'];
     dueHeaders.forEach((label, index) => {
       const cell = sheet.getCell(currentOffset, index + 1);
       cell.value = label;
@@ -334,7 +335,9 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
 
     for (const item of config.unpaidTrips) {
       const values = [
-        item.tripCode ?? 'Chuyến chưa có mã',
+        // SIL-1489 — customer statements carry the Bill (Số B/L); the internal
+        // trip code only appears when the shipment has no Bill at all.
+        item.billNumber ?? item.tripCode ?? 'Chuyến chưa có mã',
         item.date,
         item.originalDueDate ?? 'Chưa có dữ liệu lịch sử',
         item.processingDueDate ?? 'Chưa có dữ liệu lịch sử',
@@ -387,7 +390,7 @@ export async function buildStatementXlsx(config: StatementExportConfig, dateStr:
     const balance = parseFloat(row.balance || '0');
 
     const dateCell = sheet.getCell(r, 1);
-    dateCell.value = row.timestamp ? new Date(row.timestamp).toISOString().slice(0, 10) : '';
+    dateCell.value = row.timestamp ? isoDateVn(row.timestamp) : '';
     dateCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
     const routeCell = sheet.getCell(r, 2);
@@ -461,7 +464,7 @@ export async function buildStatementHtml(config: StatementExportConfig, dateStr:
     const debit = parseFloat(row.debit || '0');
     const credit = parseFloat(row.credit || '0');
     const balance = parseFloat(row.balance || '0');
-    const date = row.timestamp ? new Date(row.timestamp).toISOString().slice(0, 10) : '';
+    const date = row.timestamp ? isoDateVn(row.timestamp) : '';
     const routeName = row.routeName || '—';
     const containerNumbers = row.containerNumbers && row.containerNumbers.length > 0
       ? row.containerNumbers.join(', ')
@@ -484,7 +487,7 @@ export async function buildStatementHtml(config: StatementExportConfig, dateStr:
 
   const contactHtml = config.contactLines.map(l => escapeHtml(l)).join('<br>\n  ');
   const dueDateRows = (config.unpaidTrips ?? []).map(item => `<tr>
-    <td>${escapeHtml(item.tripCode ?? 'Chuyến chưa có mã')}</td>
+    <td>${escapeHtml(item.billNumber ?? item.tripCode ?? 'Chuyến chưa có mã')}</td>
     <td>${escapeHtml(item.date)}</td>
     <td>${escapeHtml(item.originalDueDate ?? 'Chưa có dữ liệu lịch sử')}</td>
     <td>${escapeHtml(item.processingDueDate ?? 'Chưa có dữ liệu lịch sử')}</td>
@@ -493,7 +496,7 @@ export async function buildStatementHtml(config: StatementExportConfig, dateStr:
   const dueDateTable = dueDateRows
     ? `<h2>Hạn thanh toán các khoản chưa thu</h2>
 <table>
-  <thead><tr><th>Chuyến</th><th>Ngày phát sinh</th><th>Hạn hợp đồng</th><th>Ngày xử lý</th><th class="num">Còn phải thu</th></tr></thead>
+  <thead><tr><th>B/L · Chuyến</th><th>Ngày phát sinh</th><th>Hạn hợp đồng</th><th>Ngày xử lý</th><th class="num">Còn phải thu</th></tr></thead>
   <tbody>${dueDateRows}</tbody>
 </table>`
     : '';

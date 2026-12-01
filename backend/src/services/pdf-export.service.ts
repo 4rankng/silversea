@@ -24,7 +24,10 @@ function money(value: number | string | null | undefined): string {
 }
 
 function viDate(value: string | Date): string {
-  return new Date(value).toLocaleDateString('vi-VN');
+  // SIL-1506 (EXP-08) — one business-date law (Asia/Ho_Chi_Minh) across UI,
+  // PDF and XLSX: never the host/UTC date of the instant (an 17:00Z receipt
+  // printed 28/11 while the UI and filter said 29/11).
+  return new Date(value).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 }
 
 function collectPdf(render: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {

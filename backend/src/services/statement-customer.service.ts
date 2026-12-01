@@ -7,6 +7,7 @@ import * as s from '../db/schema';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { TxnType, OPS_EXPENSE_TYPE_DEFAULTS } from '@tingting/shared';
 import { LedgerService } from './ledger.service';
+import { isoDateVn } from '../lib/vn-date';
 import { getCompanyInfo } from './company-info.service';
 import { stampCompanyHeaderXlsx } from './lib/export-company';
 import { CustomerAgingListItem } from './aging.service';
@@ -195,6 +196,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     routeName: string | null;
     departureDate: string | null;
     containerNumbers: string[];
+    billNumber: string | null;
   }>();
   if (tripIds.length > 0) {
     const tripRows = await db.select({
@@ -202,8 +204,10 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       tripCode: s.trips.tripCode,
       departureDate: s.trips.departureDate,
       routeName: s.routes.name,
+      blNumber: s.shipments.blNumber,
     }).from(s.trips)
       .leftJoin(s.routes, eq(s.trips.routeId, s.routes.id))
+      .leftJoin(s.shipments, eq(s.trips.shipmentId, s.shipments.id))
       .where(inArray(s.trips.id, tripIds));
 
     const containerRows = await db.select({
@@ -227,6 +231,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
         routeName: t.routeName,
         departureDate: t.departureDate,
         containerNumbers: containersByTrip.get(t.tripId) ?? [],
+        billNumber: t.blNumber ?? null,
       });
     }
   }
@@ -257,6 +262,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
         : details?.containerNumbers ?? [],
       tripId,
       tripCode: details?.tripCode ?? null,
+      billNumber: details?.billNumber ?? null,
       serviceFeeLabel: feeDetails?.label ?? legacyFeeDetails?.label ?? null,
     };
   });
@@ -306,7 +312,8 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       return {
         tripId,
         tripCode: tripDetailsMap.get(tripId)?.tripCode ?? null,
-        date: obligation.issueTimestamp.slice(0, 10),
+        billNumber: tripDetailsMap.get(tripId)?.billNumber ?? null,
+        date: isoDateVn(obligation.issueTimestamp),
         issueTimestamp: obligation.issueTimestamp,
         outstanding: obligation.outstanding,
         note,
@@ -318,8 +325,8 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       };
     });
   unpaidTrips.sort((a, b) => {
-    const aDueKey = a.processingDueDate ?? a.originalDueDate ?? a.issueTimestamp.slice(0, 10);
-    const bDueKey = b.processingDueDate ?? b.originalDueDate ?? b.issueTimestamp.slice(0, 10);
+    const aDueKey = a.processingDueDate ?? a.originalDueDate ?? isoDateVn(a.issueTimestamp);
+    const bDueKey = b.processingDueDate ?? b.originalDueDate ?? isoDateVn(b.issueTimestamp);
     if (aDueKey !== bDueKey) {
       return aDueKey.localeCompare(bDueKey);
     }
