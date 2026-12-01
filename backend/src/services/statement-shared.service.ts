@@ -84,6 +84,8 @@ export interface CustomerStatementData {
     /** Customer-facing Bill (Số B/L) — SIL-1489: render this before tripCode. */
     billNumber: string | null;
     date: string;
+    /** Raw ISO issue timestamp — emitted by the customer builder, used as the due-date fallback sort key (SIL-1444/SIL-1489). */
+    issueTimestamp: string;
     outstanding: number;
     note: string;
     originalDueDate: string | null;
