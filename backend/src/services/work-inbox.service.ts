@@ -10,6 +10,7 @@ import type {
   WorkInboxResponseOf,
 } from '@tingting/shared';
 import { billBookingTitle } from '../lib/business-keys';
+import { isPublishedDeliveryEvent } from './shipment-coordination.service';
 import { db } from '../db';
 import * as s from '../db/schema';
 import { getForwarderTrips } from './forwarder-trip-query.service';
@@ -126,11 +127,30 @@ export async function customerWorkInbox(customerId: number, query: InboxQuery) {
     containerSummaryByShipment.set(row.shipmentId, prev ? `${prev}, ${row.containerNumber}` : row.containerNumber);
   }
   const deliveries = shipmentIds.length === 0 ? [] : await db.select({ shipmentId: s.deliveryAttempts.shipmentId, tripId: s.deliveryAttempts.tripId, eventId: s.deliveryAttempts.customerVisibleEventId, eventVersion: s.customerVisibleEvents.contentVersion, occurredAt: s.deliveryAttempts.occurredAt }).from(s.deliveryAttempts).innerJoin(s.customerVisibleEvents, eq(s.customerVisibleEvents.id, s.deliveryAttempts.customerVisibleEventId)).where(inArray(s.deliveryAttempts.shipmentId, shipmentIds)).orderBy(desc(s.deliveryAttempts.occurredAt));
-  const deliveryEventIds = deliveries.flatMap((delivery) => delivery.eventId == null ? [] : [delivery.eventId]);
+  // Published "Đã giao hàng" events with no driver report behind them
+  // (staff/external completion): the same customer-facing delivery evidence
+  // from a different source. Attempt-linked evidence wins when both exist.
+  const publishedCandidates = shipmentIds.length === 0 ? [] : (await db.select({
+    id: s.customerVisibleEvents.id,
+    shipmentId: s.customerVisibleEvents.shipmentId,
+    contentVersion: s.customerVisibleEvents.contentVersion,
+    eventType: s.customerVisibleEvents.eventType,
+    contentSnapshot: s.customerVisibleEvents.contentSnapshot,
+    occurredAt: s.customerVisibleEvents.occurredAt,
+  }).from(s.customerVisibleEvents)
+    .where(and(inArray(s.customerVisibleEvents.shipmentId, shipmentIds), eq(s.customerVisibleEvents.classification, 'CUSTOMER_VISIBLE')))
+    .orderBy(desc(s.customerVisibleEvents.occurredAt), desc(s.customerVisibleEvents.id)))
+    .filter((row) => isPublishedDeliveryEvent(row));
+  const deliveryEventIds = [
+    ...deliveries.flatMap((delivery) => delivery.eventId == null ? [] : [delivery.eventId]),
+    ...publishedCandidates.map((row) => row.id),
+  ];
   const supersedingEvents = deliveryEventIds.length === 0 ? [] : await db.select({ supersedesEventId: s.customerVisibleEvents.supersedesEventId }).from(s.customerVisibleEvents).where(inArray(s.customerVisibleEvents.supersedesEventId, deliveryEventIds));
   const supersededEventIds = new Set(supersedingEvents.flatMap((event) => event.supersedesEventId == null ? [] : [event.supersedesEventId]));
   const latestDeliveryByShipment = new Map<number, typeof deliveries[number]>();
   for (const delivery of deliveries) if (!supersededEventIds.has(delivery.eventId ?? -1) && !latestDeliveryByShipment.has(delivery.shipmentId)) latestDeliveryByShipment.set(delivery.shipmentId, delivery);
+  const publishedDeliveryByShipment = new Map<number, typeof publishedCandidates[number]>();
+  for (const row of publishedCandidates) if (!supersededEventIds.has(row.id) && !publishedDeliveryByShipment.has(row.shipmentId)) publishedDeliveryByShipment.set(row.shipmentId, row);
   const deliveryTripIds = deliveries.flatMap((delivery) => delivery.tripId == null ? [] : [delivery.tripId]);
   const podRows = deliveryTripIds.length === 0 ? [] : await db.select({ tripId: s.tripPodSubmissions.tripId, status: s.tripPodSubmissions.status, version: s.tripPodSubmissions.submissionVersion, id: s.tripPodSubmissions.id }).from(s.tripPodSubmissions).where(inArray(s.tripPodSubmissions.tripId, deliveryTripIds)).orderBy(desc(s.tripPodSubmissions.submissionVersion), desc(s.tripPodSubmissions.id));
   const latestPodByTrip = new Map<number, typeof podRows[number]>();
@@ -145,7 +165,10 @@ export async function customerWorkInbox(customerId: number, query: InboxQuery) {
   const responseByKey = new Map(responses.map((response) => [`${response.eventId}:${response.eventVersion}`, response]));
   const items: CustomerWorkInboxItem[] = [];
   for (const shipment of shipments) {
-    const delivery = latestDeliveryByShipment.get(shipment.id);
+    const attemptDelivery = latestDeliveryByShipment.get(shipment.id);
+    const publishedDelivery = publishedDeliveryByShipment.get(shipment.id);
+    const publishedSource = attemptDelivery == null && publishedDelivery != null;
+    const delivery = attemptDelivery ?? (publishedDelivery ? { shipmentId: shipment.id, tripId: null, eventId: publishedDelivery.id, eventVersion: publishedDelivery.contentVersion, occurredAt: publishedDelivery.occurredAt } : undefined);
     const response = delivery?.eventId != null ? responseByKey.get(`${delivery.eventId}:${delivery.eventVersion}`) : undefined;
     const hasResponse = response != null;
     const needsResponse = Boolean(delivery && !hasResponse);
@@ -161,12 +184,12 @@ export async function customerWorkInbox(customerId: number, query: InboxQuery) {
       respondedAt: response.respondedAt.toISOString(),
       reviewStatus: response.decision === 'DISPUTED' ? 'PENDING_REVIEW' as const : 'NOT_REQUIRED' as const,
     } : null;
-    items.push({ id: `shipment:${shipment.id}`, entityType: 'shipment', entityId: shipment.id, title: billBookingTitle(shipment.blNumber, shipment.bookingRef), subtitle: done ? 'Đã hoàn tất và đã xác nhận nhận hàng' : disputed ? 'Đã báo sai lệch giao hàng — chờ Quản lý xem xét' : needsResponse ? 'Tài xế đã báo giao; đang chờ phản hồi của khách hàng' : 'Đang theo dõi', state: done ? 'DONE' : needsResponse ? 'ACTION' : 'WAITING', priority: needsResponse ? 100 : disputed ? 80 : done ? 0 : 30, dueAt: shipment.due ? new Date(`${shipment.due}T00:00:00.000Z`).toISOString() : null, freshnessAt: (delivery?.occurredAt ?? shipment.updatedAt).toISOString(), blockers: disputed ? [{ code: 'CUSTOMER_DISPUTE', label: 'Sai lệch giao hàng đang chờ Quản lý xem xét', ownerRole: 'MANAGER', ownerLabel: 'Quản lý' }] : emptyParty, advisories: emptyParty, nextAction: needsResponse && delivery?.eventId ? { label: 'Phản hồi giao hàng', targetRoute: `/portal/shipments/${shipment.id}` } : null, targetRoute: `/portal/shipments/${shipment.id}`, shipmentId: shipment.id, containerSummary: containerSummaryByShipment.get(shipment.id) ?? null,
+    items.push({ id: `shipment:${shipment.id}`, entityType: 'shipment', entityId: shipment.id, title: billBookingTitle(shipment.blNumber, shipment.bookingRef), subtitle: done ? 'Đã hoàn tất và đã xác nhận nhận hàng' : disputed ? 'Đã báo sai lệch giao hàng — chờ Quản lý xem xét' : needsResponse ? publishedSource ? 'Đã giao hàng (xuất bản từ điều vận) — chờ khách hàng xác nhận nhận' : 'Tài xế đã báo giao; đang chờ phản hồi của khách hàng' : 'Đang theo dõi', state: done ? 'DONE' : needsResponse ? 'ACTION' : 'WAITING', priority: needsResponse ? 100 : disputed ? 80 : done ? 0 : 30, dueAt: shipment.due ? new Date(`${shipment.due}T00:00:00.000Z`).toISOString() : null, freshnessAt: (delivery?.occurredAt ?? shipment.updatedAt).toISOString(), blockers: disputed ? [{ code: 'CUSTOMER_DISPUTE', label: 'Sai lệch giao hàng đang chờ Quản lý xem xét', ownerRole: 'MANAGER', ownerLabel: 'Quản lý' }] : emptyParty, advisories: emptyParty, nextAction: needsResponse && delivery?.eventId ? { label: 'Phản hồi giao hàng', targetRoute: `/portal/shipments/${shipment.id}` } : null, targetRoute: `/portal/shipments/${shipment.id}`, shipmentId: shipment.id, containerSummary: containerSummaryByShipment.get(shipment.id) ?? null,
       // Delivery truth is EVENT-derived: a driver report or accepted POD is
       // evidence; only a genuinely IN_TRANSIT shipment may claim transport.
       // An assigned-but-not-departed lot reads NO_REPORT — the portal list
       // must never claim movement the shipment's own history disproves.
-      deliveryTruth: acceptedPod ? 'POD_ACCEPTED' : delivery ? 'DRIVER_REPORTED' : shipment.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT', deliveryResponseRequired: needsResponse, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null, deliveryResponse });
+      deliveryTruth: acceptedPod ? 'POD_ACCEPTED' : delivery ? publishedSource ? 'PUBLISHED_DELIVERY' : 'DRIVER_REPORTED' : shipment.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT', deliveryResponseRequired: needsResponse, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null, deliveryResponse });
   }
   return pageWorkInboxItems(items, query);
 }

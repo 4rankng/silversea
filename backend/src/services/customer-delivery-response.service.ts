@@ -4,7 +4,7 @@ import * as s from '../db/schema';
 import { db } from '../db';
 import { ApiError } from '../errors';
 import type { AuthUser } from '../middleware/auth';
-import { assertActorCanAccessShipment } from './shipment-coordination.service';
+import { assertActorCanAccessShipment, isPublishedDeliveryEvent } from './shipment-coordination.service';
 import { IDEMPOTENCY_ENDPOINTS, runIdempotent } from './idempotency.service';
 
 function responseDto(row: typeof s.customerDeliveryResponses.$inferSelect) {
@@ -64,12 +64,17 @@ export async function submitCustomerDeliveryResponse(args: {
       const [supersedingEvent] = await tx.select({ id: s.customerVisibleEvents.id }).from(s.customerVisibleEvents).where(and(eq(s.customerVisibleEvents.supersedesEventId, event.id), eq(s.customerVisibleEvents.shipmentId, shipment.id), eq(s.customerVisibleEvents.customerId, shipment.customerId))).limit(1).for('update');
       if (supersedingEvent) throw new ApiError(409, 'Sự kiện đã được thay thế. Vui lòng tải lại.');
       const [attempt] = await tx.select().from(s.deliveryAttempts).where(and(eq(s.deliveryAttempts.customerVisibleEventId, event.id), eq(s.deliveryAttempts.shipmentId, shipment.id))).limit(1).for('update');
-      if (!attempt) throw new ApiError(409, 'Sự kiện không phải báo cáo giao hàng có thể phản hồi');
+      // A published delivery event is respondable on its own: staff/external
+      // completion publishes "Đã giao hàng" without any driver report behind
+      // it, and the customer-confirm rule applies to that event all the same.
+      if (!attempt && !isPublishedDeliveryEvent(event)) {
+        throw new ApiError(409, 'Sự kiện không phải báo cáo giao hàng có thể phản hồi');
+      }
       const [existing] = await tx.select().from(s.customerDeliveryResponses).where(and(eq(s.customerDeliveryResponses.customerVisibleEventId, event.id), eq(s.customerDeliveryResponses.eventVersion, event.contentVersion), eq(s.customerDeliveryResponses.customerId, shipment.customerId))).limit(1);
       if (existing) {
         throw new ApiError(409, 'Sự kiện đã có phản hồi của khách hàng');
       }
-      const [inserted] = await tx.insert(s.customerDeliveryResponses).values({ deliveryAttemptId: attempt.id, customerVisibleEventId: event.id, eventVersion: event.contentVersion, customerId: shipment.customerId, decision: args.input.decision, reason: args.input.reason?.trim() || null, evidenceRefs: args.input.evidenceRefs ?? [], respondedBy: args.actor.userId, idempotencyKey: args.idempotencyKey }).returning();
+      const [inserted] = await tx.insert(s.customerDeliveryResponses).values({ deliveryAttemptId: attempt?.id ?? null, customerVisibleEventId: event.id, eventVersion: event.contentVersion, customerId: shipment.customerId, decision: args.input.decision, reason: args.input.reason?.trim() || null, evidenceRefs: args.input.evidenceRefs ?? [], respondedBy: args.actor.userId, idempotencyKey: args.idempotencyKey }).returning();
       if (!inserted) throw new ApiError(409, 'Không thể lưu phản hồi giao hàng');
       return responseDto(inserted);
     },

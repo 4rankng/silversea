@@ -123,7 +123,7 @@ function factsFor(item: RoleItem, role: Role): Array<{ label: string; value: str
   const response = value.deliveryResponse ?? null;
   return [
     { label: 'Container', value: value.containerSummary || 'Không áp dụng' },
-    { label: 'Nguồn trạng thái', value: value.deliveryTruth === 'DRIVER_REPORTED' ? 'Tài xế báo đã giao' : value.deliveryTruth === 'POD_ACCEPTED' ? 'Khách đã xác nhận POD' : value.deliveryTruth === 'IN_TRANSIT' ? 'Đang vận chuyển' : 'Chưa có báo cáo giao hàng' },
+    { label: 'Nguồn trạng thái', value: value.deliveryTruth === 'DRIVER_REPORTED' ? 'Tài xế báo đã giao' : value.deliveryTruth === 'POD_ACCEPTED' ? 'Khách đã xác nhận POD' : value.deliveryTruth === 'PUBLISHED_DELIVERY' ? 'Đã giao hàng (xuất bản từ điều vận)' : value.deliveryTruth === 'IN_TRANSIT' ? 'Đang vận chuyển' : 'Chưa có báo cáo giao hàng' },
     ...(response?.decision === 'DISPUTED' ? [
       { label: 'Phản hồi giao hàng', value: 'Đã báo sai lệch' },
       { label: 'Lý do sai lệch', value: response.reason || '—' },

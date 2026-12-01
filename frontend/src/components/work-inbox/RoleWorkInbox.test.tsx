@@ -541,4 +541,27 @@ describe('customer delivery response visibility', () => {
     expect(await screen.findByText('Đã hoàn tất và đã xác nhận nhận hàng')).toBeTruthy();
     expect(screen.getByText('Đã xác nhận nhận hàng')).toBeTruthy();
   });
+
+  it('a published delivery row cites the operational source and offers goods-confirm, never info-ack', async () => {
+    apiGet.mockResolvedValue(response([
+      {
+        ...customerItem,
+        id: 'shipment:15',
+        entityId: 15,
+        title: 'SHP-15',
+        subtitle: 'Đã giao hàng (xuất bản từ điều vận) — chờ khách hàng xác nhận nhận',
+        state: 'ACTION',
+        deliveryTruth: 'PUBLISHED_DELIVERY',
+        deliveryResponseRequired: true,
+        deliveryEventId: 91,
+        deliveryEventVersion: 1,
+        deliveryResponse: null,
+      },
+    ]));
+    renderInbox(<RoleWorkInbox role="customer" title="Theo dõi lô hàng" description="Mô tả" customerId={14} scopeReady />);
+    expect(await screen.findByText('Đã giao hàng (xuất bản từ điều vận)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Xác nhận đã nhận hàng' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Báo sai lệch' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xác nhận đã nhận thông tin' })).toBeNull();
+  });
 });

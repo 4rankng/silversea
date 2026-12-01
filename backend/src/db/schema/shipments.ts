@@ -759,7 +759,10 @@ export const deliveryAttempts = pgTable('delivery_attempts', {
 
 export const customerDeliveryResponses = pgTable('customer_delivery_responses', {
   id: serial('id').primaryKey(),
-  deliveryAttemptId: integer('delivery_attempt_id').notNull(),
+  // Nullable: a published delivery event from staff/external completion has
+  // no driver report behind it — the customer's response attaches to the
+  // event alone.
+  deliveryAttemptId: integer('delivery_attempt_id'),
   customerVisibleEventId: integer('customer_visible_event_id').notNull(),
   eventVersion: integer('event_version').notNull(),
   customerId: integer('customer_id').notNull(),

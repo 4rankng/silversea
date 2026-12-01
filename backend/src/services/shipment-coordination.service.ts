@@ -57,10 +57,20 @@ type ShipmentAccessRow = Pick<
 >;
 
 const LEGACY_TRIP_MILESTONE_EVENT_PREFIX = 'trip:';
-const SHIPMENT_STATUS_EVENT_TITLE_BY_STATUS = {
+export const SHIPMENT_STATUS_EVENT_TITLE_BY_STATUS = {
   IN_TRANSIT: 'Đang vận chuyển',
   COMPLETED: 'Đã giao hàng',
 } as const;
+
+/** A published "Đã giao hàng" milestone is a delivery report the customer
+ *  may confirm or dispute — even when no driver report (delivery attempt)
+ *  exists behind it (staff/external completion publishes the event alone). */
+export function isPublishedDeliveryEvent(
+  row: Pick<typeof s.customerVisibleEvents.$inferSelect, 'eventType' | 'contentSnapshot'>,
+): boolean {
+  return row.eventType === 'MILESTONE'
+    && row.contentSnapshot.title === SHIPMENT_STATUS_EVENT_TITLE_BY_STATUS.COMPLETED;
+}
 
 function normalizeBoundedText(value: string, label: string, maxLength: number): string {
   const normalized = value.trim();
