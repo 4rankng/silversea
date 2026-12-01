@@ -40,7 +40,13 @@ describe('create-page density contract (cards 111026173000 / 111026173010)', () 
   it('freight MANUAL formula is a caption helper', () => {
     const manual = freight.match(/data\.source === 'MANUAL'[\s\S]*?\n\s*\}/)?.[0] ?? '';
     expect(manual, 'MANUAL branch exists').not.toBe('');
-    expect(manual).toMatch(/fontSize:\s*'var\(--text-caption-size\)'/);
+    // SIL-1509 extracts the MANUAL card into `manualPriceBlock` so the saved
+    // lot's projection renders the same block — the caption-size law lives in
+    // the helper now, and the branch must route through it.
+    expect(manual).toMatch(/manualPriceBlock\(/);
+    const block = freight.match(/const manualPriceBlock[\s\S]*?\n  \);/)?.[0] ?? '';
+    expect(block, 'manualPriceBlock helper exists').not.toBe('');
+    expect(block).toMatch(/fontSize:\s*'var\(--text-caption-size\)'/);
   });
 
   it('site details dialog is a dense fact grid', () => {
