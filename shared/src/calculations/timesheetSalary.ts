@@ -37,7 +37,7 @@ export type TimesheetSymbol = typeof TIMESHEET_SYMBOLS[number];
  * N/P đổi NGHĨA so với quy ước cũ (N = nghỉ không phép, P = nghỉ có phép
  * chung):
  *   N = nghỉ tai nạn / nghỉ việc gia đình có phép (ô nền đỏ, chữ trắng);
- *   P = nghỉ sửa xe / bảo dưỡng định kỳ (nền trắng, chữ đen in hoa).
+ *   P = nghỉ sửa xe / bảo dưỡng định kỳ (nền xám nhạt, chữ đen in hoa).
  * Trọng số tiền lương KHÔNG đổi: N vẫn không phải ngày công, P vẫn tính
  * ngày công theo chế độ — chỉ nhãn + màu + cách đếm ở các cột tổng hợp.
  */

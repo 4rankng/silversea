@@ -499,6 +499,48 @@ describe('SIL-968 — ký hiệu L chữ cam & cột Chủ nhật nền vàng', 
   });
 });
 
+// ATT-02 (QA-1 01/12/2026) — ô P (nghỉ sửa xe / bảo dưỡng định kỳ) hiển
+// TRẮNG cả 2 màn vì rule P trỏ var(--surface) theo Bảng 4 SIL-774 cũ; spec
+// hiện hành (Folio Ch.6 §6.4 "Ký hiệu P nền xám nhạt") đòi nền XÁM NHẠT.
+// Pin cả hai stylesheet tại nguồn như SIL-802/968: màu P là --surface-2
+// (bậc xám nhạt của thang surface nhà, tokens.css), KHÔNG được trỏ
+// --surface trắng hay --ts-sunday-bg vàng (highlight Chủ nhật luôn tách
+// màu riêng). Chữ đen in hoa + Chủ nhật vàng giữ nguyên.
+describe('ATT-02 — ô P nền xám nhạt ở lưới nhập và báo cáo tháng', () => {
+  const gridCss = readFileSync(resolve(process.cwd(), 'src/pages/TimesheetGridPage.css'), 'utf8');
+  const reportCssRaw = readFileSync(resolve(process.cwd(), 'src/pages/TimesheetMonthlyReportPage.css'), 'utf8');
+  const reportCss = reportCssRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+  const tokens = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8');
+
+  it('lưới nhập: [data-symbol=P] nền var(--surface-2), chữ ink, in hoa', () => {
+    const pRule = gridCss.match(/:is\(#root, body\) \.ts-grid \.ts-cell\[data-symbol='P'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pRule).toContain('background: var(--surface-2)');
+    expect(pRule).toContain('color: var(--ink)');
+    expect(pRule).toContain('text-transform: uppercase');
+    // Không quay lại nền trắng của Bảng 4 cũ.
+    expect(pRule).not.toMatch(/background:\s*var\(--surface\);/);
+    // P không mượn vàng của cột Chủ nhật — hai highlight tách màu.
+    expect(pRule).not.toContain('--ts-sunday-bg');
+  });
+
+  it('báo cáo tháng: .ts-report__cell--p cùng nền var(--surface-2)', () => {
+    const pRule = reportCss.match(/\.ts-report \.ts-report__cell--p\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pRule).toContain('background: var(--surface-2)');
+    expect(pRule).toContain('color: var(--ink)');
+    expect(pRule).not.toMatch(/background:\s*var\(--surface\);/);
+    expect(pRule).not.toContain('--ts-sunday-bg');
+  });
+
+  it('token xám nhạt tồn tại ở tầng token (drift ratchet)', () => {
+    expect(tokens).toMatch(/--surface-2:\s*#EDF1EE;/);
+  });
+
+  it('cột Chủ nhật giữ nguyên nền vàng riêng sau khi P đổi màu', () => {
+    expect(gridCss).toMatch(/--ts-sunday-bg:\s*#FBEFC7;/);
+    expect(reportCssRaw).toMatch(/--ts-sunday-bg:\s*#FBEFC7;/);
+  });
+});
+
 // SIL-1259 (đợt quét UX-B 28/11) — ô ngày phải hiện ngày đọc được (dd/mm) ở
 // MỌI khổ màn: 1440px trước đây trống tuệch (chỉ ô nhập 1 ký tự, ngày giấu
 // trong aria-label), 390px hiện ISO máy '2026-11-02' chật trong ô nhập 83px.

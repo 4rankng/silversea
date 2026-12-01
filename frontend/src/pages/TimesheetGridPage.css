@@ -287,8 +287,12 @@
 
 /* SIL-774 — quy ước khách (Bảng 4): N = nghỉ tai nạn / nghỉ việc gia đình
  * có phép → ô nền đỏ, chữ trắng. P = nghỉ sửa xe / bảo dưỡng định kỳ →
- * nền trắng, chữ đen in hoa (uppercase khẳng định luật kể cả khi dữ liệu
- * vào là chữ thường). Đặt SAU rule Chủ nhật để màu ký hiệu thắng màu CN.
+ * nền XÁM NHẠT (--surface-2), chữ đen in hoa (uppercase khẳng định luật kể
+ * cả khi dữ liệu vào là chữ thường) — màu P theo Folio Ch.6 §6.4 "Ký hiệu P
+ * nền xám nhạt" (Bảng 4 cũ ghi nền trắng; wiki hiện hành đổi sang xám nhạt).
+ * --surface-2 là bậc xám nhạt của thang surface nhà, KHÔNG được nhầm với
+ * --ts-sunday-bg vàng của cột Chủ nhật (hai highlight luôn tách màu).
+ * Đặt SAU rule Chủ nhật để màu ký hiệu thắng màu CN.
  * Anchor #root như base.css: lưới KẾ TOÁN render ô readOnly và paint
  * readonly của base.css có độ đặc hiệu ID (1,0,0) — không anchor thì màu
  * ký hiệu thua paint đó trên lưới chỉ-đọc. */
@@ -298,7 +302,7 @@
 }
 
 :is(#root, body) .ts-grid .ts-cell[data-symbol='P'] {
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--ink);
   text-transform: uppercase;
 }

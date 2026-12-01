@@ -4,7 +4,7 @@
 // SIL-775 (khách chốt 09/11/2026): mỗi ngày Q tính 1 chuyến — "Tổng số chuyến"
 // = Đ + K + Q, và cột 10 "Tỷ lệ kẹp ghép / ngày (%)" = kẹp / tổng × 100%.
 // SIL-774: N = nghỉ tai nạn / nghỉ việc gia đình có phép (nền đỏ chữ trắng),
-// P = nghỉ sửa xe / bảo dưỡng định kỳ (nền trắng chữ đen); cột 6 đếm P,
+// P = nghỉ sửa xe / bảo dưỡng định kỳ (nền xám nhạt chữ đen); cột 6 đếm P,
 // cột 7 đếm N.
 // SIL-781 (id 904): 2 dòng chỉ số toàn đội xe PHÍA TRÊN dòng tiêu đề ngày
 // ("Tổng lệnh kẹp/ngày" + "% Tỷ lệ kẹp ghép trong ngày"), 10 cột tổng hợp cuối
@@ -184,7 +184,7 @@ describe('Tổng hợp xếp lệnh tháng (FB-104 + SIL-781)', () => {
     expect(pctRow.querySelector('[class*="ts-report__cell"]')?.textContent).toBe('25%');
   });
 
-  it('màu ô theo spec REV 2: K đậm, Chủ nhật vàng, N nền đỏ chữ trắng, P nền trắng in hoa', async () => {
+  it('màu ô theo spec REV 2: K đậm, Chủ nhật vàng, N nền đỏ chữ trắng, P nền xám nhạt in hoa', async () => {
     page();
     const rowA = (await screen.findByText('Tài xế A')).closest('tr') as HTMLElement;
     // K ngày 1 — chữ đậm trên nền trắng.
@@ -193,7 +193,7 @@ describe('Tổng hợp xếp lệnh tháng (FB-104 + SIL-781)', () => {
     expect(rowA.querySelector('[data-label="Ngày 2"]')?.className).toContain('ts-report__cell--sunday');
     // N ngày 3 — nền đỏ.
     expect(rowA.querySelector('[data-label="Ngày 3"]')?.className).toContain('ts-report__cell--n');
-    // P ngày 4 — SIL-774, nền trắng chữ đen in hoa.
+    // P ngày 4 — nền xám nhạt, chữ đen in hoa (Folio Ch.6 §6.4).
     expect(rowA.querySelector('[data-label="Ngày 4"]')?.className).toContain('ts-report__cell--p');
     // quy ước ký hiệu in đầu báo cáo
     for (const symbol of ['K', 'Q', 'Đ', 'L', 'N', 'P']) {
