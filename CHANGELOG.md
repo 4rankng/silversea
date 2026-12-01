@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-01 — fix(accounting): trả NCC bắt quỹ chi + phân bổ vào chi phí + đúng 1 dòng Sổ quỹ (SIL-1477)
+
+Repro QA: thanh toán NCC 38.157 ₫ (QA-DEC01-COMPANY-PAY-38157) — AP đóng về
+0 ₫ nhưng chi phí vẫn "Ghi nợ" sau reload, Sổ quỹ/XLSX không có dòng mới, form
+thiếu ô quỹ chi và chọn khoản chi.
+
+- **Bắt quỹ chi (BE)** — `/payments/vendor` và `/payments/carrier` từ chối
+  TRƯỚC khi ghi khi thiếu nguồn quỹ/mã giao dịch thực tế ('Chọn quỹ, ngày và
+  mã giao dịch thực tế.' — cùng luật với createExpenseVoucher). Đủ ba trường
+  ⇒ đúng MỘT dòng Sổ quỹ (insertTreasuryMovement đã có chốt chặn unique).
+- **Hộp Ghi thanh toán (FE)** — thêm ô Quỹ chi (bắt buộc) + chọn khoản chi
+  chưa thanh toán của NCC (tổng phân bổ phải bằng số tiền); body mang
+  treasuryAccountId/valueDate/physicalReference + allocations. Khoản được
+  chọn và đủ phân bổ chuyển "Đã trả" (+ settledByPaymentId) — thanh toán một
+  phần thì phần còn dư giữ nguyên "Ghi nợ" (đúng mô tả sẵn có trên form chi
+  phí). BE đã có sẵn machinery (settleExpensesForPayment) — trước đây form
+  không gửi gì nên không dòng Sổ quỹ, không phân bổ.
+
+Tests: story DB 1/1 (thiếu quỹ → 400; có quỹ + phân bổ → 1 dòng Sổ quỹ, chi
+phí chọn chuyển Đã trả, phần dư giữ Ghi nợ; thanh toán một phần không tất
+toán) · payment neighbors 30/30 · PayableDetailPage 2/2 · tsc FE+BE.
+
 ## 2026-12-01 — fix(accounting): phiếu chi áp khoản trả vào nghĩa vụ nhân viên, chặn trả 2 lần (SIL-1476)
 
 Repro QA: phí 29.371 ₫ (QA-CASH-DEC01-1710) trả bằng phiếu chi — Sổ quỹ + ví

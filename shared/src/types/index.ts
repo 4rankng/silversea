@@ -783,6 +783,13 @@ export interface VendorPaymentRequest {
   amount: number;
   date: string;
   confirmOverpay?: boolean;
+  /** SIL-1477 — nguồn quỹ + ngày giá trị + mã giao dịch thực tế: cả ba ⇒ đúng
+   *  một dòng Sổ quỹ cho khoản chi (mỗi phiếu chi gắn đúng một nguồn). */
+  treasuryAccountId?: number;
+  valueDate?: string;
+  physicalReference?: string;
+  /** SIL-1477 — áp thanh toán vào chi phí được chọn; tổng phân bổ = số tiền. */
+  allocations?: Array<{ expenseId: number; amount: number }>;
 }
 
 // ─── Forwarder catalogs ──────────────────────────────────────────────────────────
@@ -1097,6 +1104,8 @@ export interface AdvanceSettlementWithRefs extends AdvanceSettlement {
     /** SIL-601: owning lot id (per-LOT unit counting; review M1). */
     shipmentId?: number | null;
     expenseTypeName?: string | null;
+    /** SIL-1484 — tên phí Ops tự đặt khi nhập (không bao giờ là mã máy). */
+    feeName?: string | null;
     submittedBuyAmount?: string | null;
     submittedSellAmount?: string | null;
     adjustmentReason?: string | null;

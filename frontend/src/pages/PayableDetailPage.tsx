@@ -1,10 +1,10 @@
 import { useState, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DateInput } from '../design-system/forms/DateInput';
 import { formatCurrency } from '../lib/format';
 import { TxnType, FINANCIAL } from '@tingting/shared';
-import type { SupplierStatement as SupplierStatementType, LedgerEntry, VendorPaymentRequest } from '@tingting/shared';
+import type { SupplierStatement as SupplierStatementType, LedgerEntry, VendorPaymentRequest, ExpenseWithRefs, PaginatedResponse } from '@tingting/shared';
 import { AP_AGING_RANGES, normalizeAging, activeAgingIndex } from '../components/debt/aging';
 import { AlertTriangle, Phone, Building2, ArrowLeft, CreditCard, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useSupplierStatement } from '../hooks/useQueries';
@@ -21,6 +21,8 @@ import { useClickOutside } from '../hooks/useClickOutside';
 import { PeriodFilter, resolvePeriodRange, initialPeriodState, applyModeSwitch } from '../components/debt/PeriodFilter';
 import { PeriodSummaryCards } from '../components/debt/PeriodSummaryCards';
 import { FilterBar, NumberField, Tabs } from '../design-system';
+import { UuiSelectField } from '../design-system/forms/UuiSelectField';
+import { expenseAccountingClient } from '../api/expenseAccountingClient';
 import { SortHeader } from '../components/shared/SortHeader';
 import { nextTableSort, sortClientSide, type TableSortState } from '../lib/table-sort';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -141,6 +143,8 @@ export default function PayableDetailPage() {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentReceiptId, setPaymentReceiptId] = useState('');
+  const [paymentFundId, setPaymentFundId] = useState('');
+  const [paymentExpenseIds, setPaymentExpenseIds] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   // SIL-1481 (EXP-01) — "click → file về HOẶC lỗi rõ": hết đường im lặng
@@ -210,8 +214,39 @@ export default function PayableDetailPage() {
 
   const totalOutstanding = typedStatement?.totalOutstanding ?? 0;
 
+  // SIL-1477 — hộp Ghi thanh toán: nguồn quỹ (bắt buộc — mỗi phiếu chi gắn
+  // đúng một nguồn) + các khoản chi chưa thanh toán của NCC để áp thanh toán
+  // vào (khoản được chọn chuyển "Đã trả"; phần còn dư giữ nguyên "Ghi nợ").
+  const paymentCatalog = useQuery({
+    queryKey: qk.expenseAccounting.catalog,
+    queryFn: expenseAccountingClient.catalog,
+    enabled: showPaymentModal,
+    staleTime: 60_000,
+  });
+  const paymentExpenses = useQuery({
+    queryKey: ['payable-open-expenses', id],
+    queryFn: () => api.get<PaginatedResponse<ExpenseWithRefs>>(`${FINANCIAL.EXPENSES}?supplierId=${id}&limit=100`),
+    enabled: showPaymentModal && Boolean(id),
+  });
+  const openExpenses = (paymentExpenses.data?.items ?? []).filter((expense) => expense.paymentStatus !== 'PAID');
+  // Phân bổ theo thứ tự danh sách, mỗi khoản chi nhận tối đa số còn thiếu —
+  // "Số đã thu và đã trả bằng tổng phân bổ" (Folio ch.6).
+  const paymentAmountNum = Number(paymentAmount);
+  const paymentAllocations: Array<{ expenseId: number; amount: number }> = [];
+  let allocationRemaining = Number.isFinite(paymentAmountNum) ? paymentAmountNum : 0;
+  for (const expense of openExpenses) {
+    if (allocationRemaining <= 0) break;
+    if (!paymentExpenseIds.includes(expense.id)) continue;
+    const amount = Math.min(Number(expense.amount), allocationRemaining);
+    if (amount > 0) paymentAllocations.push({ expenseId: expense.id, amount });
+    allocationRemaining -= amount;
+  }
+  const allocationTotal = paymentAllocations.reduce((sum, row) => sum + row.amount, 0);
+  const allocationOk = openExpenses.length === 0
+    || (paymentExpenseIds.length > 0 && allocationTotal === paymentAmountNum);
+
   async function handlePaymentSubmit(confirmOverpay = false) {
-    if (!id || !paymentAmount) return;
+    if (!id || !paymentAmount || !paymentFundId || !allocationOk) return;
     setSubmitting(true);
     try {
       const body: VendorPaymentRequest & { confirmOverpay?: boolean } = {
@@ -220,6 +255,12 @@ export default function PayableDetailPage() {
         date: paymentDate,
         receiptId: paymentReceiptId,
         confirmOverpay,
+        // SIL-1477 — nguồn quỹ + phân bổ vào chi phí được chọn (đủ ba trường
+        // ⇒ đúng một dòng Sổ quỹ; allocations ⇒ chi phí chuyển Đã trả).
+        treasuryAccountId: Number(paymentFundId),
+        valueDate: paymentDate,
+        physicalReference: `NCC-${paymentDate}`,
+        allocations: paymentAllocations,
       };
       // Backend returns `{ ...ledgerEntry, warning?, overpayment? }`. If the
       // payment exceeds outstanding debt, the backend throws a 422 unless confirmOverpay: true is sent.
@@ -235,6 +276,8 @@ export default function PayableDetailPage() {
       setShowPaymentModal(false);
       setPaymentAmount('');
       setPaymentReceiptId('');
+      setPaymentFundId('');
+      setPaymentExpenseIds([]);
       // Broad prefix — invalidates every supplier-statement query regardless
       // of period range, so the AP detail page's month/range-scoped statement
       // refetches alongside any other cached variant.
@@ -580,7 +623,7 @@ export default function PayableDetailPage() {
             <button
               className="btn btn--primary"
               onClick={() => handlePaymentSubmit(false)}
-              disabled={submitting || !paymentAmount || !paymentDate || !paymentReceiptId.trim()}
+              disabled={submitting || !paymentAmount || !paymentDate || !paymentReceiptId.trim() || !paymentFundId || !allocationOk}
             >
               {submitting ? 'Đang ghi…' : 'Xác nhận'}
             </button>
@@ -620,6 +663,47 @@ export default function PayableDetailPage() {
             Bắt buộc để đối chiếu sao kê ngân hàng / phiếu chi.
           </p>
         </div>
+        {/* SIL-1477 — bắt quỹ chi: mỗi phiếu chi gắn đúng một nguồn (Sổ quỹ
+            nhận đúng một dòng khi đủ quỹ + ngày + mã giao dịch thực tế). */}
+        <UuiSelectField
+          id="payment-fund"
+          label="Quỹ chi"
+          required
+          value={paymentFundId}
+          onChange={e => setPaymentFundId(e.target.value)}
+          options={[
+            { value: '', label: '— Chọn quỹ chi —' },
+            ...(paymentCatalog.data?.accounts ?? []).map(a => ({ value: String(a.id), label: a.name })),
+          ]}
+          wrapperClassName="field"
+        />
+        {openExpenses.length > 0 && (
+          <div className="field">
+            <label>Chọn khoản chi áp thanh toán *</label>
+            <p style={{ fontSize: 'var(--text-caption-size)', lineHeight: 1.35, color: 'var(--fg-3)', marginTop: 4 }}>
+              Thanh toán một phần: chỉ các khoản chi được chọn chuyển Đã trả — phần còn dư giữ nguyên Ghi nợ. Tổng phân bổ phải bằng số tiền.
+            </p>
+            {openExpenses.map((expense) => (
+              <label key={expense.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0' }}>
+                <input
+                  type="checkbox"
+                  checked={paymentExpenseIds.includes(expense.id)}
+                  onChange={e => setPaymentExpenseIds((prev) => (e.target.checked ? [...prev, expense.id] : prev.filter((x) => x !== expense.id)))}
+                />
+                <span>
+                  {expense.expenseDate} · {formatCurrency(Number(expense.amount))}
+                  {expense.receiptId ? ` · ${expense.receiptId}` : ''}
+                  {expense.note ? ` · ${expense.note}` : ''}
+                </span>
+              </label>
+            ))}
+            {!allocationOk && (
+              <p role="alert" style={{ color: 'var(--danger)', marginTop: 4 }}>
+                Chọn khoản chi và phân bổ đủ số tiền thanh toán (tổng phân bổ phải bằng số tiền).
+              </p>
+            )}
+          </div>
+        )}
       </Modal>
       {confirmDialog}
     </div>

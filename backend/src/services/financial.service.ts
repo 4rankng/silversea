@@ -829,6 +829,13 @@ export async function requestVendorPaymentGovernance(input: {
   transaction?: Tx;
 }): Promise<GovernanceActionRow> {
   assertCanMakeGovernanceAction('VENDOR_PAYMENT', input.makerRole);
+  // SIL-1477 — "bắt quỹ chi": mỗi phiếu chi gắn đúng một nguồn. Thiếu nguồn
+  // quỹ hoặc mã giao dịch thực tế thì Sổ quỹ không có dòng — từ chối TRƯỚC
+  // khi ghi (cùng luật với createExpenseVoucher 'Chọn quỹ, ngày và mã giao
+  // dịch thực tế.').
+  if (input.payment.treasuryAccountId == null || !input.payment.physicalReference?.trim()) {
+    throw new ApiError(400, 'Chọn quỹ, ngày và mã giao dịch thực tế.');
+  }
 
   const execute = async (tx: Tx) => {
     const requestedAt = new Date();
@@ -1131,6 +1138,10 @@ export async function requestCarrierPaymentGovernance(input: {
   transaction?: Tx;
 }): Promise<GovernanceActionRow> {
   assertCanMakeGovernanceAction('CARRIER_PAYMENT', input.makerRole);
+  // SIL-1477 — "bắt quỹ chi": cùng luật với thanh toán NCC.
+  if (input.payment.treasuryAccountId == null || !input.payment.physicalReference?.trim()) {
+    throw new ApiError(400, 'Chọn quỹ, ngày và mã giao dịch thực tế.');
+  }
 
   const execute = async (tx: Tx) => {
     const requestedAt = new Date();
