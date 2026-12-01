@@ -182,6 +182,42 @@ describe('FreightPreviewCard', () => {
     expect(container.textContent).not.toContain('Cước gốc sau chia sẻ');
   });
 
+  it('SIL-1509 — projection thiếu GIÁ (MISSING_AUTHORITY + freightSource MANUAL): block "Chưa có bảng giá — cần nhập tay" + công thức 15T + dẫn nhập cước tay', () => {
+    mockHook.mockReturnValue({ data: autoResult, isPending: false } as never);
+    const { container } = renderCard({
+      customerId: 1, routeId: 2, vehicleSizeClassCode: 'CONT40', transportDate: '2026-09-10',
+      projection: projection({
+        readiness: 'MISSING_AUTHORITY',
+        message: 'Chưa có bảng giá — cần nhập tay',
+        missingInput: 'giá gốc',
+        freightSource: 'MANUAL',
+        freightFormula: 'Thiếu giá gốc cho 15T — cần nhập tay',
+      }),
+    });
+    expect(container.querySelector('[data-freight-preview="manual"]')).not.toBeNull();
+    expect(container.textContent).toContain('Chưa có bảng giá — cần nhập tay');
+    expect(container.textContent).toContain('Thiếu giá gốc cho 15T — cần nhập tay');
+    expect(container.textContent).toContain('Cần nhập tay giá tại ô cước hoặc cấu hình danh mục giá.');
+    // Thiếu giá ≠ cước 0 ₫ (D02) và không bao giờ là block thiếu generic.
+    expect(container.querySelector('[data-freight-preview="undefined"]')).toBeNull();
+    expect(container.textContent).not.toContain('Chọn loại hàng');
+    expect(container.textContent).not.toContain('Cước gốc sau chia sẻ');
+    expect(container.textContent).not.toMatch(/0 ₫/);
+  });
+
+  it('SIL-1509 — MANUAL live (trước lưu) cùng một block + dòng dẫn nhập cước tay', () => {
+    mockHook.mockReturnValue({
+      data: { ...autoResult, source: 'MANUAL', freight: 0, surcharge: 0, total: 0, formula: 'Thiếu giá gốc cho 15T — cần nhập tay' },
+      isPending: false,
+    } as never);
+    const { container } = renderCard({ customerId: 1, routeId: 2, vehicleSizeClassCode: 'CONT40', transportDate: '2026-09-10' });
+    expect(container.querySelector('[data-freight-preview="manual"]')).not.toBeNull();
+    expect(container.textContent).toContain('Chưa có bảng giá — cần nhập tay');
+    expect(container.textContent).toContain('Thiếu giá gốc cho 15T — cần nhập tay');
+    expect(container.textContent).toContain('Cần nhập tay giá tại ô cước hoặc cấu hình danh mục giá.');
+    expect(container.textContent).not.toMatch(/0 ₫/);
+  });
+
   it('SIL-1089 (K2.24) — projection READY (hoặc không có projection) giữ nguyên báo giá', () => {
     mockHook.mockReturnValue({ data: autoResult, isPending: false } as never);
     const { container } = renderCard({

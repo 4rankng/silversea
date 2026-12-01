@@ -46,6 +46,7 @@ vi.mock('../api/configClient', async (importOriginal) => {
       ...actual.configClient,
       getVehicleSizeClasses: vi.fn().mockResolvedValue([
         { id: 18, code: 'CONT20', name: 'Container 20 feet', isContainer: true, sortOrder: 8 },
+        { id: 19, code: '15T', name: 'Xe 15 tấn', isContainer: false, sortOrder: 3 },
       ]),
     },
   };
@@ -86,10 +87,28 @@ const projectionReady = {
   breakdown: [],
 };
 
+/** SIL-1509 — the SAVED lot law's missing-PRICE answer (SIL-933 shape):
+ *  freightSource 'MANUAL' + the engine's reason naming the 15T class. */
+const projectionMissingPrice15T = {
+  readiness: 'MISSING_AUTHORITY' as const,
+  message: 'Chưa có bảng giá — cần nhập tay',
+  missingInput: 'giá gốc',
+  freightPrice: null,
+  freightSource: 'MANUAL' as const,
+  freightFormula: 'Thiếu giá gốc cho 15T — cần nhập tay',
+  expectedFuelSurcharge: null,
+  expectedFuelLiters: null,
+  estimationDate: null,
+  breakdown: [],
+};
+
 /** LCL lot 1207's reported shape (W3A-LCL-03): customer + route + class +
  *  closing day exist, the cargo TYPE does not — the projection answers
  *  MISSING_INPUT 'loại hàng' while every preview ground is filled. */
-function lotDetail(pricingProjection: ShipmentClientModule.ShipmentPricingProjection | null): ShipmentClientModule.ShipmentDetail {
+function lotDetail(
+  pricingProjection: ShipmentClientModule.ShipmentPricingProjection | null,
+  shipmentOverrides: Record<string, unknown> = {},
+): ShipmentClientModule.ShipmentDetail {
   return {
     shipment: {
       id: 1207,
@@ -134,6 +153,7 @@ function lotDetail(pricingProjection: ShipmentClientModule.ShipmentPricingProjec
       pickupWarehouseSiteName: null,
       pickupWarehouseSiteType: null,
       routeName: 'Cát Lái — Sóng Thần',
+      ...shipmentOverrides,
     },
     containers: [],
     documents: [],
@@ -210,5 +230,20 @@ describe('ShipmentDetailPage — SIL-1089 (K2.24) projection wiring into the cư
     expect(Number.isInteger(input?.routeId)).toBe(true);
     expect(typeof input?.vehicleSizeClassCode).toBe('string');
     expect(input?.transportDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('SIL-1509 — mở lại lô 15T thiếu giá gốc: giữ "Chưa có bảng giá — cần nhập tay" + công thức 15T + dẫn nhập cước tay; KHÔNG "Chọn loại hàng"', async () => {
+    getShipmentDetail.mockResolvedValue(lotDetail(projectionMissingPrice15T, { revVehicleClassId: 19 }));
+    renderDetailPage();
+    await screen.findByText('Chưa có bảng giá — cần nhập tay');
+    expect(screen.getByText('Thiếu giá gốc cho 15T — cần nhập tay')).toBeTruthy();
+    expect(screen.getByText('Cần nhập tay giá tại ô cước hoặc cấu hình danh mục giá.')).toBeTruthy();
+    // "Loại hàng" trên form đã chọn "Hàng lẻ" — câu generic 'Chọn loại hàng'
+    // không bao giờ đứng cạnh ô đã chọn; thiếu giá ≠ cước 0 ₫ (D02).
+    expect(screen.getByRole('radio', { name: /Hàng lẻ/ })).toBeChecked();
+    expect(screen.queryByText('Chọn loại hàng để xem cước LCL dự kiến.')).toBeNull();
+    expect(screen.queryByText('Thiếu loại hàng')).toBeNull();
+    expect(document.querySelector('[data-freight-preview="manual"]')?.textContent).not.toMatch(/0 ₫/);
+    expect(screen.queryByText('3.952.000 ₫')).toBeNull();
   });
 });

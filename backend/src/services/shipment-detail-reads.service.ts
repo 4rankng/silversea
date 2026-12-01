@@ -22,11 +22,11 @@ import {
   shipmentStatusCondition,
   type ListShipmentsOptions,
 } from './shipment-queries.service';
-import { resolveShipmentPricingProjection } from './pricing.service';
+import { resolveShipmentPricingProjection, type ShipmentPricingProjection } from './pricing.service';
 import { listShipmentPodReviewItems, type ShipmentPodReviewItemView } from './trip-pod.service';
 import { getShipmentAccountingLock } from './shipment-accounting-lock.service';
 import { buildShipmentDocumentSetSummary, getLatestShipmentDocumentSetFact } from './shipment-document-set.service';
-import { getShipmentFreightRateView, type ShipmentFreightRateView } from './freight-rate-snapshot-lifecycle.service';
+import { getShipmentFreightRateView, previewShipmentFreightRate, type SavedLotFreightAnswer, type ShipmentFreightRateView } from './freight-rate-snapshot-lifecycle.service';
 import { getShipmentStatusSummary } from './shipment-status-summary.service';
 import { listShipmentContainers } from './shipment-containers.service';
 import { listShipmentDocuments, listShipmentDeclarations } from './shipment-documents.service';
@@ -109,12 +109,76 @@ export async function listShipments(options: ListShipmentsOptions = {}) {
   return rows.map((row) => normalizeShipmentRow(row.shipment));
 }
 
-type ShipmentPricingProjectionView = Awaited<ReturnType<typeof resolveShipmentPricingProjection>>;
+/**
+ * SIL-1509 — map the SAVED lot's own pricing answer (the
+ * `previewShipmentFreightRate` law: deriveLotPricingGrounds →
+ * classifyLotPricingBasis → pricing engine — the SAME path the
+ * `?shipmentId=` preview and the dispatch freeze run) onto the
+ * ShipmentPricingProjection contract. A missing price is the SIL-933
+ * missing-price state: freightSource 'MANUAL' + the engine's named reason
+ * (e.g. 'Thiếu giá gốc cho 15T — cần nhập tay') and NO money anywhere —
+ * thiếu giá is never a computed 0.
+ */
+export function lotFreightPricingProjection(
+  answer: SavedLotFreightAnswer,
+  estimationDate: string | null,
+): ShipmentPricingProjection {
+  if ('readiness' in answer) {
+    // Grounds incomplete → the K2.24 named gap rides through untouched
+    // ('loại xe tính cước', 'ngày vận chuyển', …).
+    return {
+      readiness: 'MISSING_INPUT',
+      message: answer.message,
+      missingInput: answer.missingInput,
+      freightPrice: null,
+      freightSource: null,
+      freightFormula: null,
+      expectedFuelSurcharge: null,
+      expectedFuelLiters: null,
+      estimationDate: null,
+      breakdown: [],
+    };
+  }
+  if (answer.source === 'MANUAL') {
+    return {
+      readiness: 'MISSING_AUTHORITY',
+      message: 'Chưa có bảng giá — cần nhập tay',
+      missingInput: 'giá gốc',
+      freightPrice: null,
+      freightSource: 'MANUAL',
+      freightFormula: answer.formula,
+      expectedFuelSurcharge: null,
+      expectedFuelLiters: null,
+      estimationDate: null,
+      breakdown: [],
+    };
+  }
+  const freightVnd = `${Math.round(answer.freight).toLocaleString('vi-VN')} ₫`;
+  const surchargeVnd = `${Math.round(answer.surcharge).toLocaleString('vi-VN')} ₫`;
+  return {
+    readiness: 'READY',
+    message: `Cước dự kiến ${freightVnd} và phụ phí nhiên liệu dự kiến ${surchargeVnd} được tính theo cấu hình hiện hành.`,
+    missingInput: null,
+    freightPrice: answer.freight,
+    freightSource: 'TABLE',
+    freightFormula: answer.formula,
+    expectedFuelSurcharge: answer.surcharge,
+    expectedFuelLiters: answer.liters,
+    estimationDate,
+    breakdown: [{
+      label: 'Lô hàng lẻ',
+      quantity: 1,
+      amount: answer.freight,
+      formula: answer.formula,
+    }],
+  };
+}
 
 async function buildShipmentPricingProjection(
   shipment: Pick<
     typeof s.shipments.$inferSelect,
-    'customerId'
+    'id'
+    | 'customerId'
     | 'routeId'
     | 'cargoTypeId'
     | 'cargoMode'
@@ -122,7 +186,22 @@ async function buildShipmentPricingProjection(
     | 'cargoWeightKg'
   >,
   containers: ReadonlyArray<Pick<typeof s.shipmentContainers.$inferSelect, 'containerTypeId' | 'routeId' | 'customerAppointmentAt'>>,
-): Promise<ShipmentPricingProjectionView> {
+): Promise<ShipmentPricingProjection> {
+  // SIL-1509 — a SAVED LCL lot prices on the LOT's own law (customer × tuyến
+  // × loại xe tính cước × ngày vận chuyển, via `previewShipmentFreightRate`),
+  // never the generic cargo×weight lookup below: that branch is the TRIP
+  // family (cargoTypes × weight tiers / pricing tables) and its cargoTypeId
+  // gate — a field the shipments intake form never writes ('Loại hàng' on the
+  // form is the cargo MODE) and the lot's customer freight never reads (SIL-846:
+  // 'Trọng tải (Loại xe tính cước)' is the bảng-giá lookup basis) — answered
+  // the false 'Chọn loại hàng' gap for every reopened lot and buried the
+  // missing-price message + manual-entry lead.
+  if (shipment.cargoMode === CARGO_MODE.LCL) {
+    return lotFreightPricingProjection(
+      await previewShipmentFreightRate(shipment.id),
+      (shipment.expectedDeliveryDate ?? '').trim() || null,
+    );
+  }
   return resolveShipmentPricingProjection({
     customerId: shipment.customerId,
     routeId: shipment.routeId,
@@ -178,7 +257,7 @@ export interface ShipmentDetail {
      *  lot is ungrouped on that dimension) — the PHÂN LOẠI "Ghép (k/N)" tag. */
     revGroupMemberCount: number | null;
     costGroupMemberCount: number | null;
-    pricingProjection: ShipmentPricingProjectionView;
+    pricingProjection: ShipmentPricingProjection;
     // Factory display label resolved through the operational_sites catalog
     // when shipment.factoryName / shipment.operationalSiteId are empty.
     // Mirrors cus-workspace `effectiveFactoryNames` priority so the detail

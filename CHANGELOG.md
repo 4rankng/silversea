@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-02 — fix(shipments): SIL-1509 LCL-01 — mở lại lô 15T thiếu giá giữ "Chưa có bảng giá — cần nhập tay" + dẫn nhập cước tay, hết "Chọn loại hàng"
+
+Repro QA (QA-1.docx LCL-01, lô QA-DEC01-15T-MANUAL Long Minh/NEWEB, loại xe
+15T): trước lưu form báo "Chưa có bảng giá — cần nhập tay / Thiếu giá gốc cho
+15T — cần nhập tay"; lưu rồi mở lại, mục cước chỉ còn "Thiếu loại hàng / Chọn
+loại hàng để xem cước LCL dự kiến" — mất dẫn vào quy trình nhập cước tay.
+
+- **BE shipment-detail-reads** — chiếu cước của lô hàng lẻ đi theo luật của
+  chính lô (`previewShipmentFreightRate`: deriveLotPricingGrounds →
+  classifyLotPricingBasis → engine — cùng đường với preview `?shipmentId=` và
+  khóa giá dispatch), không còn dùng lookup cargo×weight của họ chuyến với gate
+  `cargoTypeId` — trường form tạo lô không bao giờ viết ("Loại hàng" trên form
+  là chế độ hàng lẻ/FCL) nên mọi lô mở lại đều trả thiếu "loại hàng" giả. Thiếu
+  giá → MISSING_AUTHORITY "Chưa có bảng giá — cần nhập tay" + freightFormula
+  nêu đúng loại xe ("Thiếu giá gốc cho 15T — cần nhập tay"); thiếu căn cứ thật
+  giữ message đặt tên cũ (K2.24); thiếu giá ≠ 0 ₫.
+- **FE FreightPreviewCard** — block thiếu giá SIL-933 dùng chung cho live
+  preview và projection của lô đã lưu (cùng message trước/sau khi lưu) + dòng
+  dẫn "Cần nhập tay giá tại ô cước hoặc cấu hình danh mục giá."; block thiếu
+  đầu vào K2.24 giữ nguyên cho thiếu căn cứ thật.
+- **Test** — sil1509-lcl-lot-projection 4/4 · sil1089-projection-missing-input
+  4/4 · FE scoped 5 suites 49/49 (FreightPreviewCard +2 ca thiếu giá 15T/dẫn
+  nhập tay, ShipmentDetailPage.sil1089 +1 ca mở lại lô 15T không "Chọn loại
+  hàng", sil933, edit-prefill, sil1362-weight-refetch) · FE `tsc -b` + BE
+  `tsc -p tsconfig.build.json` 0 lỗi.
+
 ## 2026-12-02 — fix(accounting): SIL-1488 FIN-09 — điều chỉnh tăng thu được qua phiếu thu; "chưa phân bổ" thay "Thanh toán thừa"; chọn Quỹ thu ghi Sổ quỹ
 
 Repro QA (QA-1.docx FIN-09, khách 'QA Silversea UI 1128'): xác nhận điều chỉnh

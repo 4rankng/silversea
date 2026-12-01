@@ -100,6 +100,11 @@ export async function resolveFreightRateWithManualFallback(
 
 // ─── Saved-lot preview (SIL-1147, K2.24) ─────────────────────────────────────
 
+/** SIL-1509 — the saved-lot freight answer: the engine's resolution or the
+ *  named missing-grounds gap (K2.24 body). One name for the contract every
+ *  saved-lot consumer (preview route, detail projection) shares. */
+export type SavedLotFreightAnswer = ResolvedFreightRate | FreightPreviewMissingBody;
+
 /**
  * The freight preview for a SAVED lot: the same grounds the freeze derives
  * (`deriveLotPricingGrounds`), the same basis classifier, the same engine —
@@ -110,7 +115,7 @@ export async function resolveFreightRateWithManualFallback(
  */
 export async function previewShipmentFreightRate(
   shipmentId: number,
-): Promise<ResolvedFreightRate | FreightPreviewMissingBody> {
+): Promise<SavedLotFreightAnswer> {
   const grounds = await deriveLotPricingGrounds(db, shipmentId, {});
   if (!grounds) throw new ApiError(404, 'Không tìm thấy lô hàng');
   const decision = classifyLotPricingBasis(grounds);

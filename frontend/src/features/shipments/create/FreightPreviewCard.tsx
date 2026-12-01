@@ -70,8 +70,29 @@ export function FreightPreviewCard({
       <div style={{ fontSize: 'var(--text-caption-size)', color: 'var(--ink-3)' }}>{gap.message}</div>
     </div>
   );
+  // SIL-933 (KB K1.3) — the missing-price block: the gap is named 'Chưa có
+  // bảng giá', never a number; the engine's formula line carries the reason
+  // (e.g. 'Thiếu giá gốc cho 15T — cần nhập tay'). SIL-1509 — one block for
+  // BOTH the live preview answer and the saved lot's projection (identical
+  // message before and after saving), and it keeps the lead into the manual
+  // freight-entry workflow the ticket requires.
+  const manualPriceBlock = (reason: string) => (
+    <div data-freight-preview="manual"
+      style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 14px', fontSize: 'var(--text-data-size)', color: 'var(--ink-2)' }}>
+      <div style={{ fontWeight: 600, color: 'var(--ink)' }}>Chưa có bảng giá — cần nhập tay</div>
+      {/* Owner density principle (11/10): the formula is a helper fact, not a
+          message — caption size, one line. */}
+      <div style={{ fontSize: 'var(--text-caption-size)', color: 'var(--ink-3)' }}>{reason}</div>
+      <div style={{ fontSize: 'var(--text-caption-size)', color: 'var(--ink-3)' }}>Cần nhập tay giá tại ô cước hoặc cấu hình danh mục giá.</div>
+    </div>
+  );
   if (projection && projection.readiness !== 'READY') {
-    return gapBlock(projection);
+    // SIL-1509 — the saved lot's missing-PRICE state (the lot law's MANUAL
+    // answer: freightSource 'MANUAL' + the engine's named reason) renders the
+    // SIL-933 block, never the generic gap that buried the manual-entry lead.
+    return projection.freightSource === 'MANUAL'
+      ? manualPriceBlock(projection.freightFormula ?? projection.message)
+      : gapBlock(projection);
   }
   if (data && isFreightPreviewMissing(data)) {
     return gapBlock(data);
@@ -100,17 +121,7 @@ export function FreightPreviewCard({
   if (!data) return null;
 
   if (data.source === 'MANUAL') {
-    return (
-      <div data-freight-preview="manual"
-        style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 14px', fontSize: 'var(--text-data-size)', color: 'var(--ink-2)' }}>
-        {/* SIL-933 (KB K1.3) — the law names the gap 'Chưa có bảng giá': no
-            invented number, the engine's formula line carries the reason. */}
-        <div style={{ fontWeight: 600, color: 'var(--ink)' }}>Chưa có bảng giá — cần nhập tay</div>
-        {/* Owner density principle (11/10): the formula is a helper fact, not a
-            message — caption size, one line. */}
-        <div style={{ fontSize: 'var(--text-caption-size)', color: 'var(--ink-3)' }}>{data.formula}</div>
-      </div>
-    );
+    return manualPriceBlock(data.formula);
   }
 
   return (
