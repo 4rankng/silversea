@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-02 — fix(accounting): Tách nhóm không còn làm mất payable + margin trên Kiểm soát lô hàng (SIL-1513)
+
+Repro QA (fixture QA-DEC-LCL-GRP-A/B): 2 phải thu 2.004.000 ₫/lô + payable xe
+120.000 ₫ ×1 (margin 3.888.000 ₫) → bấm "Tách nhóm" — 2 ô Tổng thu giữ nguyên
+nhưng Cước trả ĐV, Tổng trả và Lợi nhuận của CẢ 2 dòng về dash, mất luôn
+margin gốc.
+
+- **Nguyên nhân (read-path)** — luật đọc `deriveDebitCarrierPayableCell` chỉ
+  mở kênh tiền đã lưu (`cost_group_freight_manual` ?? `planned_carrier_cost`)
+  khi lô còn `costGroupId`; "Tách nhóm" cả nhóm khôi phục đúng tiền per-lot vào
+  kênh đó (SIL-493: Lô 1 giữ 100% — manual sống qua dissolve + planned mirror;
+  thành viên giữ dấu 0₫ SIL-492) rồi mới xóa `costGroupId` ⇒ ô về null → '—',
+  kéo sập cả Tổng trả lẫn Lợi nhuận.
+- **Fix (chỉ đường đọc, không đổi dữ liệu lưu)** — kênh FIN-04 đọc được cả khi
+  lô đã tách nhóm: thành viên 2..N của nhóm vẫn 0₫ "nhảy tiền"; các lô còn lại
+  đọc manual ?? planned đầu tiên khác-null. Không có tiền lưu ở kênh nào vẫn là
+  "Thiếu cước trả ĐV" (null) — không bịa 0₫; dấu trên chân chuyến vẫn thắng
+  như cũ. Một luật dùng chung cho bảng Kiểm soát lô hàng và Chọn Debit.
+- **PostingTrace** — "Tách nhóm" KHÔNG phải presentation-only: nó ghi tiền vào
+  `trip_carrier_info` / `planned_carrier_cost` (lcl-grouping +
+  lcl-cost-group-freight) nhưng KHÔNG post bút toán kế toán (ledger chỉ bắn ở
+  Khóa chuyến / lưu số liệu — `LedgerService.postTripCompletion`); dữ liệu lưu
+  sau split đã money-neutral (120.000 ₫ vẫn nằm trên lô chủ) — chỉ đường đọc
+  làm mất tiền.
+- **Test** — unit mới `lcl-split-payable-margin-restore.test.ts` (4 pin: lô chủ
+  giữ 120.000 ₫ + lợi nhuận 1.884.000 ₫; lô thành viên 0 ₫ + 2.004.000 ₫;
+  hiển thị trước/sau split y hệt + aggregate 3.888.000 ₫; honest-null không bịa
+  0₫) · 8 file unit liên quan 90/90 xanh (lcl-unmerge-revert-r39,
+  lcl-gop-hang-money-wiring, lcl-unmerge-reprice-survivor,
+  debit-board-carrier-payable(-law), debit-board-profit,
+  debit-board-rate-overrides) · `tsc -p tsconfig.build.json --noEmit` 0 lỗi.
+
 ## 2026-12-02 — fix(billing): PDF Giấy báo nợ khớp phục tổng — Tạm tính + VAT (kèm %) + Tổng thanh toán (SIL-1504)
 
 Repro QA: note Long Minh 15/12 — PDF cộng 2 dòng charge 4.160.000 ₫ + 550.000 ₫

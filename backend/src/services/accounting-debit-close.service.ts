@@ -1106,11 +1106,14 @@ export async function getAccountingDebitBoard(query: {
     const adj = adjByLot.get(lot.id);
     // QA13-09 — the Cước trả ĐV cell reads ONE shared law
     // (deriveDebitCarrierPayableCell): the trips' KNOWN vendor-money rows
-    // sum; with no known trip row the FIN-04 cost-group fallback applies
-    // (Lô 1 = the group's Cước trả ĐVVC manual override, else the mirrored
-    // plan cost — first non-null across the active fulfillments; members
-    // 2..N = 0 ₫ "nhảy tiền"). An absent rate is never a fabricated 0 ₫ —
-    // the cell stays unknown ("Thiếu cước trả ĐV").
+    // sum; with no known trip row the FIN-04 stored channel applies — the
+    // group's Cước trả ĐVVC manual override, else the mirrored plan cost
+    // (first non-null across the active fulfillments), with members 2..N of
+    // a group at 0 ₫ "nhảy tiền". The channel reads grouped OR ungrouped
+    // (SIL-1513 — a whole-group Tách nhóm restores per-lot money there and
+    // clears costGroupId; gating on the group id erased the kept 100% as
+    // '—'). An absent rate is never a fabricated 0 ₫ — the cell stays
+    // unknown ("Thiếu cước trả ĐV").
     const payable = deriveDebitCarrierPayableCell({
       trips: tripMoneyByLot.get(lot.id) ?? [],
       costGroupId: lot.costGroupId,

@@ -107,12 +107,21 @@ export interface DebitCarrierPayableCell {
  *      phải trả tính từ cả hai bảng của lô", unit-pinned) showed the same
  *      money. One payable law now: known rows sum, unknown rows contribute
  *      nothing — the summary's own rule.
- *   2. No known trip row → the cost-group fallback (FIN-04): member 2..N
- *      reads 0₫ ("nhảy tiền" — the group pays the vendor once); Lô 1 reads
- *      the group's manual Cước trả ĐVVC, else the mirrored plan cost — the
- *      FIRST non-null value across the lot's active fulfillments (the mirror
- *      keeps them equal; a fulfillment re-created after the mirror starts
- *      null and must not shadow the stamped rate).
+ *   2. No known trip row → the lot's OWN stored payable (FIN-04, SIL-1513):
+ *      member 2..N of a group reads 0₫ ("nhảy tiền" — the group pays the
+ *      vendor once); every other lot reads the manual Cước trả ĐVVC that
+ *      stays on the lot, else the mirrored plan cost — the FIRST non-null
+ *      value across the lot's active fulfillments (the mirror keeps them
+ *      equal; a fulfillment re-created after the mirror starts null and must
+ *      not shadow the stamped rate). The channel is the lot's money whether
+ *      or not it still rides a group: `planned_carrier_cost` is the per-lot
+ *      money field every grouping writer mirrors into (SIL-492 merge,
+ *      SIL-493 kept-100% on Tách nhóm), and the dissolve law keeps the
+ *      manual on the survivor ("giữ class + BKS + money"). A whole-group
+ *      "Tách nhóm" clears costGroupId while restoring per-lot money into
+ *      exactly these channels — gating the fallback on costGroupId erased
+ *      the kept 100% as '—' and took Tổng trả + Lợi nhuận with it (board
+ *      QA-DEC-LCL-GRP-A/B, SIL-1513).
  *   3. Nothing known anywhere → unknown (null) — the honest "Thiếu cước trả
  *      ĐV" state; an absent price is never a fabricated 0₫.
  */
@@ -136,12 +145,14 @@ export function deriveDebitCarrierPayableCell(args: {
     }
   }
   if (knownTrips > 0) return { value: String(tripSum), known: true };
-  if (args.costGroupId != null) {
-    if ((args.costGroupOrder ?? 1) > 1) return { value: String(0), known: true };
-    const plannedCost = args.plannedCosts.find((cost) => cost != null && cost !== '') ?? null;
-    const groupRate = args.costGroupFreightManual ?? plannedCost;
-    if (groupRate != null) return { value: String(Number(groupRate)), known: true };
+  if (args.costGroupId != null && (args.costGroupOrder ?? 1) > 1) {
+    return { value: String(0), known: true };
   }
+  // FIN-04 stored channel, grouped or not (SIL-1513): the manual "Cước trả
+  // ĐVVC" that stays on the lot, else the first non-null mirrored plan cost.
+  const plannedCost = args.plannedCosts.find((cost) => cost != null && cost !== '') ?? null;
+  const storedRate = args.costGroupFreightManual ?? plannedCost;
+  if (storedRate != null) return { value: String(Number(storedRate)), known: true };
   return { value: null, known: false };
 }
 
