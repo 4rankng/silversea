@@ -44,6 +44,10 @@ export function groupExpensesByType(
  *  (customer shorthand, Bill/Booking, tờ khai) plus the container scope it was
  *  declared on (a specific cont, or the whole lot = 'Phí chung lô'). */
 export interface SettlementExpenseLike extends ExpenseLike {
+  /** SIL-1484 — the operator's own Vietnamese fee name (feeName-first label). */
+  feeName?: string | null;
+  /** SIL-1484 — localized catalog label from the detail JSON. */
+  expenseTypeName?: string | null;
   containerNumber?: string | null;
   departureDate?: string | null;
   invoiceNumber?: string | null;

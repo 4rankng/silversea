@@ -14,20 +14,11 @@ import {
   settlementTraceCounterTotals,
   SETTLEMENT_TRACE_ACTION_LABELS,
   SETTLEMENT_TRACE_LEDGER_LABELS,
+  OPS_EXPENSE_TYPE_DEFAULTS,
   type SettlementTrace,
 } from '@tingting/shared';
 import type { Tx } from './trip-shared';
-
-const EXPENSE_TYPE_LABELS: Record<string, string> = {
-  LIFTING: 'Phí nâng container',
-  LOWERING: 'Phí hạ container',
-  CUSTOMS: 'Phí hải quan',
-  WEIGHING: 'Phí cân hàng',
-  INFRASTRUCTURE: 'Phí kết cầu hạ tầng',
-  PORT_STORAGE: 'Phí lưu bãi',
-  CLEANING: 'Phí vệ sinh container',
-  OTHER: 'Khác',
-};
+import { pickExpenseDisplayName } from './expense-type-display';
 
 import { escapeHtml, formatVND, formatDateShort } from '../lib/format';
 
@@ -45,6 +36,10 @@ export interface LinkedExpense {
   id: number;
   tripId: number;
   expenseType: string;
+  /** SIL-1484 — tên phí Ops tự đặt khi nhập (không bao giờ là mã máy). */
+  feeName?: string | null;
+  /** SIL-1484 — nhãn phí đã localize (feeName → catalog) từ detail JSON. */
+  expenseTypeName?: string | null;
   amount: string | number;
   containerNumber: string | null;
   invoiceNumber: string | null;
@@ -91,7 +86,10 @@ function buildPrintRows(expenses: LinkedExpense[]): PrintRow[] {
           date: dateKey !== 'unknown' ? formatDateShort(dateKey) : '—',
           container: containerKey !== '-' ? containerKey : '—',
           customer: exp.customerName || '—',
-          expenseType: EXPENSE_TYPE_LABELS[exp.expenseType] || exp.expenseType,
+          // SIL-1484 — cột "Nội dung": ưu tiên feeName Ops tự đặt → nhãn phí đã
+          // localize → nhãn catalog (OPS_EXPENSE_TYPE_DEFAULTS). pickExpenseDisplayName
+          // không bao giờ để lọt mã khi catalog có tên (FEE_CLEANING → 'Phí vệ sinh').
+          expenseType: pickExpenseDisplayName(exp.feeName, exp.expenseType, exp.expenseTypeName || OPS_EXPENSE_TYPE_DEFAULTS[exp.expenseType]?.name),
           amount: Number(exp.amount),
           invoice: exp.invoiceNumber || '',
         });
@@ -144,6 +142,8 @@ export async function buildSettlementExportData(id: number, executor: Tx | typeo
       id: expense.id,
       tripId: expense.tripId,
       expenseType: expense.expenseType,
+      feeName: expense.feeName,
+      expenseTypeName: expense.expenseTypeName,
       amount: expense.buyAmount,
       containerNumber: expense.containerNumber,
       invoiceNumber: expense.invoiceNumber ?? '',
@@ -786,6 +786,7 @@ async function buildPreviewSettlementData(input: {
       id: s.tripExpenses.id,
       tripId: s.tripExpenses.tripId,
       expenseType: s.tripExpenses.expenseType,
+      feeName: s.tripExpenses.feeName,
       amount: s.tripExpenses.buyAmount,
       containerNumber: sql<string | null>`COALESCE(${s.tripContainers.containerNumber}, ${s.tripExpenses.containerNumber})`.as('resolved_container_number'),
       invoiceNumber: s.tripExpenses.invoiceNumber,

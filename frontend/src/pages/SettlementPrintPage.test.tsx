@@ -160,6 +160,32 @@ describe('settlement read-only exports', () => {
     expect(cells[5]).toHaveTextContent('INV-LONG-1234');
   });
 
+  // SIL-1484 — cột "Nội dung" chỉ hiện tên phí Việt: FEE_CLEANING /
+  // FEE_EXTENSION phải ra 'Phí vệ sinh' / 'Phí gia hạn', không bao giờ lọt mã
+  // phí nội bộ (FEE_CLEANING) như trước.
+  it('SIL-1484 — Nội dung hiện tên Việt cho FEE_CLEANING/FEE_EXTENSION, không hiện mã', () => {
+    state.linkedExpenses = [
+      { id: 5, tripId: 10, expenseType: 'FEE_CLEANING', buyAmount: '1000', departureDate: '2026-09-17', customerName: 'Khách A', containerNumber: 'CSQU3054383', invoiceNumber: 'INV-1', note: null, tripCode: 'QA-TRIP-10' },
+      { id: 6, tripId: 10, expenseType: 'FEE_EXTENSION', buyAmount: '2000', departureDate: '2026-09-17', customerName: 'Khách A', containerNumber: 'CSQU3054383', invoiceNumber: 'INV-2', note: null, tripCode: 'QA-TRIP-10' },
+    ];
+    page();
+    expect(screen.getByText('Phí vệ sinh')).toBeVisible();
+    expect(screen.getByText('Phí gia hạn')).toBeVisible();
+    expect(screen.queryByText('FEE_CLEANING')).toBeNull();
+    expect(screen.queryByText('FEE_EXTENSION')).toBeNull();
+  });
+
+  // SIL-1484 — feeName Ops tự đặt khi nhập phải thắng trên cột "Nội dung".
+  it('SIL-1484 — Nội dung ưu tiên feeName Ops tự đặt, không lọt mã', () => {
+    state.linkedExpenses = [
+      { id: 7, tripId: 10, expenseType: 'FEE_CLEANING', feeName: 'Phí lau chùi container', buyAmount: '1000', departureDate: '2026-09-17', customerName: 'Khách A', containerNumber: 'CSQU3054383', invoiceNumber: 'INV-1', note: null, tripCode: 'QA-TRIP-10' },
+    ];
+    page();
+    expect(screen.getByText('Phí lau chùi container')).toBeVisible();
+    expect(screen.queryByText('FEE_CLEANING')).toBeNull();
+    expect(screen.queryByText('Phí vệ sinh')).toBeNull();
+  });
+
   // SIL-811 — each per-lot block heads its rows with the identity title
   // (KH viết tắt · Bill/Booking + tờ khai · Số cont); a lot-wide row shows the
   // merged roll-call instead of the dead 'Không rõ container'.

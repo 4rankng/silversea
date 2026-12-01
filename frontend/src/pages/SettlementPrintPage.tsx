@@ -10,6 +10,7 @@ import {
   settlementResidualExplanation,
   settlementLedgerRowDisplay,
   settlementTraceCounterTotals,
+  OPS_EXPENSE_TYPE_DEFAULTS,
   SETTLEMENT_TRACE_ACTION_LABELS as TRACE_ACTION_LABELS,
   SETTLEMENT_TRACE_LEDGER_LABELS as TRACE_LEDGER_LABELS,
   type AdvanceSettlementStatus,
@@ -30,16 +31,22 @@ import { NumberField } from '../design-system';
 import { OpsSettlementSheet } from '../features/ops/OpsSettlementsPanel';
 import type { OpsSettlementDetail } from '../api/opsClient';
 
-// ─── Expense type Vietnamese labels ───
-const EXPENSE_TYPE_LABELS: Record<string, string> = {
-  LIFTING: 'Nâng hạ',
-  LOWERING: 'Nâng hạ',
-  INFRASTRUCTURE: 'Hạ tầng',
-  CUSTOMS: 'Thủ tục HQ',
-  WEIGHING: 'Cân hàng',
-  INSPECTION: 'Kiểm tra',
-  OTHER: 'Khác',
-};
+// ─── Tên phí cho cột "Nội dung" (SIL-1484) ───
+// Ưu tiên feeName Ops tự đặt khi nhập → tên đã localize từ detail JSON → nhãn
+// catalog. Không dùng map thiếu (EXPENSE_TYPE_LABELS) nữa: FEE_CLEANING /
+// FEE_EXTENSION phải ra 'Phí vệ sinh' / 'Phí gia hạn', không bao giờ ra mã.
+// Mirror luật pickExpenseDisplayName bên backend.
+function expenseDisplayName(expenseType: string, feeName?: string | null, expenseTypeName?: string | null): string {
+  const custom = feeName?.trim();
+  if (custom && custom !== expenseType) return custom;
+  const localized = expenseTypeName?.trim();
+  if (localized && localized !== expenseType) return localized;
+  return OPS_EXPENSE_TYPE_DEFAULTS[expenseType]?.name || expenseType;
+}
+
+// Catalog đủ cho typeLabel của groupExpensesForSettlementSlip phân giải đúng
+// (không còn dựa map thiếu EXPENSE_TYPE_VI với fallback mã).
+const EXPENSE_TYPE_OPTIONS = Object.entries(OPS_EXPENSE_TYPE_DEFAULTS).map(([code, cfg]) => ({ code, name: cfg.name }));
 
 // ─── Lịch sử quyết toán / đảo phiếu (dấu vết §6.2) — từ vựng dùng chung với
 // bản in/XLSX (shared settlement-balance.ts): một luật hiển thị cho mọi mặt
@@ -115,7 +122,7 @@ export { settlementBalanceSummary };
 // inside (B6). The cont cell of a lot-wide row shows the lot's merged
 // roll-call, never 'Không rõ container'.
 function buildPrintGroups(expenses: LinkedExpense[]) {
-  return groupExpensesForSettlementSlip(expenses, []).map((block) => ({
+  return groupExpensesForSettlementSlip(expenses, EXPENSE_TYPE_OPTIONS).map((block) => ({
     key: block.key,
     identityTitle: block.identityTitle,
     rows: [...block.expenses]
@@ -133,7 +140,7 @@ function buildPrintGroups(expenses: LinkedExpense[]) {
         date: exp.departureDate ? formatDate(exp.departureDate) : '—',
         container: rowContainerLabel(exp),
         customer: exp.customerName || '—',
-        expenseType: EXPENSE_TYPE_LABELS[exp.expenseType] || exp.expenseType,
+        expenseType: expenseDisplayName(exp.expenseType, exp.feeName, exp.expenseTypeName),
         amount: exp.buyAmount,
         invoice: exp.invoiceNumber || '',
       })),
@@ -357,7 +364,7 @@ export default function SettlementPrintPage() {
           {editingExpense && (
             <div className="settlement-expense-editor no-print">
               <div>
-                <strong>{EXPENSE_TYPE_LABELS[editingExpense.expenseType] || editingExpense.expenseType}</strong>
+                <strong>{expenseDisplayName(editingExpense.expenseType, editingExpense.feeName, editingExpense.expenseTypeName)}</strong>
                 <span>Số Ops kê: {formatCurrency(Number(editingExpense.submittedBuyAmount ?? editingExpense.buyAmount))}</span>
               </div>
               <label>

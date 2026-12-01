@@ -197,3 +197,45 @@ describe('SIL-1450 — XLSX phiếu hoàn ứng: cấn trừ + diễn giải + d
     assert.ok(numbers.includes(0), 'ô net 0 tồn tại');
   });
 });
+
+// SIL-1484 — cột "Nội dung" của bản in/XLSX: FEE_CLEANING / FEE_EXTENSION phải
+// ra 'Phí vệ sinh' / 'Phí gia hạn', feeName Ops tự đặt phải thắng; không bao giờ
+// lọt mã phí nội bộ. Pure (không DB) — renderSettlementHtml/renderSettlementXlsx
+// tự phân giải từ catalog OPS_EXPENSE_TYPE_DEFAULTS khi dòng chưa mang tên localize.
+function feeLabelShape(): SettlementExportData {
+  return {
+    id: 50,
+    code: 'PT-2612-0050',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    forwarderName: 'QA SIL-1484',
+    refundAmount: '0',
+    note: null,
+    linkedRequests: [],
+    linkedExpenses: [
+      { id: 1, tripId: 10, expenseType: 'FEE_CLEANING', amount: '100000', containerNumber: 'CSQU1', invoiceNumber: null, note: null, createdAt: '2026-12-01T00:00:00.000Z', departureDate: '2026-12-01', customerName: 'Khách A' },
+      { id: 2, tripId: 10, expenseType: 'FEE_EXTENSION', amount: '200000', containerNumber: 'CSQU2', invoiceNumber: null, note: null, createdAt: '2026-12-01T00:00:00.000Z', departureDate: '2026-12-01', customerName: 'Khách A' },
+      { id: 3, tripId: 10, expenseType: 'FEE_CLEANING', feeName: 'Phí lau chùi container', amount: '300000', containerNumber: 'CSQU3', invoiceNumber: null, note: null, createdAt: '2026-12-01T00:00:00.000Z', departureDate: '2026-12-01', customerName: 'Khách A' },
+    ],
+  };
+}
+
+describe('SIL-1484 — cột "Nội dung" chỉ hiện tên phí Việt (FEE_CLEANING/FEE_EXTENSION)', () => {
+  it('HTML: FEE_CLEANING/FEE_EXTENSION ra tên Việt, feeName tự đặt thắng, không lọt mã', async (t) => {
+    t.mock.method(db, 'select', companySelectStub);
+    const html = await renderSettlementHtml(feeLabelShape());
+    assert.ok(html.includes('Phí vệ sinh'), "FEE_CLEANING phải ra 'Phí vệ sinh'");
+    assert.ok(html.includes('Phí gia hạn'), "FEE_EXTENSION phải ra 'Phí gia hạn'");
+    assert.ok(html.includes('Phí lau chùi container'), 'feeName Ops tự đặt hiển đúng lúc nhập');
+    assert.ok(!html.includes('FEE_CLEANING') && !html.includes('FEE_EXTENSION'), 'không bao giờ lọt mã phí nội bộ');
+  });
+
+  it('XLSX: ô "Nội dung chi phí" ra tên Việt, feeName tự đặt thắng, không lọt mã', async (t) => {
+    t.mock.method(db, 'select', companySelectStub);
+    const { strings } = await xlsxStrings(feeLabelShape());
+    const text = strings.join('\n');
+    assert.ok(text.includes('Phí vệ sinh'), "ô FEE_CLEANING phải ra 'Phí vệ sinh'");
+    assert.ok(text.includes('Phí gia hạn'), "ô FEE_EXTENSION phải ra 'Phí gia hạn'");
+    assert.ok(text.includes('Phí lau chùi container'), 'feeName Ops tự đặt trên XLSX');
+    assert.ok(!text.includes('FEE_CLEANING') && !text.includes('FEE_EXTENSION'), 'không lọt mã phí trên XLSX');
+  });
+});

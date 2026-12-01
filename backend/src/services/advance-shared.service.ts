@@ -12,8 +12,9 @@ import { acquireAdvisoryLock, acquireAdvisoryLocks, lockKeys } from './advisory-
 import * as s from '../db/schema';
 import { operationalName } from '../db/master-data-name';
 import { eq, and, desc, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
-import { TxnType, round2dp } from '@tingting/shared';
+import { TxnType, round2dp, OPS_EXPENSE_TYPE_DEFAULTS } from '@tingting/shared';
 import { LedgerService } from './ledger.service';
+import { pickExpenseDisplayName } from './expense-type-display';
 import { AdvanceError } from './settlement-validation';
 import type { Tx } from './trip-shared';
 
@@ -270,6 +271,10 @@ export async function enrichSettlementWithRequests<T extends typeof s.advanceSet
     id: number;
     tripId: number;
     expenseType: string;
+    /** SIL-1484 — tên phí Ops tự đặt khi nhập (không bao giờ là mã máy). */
+    feeName?: string | null;
+    /** SIL-1484 — nhãn phí đã localize (feeName → catalog) cho cột "Nội dung". */
+    expenseTypeName?: string | null;
     buyAmount: string;
     sellAmount: string;
     containerNumber: string | null;
@@ -291,6 +296,7 @@ export async function enrichSettlementWithRequests<T extends typeof s.advanceSet
       id: s.tripExpenses.id,
       tripId: s.tripExpenses.tripId,
       expenseType: s.tripExpenses.expenseType,
+      feeName: s.tripExpenses.feeName,
       buyAmount: s.tripExpenses.buyAmount,
       sellAmount: s.tripExpenses.sellAmount,
       containerNumber: sql<string | null>`COALESCE(${s.tripContainers.containerNumber}, ${s.tripExpenses.containerNumber})`.as('resolved_container_number'),
@@ -317,9 +323,18 @@ export async function enrichSettlementWithRequests<T extends typeof s.advanceSet
     linkedExpenses = rows.map((row) => {
       const link = linkByExpense.get(row.id);
       const snapshot = (link?.adjustedSnapshot ?? {}) as Record<string, unknown>;
+      // SIL-1484 — snapshot có thể đè expenseType/feeName; tính nhãn trên giá
+      // trị cuối cùng sẽ hiển thị.
+      const expenseType = typeof snapshot.expenseType === 'string' && snapshot.expenseType ? snapshot.expenseType : row.expenseType;
+      const feeName = typeof snapshot.feeName === 'string' ? snapshot.feeName : (row.feeName ?? null);
       return withLotIdentity(Object.assign({}, row, snapshot, {
         buyAmount: String(snapshot.buyAmount ?? link?.adjustedBuyAmount ?? row.buyAmount),
         sellAmount: String(snapshot.sellAmount ?? row.sellAmount),
+        feeName,
+        // SIL-1484 — nhãn phí đã localize cho cột "Nội dung" (detail + in +
+        // Excel): ưu tiên feeName Ops tự đặt → nhãn catalog; mã chỉ là phương
+        // án cuối và không bao giờ lọt ra khi catalog có tên.
+        expenseTypeName: pickExpenseDisplayName(feeName, expenseType, OPS_EXPENSE_TYPE_DEFAULTS[expenseType]?.name),
         submittedBuyAmount: link?.originalBuyAmount ?? null,
         submittedSellAmount: link?.submittedSellAmount ?? null,
         adjustmentReason: link?.adjustmentReason ?? null,

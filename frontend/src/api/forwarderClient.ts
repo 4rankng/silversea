@@ -278,6 +278,10 @@ export interface LinkedExpense {
   id: number;
   tripId: number;
   expenseType: string;
+  /** SIL-1484 — tên phí Ops tự đặt khi nhập (không bao giờ là mã máy). */
+  feeName?: string | null;
+  /** SIL-1484 — nhãn phí đã localize (feeName → catalog); FE không cần đọc mã. */
+  expenseTypeName?: string | null;
   buyAmount: string;
   sellAmount?: string;
   submittedBuyAmount?: string | null;

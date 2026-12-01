@@ -9,9 +9,10 @@ import { runInTx } from '../lib/tx';
 import * as s from '../db/schema';
 import { operationalName } from '../db/master-data-name';
 import { eq, and, asc, desc, inArray, isNull, isNotNull, notInArray, ne, sql, count, sum } from 'drizzle-orm';
-import { NotificationType, TxnType, round2dp, sumExcludingNegative, AdvanceSettlementStatus } from '@tingting/shared';
+import { NotificationType, TxnType, round2dp, sumExcludingNegative, AdvanceSettlementStatus, OPS_EXPENSE_TYPE_DEFAULTS } from '@tingting/shared';
 import { ApiError } from '../errors';
 import { LedgerService } from './ledger.service';
+import { pickExpenseDisplayName } from './expense-type-display';
 import { groupOpsExpensesForSettlement } from './ops-expenses.service';
 import { filterWholeSettlementAdvances } from './advance-consumption.service';
 import { emitNotification } from './notification.service';
@@ -465,6 +466,8 @@ interface OpsLinkedExpenseWire {
   forwarderId: number;
   expenseType: string;
   expenseTypeName: string | null;
+  /** SIL-1484 — tên phí Ops tự đặt (OPS rows không mang; giữ optional cho union). */
+  feeName?: string | null;
   buyAmount: string;
   sellAmount: string;
   containerNumber: string | null;
@@ -597,7 +600,7 @@ async function listOpsSettlementsForForwarderPaginated(filters: {
       shipmentId: entry.shipmentId ?? 0,
       forwarderId,
       expenseType: entry.expenseTypeCode,
-      expenseTypeName: entry.expenseTypeName ?? entry.expenseTypeCode,
+      expenseTypeName: pickExpenseDisplayName(null, entry.expenseTypeCode, entry.expenseTypeName || OPS_EXPENSE_TYPE_DEFAULTS[entry.expenseTypeCode]?.name),
       buyAmount: String(entry.amount),
       sellAmount: '0',
       containerNumber: entry.containerNumber ?? null,
@@ -711,7 +714,7 @@ async function getAdvanceSettlementFromOps(
     shipmentId: entry.shipmentId ?? 0,
     forwarderId: row.opsUserId,
     expenseType: entry.expenseTypeCode,
-    expenseTypeName: entry.expenseTypeName ?? entry.expenseTypeCode,
+    expenseTypeName: pickExpenseDisplayName(null, entry.expenseTypeCode, entry.expenseTypeName || OPS_EXPENSE_TYPE_DEFAULTS[entry.expenseTypeCode]?.name),
     buyAmount: String(entry.amount),
     sellAmount: '0',
     containerNumber: entry.containerNumber ?? null,
@@ -739,7 +742,7 @@ async function getAdvanceSettlementFromOps(
       billRef: entry.billRef ?? null,
       tradeDirection: entry.tradeDirection ?? null,
       containerNumber: entry.containerNumber ?? null,
-      expenseTypeName: entry.expenseTypeName ?? entry.expenseTypeCode,
+      expenseTypeName: pickExpenseDisplayName(null, entry.expenseTypeCode, entry.expenseTypeName || OPS_EXPENSE_TYPE_DEFAULTS[entry.expenseTypeCode]?.name),
       requiresInvoice: entry.requiresInvoice,
       amount: String(entry.amount),
       approvalStatus: entry.approvalStatus ?? 'RECORDED',
