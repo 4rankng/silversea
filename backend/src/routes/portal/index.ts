@@ -17,6 +17,7 @@ import {
 import {
   buildLegacyXlsx,
   renderTemplatedXlsx,
+  resolveBillingDocumentIdentity,
 } from '../../services/billing-export.service';
 import { enrichLinesForDebitNoteRender } from '../../services/billing-export-shared.service';
 import { transitionDebitNoteStatus } from '../../services/debit-note-lifecycle.service';
@@ -403,7 +404,11 @@ router.get('/debit-notes/:id/export', asyncHandler(async (req: Request, res: Res
   doc.lines = await enrichLinesForDebitNoteRender(doc.lines);
 
   if (format === 'pdf') {
-    const buffer = await exportDebitNotePdf(doc);
+    // SIL-1503 (EXP-05) — the PDF header carries the customer name from the
+    // same live identity resolver the XLSX path uses (the frozen entityName is
+    // often unstamped and used to print 'Chưa xác định').
+    const identity = await resolveBillingDocumentIdentity(doc, await resolveDebitNoteTemplateForDoc(doc));
+    const buffer = await exportDebitNotePdf(doc, identity?.counterparty.name ?? doc.entityName ?? null);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', attachmentDisposition(`giay-bao-no-${doc.entityName ?? doc.entityId}.pdf`));
     return res.send(buffer);

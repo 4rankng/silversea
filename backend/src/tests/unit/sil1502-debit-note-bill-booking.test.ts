@@ -137,7 +137,7 @@ test('portal /debit-notes/:id/export enrich dòng TRƯỚC khi render mọi form
     routeSource.indexOf("router.get('/statement'"),
   );
   const enrichAt = handler.indexOf('doc.lines = await enrichLinesForDebitNoteRender(doc.lines)');
-  const pdfAt = handler.indexOf('exportDebitNotePdf(doc)');
+  const pdfAt = handler.indexOf('exportDebitNotePdf(doc,');
   assert.ok(enrichAt > 0, 'export enrich có mặt');
   assert.ok(pdfAt > enrichAt, 'enrich chạy trước exportDebitNotePdf');
   assert.ok(handler.indexOf('renderTemplatedXlsx(doc, snapshot)') > enrichAt, 'XLSX cũng sau enrich');

@@ -77,6 +77,24 @@ export const SHIPMENT_DOCUMENT_SET_STATUS_LABELS: Record<ShipmentDocumentSetStat
   [ShipmentDocumentSetStatus.COMPLETE]: 'Đã đủ',
 };
 
+/** SIL-1503 (EXP-05) — trạng thái Giấy báo nợ hiển thị cho KHÁCH: portal card
+ *  và PDF export dùng chung một nguồn nhãn (trước đây PDF in raw enum
+ *  'SENT'). Keys = BillingDocument['debitNoteStatus'] (types/index.ts) — test
+ *  pin parity. */
+export const DEBIT_NOTE_STATUS_LABELS: Record<
+  'DRAFT' | 'SENT' | 'PENDING_CONFIRM' | 'CONFIRMED' | 'PARTIAL_PAID' | 'PAID' | 'REJECTED' | 'CANCELED',
+  string
+> = {
+  DRAFT: 'Bản nháp',
+  SENT: 'Đã gửi',
+  PENDING_CONFIRM: 'Chờ xác nhận',
+  CONFIRMED: 'Đã xác nhận',
+  PARTIAL_PAID: 'Thanh toán một phần',
+  PAID: 'Đã thanh toán',
+  REJECTED: 'Đang tranh chấp',
+  CANCELED: 'Đã hủy',
+};
+
 /**
  * SIL-1095 (KB §1.4.3, K1.13) — the five SEPARATE lot statuses shown on the
  * chi tiết lô status block. Five lanes, never merged into one summary state:
@@ -705,19 +723,10 @@ export const PENALTY_STATUS_LABELS: Record<PenaltyStatus, string> = {
   [PenaltyStatus.CANCELED]: 'Đã hủy',
 };
 
-/** Debit-note lifecycle status labels (DRAFT → SENT → … → PAID / CANCELED). */
-export const DEBIT_NOTE_STATUS_LABELS = {
-  DRAFT: 'Nháp',
-  SENT: 'Đã phát hành',
-  PENDING_CONFIRM: 'Chờ khách xác nhận',
-  CONFIRMED: 'Khách đã xác nhận',
-  PARTIAL_PAID: 'Đã thu một phần',
-  PAID: 'Đã thu đủ',
-  REJECTED: 'Bị từ chối',
-  CANCELED: 'Đã hủy',
-} as const;
-
-export type DebitNoteStatus = keyof typeof DEBIT_NOTE_STATUS_LABELS;
+/** Debit-note lifecycle status labels live in DEBIT_NOTE_STATUS_LABELS above
+ *  (SIL-1503 merge: one source; the old second copy stood here).
+ *  DebitNoteStatus keeps its exported name for `shared/src/index.ts`. */
+export type DebitNoteStatus = 'DRAFT' | 'SENT' | 'PENDING_CONFIRM' | 'CONFIRMED' | 'PARTIAL_PAID' | 'PAID' | 'REJECTED' | 'CANCELED';
 
 /** Default seeds for forwarder_expense_types config table. `category` carries
  *  the card 20260919_3 settlement category (null = chưa phân loại — WEIGHING

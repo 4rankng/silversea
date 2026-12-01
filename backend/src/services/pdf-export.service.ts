@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import type { BillingDocument } from '@tingting/shared';
-import { statementReconciliation } from '@tingting/shared';
+import { statementReconciliation, DEBIT_NOTE_STATUS_LABELS } from '@tingting/shared';
 import type { CustomerStatementData } from './statement.service';
 import { statementReceiptCode, STATEMENT_RECONCILIATION, STATEMENT_METRIC_DEFINITIONS, statementPeriodLabel } from './statement-export-render.service';
 
@@ -88,17 +88,39 @@ export function customerStatementPdfHeaderLines(data: Pick<CustomerStatementData
   ];
 }
 
-export async function exportDebitNotePdf(docData: BillingDocument): Promise<Buffer> {
+// SIL-1503 (EXP-05) — status labels come from @tingting/shared (one source for
+// portal card + PDF; a parallel fix pins the parity test there).
+
+/** SIL-1503 (EXP-05) — the debit-note header identity lines: the customer
+ *  name from the portal record (the same live resolver the XLSX path uses —
+ *  the frozen doc.entityName is often unstamped and printed 'Chưa xác định'),
+ *  and the status localized with the shared portal labels, never a raw enum.
+ *  Pure seam for the unit tree. */
+export function customerDebitNotePdfHeaderLines(
+  customerName: string | null | undefined,
+  status: BillingDocument['debitNoteStatus'],
+): string[] {
+  return [
+    `Khách hàng: ${customerName?.trim() || 'Chưa xác định'}`,
+    `Trạng thái: ${DEBIT_NOTE_STATUS_LABELS[status ?? 'DRAFT'] ?? status ?? 'DRAFT'}`,
+  ];
+}
+
+export async function exportDebitNotePdf(docData: BillingDocument, customerName?: string | null): Promise<Buffer> {
   return collectPdf((doc) => {
     heading(
       doc,
       'GIẤY BÁO NỢ',
       `Kỳ ${viDate(docData.rangeFrom)} – ${viDate(docData.rangeTo)}`,
     );
+    const [customerLine, statusLine] = customerDebitNotePdfHeaderLines(
+      customerName ?? docData.entityName,
+      docData.debitNoteStatus,
+    );
     doc.font('Bold').fontSize(11).fillColor('#14251d')
-      .text(`Khách hàng: ${docData.entityName ?? 'Chưa xác định'}`);
+      .text(customerLine);
     doc.font('Regular').fontSize(10)
-      .text(`Trạng thái: ${docData.debitNoteStatus ?? 'DRAFT'}`);
+      .text(statusLine);
     doc.moveDown(0.8);
 
     for (const [index, line] of docData.lines.filter((item) => !item.excluded).entries()) {
@@ -113,12 +135,18 @@ export async function exportDebitNotePdf(docData: BillingDocument): Promise<Buff
       doc.moveDown(0.5);
     }
 
-    ensureSpace(doc, 60);
+    ensureSpace(doc, 72);
     doc.moveTo(48, doc.y).lineTo(doc.page.width - 48, doc.y)
       .strokeColor('#b8c8c0').stroke();
     doc.moveDown(0.6);
+    // SIL-1504 (EXP-06) — the charge lines above print pre-VAT amounts, so the
+    // total block must reconcile without manual inference: net + VAT = gross.
+    doc.font('Regular').fontSize(10).fillColor('#52635b')
+      .text(`Tạm tính trước VAT: ${money(docData.totalNet)}`, { align: 'right' });
+    doc.font('Regular').fontSize(10).fillColor('#52635b')
+      .text(`VAT: ${money(docData.totalTax)}`, { align: 'right' });
     doc.font('Bold').fontSize(13).fillColor('#0b5d3b')
-      .text(`Tổng cộng: ${money(docData.totalInclVat)}`, { align: 'right' });
+      .text(`Tổng thanh toán (bao gồm VAT): ${money(docData.totalGross)}`, { align: 'right' });
     doc.moveDown(1);
     doc.font('Regular').fontSize(8).fillColor('#708078')
       .text(`Xuất ngày ${new Date().toLocaleDateString('vi-VN')}`, { align: 'right' });

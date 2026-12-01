@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, FileSpreadsheet, Printer, TriangleAlert } from 'lucide-react';
 import type { BillingDocument } from '@tingting/shared';
+import { DEBIT_NOTE_STATUS_LABELS } from '@tingting/shared';
 import { api } from '../../lib/api';
 import { Modal } from '../../components/UI';
 import { EmptyState, Pagination } from '../../design-system';
@@ -8,17 +9,6 @@ import { useCustomerPortalScope, withCustomerScope } from './CustomerPortalScope
 import { formatMoney, formatISODate } from '../../lib/format';
 import './PortalPages.css';
 import '../WorkflowFinance.css';
-
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: 'Bản nháp',
-  SENT: 'Đã gửi',
-  PENDING_CONFIRM: 'Chờ xác nhận',
-  CONFIRMED: 'Đã xác nhận',
-  PARTIAL_PAID: 'Thanh toán một phần',
-  PAID: 'Đã thanh toán',
-  REJECTED: 'Đang tranh chấp',
-  CANCELED: 'Đã hủy',
-};
 
 function statusClass(status: BillingDocument['debitNoteStatus']) {
   if (status === 'PENDING_CONFIRM') return 'portal-status portal-status--action';
@@ -190,7 +180,7 @@ export default function PortalDebitNotesPage() {
               return (
                 <article key={doc.id} className="portal-list__row portal-debit-row">
                   <div className="portal-list__primary">
-                    <span className={statusClass(doc.debitNoteStatus)}>{STATUS_LABELS[doc.debitNoteStatus ?? 'DRAFT']}</span>
+                    <span className={statusClass(doc.debitNoteStatus)}>{DEBIT_NOTE_STATUS_LABELS[doc.debitNoteStatus ?? 'DRAFT']}</span>
                     <strong>Kỳ {new Date(doc.rangeFrom).toLocaleDateString('vi-VN')} – {new Date(doc.rangeTo).toLocaleDateString('vi-VN')}</strong>
                     <span className="portal-debit-row__amount">{`${formatMoney(Number(doc.totalInclVat))} ₫`}</span>
                     <span className="portal-list__meta">

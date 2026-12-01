@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-01 — fix(billing): PDF Giấy báo nợ có tên khách + trạng thái localize từ record portal (SIL-1503)
+
+Repro QA: cùng note Long Minh 28/11 + 15/12 — PDF ghi "Khách hàng: Chưa xác
+định" + "Trạng thái: SENT" (raw enum); Excel dùng đúng Long Minh, portal card
+hiển thị "Đã gửi". Note thứ 2 lặp lại cả 2 lỗi.
+
+- **Tên khách (BE)** — `exportDebitNotePdf` nhận tên đã resolve qua
+  `resolveBillingDocumentIdentity` (CÙNG live resolver với đường XLSX —
+  customers.name, fallback entityName): header in "Khách hàng: Long Minh", hết
+  "Chưa xác định". Portal export route resolve identity trước render. Entity
+  chưa có tên → fallback "Chưa xác định" (không để trống).
+- **Trạng thái localize (BE+FE+shared)** — một nguồn nhãn dùng chung
+  `DEBIT_NOTE_STATUS_LABELS` (@tingting/shared, 8 trạng thái đúng chữ portal
+  card: "Bản nháp"/"Đã gửi"/…/"Đang tranh chấp"/"Đã hủy"); map cục bộ ở
+  PortalDebitNotesPage gỡ (single source), PDF header in nhãn thay raw enum.
+  (Map trùng tên với bản SIL-855 cũ trong constants đã được gộp về 1 nguồn.)
+  Pure seam `customerDebitNotePdfHeaderLines`.
+- **Test** — BE unit 27/27 (7 pin mới `sil1503-debit-note-pdf-header.test.ts`
+  + 10 sil1502 + 10 debit-note-live-bks) · FE portal 63/63 · shared build
+  xanh · `tsc --noEmit` backend 0 lỗi · `tsc -b` frontend sạch.
+  (Đồng tác giả một phần: lane song song "SSCONS fin+portal" đã localize
+  status + gộp map trùng trong lúc 2 lane cùng đụng file — đã trao đổi
+  ownership, giữ nguyên kết quả hội tụ.)
+
 ## 2026-12-01 — fix(billing): Giấy báo nợ portal hết mất Bill khách — mô tả phí + SO BILL cùng 1 nguồn (SIL-1502)
 
 Repro QA: Long Minh → Giấy báo nợ → tải cả 2 định dạng note 28/11 (4.510.000 ₫)
