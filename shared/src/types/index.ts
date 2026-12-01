@@ -551,6 +551,8 @@ export interface LedgerEntry {
   tripId?: number | null;
   /** Public trip reference for display. Internal database ids must not be shown to users. */
   tripCode?: string | null;
+  /** Customer-facing Bill (Số B/L) of the trip's shipment — preferred over the internal trip code in customer views (SIL-1489). */
+  billNumber?: string | null;
   serviceFeeLabel?: string | null;
   fuelDetails?: {
     departureDate: string;
