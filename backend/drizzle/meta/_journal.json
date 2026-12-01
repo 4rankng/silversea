@@ -1368,6 +1368,13 @@
       "when": 1796160000000,
       "tag": "20261202000000_sil1465_convert_invoice_dup_per_lot",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1796163600000,
+      "tag": "20261202010000_sil1483_backfill_vn_slot_day",
+      "breakpoints": true
     }
   ]
 }

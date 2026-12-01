@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-02 — fix(fleet): SIL-1483 DSP-01 — báo cáo năng suất & chuyến cũ gom theo ngày NGHIỆP VỤ VN (đọc tự sửa + backfill)
+
+Repro QA (build 0a91b366, comments 13730/13736): fix f1116dbc đúng cho slot
+MỚI nhưng chuyến CŨ (TRP-202611-0612 — slot 1/12 03:36 VN) vẫn nằm bảng
+30/11 vì departure_date đã lưu theo UTC date của planned_start_at. QA hỏi
+ngược lại: fix chỉ áp cho phát lệnh mới (→ chuyến cũ cần backfill) hay báo cáo
+tự tính ngày VN từ mốc thời gian (→ lô cũ phải hiện 01/12). Trả lời: CẢ HAI.
+
+- **Đọc (BE)** — getDailyFleetProductivity + getMonthlyFleetProductivity gom
+  theo ngày NGHIỆP VỤ VN của run hour (KB Ch.4 §4.1.2 — 00:00–23:59 VN;
+  planned_start_at lưu UTC wall → `((planned_start_at AT TIME ZONE 'UTC') AT
+  TIME ZONE 'Asia/Ho_Chi_Minh')::date`, cùng luật localDateInBusinessZone của
+  f1116dbc) — chuyến cũ TỰ SỬA khi đọc; thiếu planned_start_at → fallback
+  departure_date.
+- **Backfill (migration 20261202010000)** — dán lại departure_date theo đúng
+  mẫu stamp lỗi (guard: departure_date = UTC date của planned_start_at KHÁC
+  ngày VN của chính mốc đó) → mọi surface dùng departure_date (lịch điều xe
+  cũ) cũng về đúng ngày; dòng đã dán đúng không bị đụng, chạy lại là no-op.
+- **Test** — sil1483-vn-slot-day 5/5 (3 pin write-side giữ nguyên + 2 pin mới:
+  báo cáo 01/12 CHỨA chuyến cũ 03:36 VN và bảng 30/11 KHÔNG; backfill dán
+  ngày VN + idempotent) · tsc sạch trong file của ticket.
+
 ## 2026-12-02 — fix(billing): SIL-1481 EXP-01 — sao kê NCC đọc đúng bên "PHẢI TRẢ": nhãn tổng không còn "(DƯ NỢ PHẢI THU)"
 
 Repro QA (build 7a56f002, comments 13569/13594): file "Xuất sao kê" NCC thiếu

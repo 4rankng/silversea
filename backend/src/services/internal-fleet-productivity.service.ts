@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, gte, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNull, isNotNull, ne, gte, lte, or, sql, type SQL } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import {
   round2dp,
@@ -62,6 +62,16 @@ function getMonthDateRange(year: number, month: number): { from: string; to: str
 /**
  * 1. Báo cáo Hiệu quả Năng suất của Toàn bộ xe nội bộ trong 1 ngày.
  */
+/** SIL-1483 (DSP-01) — the trip's VN business day of its run hour: the naive
+ *  `planned_start_at` column stores UTC wall time, so the day is the VN
+ *  calendar date of that instant — the same law as localDateInBusinessZone on
+ *  the write side (f1116dbc), applied at READ time so trips stamped before
+ *  the fix self-correct (QA 13730: a 03:36 VN slot sat under the previous
+ *  day). KB Ch.4 §4.1.2: the day filter is VN 00:00–23:59. */
+function tripVnDay(): SQL {
+  return sql`((${s.trips.plannedStartAt} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+}
+
 export async function getDailyFleetProductivity(date: string): Promise<DailyFleetProductivityResponse> {
   const internalTrucks = await db
     .select({
@@ -106,7 +116,10 @@ export async function getDailyFleetProductivity(date: string): Promise<DailyFlee
     .where(
       and(
         inArray(s.trips.truckId, internalTruckIds),
-        eq(s.trips.departureDate, date),
+        or(
+          and(isNotNull(s.trips.plannedStartAt), eq(tripVnDay(), date)),
+          and(isNull(s.trips.plannedStartAt), eq(s.trips.departureDate, date)),
+        ),
         ne(s.trips.status, 'CANCELED')
       )
     );
@@ -221,8 +234,18 @@ export async function getMonthlyFleetProductivity(
     .where(
       and(
         inArray(s.trips.truckId, internalTruckIds),
-        gte(s.trips.departureDate, from),
-        lte(s.trips.departureDate, to),
+        or(
+          and(
+            isNotNull(s.trips.plannedStartAt),
+            gte(tripVnDay(), from),
+            lte(tripVnDay(), to),
+          ),
+          and(
+            isNull(s.trips.plannedStartAt),
+            gte(s.trips.departureDate, from),
+            lte(s.trips.departureDate, to),
+          ),
+        ),
         ne(s.trips.status, 'CANCELED')
       )
     );

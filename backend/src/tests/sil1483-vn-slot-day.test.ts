@@ -13,6 +13,8 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import express from 'express';
 import type { Server } from 'node:http';
 import postgres from 'postgres';
@@ -214,5 +216,48 @@ describe('DSP-01 — a slot after VN midnight belongs to its own VN day', () => 
     assert.equal(error, undefined, `issue failed: ${error}`);
     assert.equal(day, '2026-11-30',
       `the before-midnight side of the same boundary keeps its own day (got ${day})`);
+  });
+});
+
+describe('SIL-1483 — đọc báo cáo & backfill: chuyến cũ tự về đúng ngày nghiệp vụ VN', () => {
+  // QA 13730/13736: trips stamped BEFORE the write-side fix carry the UTC date
+  // of planned_start_at (lot QA-DEC-LCL-FLEET-DELTA: slot 1/12 03:36 VN sat
+  // under 30/11 in /fleet, và ở lại đó vì departure_date đã lưu sai). Law:
+  // ngày của hoạt động = ngày NGHIỆP VỤ VN của run hour (KB Ch.4 §4.1.2) —
+  // báo cáo tự tính lại khi đọc, và migration backfill sửa ngày đã lưu cho
+  // mọi surface dùng departure_date (lịch điều xe cũ).
+  let staleTripId = 0;
+  const token = `QA-STALE-1483-${Date.now().toString(36)}`;
+
+  before(async () => {
+    const [cust] = await sql`insert into customers (name, status) values (${'Khách ' + token}, 'ACTIVE') returning id`;
+    const [rt] = await sql`insert into routes (name) values (${'Tuyến ' + token}) returning id`;
+    const [trip] = await sql`
+      insert into trips (trip_code, customer_id, route_id, shipment_id, driver_id, truck_id, status, departure_date, planned_start_at, customer_reference)
+      values (${'TRP-' + token}, ${cust.id}, ${rt.id}, ${shipmentId}, ${driverId}, ${truckId}, 'CREATED', '2026-11-30', '2026-11-30 20:36:00', ${token})
+      returning id`;
+    staleTripId = trip.id;
+  });
+
+  test('báo cáo ngày 01/12 chứa chuyến cũ 03:36 VN; bảng 30/11 thì không', async () => {
+    // Dynamic because the module binds DATABASE_URL at module init — the
+    // throwaway TMP_URL above must win, so the service may only load after it.
+    const { getDailyFleetProductivity } = await import('../services/internal-fleet-productivity.service');
+    const vnDay = await getDailyFleetProductivity('2026-12-01');
+    const utcDay = await getDailyFleetProductivity('2026-11-30');
+    assert.ok(JSON.stringify(vnDay).includes(token),
+      'slot 03:36 VN ngày 01/12 phải vào bảng 01/12');
+    assert.ok(!JSON.stringify(utcDay).includes(token),
+      'slot 03:36 VN ngày 01/12 KHÔNG được vào bảng 30/11 (mẫu stamp UTC cũ)');
+  });
+
+  test('backfill migration dán lại ngày VN cho dòng cũ, chạy lại là no-op', async () => {
+    const migration = readFileSync(resolve(process.cwd(), 'drizzle/20261202010000_sil1483_backfill_vn_slot_day.sql'), 'utf8');
+    await sql.unsafe(migration);
+    const [row] = await sql`select departure_date::text as day from trips where id = ${staleTripId}`;
+    assert.equal(row.day, '2026-12-01', 'departure_date phải là ngày VN của run hour');
+    await sql.unsafe(migration);
+    const [again] = await sql`select departure_date::text as day from trips where id = ${staleTripId}`;
+    assert.equal(again.day, '2026-12-01', 'chạy lại migration không đổi gì (idempotent)');
   });
 });
