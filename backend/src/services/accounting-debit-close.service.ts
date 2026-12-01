@@ -43,7 +43,7 @@ import { operationalName } from '../db/master-data-name';
 import { ROUTE_DISPLAY_NAME } from './cus-workspace-sql.service';
 import { intakeFreezeCountsForLot, loadLotTripPresence, loadRevenueOverrideByLot } from './revenue-override-read.service';
 import { effectiveLclFreight } from './lcl-effective-freight';
-import { lotCarrierKeys, deriveDebitCarrierPayableCell } from './debit-settlement-shared';
+import { lotCarrierKeys, deriveDebitCarrierPayableCell, isCarrierPayableDeferred } from './debit-settlement-shared';
 import { loadDispatchExpenseNotes } from './dispatch-expense-notes.service';
 import { assertShipmentAccountingUnlocked } from './shipment-accounting-lock-reads.service';
 import { assertShipmentCostUnlocked } from './shipment-cost-lock.service';
@@ -302,6 +302,12 @@ export interface AccountingDebitBoardRow {
    *  Null = chưa nhập; tham gia công thức lợi nhuận với trọng số 0. */
   chiPhiNgoai: string | null;
   loiNhuan: string | null;
+  /** SIL-1512 (LCL-04) — display-only deferral marker of the carrier
+   *  payable: true while its price self-determines from the carrier price
+   *  board after trip completion (the FE names WHEN on the deferred money
+   *  cells). Optional so a rolling deployment can lag the wire; absent reads
+   *  as determined. No money or split law reads this. */
+  carrierPayableDeferred?: boolean;
   ghiChu: string | null;
   adjustment: {
     status: 'NONE' | 'PENDING' | 'CONFIRMED';
@@ -445,12 +451,18 @@ export async function getAccountingDebitBoard(query: {
   );
   const lclGroupIds = [...new Set(lots.flatMap((lot) => [lot.costGroupId, lot.revGroupId]).filter((id): id is string => id != null))];
   const lclPrincipalRefs = new Map<string, string>();
+  // SIL-1512 (LCL-04) — the payable-determination owner of every cost-group
+  // member: Lô 1's identity + its stored "Cước trả ĐVVC" (the channels the
+  // deferral question asks), on-board or not.
+  const costPrincipalByGroup = new Map<string, { id: number; costGroupFreightManual: string | null }>();
   if (lclGroupIds.length > 0) {
     // LIVE principals only: a soft-deleted lot keeps its group id (§4
     // renumbering never strips the leaver), so a ghost order-1 row must
     // never shadow the promoted principal (card 181026145000).
     const principals = await executor.select({
+      id: s.shipments.id,
       costGroupId: s.shipments.costGroupId,
+      costGroupFreightManual: s.shipments.costGroupFreightManual,
       revGroupId: s.shipments.revGroupId,
       blNumber: s.shipments.blNumber,
       bookingRef: s.shipments.bookingRef,
@@ -471,6 +483,12 @@ export async function getAccountingDebitBoard(query: {
         inArray(s.shipments.revGroupId, lclGroupIds),
       ));
     for (const principal of principals) {
+      if (principal.costGroupId != null) {
+        costPrincipalByGroup.set(principal.costGroupId, {
+          id: principal.id,
+          costGroupFreightManual: principal.costGroupFreightManual,
+        });
+      }
       const ref = principal.blNumber ?? principal.bookingRef;
       if (ref == null || principal.costGroupId == null) continue;
       lclPrincipalRefs.set(principal.costGroupId, ref);
@@ -481,6 +499,12 @@ export async function getAccountingDebitBoard(query: {
       lclPrincipalRefs.set(principal.revGroupId, ref);
     }
   }
+
+  // SIL-1512 (LCL-04) — the payable-determination facts of off-board group
+  // principals ride the same batched money loads: a member's deferral note
+  // must ask the PRINCIPAL's channels even when the principal sits outside
+  // the board's date window.
+  const moneyLotIds = [...new Set([...lotIds, ...[...costPrincipalByGroup.values()].map((principal) => principal.id)])];
 
   // Cước thu auto + Phụ ps auto: the active freight-rate grain (per-trip
   // freezes are additive legs; the dispatch freeze supersedes the intake
@@ -759,13 +783,13 @@ export async function getAccountingDebitBoard(query: {
   // law itself lives in deriveDebitCarrierPayableCell, shared with the Chọn
   // Debit settlement facts). Known rows sum; a lot whose every trip is
   // unpriced falls to the cost-group fallback below.
-  const carrierTripRows = lotIds.length > 0 ? await executor.select({
+  const carrierTripRows = moneyLotIds.length > 0 ? await executor.select({
     shipmentId: s.trips.shipmentId,
     externalFreightCost: s.tripCarrierInfo.externalFreightCost,
   }).from(s.trips)
     .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
     .where(and(
-      inArray(s.trips.shipmentId, lotIds),
+      inArray(s.trips.shipmentId, moneyLotIds),
       isNull(s.trips.deletedAt),
       ne(s.trips.status, 'CANCELED'),
     )) : [];
@@ -810,8 +834,12 @@ export async function getAccountingDebitBoard(query: {
   // (the same gate the trip close runs — only those post a carrier payable
   // against a linked supplier). Batch-resolved once per page below.
   const termWarningCarrierIdsByLot = new Map<number, number[]>();
+  // SIL-1512 (LCL-04) — lots whose trip identity is an EXTERNAL carrier: the
+  // deferral promise ("bảng giá nhà xe …") only applies to outside carriers.
+  const externalTripLots = new Set<number>();
   for (const row of tripRows) {
     if (row.shipmentId == null) continue;
+    if (row.carrierType === 'EXTERNAL') externalTripLots.add(row.shipmentId);
     const list = phanXeRaw.get(row.shipmentId) ?? [];
     list.push({
       plate: row.truckCarrierId == null ? row.licensePlate : null,
@@ -841,7 +869,7 @@ export async function getAccountingDebitBoard(query: {
   // fallback the Phân xe carrier half rendered "—" for a grouped lot that had
   // not been issued yet, even though the dispatcher had chosen SilverSea/a nhà
   // xe. FCL keeps its trip-only projection (no behavior change).
-  const plannedCarrierRows = lotIds.length > 0 ? await executor.select({
+  const plannedCarrierRows = moneyLotIds.length > 0 ? await executor.select({
     shipmentId: s.shipmentFulfillments.shipmentId,
     carrierType: s.shipmentFulfillments.plannedCarrierType,
     externalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
@@ -849,7 +877,7 @@ export async function getAccountingDebitBoard(query: {
     plannedCost: s.shipmentFulfillments.plannedCarrierCost,
   }).from(s.shipmentFulfillments)
     .where(and(
-      inArray(s.shipmentFulfillments.shipmentId, lotIds),
+      inArray(s.shipmentFulfillments.shipmentId, moneyLotIds),
       isNull(s.shipmentFulfillments.canceledAt),
     ))
     .orderBy(asc(s.shipmentFulfillments.id)) : [];
@@ -1123,6 +1151,28 @@ export async function getAccountingDebitBoard(query: {
     });
     const cuocTraDv = payable.value;
     const cuocTraDvKnown = payable.known;
+    // SIL-1512 (LCL-04) — display-only deferral marker: the payable's
+    // determination is still pending (external carrier — the price will
+    // self-determine from the carrier price board after trip completion), so
+    // the FE names WHEN the price appears instead of leaving a bare 0 ₫ /
+    // dash. The determination owner is Lô 1 for a cost-group member (the
+    // member's "nhảy tiền" 0 ₫ stamps and planned '0' mirror are split
+    // artifacts of an undetermined price), the lot itself otherwise; a
+    // member whose principal is gone falls back to its own channels.
+    const costPrincipal = lot.costGroupId != null && (lot.costGroupOrder ?? 1) > 1
+      ? costPrincipalByGroup.get(lot.costGroupId) ?? null
+      : null;
+    const ownerLotId = costPrincipal?.id ?? lot.id;
+    const carrierPayableDeferred = isCarrierPayableDeferred({
+      externalCarrier: externalTripLots.has(lot.id)
+        || plannedCarrierByLot.get(lot.id)?.carrierType === 'EXTERNAL'
+        || plannedCarrierByLot.get(ownerLotId)?.carrierType === 'EXTERNAL',
+      owner: {
+        trips: tripMoneyByLot.get(ownerLotId) ?? [],
+        costGroupFreightManual: ownerLotId === lot.id ? lot.costGroupFreightManual : costPrincipal?.costGroupFreightManual ?? null,
+        plannedCosts: plannedCostsByLot.get(ownerLotId) ?? [],
+      },
+    });
     // SIL-864 — the DERIVED channels are lot facts (freight snapshot, zone
     // surcharge, trip expenses): one input feeds the lot cells AND every
     // per-container row below.
@@ -1217,6 +1267,12 @@ export async function getAccountingDebitBoard(query: {
             ? lclPrincipalRefs.get(lot.costGroupId) ?? null
             : null),
       } : null,
+      // SIL-1512 (LCL-04) — display-only: true while the carrier payable is
+      // deferred (its price self-determines from the carrier price board
+      // after trip completion) — the FE attaches the timing note to the
+      // deferred money cells. Optional on the wire so a rolling deployment
+      // can lag the board; absent reads as determined.
+      carrierPayableDeferred,
       thu: cells.thu,
       tra: cells.tra,
       // K2.23 (SIL-1084) — the engine/contract anchor beside the Cước thu

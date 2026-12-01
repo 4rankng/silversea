@@ -9,6 +9,7 @@ import {
   type AccountingDebitBoardRow,
   type CreateSettlementRoundBody,
 } from '../../api/accountingDebitClient';
+import { CARRIER_PAYABLE_DEFERRAL_NOTE } from './AccountingDebitClosePage.columns';
 
 // Card 20260923_12 — the Chọn Debit settlement popup (đợt chốt debit).
 // One act = one đợt per (customer, lần, tháng, chiều thu/trả): the popup shows
@@ -527,6 +528,13 @@ export function DebitSettlementRoundDialog({ isOpen, rows, defaultDateFrom, defa
                 : <>Phải trả: <strong>{carrierLabels.length === 1 ? carrierLabels[0] : '—'}</strong></>}
               {' — '}Số tiền: <strong>{amountKnown ? formatCurrency(baseAmount) : 'Chưa xác định'}</strong>
             </p>
+          )}
+          {/* SIL-1512 (LCL-04) — a deferred carrier payable names WHEN the
+              price appears (the same vocabulary as the board's deferred
+              cells): the payable leg is the one the deferral promise covers
+              (the THU leg's receivable story is its own). */}
+          {direction === 'TRA' && scopedRows.some((row) => row.carrierPayableDeferred === true) && (
+            <p role="note" style={{ margin: 0 }}>{CARRIER_PAYABLE_DEFERRAL_NOTE}</p>
           )}
           <fieldset style={{ border: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
             <legend style={labelStyle}>VAT</legend>

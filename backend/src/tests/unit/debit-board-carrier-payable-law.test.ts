@@ -15,7 +15,7 @@
 //   3. không số nào biết → null (honest "Thiếu cước trả ĐV" — không bịa 0₫).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveDebitCarrierPayableCell } from '../../services/debit-settlement-shared';
+import { deriveDebitCarrierPayableCell, isCarrierPayableDeferred } from '../../services/debit-settlement-shared';
 
 const trips = (...costs: Array<string | null>) => costs.map((externalFreightCost) => ({ externalFreightCost }));
 
@@ -116,5 +116,56 @@ describe('deriveDebitCarrierPayableCell (QA13-09)', () => {
       costGroupFreightManual: null, plannedCosts: ['60000'],
     });
     assert.equal(cell.value, '60000');
+  });
+});
+
+describe('isCarrierPayableDeferred (SIL-1512) — trạng thái defer hiển thị', () => {
+  // Fixture QA-DEC01-15T-GROUP-A/B: "Gán xe nhóm" + 'Cước trả' bỏ trống +
+  // nhà xe ngoài — giá tự xác định từ bảng giá nhà xe sau khi hoàn thành
+  // chuyến. Câu hỏi đặt cho KÊNH CỦA CHỦ NHÓM (Lô 1): planned '0' của thành
+  // viên và dấu "nhảy tiền" 0₫ trên chân thành viên là di vật của split,
+  // không phải câu trả lời về giá.
+  const principalUnanswered = { trips: trips(), costGroupFreightManual: null, plannedCosts: [null] };
+
+  it('trước phát lệnh: cả nhóm deferred — giá sẽ hiện sau khi hoàn thành chuyến', () => {
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner: principalUnanswered }), true);
+  });
+
+  it('dấu "nhảy tiền" 0₫ / planned \'0\' của THÀNH VIÊN là di vật split — câu hỏi phải dồn về Lô 1', () => {
+    // Thành viên sau phát lệnh mang dấu 0₫ + planned '0' trên kênh CỦA MÌNH:
+    // hỏi thẳng thành viên thì "đã có câu trả lời" (sai — đó là di vật
+    // split). Đúng luật, người gọi hỏi chủ nhóm chưa giá → deferred giữ tới
+    // khi giá thật (174.263₫) đóng dấu trên chân Lô 1.
+    const memberSplitArtifacts = { trips: trips('0'), costGroupFreightManual: null, plannedCosts: ['0'] };
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner: memberSplitArtifacts }), false);
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner: principalUnanswered }), true);
+  });
+
+  it('sau khi hoàn thành: giá 174.263₫ đóng dấu trên chân Lô 1 → hết deferred; split đọc như cũ', () => {
+    const owner = { trips: trips('174263'), costGroupFreightManual: null, plannedCosts: [null] };
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner }), false);
+    // tỉ lệ lead/follower quan sát được giữ nguyên (174.263₫ lead / 0₫ follower).
+    assert.deepEqual(
+      deriveDebitCarrierPayableCell({ trips: trips('174263'), costGroupId: 'g1', costGroupOrder: 1, costGroupFreightManual: null, plannedCosts: [null] }),
+      { value: '174263', known: true },
+    );
+    assert.deepEqual(
+      deriveDebitCarrierPayableCell({ trips: trips('0'), costGroupId: 'g1', costGroupOrder: 2, costGroupFreightManual: null, plannedCosts: ['0'] }),
+      { value: '0', known: true },
+    );
+  });
+
+  it('Cước trả ĐVVC gõ tay / planned đã mirror → giá đã chốt trước, không deferred', () => {
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner: { trips: trips(), costGroupFreightManual: '90000', plannedCosts: [null] } }), false);
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner: { trips: trips(), costGroupFreightManual: null, plannedCosts: ['120000'] } }), false);
+  });
+
+  it('dấu 0₫ thật trên kênh chủ nhóm là câu trả lời (money law — 0 là giá trị)', () => {
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner: { trips: trips('0'), costGroupFreightManual: null, plannedCosts: [] } }), false);
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: true, owner: { trips: trips(), costGroupFreightManual: '0', plannedCosts: [] } }), false);
+  });
+
+  it('xe nội bộ không có "bảng giá nhà xe" để tự xác định → không bao giờ deferred', () => {
+    assert.equal(isCarrierPayableDeferred({ externalCarrier: false, owner: principalUnanswered }), false);
   });
 });

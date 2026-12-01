@@ -225,6 +225,18 @@ p.debit-note { margin: 0 0 6px; }
 
 /* ── Multi-line money cell (Rev2: label muted, value tabular right) ─────── */
 .debit-money-group { display: grid; gap: 3px; }
+/* SIL-1512 (LCL-04) — the deferred-carrier-payable note under the money
+ * lines: a muted small line naming WHEN the price appears (never a bare
+ * 0 ₫ / dash where the value is genuinely undetermined). Wraps freely —
+ * it is prose beside numbers, never an atomic token. */
+.debit-deferred-note {
+  margin: 0;
+  font-size: var(--text-label-size);
+  line-height: 1.35;
+  color: var(--ink-3);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 .debit-line {
   display: flex;
   align-items: baseline;

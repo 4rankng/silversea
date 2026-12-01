@@ -156,6 +156,52 @@ export function deriveDebitCarrierPayableCell(args: {
   return { value: null, known: false };
 }
 
+// ─── SIL-1512 (LCL-04) — the display-only deferral state of the payable ─────
+
+/** One determination-owner lot's payable channels — exactly the stored/trip
+ *  facts deriveDebitCarrierPayableCell reads: the trips' vendor money, the
+ *  group's manual "Cước trả ĐVVC" and the planned_carrier_cost mirror. */
+export interface CarrierPayableDeterminationFacts {
+  trips: ReadonlyArray<DebitCarrierTripMoney>;
+  costGroupFreightManual: string | null;
+  plannedCosts: ReadonlyArray<string | null>;
+}
+
+/**
+ * SIL-1512 (LCL-04) — is this lot's carrier payable DEFERRED? (display-only —
+ * no money or split law reads this). Deferred = no determination has answered
+ * yet: the price will self-determine from the carrier price board after trip
+ * completion ("giá trả tự xác định từ bảng giá nhà xe sau khi hoàn thành
+ * chuyến, phân bổ lead/follower theo cấu hình") — the promise the deferred
+ * cells must name instead of standing as a bare 0 ₫ / dash.
+ *
+ * The determination OWNER is the lot itself when ungrouped and the cost
+ * group's Lô 1 (costGroupOrder 1) when the lot is a member: a member's own
+ * trip stamps ("nhảy tiền" 0 ₫) and its planned '0' mirror are SPLIT
+ * artifacts of an undetermined price, never a determination — asking the
+ * member's own channels would drop the note at issuance while the price is
+ * still pending. The caller resolves the owner and passes its facts.
+ *
+ * External carriers only: the deferral promise IS the carrier price board's;
+ * an own-fleet run has no "bảng giá nhà xe" to resolve after completion.
+ */
+export function isCarrierPayableDeferred(args: {
+  externalCarrier: boolean;
+  owner: CarrierPayableDeterminationFacts;
+}): boolean {
+  if (!args.externalCarrier) return false;
+  // The owner IS the principal (or an ungrouped lot) — groupId null + order 1
+  // skips the member-zero branch so the answer comes from the owner's own
+  // determination channels exactly as deriveDebitCarrierPayableCell reads them.
+  return !deriveDebitCarrierPayableCell({
+    trips: args.owner.trips,
+    costGroupId: null,
+    costGroupOrder: 1,
+    costGroupFreightManual: args.owner.costGroupFreightManual,
+    plannedCosts: args.owner.plannedCosts,
+  }).known;
+}
+
 // ─── Ticket 18/11 Task 2.4 (SIL-855) — Debit Note ↔ đợt chốt ───────────────
 
 /** A Debit Note (công nợ phải thu khách) may only attach a THU round of the

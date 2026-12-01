@@ -83,6 +83,12 @@ export interface AccountingDebitBoardRow {
   /** SIL-771 — 'Chi phí ngoài' kế toán nhập; null = chưa nhập (đóng góp 0). */
   chiPhiNgoai: string | null;
   loiNhuan: string | null;
+  /** SIL-1512 (LCL-04) — display-only: the carrier payable is deferred (the
+   *  price self-determines from the carrier price board after trip
+   *  completion, phân bổ lead/follower) — the deferred money cells carry the
+   *  note naming WHEN the price appears. Optional so a rolling deployment
+   *  can lag the wire: absent → the payable reads determined. */
+  carrierPayableDeferred?: boolean;
   /** SIL-773 — dòng đã 'Lưu - Phê duyệt từng dòng và ẩn' (ISO) hoặc null. */
   debitHiddenAt: string | null;
   ghiChu: string | null;

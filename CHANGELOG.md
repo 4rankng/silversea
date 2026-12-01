@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026-12-02 — fix(accounting): SIL-1512 LCL-04 — cước trả deferred nói rõ khi nào giá xuất hiện (editor + Kiểm soát lô hàng + Chọn Debit)
+
+Repro QA (fixture QA-DEC01-15T-GROUP-A/B — nhóm Xe 15 tấn + QA UI Carrier
+1128, 'Cước trả' để trống): trước phát lệnh, bảng Kế hoạch điều động tổng
+hợp hiện lô theo A 0 ₫ trần, lô dẫn B dấu gạch — không một dòng nào giải
+thích cước trả bị DEFER (giá tự xác định từ bảng giá nhà xe sau khi hoàn
+thành chuyến); sau khi cả hai đơn issued + hoàn thành, split quan sát được
+(174.263 ₫ lead / 0 ₫ follower) đúng nhưng vẫn không hẹn lịch khi giá vắng
+mặt. Mong đợi: nói rõ khi nào giá sẽ xuất hiện khi việc xác định bị hoãn;
+giữ nguyên tỉ lệ lead/follower.
+
+- **BE** — `debit-settlement-shared.ts`: luật hiển thị thuần
+  `isCarrierPayableDeferred` (không luật tiền/split nào đọc): câu hỏi giá
+  dồn về KÊNH CỦA CHỦ NHÓM (Lô 1 — dấu "nhảy tiền" 0 ₫ và planned '0' của
+  thành viên là di vật split, không phải câu trả lời về giá), chỉ nhà xe
+  NGOÀI mang hứa hẹn "bảng giá nhà xe"; bảng wire thêm
+  `carrierPayableDeferred` (display-only, optional — rolling deploy). Chủ
+  nhóm nằm ngoài cửa sổ ngày của bảng vẫn được hỏi (money-fact loads mở rộng
+  theo owner).
+- **FE** — MỘT từ vựng `CARRIER_PAYABLE_DEFERRAL_NOTE` ("Cước trả chưa xác
+  định — giá trả tự xác định từ bảng giá nhà xe sau khi hoàn thành chuyến
+  (phân bổ lead/follower theo cấu hình)."): hiện dưới ô Cước trả ĐV và ô
+  Tổng trả của dòng margin khi dòng deferred, cạnh dòng Số tiền chiều Phải
+  trả của Chọn Debit. Mặt số giữ nguyên luật cũ (SIL-1081 ghost '—', 0 ₫ là
+  giá trị) nhưng không còn 0 ₫ trần đứng chỗ chưa xác định. Editor 'Cước trả
+  dự kiến' (Phần 1) cùng từ vựng: helpText defer khi bỏ trống + nhà xe ngoài
+  chưa giá ký. Sau khi hoàn thành split giữ nguyên — 174.263 ₫ lead / 0 ₫
+  follower, không note, không đổi tiền; cước thu khách vẫn để riêng (ngoài
+  phạm vi).
+- **Test** — BE debit-board-carrier-payable-law 16/16 (6 pin defer: trước
+  phát lệnh deferred cả nhóm; dấu split của thành viên không trả lời câu hỏi
+  giá; giá đóng dấu / manual / planned → hết deferred + split đọc như cũ;
+  0₫ thật là câu trả lời; xe nội bộ không deferred) · FE
+  AccountingDebitClosePage.sil1512-deferred-payable 7/7 (ô deferred nói khi
+  nào giá; sau hoàn thành split giữ mặt số, không note; Chọn Debit) · FE
+  DispatchPlanEditorCell.sil1512-deferred-help 2/2 (helpText defer + nhánh
+  giá matched giữ nguồn giá) · suite SIL-1513 giữ xanh (payable-law,
+  carrier-payable, profit, lcl-split) · editor family giữ xanh · tsc FE
+  (`tsc -b`) + BE (`tsc -p tsconfig.build.json`) 0 lỗi.
+
 ## 2026-12-02 — fix(pricing): SIL-1511 LCL-03 — identity khách × tuyến thống nhất picker/bảng giá/tra cước; chẩn đoán nêu tên nghiệp vụ + dẫn tới thao tác sửa
 
 Repro QA (board 2060): Admin lưu biểu giá 15T cho QA UI 1128 + mục

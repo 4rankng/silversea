@@ -1576,7 +1576,14 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
                 ? 'Theo bảng giá nhà xe (giá riêng của nhà xe).'
                 : carrierPrice.data?.matched === 'GENERIC'
                   ? 'Theo bảng giá nhà xe (giá chung).'
-                  : 'Chưa có giá ký nhà xe — nhập tay hoặc để trống, không ghi 0.'}
+                  /* SIL-1512 (LCL-04) — a bare empty field is not a dead dash:
+                      when no signed carrier price answers, name WHEN the
+                      number arrives (deferred determination after completion,
+                      lead/follower split) instead of QA's unexplained
+                      dash/0 ₫ pre-issue. */
+                  : draft.plannedCarrierCost === '' && selectedCarrier?.carrierType === 'EXTERNAL'
+                    ? 'Bỏ trống = giá trả tự xác định từ bảng giá nhà xe sau khi hoàn thành chuyến (phân bổ lead/follower theo cấu hình); nhập tay nếu muốn chốt trước.'
+                    : 'Chưa có giá ký nhà xe — nhập tay hoặc để trống, không ghi 0.'}
             />
             {/* SIL-644 (id 749) — Trọng lượng (kg) of this row's container: the
                 exact input the Phát lệnh price computation demands. FCL rows

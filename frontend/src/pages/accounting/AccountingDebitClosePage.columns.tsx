@@ -31,6 +31,15 @@ import type { LedgerColumn } from '../../lib/column-visibility';
 /** The board's own identity — the DOCUMENT it renders, under the screen's H1. */
 export const BOARD_CAPTION = 'Kế hoạch điều động tổng hợp';
 
+/** SIL-1512 (LCL-04) — ONE vocabulary with the dispatch editor's helpText
+ *  (DispatchPlanEditorCell "Cước trả dự kiến"): a deferred carrier payable
+ *  must SAY when the price appears instead of standing as a bare 0 ₫ / dash.
+ *  Adapted per surface (the editor leads with "Bỏ trống ="), the timing
+ *  clause stays verbatim: "giá trả tự xác định từ bảng giá nhà xe sau khi
+ *  hoàn thành chuyến (phân bổ lead/follower theo cấu hình)". */
+export const CARRIER_PAYABLE_DEFERRAL_NOTE =
+  'Cước trả chưa xác định — giá trả tự xác định từ bảng giá nhà xe sau khi hoàn thành chuyến (phân bổ lead/follower theo cấu hình).';
+
 export interface CellContext {
   confirm: (requestIds: number[]) => void;
   withdraw: (requestIds: number[]) => void;
@@ -432,6 +441,14 @@ export const BOARD_COLUMNS: readonly DebitColumn[] = [
         <MoneyLine label="Lạch Huyện ĐV" rate>{editableRate(row, context, 'lachHuyenDv', 'Lạch Huyện ĐV', row.tra.lachHuyenDv)}</MoneyLine>
         <MoneyLine label="Phát sinh ĐV" rate>{editableRate(row, context, 'phatSinhDv', 'Phát sinh ĐV', row.tra.phatSinhDv)}</MoneyLine>
         <MoneyLine label="Phí RU" rate>{editableRate(row, context, 'phiRu', 'Phí RU', row.tra.phiRu)}</MoneyLine>
+        {/* SIL-1512 (LCL-04) — a deferred carrier payable names WHEN the
+            price appears (deferred determination after completion, lead/
+            follower split) — the pre-issue bare 0 ₫ on the follower and the
+            dash on the lead are never left unexplained. Post-completion the
+            split numbers carry no note. */}
+        {row.carrierPayableDeferred === true && (
+          <p className="debit-deferred-note">{CARRIER_PAYABLE_DEFERRAL_NOTE}</p>
+        )}
       </div>
     ),
   },
@@ -455,6 +472,12 @@ export const BOARD_COLUMNS: readonly DebitColumn[] = [
             saving={context?.externalCostSaving ?? false}
           />
         </span>
+        {/* SIL-1512 (LCL-04) — the Tổng trả rollup of a deferred carrier
+            payable carries the same timing note as the Cước trả ĐV cell: a
+            bare 0 ₫ never stands where the value is genuinely undetermined. */}
+        {row.carrierPayableDeferred === true && (
+          <p className="debit-deferred-note">{CARRIER_PAYABLE_DEFERRAL_NOTE}</p>
+        )}
       </div>
     ),
   },
