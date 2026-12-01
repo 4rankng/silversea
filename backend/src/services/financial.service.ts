@@ -272,7 +272,10 @@ export async function requestDriverPayoutGovernance(input: {
     await LedgerService.lockEntity(tx, 'DRIVER', input.payout.driverId);
     await ensureDriverSalaryPayable(tx, input.payout.driverId);
     const currentBalance = await LedgerService.getBalanceTx(tx, 'DRIVER', input.payout.driverId);
-    if (input.payout.amount > currentBalance + 1) {
+    // SIL-1485 (FIN-05) — chặn phát vượt số dư khả dụng TRƯỚC khi post, không
+    // nới +1: mức 1 ₫ trên số dư 0 ₫ từng lọt qua cửa pre-post này (SIL-1475
+    // đã bỏ "+1" ở recordDriverPayoutTx nhưng bỏ sót tại đây).
+    if (input.payout.amount > currentBalance) {
       throw new ApiError(
         422,
         `Số thanh toán vượt quá số công nợ còn lại của lái xe ${driver.name} (còn ${currentBalance.toLocaleString('vi-VN')} ₫, nhập ${input.payout.amount.toLocaleString('vi-VN')} ₫)`,

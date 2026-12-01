@@ -240,6 +240,77 @@ describe('SIL-1475 — chặn thanh toán vượt số dư payable CÒN LẠI tr
   });
 });
 
+describe('SIL-1485 (FIN-05) — số dư chưa xác minh: không nhận thanh toán', () => {
+  it('sổ cái DRIVER đang tải: khóa Ghi nhận, không gọi API dù nhập 1 ₫ trên 0 ₫ khả dụng', async () => {
+    vi.mocked(expenseAccountingClient.catalog).mockResolvedValue({
+      // Ngưỡng combobox của UuiSelectField: danh sách quỹ dài (5+) mới ra
+      // type-to-search combobox — dùng đúng catalog như bộ SIL-1475.
+      accounts: [
+        { id: 3, name: 'Quỹ tiền mặt R2-F2' },
+        { id: 4, name: 'Quỹ công ty' },
+        { id: 5, name: 'Quỹ ACB hoàn cược' },
+        { id: 6, name: 'Quỹ tạm ứng giao nhận' },
+        { id: 7, name: 'Quỹ tiền mặt R2-F1' },
+      ],
+    } as unknown as ExpenseAccountingCatalog);
+    // Sổ cái chưa bao giờ trả về — đúng cửa sổ khiến gate cũ mở sẵn.
+    vi.mocked(financialClient.getLedgerEntries).mockReturnValue(new Promise<never>(() => {}));
+    renderModal({ salary: { netSalary: 0, confirmationStatus: 'DRAFT' } });
+
+    const fund = await screen.findByRole('combobox', { name: /Quỹ chi/ }) as HTMLInputElement;
+    fund.focus();
+    fireEvent.change(fund, { target: { value: 'R2-F2' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Quỹ tiền mặt R2-F2' }));
+    fireEvent.change(screen.getByLabelText(/Số tiền/), { target: { value: '1' } });
+
+    expect(await screen.findByText(/Chưa xác minh được số dư còn phải trả/)).toBeVisible();
+    const button = screen.getByRole('button', { name: 'Ghi nhận' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(payoutMutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('SIL-1493 — còn 0 ₫: nói rõ lý do + bước tiếp theo thay vì hộp nhập mơ hồ', () => {
+  it('kỳ chưa xác nhận, payable 0 ₫: hiện lý do chưa xác nhận và bước xác nhận/chốt kỳ', async () => {
+    vi.mocked(financialClient.getLedgerEntries).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 100,
+    });
+    renderModal({ salary: { netSalary: 100_000, confirmationStatus: 'DRAFT', adjustment: 0, postCloseAdjustment: 0 } });
+
+    await screen.findByText(/Không có khoản được thanh toán \(còn 0 ₫\)/);
+    expect(screen.getByText(/kỳ lương 11\/2026 chưa xác nhận/)).toBeVisible();
+    expect(screen.getByText(/Bước tiếp theo: xác nhận bảng lương kỳ 11\/2026, sau đó chốt kỳ/)).toBeVisible();
+  });
+
+  it('kỳ đã xác nhận và đã trả đủ: nói không còn khoản, khóa Ghi nhận dù nhập số', async () => {
+    const payoutRowFull: LedgerEntry = {
+      ...payoutRow,
+      id: 3,
+      debit: '100000',
+      balance: '0',
+      note: 'Thanh toán lương (tiền mặt) — 2026-11-30',
+    };
+    vi.mocked(financialClient.getLedgerEntries).mockResolvedValue({
+      items: [payoutRowFull, salaryCreditRow],
+      total: 2,
+      page: 1,
+      pageSize: 100,
+    });
+    renderModal({ salary: { netSalary: 100_000, confirmationStatus: 'CONFIRMED', adjustment: 0, postCloseAdjustment: 0 } });
+
+    await screen.findByText(/Không còn khoản được thanh toán \(còn 0 ₫\)/);
+    fireEvent.change(screen.getByLabelText(/Số tiền/), { target: { value: '1000' } });
+    const button = screen.getByRole('button', { name: 'Ghi nhận' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(payoutMutate).not.toHaveBeenCalled();
+  });
+});
+
 describe('payoutPeriodLabel — kỳ lương đích tính theo khoảng ngày của kỳ', () => {
   const calendarNov = { month: 11, year: 2026, start: '2026-11-01', end: '2026-11-30', label: '' };
 

@@ -658,11 +658,17 @@ export function DriverPayoutModal({
 
   const amountNum = Number(form.amount);
   const overLimit = Number.isFinite(amountNum) && amountNum > 1_000_000_000;
+  // SIL-1485 (FIN-05) — số dư payable là ĐIỀU KIỆN của thanh toán: sổ cái chưa
+  // tải xong (hoặc lỗi đọc) thì "Còn được thanh toán" chưa xác minh được nên
+  // hộp phải khóa đến khi có số. Trước đây gate mở sẵn trong cửa sổ này nên
+  // mức 1 ₫ trên 0 ₫ khả dụng vẫn bấm được "Ghi nhận".
+  const payableUnknown = ledger.data === undefined;
   // Chặn thanh toán vượt số dư payable CÒN LẠI trước khi post (SIL-1475) —
   // so với đúng số "Còn được thanh toán" đang hiển thị, không nới +1.
-  const overBalance = ledger.data !== undefined && Number.isFinite(amountNum) && amountNum > payable;
+  const overBalance = !payableUnknown && Number.isFinite(amountNum) && amountNum > payable;
   const canSubmit =
     !payout.isPending &&
+    !payableUnknown &&
     form.driverId !== '' &&
     form.amount.trim() !== '' &&
     Number.isFinite(amountNum) &&
@@ -786,8 +792,24 @@ export function DriverPayoutModal({
               }}
             >
               <span>Còn được thanh toán (tích lũy)</span>
-              <strong style={{ color: 'var(--fg-1)' }}>{formatCurrency(payable)}</strong>
+              <strong style={{ color: 'var(--fg-1)' }}>{payableUnknown ? '—' : formatCurrency(payable)}</strong>
             </div>
+            {/* SIL-1485 (FIN-05) — chưa xác minh được số dư thì không nhận thanh
+                toán;0 ₫ phải là số thật, không phải giá trị mặc định khi đang tải. */}
+            {payableUnknown && (
+              <div role="status" style={{ fontWeight: 600, color: 'var(--fg-1)', paddingTop: 2 }}>
+                Chưa xác minh được số dư còn phải trả — chưa thể ghi thanh toán.
+              </div>
+            )}
+            {/* SIL-1493 (UX 07) — khi không còn khoản được thanh toán, nói rõ lý do
+                và bước lương tiếp theo thay vì chỉ cảnh báo "vượt sẽ bị từ chối". */}
+            {ledger.data !== undefined && payable <= 0 && (
+              <div role="status" style={{ fontWeight: 600, color: 'var(--fg-1)', paddingTop: 2 }}>
+                {confirmedNet === null
+                  ? `Không có khoản được thanh toán (còn ${formatCurrency(payable)}) — kỳ lương ${periodLabel} chưa xác nhận. Bước tiếp theo: xác nhận bảng lương kỳ ${periodLabel}, sau đó chốt kỳ, rồi mới ghi thanh toán.`
+                  : `Không còn khoản được thanh toán (còn ${formatCurrency(payable)}) — không thể ghi thêm thanh toán.`}
+              </div>
+            )}
             <div>
               Số dư trên sổ cái DRIVER: lương đã xác nhận được ghi có khi xác nhận bảng lương, mỗi
               khoản thanh toán ghi nợ. "Đã thanh toán" và "Còn được thanh toán" là số TÍCH LŨY qua
