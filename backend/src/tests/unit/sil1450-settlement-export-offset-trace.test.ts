@@ -132,10 +132,10 @@ describe('SIL-1450 — bản in HTML phiếu hoàn ứng: cấn trừ + diễn g
     assert.ok(html.includes('0 ₫'), 'hiệu ứng ròng phải về 0 ₫');
   });
 
-  it('QA-shape: nguồn cấu thành số tiền (Tiền công ty chi bù) + notice ai nợ ai đúng hướng', async (t) => {
+  it('QA-shape: nguồn cấu thành số tiền (Công ty chi bù (cấn trừ)) + notice ai nợ ai đúng hướng', async (t) => {
     t.mock.method(db, 'select', companySelectStub);
     const html = await renderSettlementHtml(qaShape());
-    assert.ok(html.includes('Tiền công ty chi bù'), 'refund âm là thẻ thành phần riêng — mirror Tiền đã hoàn lại');
+    assert.ok(html.includes('Công ty chi bù (cấn trừ)'), 'refund âm là thẻ thành phần riêng — mirror Hoàn lại (cấn trừ)');
     assert.ok(html.includes('Công ty thanh toán hoàn ứng'), 'notice phải cùng hướng với báo cáo (chống đảo chiều)');
     assert.ok(html.includes('Công ty trả — Nhân viên nhận'), 'dòng chiều tiền nêu rõ ai trả ai nhận');
   });
@@ -181,7 +181,7 @@ describe('SIL-1450 — XLSX phiếu hoàn ứng: cấn trừ + diễn giải + d
     assert.ok(text.includes('công ty còn nợ nhân viên'), 'diễn giải hướng tiền trên XLSX');
     assert.ok(text.includes('43.648 ₫'), 'số tiền 43.648 ₫ truy được trên XLSX');
     assert.ok(text.includes('Phiếu chi'), 'kênh tiền thật nêu trên XLSX');
-    assert.ok(text.includes('Tiền công ty chi bù'), 'nguồn cấu thành số tiền trên XLSX');
+    assert.ok(text.includes('Công ty chi bù (cấn trừ)'), 'nguồn cấu thành số tiền trên XLSX');
     assert.ok(text.includes('Công ty thanh toán hoàn ứng'), 'notice đúng hướng trên XLSX');
     assert.ok(text.includes('Lịch sử quyết toán / đảo phiếu'), 'mục lịch sử trên XLSX');
     assert.ok(text.includes('Hoàn tác phiếu') && text.includes('Sai chiều tiền') && text.includes('Phạm Thị Hòa'),
@@ -193,7 +193,7 @@ describe('SIL-1450 — XLSX phiếu hoàn ứng: cấn trừ + diễn giải + d
     assert.ok(!text.includes('Còn dư (phải hoàn'), "nhãn đảo chiều biến mất trên XLSX");
     assert.ok(!text.includes('Công ty yêu cầu hoàn trả tạm ứng'), 'không buộc nhân viên hoàn trả trên XLSX');
     assert.ok(!text.includes('đã ghi quỹ'), 'không claim đã ghi quỹ trên XLSX');
-    assert.ok(numbers.includes(43648), 'số 43.648 truy được ở ô số liệu (Tiền công ty chi bù)');
+    assert.ok(numbers.includes(43648), 'số 43.648 truy được ở ô số liệu (Công ty chi bù (cấn trừ))');
     assert.ok(numbers.includes(0), 'ô net 0 tồn tại');
   });
 });

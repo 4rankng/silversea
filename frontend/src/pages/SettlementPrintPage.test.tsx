@@ -118,13 +118,21 @@ describe('settlement read-only exports', () => {
    *  and show where the money comes from (QA F31: 'Sửa cách hiển thị chiều
    *  tiền và nguồn cấu thành số tiền trên phiếu'). */
   it.each([
-    ['-24329', 'Tiền công ty chi bù', '24.329 ₫', 'Công ty thanh toán hoàn ứng', 'Công ty trả — Nhân viên nhận'],
-    ['25671', 'Tiền đã hoàn lại', '25.671 ₫', 'Công ty yêu cầu hoàn trả tạm ứng', 'Nhân viên trả — Công ty nhận'],
+    ['-24329', 'Công ty chi bù (cấn trừ)', '24.329 ₫', 'Công ty thanh toán hoàn ứng', 'Công ty trả — Nhân viên nhận'],
+    ['25671', 'Hoàn lại (cấn trừ)', '25.671 ₫', 'Công ty yêu cầu hoàn trả tạm ứng', 'Nhân viên trả — Công ty nhận'],
   ] as const)(
     'phiếu refund %s: đúng chiều tiền, nguồn cấu thành số tiền rõ, số dư về 0',
     (refundAmount, cardLabel, cardAmount, notice, direction) => {
       state.refundAmount = refundAmount;
       const { container } = page();
+
+      // FIN 06 (SIL-1486) — hành động lập phiếu tiền thật phải discoverable
+      // ngay trên phiếu (không chỉ nói 'lập Phiếu thu / Phiếu chi riêng').
+      expect(
+        Array.from(container.querySelectorAll('button')).some((b) =>
+          b.textContent?.includes(refundAmount.startsWith('-') ? 'Lập phiếu chi' : 'Lập phiếu thu'),
+        ),
+      ).toBe(true);
 
       // Nguồn cấu thành số tiền nằm ở thẻ thành phần của chính nó.
       const refundCard = container.querySelector('.settlement-detail__summary-card--refund');

@@ -473,15 +473,15 @@ export default function SettlementPrintPage() {
           </div>
           {refund > 0 ? (
             <div className="settlement-detail__summary-card settlement-detail__summary-card--refund">
-              <div className="settlement-detail__summary-label">Tiền đã hoàn lại</div>
+              <div className="settlement-detail__summary-label">Hoàn lại (cấn trừ)</div>
               <div className="settlement-detail__summary-value settlement-detail__summary-value--positive">{formatCurrency(refund)}</div>
             </div>
           ) : refund < 0 ? (
             // SIL-1420 — 'nguồn cấu thành số tiền': a chi-bù refund is money the
             // company tops up, and it must show as its own component (mirror of
-            // 'Tiền đã hoàn lại') instead of hiding inside the balance card.
+            // 'Hoàn lại (cấn trừ)') instead of hiding inside the balance card.
             <div className="settlement-detail__summary-card settlement-detail__summary-card--refund">
-              <div className="settlement-detail__summary-label">Tiền công ty chi bù</div>
+              <div className="settlement-detail__summary-label">Công ty chi bù (cấn trừ)</div>
               <div className="settlement-detail__summary-value settlement-detail__summary-value--negative">{formatCurrency(-refund)}</div>
             </div>
           ) : null}
@@ -525,6 +525,22 @@ export default function SettlementPrintPage() {
             dòng thu/chi quỹ — vì thế phiếu không có trong Sổ quỹ / Ngân hàng và bản xuất Excel
             của sổ; thiếu dòng sổ quỹ tại đây không phải là mất tiền. Tiền thật chỉ đi qua
             Phiếu thu / Phiếu chi riêng (giải ngân tạm ứng, chi bù, nộp lại) gắn đúng nguồn quỹ.
+          </div>
+        )}
+
+        {/* FIN 06 (SIL-1486) — hành động lập phiếu thu/chi phải DISCOVERABLE
+            đúng chỗ workbook dặn 'tiền thật chỉ đi qua Phiếu thu / Phiếu chi
+            riêng': mở Quỹ cá nhân của nhân viên — nơi các phiếu tiền thật được
+            ghi — thay vì chỉ nói suông. */}
+        {!s.grouping && refund !== 0 && (
+          <div className="settlement-detail__note" role="note">
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => navigate(`/advances?view=report&opsUserId=${s.forwarderId}`)}
+            >
+              {refund > 0 ? 'Lập phiếu thu khi nhân viên nộp tiền thật' : 'Lập phiếu chi khi công ty chi tiền thật'}
+            </button>
           </div>
         )}
 

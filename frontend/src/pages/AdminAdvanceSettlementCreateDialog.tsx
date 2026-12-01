@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Loader2, Check, Info, Wallet, Receipt, FileText, User } from 'lucide-react';
 import { formatCurrency, formatDate } from '../lib/format';
 import { Money } from '../components/shared/Money';
@@ -327,6 +328,16 @@ export default function AdminAdvanceSettlementCreateDialog({ open, onClose, init
                     placeholder="0"
                   />
                 </div>
+                {/* FIN 06 (SIL-1486) — phiếu hoàn ứng là bút toán CẤN TRỪ: số
+                    'Tiền hoàn lại' không di chuyển tiền quỹ (Treasury không có
+                    dòng mới). Tiền thật chỉ đi qua Phiếu thu / Phiếu chi riêng
+                    (Folio §6.2) — nói rõ TRƯỚC khi xác nhận phiếu, và link thẳng
+                    tới chỗ ghi phiếu tiền thật. */}
+                <p className="as-create__warn" role="status">
+                  <Info size={14} aria-hidden="true" />
+                  Phiếu hoàn ứng là bút toán cấn trừ tạm ứng — không phát sinh tiền quỹ. Nếu nhân viên thực trả/nhận tiền mặt, lập{' '}
+                  <Link to={`/advances?view=report&opsUserId=${forwarderId ?? ''}`}>Phiếu thu / Phiếu chi riêng</Link>.
+                </p>
                 {balance !== 0 && (
                   <p className="as-create__warn" role="status">
                     <Info size={14} aria-hidden="true" />

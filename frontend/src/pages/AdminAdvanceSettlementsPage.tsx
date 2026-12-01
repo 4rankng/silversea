@@ -202,10 +202,22 @@ export function SettlementGridRow({
           <strong><Money value={Number(s.totalExpenseAmount)} /></strong>
         </div>
         <div>
-          <span>Hoàn lại</span>
+          <span>Hoàn lại (cấn trừ)</span>
           <strong><Money value={Number(s.refundAmount)} /></strong>
         </div>
       </div>
+      {/* FIN 06 (SIL-1486) — cùng ngôn ngữ với workbook xuất ra: phiếu hoàn ứng
+          cấn trừ tạm ứng, không phát sinh tiền quỹ. */}
+      <p role="status" style={{ margin: '4px 0 0', fontSize: 'var(--text-data-size)', color: 'var(--fg-2)' }}>
+        Phiếu hoàn ứng là bút toán cấn trừ — không phát sinh tiền quỹ; tiền thật đi qua Phiếu thu / Phiếu chi riêng.
+      </p>
+      {Number(s.refundAmount) > 0 && (
+        <p style={{ margin: '4px 0 0' }}>
+          <Link className="as-code-link" to={`/advances?view=report&opsUserId=${s.forwarderId}`}>
+            Lập phiếu thu khi nhân viên nộp tiền thật
+          </Link>
+        </p>
+      )}
       {rows.map((plan, index) => (
         <div
           className="as-grid-row"
@@ -358,7 +370,7 @@ export function SettlementMobileCard({
         </div>
         {Number(s.refundAmount) > 0 && (
           <div className="as-mcard__refund">
-            <span>Hoàn lại</span>
+            <span>Hoàn lại (cấn trừ)</span>
             <strong><Money value={Number(s.refundAmount)} /></strong>
           </div>
         )}

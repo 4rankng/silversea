@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminAdvanceSettlementCreateDialog from './AdminAdvanceSettlementCreateDialog';
 
@@ -58,7 +59,13 @@ vi.mock('../components/shared/Toast', () => ({ useToast: () => ({ toast: toastMo
 vi.mock('../hooks/useCatalogs', () => ({ useCatalogs: () => ({ data: {} }) }));
 
 function dialog() {
-  return <AdminAdvanceSettlementCreateDialog open onClose={() => {}} />;
+  // FIN 06 (SIL-1486) — dialog giờ chứa Link 'Phiếu thu / Phiếu chi riêng'
+  // nên render dưới Router như ngoài app.
+  return (
+    <MemoryRouter>
+      <AdminAdvanceSettlementCreateDialog open onClose={() => {}} />
+    </MemoryRouter>
+  );
 }
 
 describe('SIL-751 — accountant settlement dialog auto-fills the refund balance', () => {
@@ -155,7 +162,7 @@ describe('SIL-1056 — negative balance reads as công ty chi bù and the landed
 
   it('a successful Ghi nhận phiếu fires the green toast naming the phiếu code, then hands control back to the caller', async () => {
     const onClose = vi.fn();
-    render(<AdminAdvanceSettlementCreateDialog open onClose={onClose} />);
+    render(<MemoryRouter><AdminAdvanceSettlementCreateDialog open onClose={onClose} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('radio', { name: /Nguyễn Huy Hoàng/ }));
     fireEvent.click(screen.getByLabelText('Xác nhận hoàn ứng'));
     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận phiếu' }));
@@ -171,7 +178,7 @@ describe('SIL-1056 — negative balance reads as công ty chi bù and the landed
     // modal + selections alive.
     mutateAsync.mockRejectedValue(new Error('Phiếu chưa cân đối'));
     const onClose = vi.fn();
-    render(<AdminAdvanceSettlementCreateDialog open onClose={onClose} />);
+    render(<MemoryRouter><AdminAdvanceSettlementCreateDialog open onClose={onClose} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('radio', { name: /Nguyễn Huy Hoàng/ }));
     fireEvent.click(screen.getByLabelText('Xác nhận hoàn ứng'));
     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận phiếu' }));

@@ -294,8 +294,8 @@ ${requests.length > 0 ? `
 <div class="summary">
   <div class="summary-row"><span>Tổng tạm ứng đã sử dụng:</span><strong>${formatVND(totalAdvance, true)}</strong></div>
   <div class="summary-row"><span>Tổng chi phí:</span><strong>${formatVND(totalExpense, true)}</strong></div>
-  ${refund > 0 ? `<div class="summary-row"><span>Tiền hoàn lại:</span><strong>${formatVND(refund, true)}</strong></div>` : ''}
-  ${refund < 0 ? `<div class="summary-row"><span>Tiền công ty chi bù:</span><strong>${formatVND(-refund, true)}</strong></div>` : ''}
+  ${refund > 0 ? `<div class="summary-row"><span>Hoàn lại (cấn trừ):</span><strong>${formatVND(refund, true)}</strong></div>` : ''}
+  ${refund < 0 ? `<div class="summary-row"><span>Công ty chi bù (cấn trừ):</span><strong>${formatVND(-refund, true)}</strong></div>` : ''}
   <div class="summary-row summary-row--balance">
     <span>${summary.label}:</span>
     <strong style="color: ${summary.balance > 0 ? '#16a34a' : summary.balance < 0 ? '#dc2626' : '#1e293b'}">${formatVND(Math.abs(summary.balance), true)}</strong>
@@ -570,8 +570,8 @@ export function renderSettlementXlsx(data: SettlementExportData, writable: impor
       ['Tổng tạm ứng đã sử dụng', totalAdvance],
       ['Tổng chi phí phát sinh', totalExpense],
     ];
-    if (refund > 0) summaryItems.push(['Tiền hoàn lại', refund]);
-    if (refund < 0) summaryItems.push(['Tiền công ty chi bù', -refund]);
+    if (refund > 0) summaryItems.push(['Hoàn lại (cấn trừ)', refund]);
+    if (refund < 0) summaryItems.push(['Công ty chi bù (cấn trừ)', -refund]);
 
     for (const [label, value] of summaryItems) {
       sheet.mergeCells(`A${row}:D${row}`);
