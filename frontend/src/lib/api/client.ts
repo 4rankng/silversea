@@ -8,6 +8,9 @@ type MutationOptions = {
   headers?: Record<string, string>;
   idempotencyKey?: string;
   retryFingerprint?: string;
+  /** Fetch keepalive: lets the request outlive page unload (an ack clicked
+   *  right before a reload must still land). */
+  keepalive?: boolean;
 };
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 

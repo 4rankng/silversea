@@ -153,6 +153,8 @@ export const customerServiceFinanceClient = {
   acknowledgePortalEvent: (shipmentId: number, event: CustomerVisibleEvent, customerId: number | null) => api.post(
     `/portal/shipments/${shipmentId}/customer-events/${event.id}/acknowledge${customerId == null ? '' : `?customerId=${customerId}`}`,
     { expectedVersion: event.version, kind: 'ACKNOWLEDGED' },
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    // keepalive: a click followed by a quick reload must not abort the ack
+    // mid-flight — the confirmation has to land even as the page unloads.
+    { headers: { 'Idempotency-Key': crypto.randomUUID() }, keepalive: true },
   ),
 };

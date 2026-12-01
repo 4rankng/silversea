@@ -106,6 +106,7 @@ export default function PortalShipmentDetailPage() {
   const [acknowledgedIds, setAcknowledgedIds] = useState<Set<number>>(new Set());
   const [selectedEvent, setSelectedEvent] = useState<CustomerVisibleEvent | null>(null);
   const [acknowledging, setAcknowledging] = useState(false);
+  const [ackError, setAckError] = useState<string | null>(null);
   const [containerSort, setContainerSort] = useState<TableSortState | null>(null);
 
   useEffect(() => {
@@ -191,12 +192,22 @@ export default function PortalShipmentDetailPage() {
   const acknowledge = async () => {
     if (!selectedEvent) return;
     setAcknowledging(true);
+    setAckError(null);
     try {
       await customerServiceFinanceClient.acknowledgePortalEvent(shipment.id, selectedEvent, selectedCustomerId);
-      setAcknowledgedIds((current) => new Set(current).add(selectedEvent.id));
+      // Server truth, not a local flag: refetch so the confirmed state the
+      // customer sees is the persisted one — it survives reload by
+      // construction. (The ack request itself rides `keepalive`, so a quick
+      // reload right after the click cannot abort it mid-flight.)
+      const nextEvents = await customerServiceFinanceClient.listPortalShipmentEvents(Number(id), selectedCustomerId).then((response) => response?.items ?? []);
+      setEvents(nextEvents);
+      setAcknowledgedIds(new Set(nextEvents.filter((event) => event.acknowledged).map((event) => event.id)));
       setSelectedEvent(null);
     } catch (err) {
-      setEventError(err instanceof Error ? err.message : 'Không thể xác nhận cập nhật.');
+      // Failure feedback lives INSIDE the modal, next to the action, with the
+      // confirm button doubling as the retry — the old section-top notice sat
+      // behind the open dialog where the clicker never saw it.
+      setAckError(err instanceof Error && err.message ? err.message : 'Không thể xác nhận cập nhật. Vui lòng thử lại.');
     } finally { setAcknowledging(false); }
   };
 
@@ -242,7 +253,7 @@ export default function PortalShipmentDetailPage() {
         {eventError && <p className="portal-notice portal-notice--error" role="alert">{eventError}</p>}
         {!eventError && (events.length === 0 ? <p className="portal-list__meta">Chưa có cập nhật nào.</p> : <ol className="portal-timeline">{events.map((event) => {
           const acknowledged = acknowledgedIds.has(event.id);
-          return <li key={event.id}><div className="portal-timeline__meta"><span>Đã gửi khách hàng</span><time dateTime={event.occurredAt}>{formatDateTimeVN(event.occurredAt)}</time></div><strong>{event.title}</strong><p>{event.message}</p><small>Phiên bản {event.version}</small>{acknowledged ? <span className="portal-status portal-status--success"><CheckCircle2 size={15}/> Khách hàng đã xác nhận</span> : <button className="portal-button portal-button--primary" onClick={() => setSelectedEvent(event)}>Xác nhận đã nhận thông tin</button>}</li>;
+          return <li key={event.id}><div className="portal-timeline__meta"><span>Đã gửi khách hàng</span><time dateTime={event.occurredAt}>{formatDateTimeVN(event.occurredAt)}</time></div><strong>{event.title}</strong><p>{event.message}</p><small>Phiên bản {event.version}</small>{acknowledged ? <span className="portal-status portal-status--success"><CheckCircle2 size={15}/> Khách hàng đã xác nhận</span> : <button className="portal-button portal-button--primary" onClick={() => { setAckError(null); setSelectedEvent(event); }}>Xác nhận đã nhận thông tin</button>}</li>;
         })}</ol>)}
       </section>
 
@@ -308,8 +319,9 @@ export default function PortalShipmentDetailPage() {
         </section>
       )}
       </div>
-      <Modal isOpen={selectedEvent != null} title="Xác nhận đã nhận thông tin" onClose={() => !acknowledging && setSelectedEvent(null)} footer={<><button className="btn btn--ghost" onClick={() => setSelectedEvent(null)} disabled={acknowledging}>Hủy</button><button className="btn btn--primary" onClick={() => void acknowledge()} disabled={acknowledging}>{acknowledging ? 'Đang xác nhận…' : 'Xác nhận đã nhận'}</button></>}>
-        <p>Bạn xác nhận đã nhận cập nhật <strong>{selectedEvent?.title}</strong> (phiên bản {selectedEvent?.version}). Thao tác này chỉ xác nhận đã nhận thông tin, không phải chấp nhận chi phí.</p>
+      <Modal isOpen={selectedEvent != null} title="Xác nhận đã nhận thông tin" onClose={() => { if (!acknowledging) { setSelectedEvent(null); setAckError(null); } }} footer={<><button className="btn btn--ghost" onClick={() => { setSelectedEvent(null); setAckError(null); }} disabled={acknowledging}>{ackError ? 'Đóng' : 'Hủy'}</button><button className="btn btn--primary" onClick={() => void acknowledge()} disabled={acknowledging}>{acknowledging ? 'Đang xác nhận…' : ackError ? 'Thử lại' : 'Xác nhận đã nhận'}</button></>}>
+        <p>Bạn xác nhận đã nhận cập nhật <strong>{selectedEvent?.title}</strong> (phiên bản {selectedEvent?.version}). Thao tác này chỉ xác nhận đã nhận thông tin, không phải xác nhận đã nhận hàng hay chấp nhận chi phí.</p>
+        {ackError && <p role="alert" className="portal-notice portal-notice--error">{ackError}</p>}
       </Modal>
     </div>
   );

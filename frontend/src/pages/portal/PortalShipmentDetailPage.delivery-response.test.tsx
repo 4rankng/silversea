@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiModule from '../../lib/api';
@@ -89,5 +89,56 @@ describe('PortalShipmentDetailPage delivery response', () => {
     renderPage();
     await screen.findByText('Thông tin chung');
     expect(screen.queryByText('Phản hồi giao hàng')).toBeNull();
+  });
+});
+
+const ackableEvent = {
+  id: 5, shipmentId: 77, version: 1, eventType: 'MILESTONE',
+  title: 'Đã giao hàng', message: 'Lô hàng đã được giao.',
+  occurredAt: '2026-12-01T17:23:30.000Z',
+  acknowledged: false, acknowledgedAt: null,
+};
+
+describe('PortalShipmentDetailPage event acknowledgement', () => {
+  beforeEach(() => {
+    apiMock.get.mockReset();
+    eventsMock.listPortalShipmentEvents.mockReset();
+    eventsMock.acknowledgePortalEvent.mockReset();
+  });
+
+  it('shows the confirmed state from server truth after the ack — refetched, so it survives reload', async () => {
+    apiMock.get.mockResolvedValue({ ...shipmentPayload, deliveryResponse: null });
+    eventsMock.listPortalShipmentEvents
+      .mockResolvedValueOnce({ items: [ackableEvent] })
+      .mockResolvedValueOnce({ items: [{ ...ackableEvent, acknowledged: true, acknowledgedAt: '2026-12-01T17:30:00.000Z' }] });
+    eventsMock.acknowledgePortalEvent.mockResolvedValue({});
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đã nhận thông tin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận' }));
+    expect(await screen.findByText('Khách hàng đã xác nhận')).toBeTruthy();
+    expect(eventsMock.acknowledgePortalEvent).toHaveBeenCalledTimes(1);
+    expect(eventsMock.listPortalShipmentEvents).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the info-ack distinct from goods-receipt confirmation', async () => {
+    apiMock.get.mockResolvedValue({ ...shipmentPayload, deliveryResponse: null });
+    eventsMock.listPortalShipmentEvents.mockResolvedValue({ items: [ackableEvent] });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đã nhận thông tin' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/không phải xác nhận đã nhận hàng/)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Xác nhận đã nhận hàng' })).toBeNull();
+  });
+
+  it('a failed ack reports inside the modal with a retry action', async () => {
+    apiMock.get.mockResolvedValue({ ...shipmentPayload, deliveryResponse: null });
+    eventsMock.listPortalShipmentEvents.mockResolvedValue({ items: [ackableEvent] });
+    eventsMock.acknowledgePortalEvent.mockRejectedValue(new Error('Sự kiện đã có phiên bản mới. Vui lòng tải lại.'));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đã nhận thông tin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã nhận' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('alert').textContent).toContain('Sự kiện đã có phiên bản mới');
+    expect(within(dialog).getByRole('button', { name: 'Thử lại' })).toBeTruthy();
   });
 });
