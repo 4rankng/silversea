@@ -7,7 +7,7 @@
   "types": "src/index.ts",
   "scripts": {
     "build": "tsc && node fix-esm-imports.js",
-    "prepare": "pnpm run build",
+    "prepare": "sh -c 'if [ -f tsconfig.json ]; then pnpm run build; fi'",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/**/*.test.ts"
   },
