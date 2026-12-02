@@ -38,6 +38,33 @@ describe('SIL-1489 — mô tả giao dịch khách chỉ dùng Bill/Booking', ()
     );
   });
 
+  // SIL-1489 QA-3 (02/12, build e53ef2f5) — limb còn lại: row '(Hoàn tác)'
+  // (reverse phí chi hộ, note thật của ledger.service) và companion 'Điều
+  // chỉnh' (source-change / advance-settlement-reversal) phải đọc Bill/Booking
+  // của chuyến gốc — 0× mã nội bộ TRP-.
+  it('row (Hoàn tác) phí chi hộ: note giữ đuôi (Hoàn tác), mã chuyến → Bill/Booking', () => {
+    const note = customerStatementNote(`Phí chi hộ chuyến TRP-202611-0104 (Hoàn tác)`, 'TRP-202611-0104', BILL);
+    assert.equal(note, `Phí chi hộ chuyến ${BILL} (Hoàn tác)`);
+    assert.doesNotMatch(note ?? '', /TRP-/);
+  });
+
+  it('companion Điều chỉnh phí chi hộ: mã chuyến → Bill/Booking, không còn TRP-', () => {
+    const note = customerStatementNote(`Điều chỉnh phí chi hộ chuyến TRP-202611-0109`, 'TRP-202611-0109', BILL);
+    assert.equal(note, `Điều chỉnh phí chi hộ chuyến ${BILL}`);
+    assert.doesNotMatch(note ?? '', /TRP-/);
+  });
+
+  it('reversal/companion khi chuyến thiếu Bill/Booking: mã nội bộ vẫn bị lược, không bịa số', () => {
+    assert.equal(
+      customerStatementNote(`Phí chi hộ chuyến TRP-202611-0144 (Hoàn tác)`, 'TRP-202611-0144', null),
+      'Phí chi hộ chuyến (Hoàn tác)',
+    );
+    assert.equal(
+      customerStatementNote(`Điều chỉnh phí chi hộ chuyến TRP-202611-0149`, 'TRP-202611-0149', null),
+      'Điều chỉnh phí chi hộ chuyến',
+    );
+  });
+
   it('dòng Giấy báo nợ: bỏ #N nội bộ, giữ khái niệm + số Bill/Booking khách', () => {
     assert.equal(
       customerStatementNote(`Giấy báo nợ #12 · ${BILL}`, null, BILL),

@@ -86,6 +86,22 @@ function isLegacyServiceFeeRevenueRow(row: LedgerRow): boolean {
   if (row.txnType !== TxnType.TRIP_REVENUE || !row.note) return false;
   return row.note.includes('Tạm ứng/nộp hộ') || row.note.includes('Phí chi hộ');
 }
+
+/**
+ * SIL-1489 (PORTAL-01 QA-3) — dòng HOÀN TÁC / ĐIỀU CHỈNH của phí chi hộ neo
+ * txnId trên trip_expenses.id (không phải trip id): reverse 'Phí chi hộ …'
+ * của mở khóa chuyến (ledger.service postTripCompletionReverse) và companion
+ * 'Điều chỉnh phí chi hộ chuyến …' (source-change, advance-settlement-reversal
+ * — cùng hợp đồng note mà trip-expense-ledger-source đã chốt). Trên sao kê
+ * khách phải resolve qua fee → trip mới thay được mã chuyến nội bộ bằng
+ * Bill/Booking; note prefix là discriminator (txnId thuần không phân biệt
+ * được với dòng doanh thu reversal cùng bảng).
+ */
+function isFeeAnchoredCustomerLedgerRow(row: LedgerRow): boolean {
+  if (row.txnType === TxnType.UNLOCK_REVERSAL) return !!row.note?.startsWith('Phí chi hộ');
+  if (row.txnType === TxnType.ADJUSTMENT) return !!row.note?.startsWith('Điều chỉnh phí chi hộ chuyến');
+  return false;
+}
 export async function getStatementData(customerId: number, dateFrom?: string, dateTo?: string): Promise<CustomerStatementData | null> {
   const [customer] = await db.select().from(s.customers).where(eq(s.customers.id, customerId)).limit(1);
   if (!customer) return null;
@@ -152,7 +168,9 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     ledgerRows
       .filter((r) => r.txnId && (
         r.txnType === TxnType.TRIP_REVENUE
-        || r.txnType === TxnType.UNLOCK_REVERSAL
+        // SIL-1489 (PORTAL-01 QA-3) — reverse 'Phí chi hộ …' neo txnId trên
+        // trip_expenses.id: đưa vào fee map, không đọc như trip id.
+        || (r.txnType === TxnType.UNLOCK_REVERSAL && !isFeeAnchoredCustomerLedgerRow(r))
         || (r.txnType === TxnType.PAYMENT_RECEIVED && !billedDocumentIds.has(r.txnId))
         || r.txnType === TxnType.EXTERNAL_CARRIER_COST
       ))
@@ -161,7 +179,9 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
 
   const serviceFeeIds = Array.from(new Set(
     ledgerRows
-      .filter((r) => r.txnId && r.txnType === TxnType.SERVICE_FEE)
+      // SIL-1489 (PORTAL-01 QA-3) — dòng reversal/companion của phí chi hộ
+      // cũng phải resolve fee → trip để dựng mô tả Bill/Booking.
+      .filter((r) => r.txnId && (r.txnType === TxnType.SERVICE_FEE || isFeeAnchoredCustomerLedgerRow(r)))
       .map((r) => r.txnId as number)
   ));
 
@@ -276,9 +296,16 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     const feeDetails = r.txnType === TxnType.SERVICE_FEE && r.txnId
       ? serviceFeeMap.get(r.txnId)
       : undefined;
+    // SIL-1489 (PORTAL-01 QA-3) — dòng reversal/companion của phí chi hộ
+    // resolve trip qua fee map CHỈ để dựng mô tả (tripCode → Bill/Booking);
+    // tripId/routeName/serviceFeeLabel giữ nguyên như trước để không đổi
+    // phân loại dòng trên màn kế toán.
+    const feeAnchoredTripId = r.txnId && isFeeAnchoredCustomerLedgerRow(r)
+      ? serviceFeeMap.get(r.txnId)?.tripId
+      : undefined;
     const directTripId = r.txnId && (
       r.txnType === TxnType.TRIP_REVENUE
-      || r.txnType === TxnType.UNLOCK_REVERSAL
+      || (r.txnType === TxnType.UNLOCK_REVERSAL && !isFeeAnchoredCustomerLedgerRow(r))
       || (r.txnType === TxnType.PAYMENT_RECEIVED && !billedDocumentIds.has(r.txnId))
       || r.txnType === TxnType.EXTERNAL_CARRIER_COST
     )
@@ -289,6 +316,10 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       : undefined;
     const tripId = feeDetails?.tripId ?? legacyFeeDetails?.tripId ?? directTripId;
     const details = tripId ? tripDetailsMap.get(tripId) : undefined;
+    // SIL-1489 (PORTAL-01 QA-3) — note rebuild dùng cả trip của fee-anchored
+    // reversal/companion khi đường trực tiếp không resolve được gì.
+    const noteDetails = details
+      ?? (feeAnchoredTripId != null ? tripDetailsMap.get(feeAnchoredTripId) : undefined);
     const feeContainerNumber = feeDetails?.containerNumber ?? legacyFeeDetails?.containerNumber ?? null;
     return {
       ...r,
@@ -301,7 +332,7 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
       billNumber: details?.billNumber ?? null,
       serviceFeeLabel: feeDetails?.label ?? legacyFeeDetails?.label ?? null,
       // SIL-1489 (PORTAL-01) — mô tả khách: Bill/Booking, không mã nội bộ.
-      note: customerStatementNote(r.note, details?.tripCode ?? null, details?.billNumber ?? null),
+      note: customerStatementNote(r.note, noteDetails?.tripCode ?? null, noteDetails?.billNumber ?? null),
     };
   });
 
