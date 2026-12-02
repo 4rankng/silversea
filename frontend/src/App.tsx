@@ -228,11 +228,20 @@ const TirePositionsConfigPage = lazy(() => import('./pages/config/TirePositionsC
 const DebitNoteTemplatesConfigPage = lazy(() => import('./pages/config/DebitNoteTemplatesConfigPage'));
 const DebitNoteTemplateEditorPage = lazy(() => import('./pages/config/DebitNoteTemplateEditorPage'));
 
+/** SIL-1520 — the route fallback is a bounded loading surface, never bare
+ *  spinner text on the sage canvas: the box carrying the spinner and label
+ *  gets an opaque --surface fill + 1px boundary (same law as the wallet
+ *  loading rows of SIL-1497 / .ops-query-feedback, inlined because that CSS
+ *  lives in a lazy feature chunk this fallback cannot depend on). Label stays
+ *  on the data-dense --text-body-size scale (owner ruling 29/11 abolished the
+ *  16px input / 44px target sizing). */
 function PageLoader() {
   return (
-    <div data-page-loader="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 80, gap: 10, color: 'var(--fg-3)' }}>
-      <div className="spin" style={{ width: 24, height: 24, border: '3px solid var(--border-2)', borderTopColor: 'var(--brand)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-      <span style={{ fontSize: 'var(--text-body-size)' }}>Đang tải…</span>
+    <div data-page-loader="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 80 }}>
+      <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', color: 'var(--fg-3)', background: 'var(--surface)', border: '1px dashed var(--line)', borderRadius: 8 }}>
+        <div className="spin" style={{ width: 24, height: 24, border: '3px solid var(--border-2)', borderTopColor: 'var(--brand)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <span style={{ fontSize: 'var(--text-body-size)' }}>Đang tải…</span>
+      </div>
     </div>
   );
 }
