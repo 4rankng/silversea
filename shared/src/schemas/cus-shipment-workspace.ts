@@ -376,6 +376,12 @@ export const shipmentCusWorkspaceListItemSchema = z.object({
   carrierAssignments: z.array(z.object({
     carrierName: z.string().nullable(),
     plateNumber: z.string().nullable(),
+    // SIL-1508 (DIS-09) — the lot-level readback pair rides each assignment
+    // chip item with the plate's read-through law (live trip contact else
+    // planned), so a containerless LCL lot — whose detail wire owns no
+    // container line — still carries the recorded contact beside the plate.
+    externalDriverName: z.string().nullable().optional(),
+    externalDriverPhone: z.string().nullable().optional(),
   }).strict()),
   customerNotes: z.string().nullable(),
   operationalNotes: z.string().nullable(),

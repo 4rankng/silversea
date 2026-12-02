@@ -67,10 +67,33 @@ test('DIS-09 readback: the container line and both flat-row producers emit the p
   assert.match(reads, /externalDriverName: line\.externalDriverName/);
 });
 
+test('DIS-09 readback: the detail summary chip items carry the pair (containerless LCL readback)', () => {
+  // The summary's carrierAssignments are a containerless LCL lot's ONLY
+  // carrier structure on the detail wire — the pair must ride them through
+  // the same identity law, and the dedup key must keep distinct contacts.
+  const chipBlock = builders.slice(
+    builders.indexOf('const carrierAssignments = assignments.reduce'),
+    builders.indexOf('const accountantAction'),
+  );
+  assert.ok(chipBlock.length > 0, 'the summary chip projection must exist');
+  assert.match(chipBlock, /currentAssignmentIdentity\(assignment\)/);
+  assert.match(chipBlock, /externalDriverName,\s*externalDriverPhone\s*\}\s*=\s*currentAssignmentIdentity/);
+  assert.match(chipBlock, /item\.externalDriverName === externalDriverName && item\.externalDriverPhone === externalDriverPhone/);
+  assert.match(chipBlock, /externalDriverName,\s*externalDriverPhone\s*\}\)/);
+});
+
 test('DIS-09 wire: the strict line-update schema accepts the pair (bounded, nullish) and the read schemas carry it', () => {
   assert.match(sharedSchema, /externalDriverName: z\.string\(\)\.trim\(\)\.max\(100,/);
   assert.match(sharedSchema, /externalDriverPhone: z\.string\(\)\.trim\(\)\.max\(20,/);
   const readField = /externalDriverName: z\.string\(\)\.nullable\(\)\.optional\(\),\n  externalDriverPhone: z\.string\(\)\.nullable\(\)\.optional\(\),/g;
   const matches = sharedSchema.match(readField) ?? [];
   assert.ok(matches.length >= 2, 'both the container line and the flat row carry the readback pair');
+  // SIL-1508 r2 — the summary's carrierAssignments item shape carries the
+  // pair too (containerless LCL lots read back through the chips).
+  const summaryChipBlock = sharedSchema.slice(
+    sharedSchema.indexOf('carrierAssignments: z.array(z.object({'),
+    sharedSchema.indexOf('}).strict())', sharedSchema.indexOf('carrierAssignments: z.array(z.object({')),
+  );
+  assert.match(summaryChipBlock, /externalDriverName: z\.string\(\)\.nullable\(\)\.optional\(\)/);
+  assert.match(summaryChipBlock, /externalDriverPhone: z\.string\(\)\.nullable\(\)\.optional\(\)/);
 });

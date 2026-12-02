@@ -280,3 +280,25 @@ export function buildShipmentEditPrefill(detail: ShipmentEditDetail): ShipmentEd
     },
   };
 }
+
+/**
+ * SIL-1508 (DIS-09) — the lot's distinct recorded external driver contacts
+ * ('tên · sđt' strings) off the detail wire's carrier assignments (the plate's
+ * read-through law: live trip contact else planned). This is the chi tiết lô
+ * page's ONLY source for the pair — the intake-shaped workspace owns no
+ * PHÂN XE section, so without this rollup a containerless LCL lot (no
+ * container line anywhere on the page) could never show the recorded contact.
+ * Optional wire fields: a rolling deployment may omit them; those
+ * assignments contribute nothing. Pure so the view block and its unit test
+ * share ONE rule.
+ */
+export function shipmentDriverContacts(
+  assignments: ShipmentEditDetail['carrierAssignments'] | undefined,
+): string[] {
+  return Array.from(new Set((assignments ?? [])
+    .map((assignment) => [assignment.externalDriverName, assignment.externalDriverPhone]
+      .map((value) => (value ?? '').trim())
+      .filter((value) => value !== '')
+      .join(' · '))
+    .filter((contact) => contact !== '')));
+}

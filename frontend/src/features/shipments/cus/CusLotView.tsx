@@ -893,6 +893,15 @@ export function CusLotView({
   // the detail, so the card's count updates with the sheet; the list item
   // only catches up on the next 30s poll.
   const declarationNumbers = detail?.summary.declarationNumbers ?? item.declarationNumbers ?? [];
+  // SIL-1508 (DIS-09) — the lot's distinct recorded external driver contacts,
+  // read off the summary's assignment chips ('name · phone' strings). The
+  // schema types the pair optional: pre-bfbd105d producers (and hand-built
+  // fixtures) may omit it — those contribute nothing instead of crashing.
+  const lotDriverContacts = Array.from(new Set((detail?.summary.carrierAssignments ?? item.carrierAssignments ?? [])
+    .map((assignment) => [assignment.externalDriverName, assignment.externalDriverPhone]
+      .filter((value): value is string => (value ?? '').trim() !== '')
+      .join(' · '))
+    .filter((contact) => contact !== '')));
   // Per-cont copy targets: rows still without a number, excluding the first
   // row itself (the copy source — SPEC SIL-498: the button lives on dòng đầu).
   const firstLine = containers[0] ?? null;
@@ -934,6 +943,16 @@ export function CusLotView({
                     ch.3/10); the LCL view keeps its bill + declaration facts
                     and shows no carrier row at all. */}
                 {!isLcl && <FactCell label="Hãng tàu">{item.shippingLineName ?? dash}</FactCell>}
+                {/* SIL-1508 (DIS-09) — the recorded external driver contact
+                    reads back at lot level from the summary's assignment
+                    chips (live trip contact else planned, the plate's
+                    read-through law). This is the containerless-LCL lot's
+                    ONLY detail surface for the pair — it owns no container
+                    line whose Nhà xe / BKS cell could print it. Blank pair
+                    adds no fact. */}
+                {lotDriverContacts.length > 0 && (
+                  <FactCell label="Tài xế">{lotDriverContacts.join(' · ')}</FactCell>
+                )}
               </div>
               <div className="cus-lot-fact-grid cus-lot-fact-grid--secondary">
                 <div className="cus-lot-fact">

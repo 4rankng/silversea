@@ -227,7 +227,7 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
   // SIL-171 edit + SIL-481 view: the pinned-lot fetch/prefill lives in its
   // own hook (structure-guard split debt, D1 note).
   const pinnedShipmentId = editTarget?.shipmentId ?? viewTarget?.shipmentId;
-  const { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, reload: reloadLot } = useShipmentWorkspacePrefill({
+  const { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, viewDriverContacts, reload: reloadLot } = useShipmentWorkspacePrefill({
     pinnedShipmentId,
     viewMode,
     setForm,
@@ -1506,6 +1506,25 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
               (SIL-643); renders on EVERY viewed lot. */}
           {viewMode && viewPairFacts && (
             <ShipmentPairFacts facts={viewPairFacts} />
+          )}
+
+          {/* SIL-1508 (DIS-09) — the review page's PHÂN XE readback: the
+              recorded external driver contact ('Tài xế: tên · sđt'), the
+              detail wire's assignment chips through the plate's read-through
+              law. A containerless LCL lot owns no container line anywhere on
+              this page, so these rows are the ONLY place the pair can be
+              discovered; a lot with no recorded contact prints nothing
+              (absence is not data). View mode only — the intake-shaped form
+              deliberately carries no PHÂN XE section. */}
+          {viewMode && viewDriverContacts.length > 0 && (
+            <section className="shipment-pair-facts" aria-label="Phân xe">
+              {viewDriverContacts.map((contact) => (
+                <div key={contact} className="shipment-pair-facts__row">
+                  <span className="shipment-pair-facts__label">PHÂN XE</span>
+                  <span className="shipment-pair-facts__value">{`Tài xế: ${contact}`}</span>
+                </div>
+              ))}
+            </section>
           )}
 
           {/* SIL-1073 (KB Ch3 §3.5.4, Lớp 2) — the review page's original-

@@ -439,12 +439,25 @@ function buildListItem(
   const effectiveRouteNames = row.shipment.cargoMode === CARGO_MODE.FCL
     ? uniqueNonEmpty(containers.map((container) => container.routeName ?? row.routeName))
     : uniqueNonEmpty([row.routeName]);
-  const carrierAssignments = assignments.reduce<Array<{ carrierName: string | null; plateNumber: string | null }>>((result, assignment) => {
+  // SIL-1508 (DIS-09) — each chip item also carries the external driver
+  // contact through the SAME currentAssignmentIdentity read-through law as
+  // the plate (live trip contact else planned fulfillment fields). Without
+  // it, a containerless LCL lot — whose detail wire has no container line —
+  // loses the recorded pair entirely: the workboard cell prints it from the
+  // flat-row wire, but the detail readback (CusLotView lot facts) could never
+  // render what the wire never sent (staging repro lot 1995, 02/12).
+  const carrierAssignments = assignments.reduce<Array<{
+    carrierName: string | null;
+    plateNumber: string | null;
+    externalDriverName: string | null;
+    externalDriverPhone: string | null;
+  }>>((result, assignment) => {
     if (assignment == null) return result;
-    const { carrierName, plateNumber } = currentAssignmentIdentity(assignment);
+    const { carrierName, plateNumber, externalDriverName, externalDriverPhone } = currentAssignmentIdentity(assignment);
     if (carrierName == null && plateNumber == null) return result;
-    if (!result.some((item) => item.carrierName === carrierName && item.plateNumber === plateNumber)) {
-      result.push({ carrierName, plateNumber });
+    if (!result.some((item) => item.carrierName === carrierName && item.plateNumber === plateNumber
+      && item.externalDriverName === externalDriverName && item.externalDriverPhone === externalDriverPhone)) {
+      result.push({ carrierName, plateNumber, externalDriverName, externalDriverPhone });
     }
     return result;
   }, []);

@@ -4,7 +4,7 @@ import { ApiError } from '../../../lib/api';
 import { ShipmentStatus } from '@tingting/shared';
 import type { ShipmentDocumentSet, ShipmentLotStatusSummary } from '@tingting/shared';
 import type { ShipmentContainerDraft, ShipmentCreateFormState } from './shipment-create-model';
-import { buildShipmentEditPrefill, type ShipmentEditSeed } from './shipment-edit-prefill';
+import { buildShipmentEditPrefill, shipmentDriverContacts, type ShipmentEditSeed } from './shipment-edit-prefill';
 import { shipmentPairFacts, type ShipmentPairFacts } from '../detail/shipment-pair-facts';
 
 interface UseShipmentWorkspacePrefillArgs {
@@ -73,6 +73,9 @@ export function useShipmentWorkspacePrefill({
   // SIL-1020 (K3.40) — the lot's PHÂN LOẠI + tên lô ghép cùng, kept across
   // reloads like the seed so the block never flashes empty while refetching.
   const [viewPairFacts, setViewPairFacts] = useState<ShipmentPairFacts | null>(null);
+  // SIL-1508 (DIS-09) — the lot's recorded external driver contacts, kept
+  // across reloads like the seed so the PHÂN XE readback never flashes empty.
+  const [viewDriverContacts, setViewDriverContacts] = useState<string[]>([]);
 
   useEffect(() => {
     if (pinnedShipmentId == null) return;
@@ -99,6 +102,9 @@ export function useShipmentWorkspacePrefill({
         // SIL-1020 (K3.40) — the same payload's PHÂN LOẠI + tên lô ghép cùng
         // (per-leg pair facts, rolled up to the lot's one relation).
         setViewPairFacts(shipmentPairFacts(detail.containers, detail.shipment));
+        // SIL-1508 (DIS-09) — the same payload's external driver contacts
+        // (read-through law), the PHÂN XE readback rows on the review page.
+        setViewDriverContacts(shipmentDriverContacts(detail.carrierAssignments));
         // SIL-453: the review page's cost drawer names the lot by its
         // business key (AGENTS §2: internal ids never display).
         setViewLotCode(detail.shipment.shipmentCode ?? detail.shipment.blNumber ?? detail.shipment.bookingRef ?? null);
@@ -153,5 +159,5 @@ export function useShipmentWorkspacePrefill({
     // comment above describes.
   }, [pinnedShipmentId, reloadNonce, setContainers, setCustomerNotes, setForm, viewMode]);
 
-  return { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewLotCode, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, reload };
+  return { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewLotCode, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, viewDriverContacts, reload };
 }

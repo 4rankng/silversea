@@ -75,11 +75,12 @@ function makeDetail(lines: ShipmentCusWorkspaceContainerLine[]): ShipmentCusWork
   return { summary: makeItem(), containers: lines, selectors: { operationalSites: [] } } as unknown as ShipmentCusWorkspaceDetail;
 }
 
-function renderView(lines: ShipmentCusWorkspaceContainerLine[]) {
+function renderView(lines: ShipmentCusWorkspaceContainerLine[], itemOverrides: Record<string, unknown> = {}) {
+  const item = { ...makeItem(), ...itemOverrides } as ShipmentCusWorkspaceListItem;
   return render(
     <CusLotView
-      item={makeItem()}
-      detail={makeDetail(lines)}
+      item={item}
+      detail={{ ...makeDetail(lines), summary: item }}
       loading={false}
       onRetry={() => {}}
       onUpdateExternalPlate={vi.fn()}
@@ -103,5 +104,25 @@ describe('CusLotView — SIL-1508 external driver contact readback', () => {
     renderView([makeLine({ id: 21, ordinal: 1, plateNumber: '60H-1508.98' })]);
     expect(screen.getByText('ĐĂNG QUÂN · 60H-1508.98')).toBeTruthy();
     expect(screen.queryByText(/Tài xế:/)).toBeNull();
+  });
+
+  // Containerless LCL limb (staging repro lot 1995, 02/12): the lot owns no
+  // container line, so the pair must read back at lot level from the
+  // summary's assignment chips.
+  it('a containerless LCL lot prints the Tài xế fact from the summary chip pair', () => {
+    renderView([], {
+      cargoMode: 'LCL',
+      carrierAssignments: [{ carrierName: 'QA BIZ29 Carrier', plateNumber: '15C-992.74', externalDriverName: 'Nguyen Van Tai Xe Ngoai', externalDriverPhone: '0901234567' }],
+    });
+    expect(screen.getByText('Tài xế')).toBeTruthy();
+    expect(screen.getByText('Nguyen Van Tai Xe Ngoai · 0901234567')).toBeTruthy();
+  });
+
+  it('a chip without a recorded pair adds no Tài xế fact', () => {
+    renderView([], {
+      cargoMode: 'LCL',
+      carrierAssignments: [{ carrierName: 'QA BIZ29 Carrier', plateNumber: '15C-992.74' }],
+    });
+    expect(screen.queryByText('Tài xế')).toBeNull();
   });
 });
