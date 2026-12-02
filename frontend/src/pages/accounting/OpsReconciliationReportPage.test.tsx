@@ -311,7 +311,7 @@ describe('OpsReconciliationReportPage — Lập phiếu hoàn ứng (SIL-728)', 
     expect(drawerCapture.last?.recovery).toMatchObject({ opsUserId: 12, staffName: 'Vũ Đình Cường', deficit: 4300000 });
     // The settlement phiếu opens with the row's SIGNED remaining prefilled
     // (−4.300.000 — công ty trả thêm; the input accepts negatives). SIL-1056:
-    // a negative money line reads as Tiền công ty chi bù, not Tiền hoàn lại.
+    // a negative money line reads as Tiền công ty chi bù, not Hoàn lại (cấn trừ).
     fireEvent.click(within(deficitRow).getByRole('button', { name: 'Lập phiếu hoàn ứng' }));
     expect(await screen.findByRole('dialog', { name: 'Lập phiếu hoàn ứng cho nhân viên' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /Vũ Đình Cường/ })).toBeChecked();
@@ -339,8 +339,8 @@ describe('OpsReconciliationReportPage — Lập phiếu hoàn ứng (SIL-728)', 
     expect(forwarderApi.eligibility).toHaveBeenCalledWith(8);
     // The row's staff arrives PRESELECTED — one click from the phiếu.
     expect(screen.getByRole('radio', { name: /Vũ Đình Cường/ })).toBeChecked();
-    // The row's signed remaining prefills "Tiền hoàn lại" (+4.300.000).
-    expect((screen.getByLabelText('Tiền hoàn lại') as HTMLInputElement).value).toBe('4.300.000');
+    // The row's signed remaining prefills "Hoàn lại (cấn trừ)" (+4.300.000).
+    expect((screen.getByLabelText('Hoàn lại (cấn trừ)') as HTMLInputElement).value).toBe('4.300.000');
     // The drawer the backend would refuse is NOT opened.
     expect(screen.queryByTestId('recovery-drawer')).not.toBeInTheDocument();
   });

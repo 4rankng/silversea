@@ -83,7 +83,7 @@ describe('SIL-751 — accountant settlement dialog auto-fills the refund balance
     fireEvent.click(screen.getByRole('radio'));
     fireEvent.click(screen.getByRole('checkbox', { name: /Ứng đã nhận/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /TOLL/ }));
-    const refund = screen.getByLabelText('Tiền hoàn lại') as HTMLInputElement;
+    const refund = screen.getByLabelText('Hoàn lại (cấn trừ)') as HTMLInputElement;
     expect(refund).toHaveValue('750.000');
     expect(screen.queryByText(/Chênh lệch/)).toBeNull();
     fireEvent.click(screen.getByLabelText('Xác nhận hoàn ứng'));
@@ -98,7 +98,7 @@ describe('SIL-751 — accountant settlement dialog auto-fills the refund balance
     render(dialog());
     fireEvent.click(screen.getByRole('radio'));
     fireEvent.click(screen.getByRole('checkbox', { name: /Ứng đã nhận/ }));
-    const refund = screen.getByLabelText('Tiền hoàn lại') as HTMLInputElement;
+    const refund = screen.getByLabelText('Hoàn lại (cấn trừ)') as HTMLInputElement;
     expect(refund).toHaveValue('1.000.000');
     fireEvent.change(refund, { target: { value: '600000' } });
     expect(refund).toHaveValue('600.000');
@@ -123,11 +123,11 @@ describe('SIL-1056 — negative balance reads as công ty chi bù and the landed
     state.expenses = [];
   });
 
-  it('a negative balance labels the money line Tiền công ty chi bù (not Tiền hoàn lại) and prefills the signed deficit', () => {
+  it('a negative balance labels the money line Tiền công ty chi bù (not Hoàn lại (cấn trừ)) and prefills the signed deficit', () => {
     render(dialog());
     fireEvent.click(screen.getByRole('radio', { name: /Nguyễn Huy Hoàng/ }));
     expect(screen.getByText('Tiền công ty chi bù')).toBeTruthy();
-    expect(screen.queryByText('Tiền hoàn lại')).toBeNull();
+    expect(screen.queryByText('Hoàn lại (cấn trừ)')).toBeNull();
     // Direction-locked (SIL-1056 bounce #4): the box reads the MAGNITUDE —
     // the label carries the direction, the payload carries the sign.
     expect(screen.getByLabelText('Tiền công ty chi bù')).toHaveValue('2.479.000');
@@ -144,7 +144,7 @@ describe('SIL-1056 — negative balance reads as công ty chi bù and the landed
     fireEvent.change(refund, { target: { value: '123000' } });
     expect(refund).toHaveValue('123.000');
     expect(screen.getByText('Tiền công ty chi bù')).toBeTruthy();
-    expect(screen.queryByText('Tiền hoàn lại')).toBeNull();
+    expect(screen.queryByText('Hoàn lại (cấn trừ)')).toBeNull();
     fireEvent.click(screen.getByLabelText('Xác nhận hoàn ứng'));
     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận phiếu' }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledExactlyOnceWith(
@@ -152,11 +152,11 @@ describe('SIL-1056 — negative balance reads as công ty chi bù and the landed
     ));
   });
 
-  it('a positive balance keeps the Tiền hoàn lại label', () => {
+  it('a positive balance keeps the Hoàn lại (cấn trừ) label', () => {
     state.balances = [{ forwarderId: 1, name: 'NV QA', outstanding: '500000' }];
     render(dialog());
     fireEvent.click(screen.getByRole('radio', { name: /NV QA/ }));
-    expect(screen.getByText('Tiền hoàn lại')).toBeTruthy();
+    expect(screen.getByText('Hoàn lại (cấn trừ)')).toBeTruthy();
     expect(screen.queryByText('Tiền công ty chi bù')).toBeNull();
   });
 

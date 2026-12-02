@@ -85,7 +85,7 @@ export function settlementResidualExplanation(
     return `Tiền công ty chi bù ${settlementVnd(-refund)} = số công ty còn nợ nhân viên (số dư chưa hoàn ứng của phiếu) — không phải là mất tiền; phiếu hoàn ứng này chỉ cấn trừ, không phát sinh tiền quỹ. Khi chi tiền thật, công ty lập Phiếu chi; Sổ quỹ / Ngân hàng ghi dòng chi tại ngày chi.`;
   }
   if (refund > 0) {
-    return `Tiền hoàn lại ${settlementVnd(refund)} = số nhân viên hoàn trả công ty — không phải là mất tiền; phiếu hoàn ứng này chỉ cấn trừ, không phát sinh tiền quỹ. Khi nộp tiền thật, công ty lập Phiếu thu; Sổ quỹ / Ngân hàng ghi dòng thu tại ngày thu.`;
+    return `Số tiền hoàn lại (cấn trừ) ${settlementVnd(refund)} = số nhân viên hoàn trả công ty — không phải là mất tiền; phiếu hoàn ứng này chỉ cấn trừ, không phát sinh tiền quỹ. Khi nộp tiền thật, công ty lập Phiếu thu; Sổ quỹ / Ngân hàng ghi dòng thu tại ngày thu.`;
   }
   if (balance > 0) {
     return `Còn dư chưa hoàn ${settlementVnd(balance)} là số tiền tạm ứng nhân viên đang giữ và chưa hoàn lại công ty — không phải là mất tiền. Khi hoàn trả, công ty lập Phiếu thu; Sổ quỹ / Ngân hàng ghi dòng thu tại ngày thu.`;

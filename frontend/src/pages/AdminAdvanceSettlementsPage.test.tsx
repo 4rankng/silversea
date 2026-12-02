@@ -292,7 +292,7 @@ describe('AdminAdvanceSettlementsPage — Lập phiếu hoàn ứng (SIL-487)', 
     openCreateDialog();
     const submit = screen.getByRole('button', { name: /Ghi nhận phiếu/ });
     fireEvent.click(screen.getByRole('radio', { name: /Nguyễn Huy Hoàng/ }));
-    fireEvent.change(screen.getByLabelText('Tiền hoàn lại'), { target: { value: '50000' } });
+    fireEvent.change(screen.getByLabelText('Hoàn lại (cấn trừ)'), { target: { value: '50000' } });
     fireEvent.click(screen.getByLabelText('Xác nhận hoàn ứng'));
     expect(submit).toBeEnabled();
   });

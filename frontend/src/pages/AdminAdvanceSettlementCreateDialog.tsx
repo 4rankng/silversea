@@ -21,10 +21,10 @@ import { expenseLabel } from '../features/forwarder/forwarder-settlement-model';
  * is the "xác nhận hoàn ứng" stamp (FB-100 Option B). Sign law (SIL-1056 QA
  * bounce): a balance-only phiếu is direction-locked to the staff's canonical
  * balance — the box reads the magnitude, the label names the direction
- * ('Tiền hoàn lại' / 'Tiền công ty chi bù'), the payload carries the signed
+ * ('Hoàn lại (cấn trừ)' / 'Tiền công ty chi bù'), the payload carries the signed
  * value; linked-item phiếu keep the free signed field.
  */
-export default function AdminAdvanceSettlementCreateDialog({ open, onClose, initialForwarderId, initialRemaining }: { open: boolean; onClose: () => void; /** SIL-728 — preselect the staff the report row named (Báo cáo hoàn ứng entry). */ initialForwarderId?: number; /** CR-011 §6.4 — prefill "Tiền hoàn lại" with the row's signed "Còn phải hoàn ứng" so the phiếu reads the same number as the Báo cáo tab (positive = staff returns, negative = company reimburses). */ initialRemaining?: number }) {
+export default function AdminAdvanceSettlementCreateDialog({ open, onClose, initialForwarderId, initialRemaining }: { open: boolean; onClose: () => void; /** SIL-728 — preselect the staff the report row named (Báo cáo hoàn ứng entry). */ initialForwarderId?: number; /** CR-011 §6.4 — prefill "Hoàn lại (cấn trừ)" with the row's signed "Còn phải hoàn ứng" so the phiếu reads the same number as the Báo cáo tab (positive = staff returns, negative = company reimburses). */ initialRemaining?: number }) {
   const [forwarderId, setForwarderId] = useState<number | null>(null);
   const [selectedRequestIds, setSelectedRequestIds] = useState<Set<number>>(new Set());
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<Set<number>>(new Set());
@@ -312,7 +312,7 @@ export default function AdminAdvanceSettlementCreateDialog({ open, onClose, init
                   {/* SIL-1056 — số dư âm: tiền công ty chi bù nhân viên, không
                       phải tiền nhân viên hoàn lại — nhãn đọc đúng nghĩa bút toán
                       (refundAmount < 0 = phiếu chi bù, same sign law as CR-011). */}
-                  <label className="as-create__refund-label" htmlFor="as-create-refund">{totalRefund < 0 ? 'Tiền công ty chi bù' : 'Tiền hoàn lại'}</label>
+                  <label className="as-create__refund-label" htmlFor="as-create-refund">{totalRefund < 0 ? 'Tiền công ty chi bù' : 'Hoàn lại (cấn trừ)'}</label>
                   <NumberField
                     grouped
                     signed
@@ -328,8 +328,8 @@ export default function AdminAdvanceSettlementCreateDialog({ open, onClose, init
                     placeholder="0"
                   />
                 </div>
-                {/* FIN 06 (SIL-1486) — phiếu hoàn ứng là bút toán CẤN TRỪ: số
-                    'Tiền hoàn lại' không di chuyển tiền quỹ (Treasury không có
+                {/* FIN 06 (SIL-1486) — phiếu hoàn ứng là bút toán CẤN TRỬ: số
+                    'Hoàn lại (cấn trừ)' không di chuyển tiền quỹ (Treasury không có
                     dòng mới). Tiền thật chỉ đi qua Phiếu thu / Phiếu chi riêng
                     (Folio §6.2) — nói rõ TRƯỚC khi xác nhận phiếu, và link thẳng
                     tới chỗ ghi phiếu tiền thật. */}
