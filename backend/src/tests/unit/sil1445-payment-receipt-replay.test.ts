@@ -133,6 +133,7 @@ const oldReceiptRow = {
 const oldAllocationRow = {
   tripId: 11,
   targetId: 11,
+  targetType: 'TRIP',
   amount: '17863',
   processingDueDate: '2026-07-25',
   issueTimestamp: new Date('2026-07-20T08:00:00.000Z'),
@@ -172,6 +173,7 @@ describe('SIL-1445 round-2 — QA #12878 repro (QA-AUD/00863, 17.863 ₫ / 20.00
       amount: 17863,
       processingDueDate: '2026-07-25',
       issueTimestamp: '2026-07-20T08:00:00.000Z',
+      targetType: 'TRIP',
     }]);
     assert.equal(inserts.length, 0,
       'the create/insert path must not run: no 2nd receipt record, no 2nd Sổ quỹ movement, no 2nd ledger row');

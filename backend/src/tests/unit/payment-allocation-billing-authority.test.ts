@@ -30,8 +30,9 @@ describe('receipt allocation resolves billed obligations through debit_note_lots
     // as the receivable snapshot — not only through lines/lots.
     assert.match(source, /const documentAuthorities: DocumentReceivableAuthority\[\] = \[\]/);
     assert.match(source, /documentAuthorities\.push\(/);
-    // The OLDEST_DUE plan consumes trip AND document-only authorities.
-    assert.match(source, /\[\.\.\.authorityByTripId\.values\(\), \.\.\.receivableState\.documentAuthorities\]/);
+    // The OLDEST_DUE plan consumes trip, document-only AND recorded-fee
+    // authorities (SIL-1488).
+    assert.match(source, /\[\.\.\.authorityByTripId\.values\(\), \.\.\.receivableState\.documentAuthorities, \.\.\.receivableState\.serviceFeeAuthorities\]/);
   });
 
   it('anchors a bill without trips on the document itself — never the unapplied marker', () => {

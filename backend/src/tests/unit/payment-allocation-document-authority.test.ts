@@ -132,7 +132,7 @@ describe('document-anchored receipt rows share one authority law across summary 
   it('statement does not enrich doc-anchored receipt rows as trips', () => {
     const source = read('services/statement-customer.service.ts');
     assert.match(source, /const billedDocumentIds = new Set\(docChargeSources\.map\(\(source\) => source\.documentId\)\)/);
-    assert.match(source, /r\.txnType === TxnType\.PAYMENT_RECEIVED && !billedDocumentIds\.has\(r\.txnId\)/);
+    assert.match(source, /r\.txnType === TxnType\.PAYMENT_RECEIVED && !isFeeAnchoredCustomerLedgerRow\(r\) && !billedDocumentIds\.has\(r\.txnId\)/);
   });
 
   it('expense receipt attribution anchors trip-less document targets on the bill too', () => {

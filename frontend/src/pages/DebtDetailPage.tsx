@@ -335,7 +335,9 @@ export default function DebtDetailPage() {
         return {
           tripId: allocation.tripId,
           amount: allocation.amount,
-          label: trip?.note ?? `Chuyến ${allocation.tripId}`,
+          // SIL-1488 — a fee-targeted allocation carries its own label (its
+          // anchor is trip_expenses.id, no unpaid-trip row can name it).
+          label: trip?.note ?? allocation.label ?? `Chuyến ${allocation.tripId}`,
           date: trip?.date ?? null,
         };
       });

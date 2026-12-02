@@ -100,6 +100,10 @@ function isLegacyServiceFeeRevenueRow(row: LedgerRow): boolean {
 function isFeeAnchoredCustomerLedgerRow(row: LedgerRow): boolean {
   if (row.txnType === TxnType.UNLOCK_REVERSAL) return !!row.note?.startsWith('Phí chi hộ');
   if (row.txnType === TxnType.ADJUSTMENT) return !!row.note?.startsWith('Điều chỉnh phí chi hộ chuyến');
+  // SIL-1488 — the receipt engine's fee-targeted payment ('Thanh toán phí chi
+  // hộ chuyến …', txnId on trip_expenses.id) resolves its trip through the
+  // same fee map, so the customer note rebuilds to Bill/Booking too.
+  if (row.txnType === TxnType.PAYMENT_RECEIVED) return !!row.note?.startsWith('Thanh toán phí chi hộ chuyến');
   return false;
 }
 export async function getStatementData(customerId: number, dateFrom?: string, dateTo?: string): Promise<CustomerStatementData | null> {
@@ -306,7 +310,9 @@ export async function getStatementData(customerId: number, dateFrom?: string, da
     const directTripId = r.txnId && (
       r.txnType === TxnType.TRIP_REVENUE
       || (r.txnType === TxnType.UNLOCK_REVERSAL && !isFeeAnchoredCustomerLedgerRow(r))
-      || (r.txnType === TxnType.PAYMENT_RECEIVED && !billedDocumentIds.has(r.txnId))
+      // SIL-1488 — a fee-anchored payment's txnId is trip_expenses.id, never
+      // a trip id; it resolves through the fee map below instead.
+      || (r.txnType === TxnType.PAYMENT_RECEIVED && !isFeeAnchoredCustomerLedgerRow(r) && !billedDocumentIds.has(r.txnId))
       || r.txnType === TxnType.EXTERNAL_CARRIER_COST
     )
       ? r.txnId

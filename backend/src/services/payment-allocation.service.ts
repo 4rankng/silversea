@@ -5,8 +5,9 @@ import { runInTx } from '../lib/tx';
 import * as s from '../db/schema';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { TxnType } from '@tingting/shared';
-import type { PaymentAllocationMethod, PaymentReceiptResult } from '@tingting/shared';
+import type { PaymentAllocationMethod, PaymentReceiptAllocation, PaymentReceiptResult } from '@tingting/shared';
 import { LedgerService } from './ledger.service';
+import { isServiceFeeAdjustmentRow } from './customer-receivable-authority.service';
 import { ApiError } from '../errors';
 import { IDEMPOTENCY_ENDPOINTS, runIdempotent, hashPayload } from './idempotency.service';
 import type { Executor, Tx } from './trip-shared';
@@ -241,10 +242,11 @@ function effectiveDueDate(processingDueDate: string | null, originalDueDate: str
 }
 
 /** SIL-1361 (FIN-05) — one candidate the OLDEST_DUE plan may pay: a trip
- *  authority or a document-only bill authority (sourceTripId null). */
+ *  authority, a document-only bill authority (sourceTripId null), or a
+ *  recorded chi-hộ fee authority (SIL-1488, targetId = trip_expenses.id). */
 export interface ReceivableAllocationCandidate {
   sourceTripId: number | null;
-  targetType: 'TRIP' | 'BILLING_DOCUMENT';
+  targetType: 'TRIP' | 'BILLING_DOCUMENT' | 'SERVICE_FEE';
   targetId: number;
   billingDocumentId: number | null;
   originalDueDate: string | null;
@@ -356,6 +358,15 @@ export interface TripReceivableState {
    *  receipt lands as unapplied cash. Populated by the customer-wide read
    *  (no tripIds); an explicit trip-scoped read leaves it empty. */
   documentAuthorities: DocumentReceivableAuthority[];
+  /** SIL-1488 (FIN 09) — recorded chi-hộ fees (SERVICE_FEE rows anchored on
+   *  trip_expenses.id, corrections included) that still stand as customer
+   *  debt. Same authority law as the snapshot's SERVICE_FEE obligations; a
+   *  fee already issued on a bill is excluded (the bill is its money home).
+   *  Populated by the customer-wide read only. */
+  serviceFeeAuthorities: ReceivableAllocationCandidate[];
+  /** SIL-1488 — fee id → trip code of the chi-hộ expense's trip, for the
+   *  receipt's ledger note and the allocation label. */
+  tripCodeByFeeId: Map<number, string>;
 }
 
 export interface DocumentReceivableAuthority {
@@ -428,6 +439,8 @@ export async function getTripReceivableState(
   const authorityByTripId = new Map<number, TripAuthoritySnapshot>();
   const outstandingByTargetKey = new Map<string, number>();
   const documentAuthorities: DocumentReceivableAuthority[] = [];
+  // SIL-1488 — fee id → trip code of the chi-hộ expense's trip (label/note).
+  const tripCodeByFeeId = new Map<number, string>();
 
   // SIL-1361 (FIN-05) — the customer-wide document seed (auto allocation
   // only; explicit trip instructions resolve authority through their trips).
@@ -495,6 +508,144 @@ export async function getTripReceivableState(
     }).from(s.trips)
       .where(inArray(s.trips.id, orphanAdjustmentTripIds));
     for (const row of orphanTripRows) tripCodeById.set(row.tripId, row.tripCode || '');
+  }
+
+  // SIL-1488 (FIN 09) — recorded chi-hộ fees are their own receivable
+  // authority. SERVICE_FEE rows anchor txnId on trip_expenses.id (the fee id),
+  // their 'Điều chỉnh phí chi hộ chuyến …' corrections carry the same txnId,
+  // and past fee-keyed payments net inside the same group — the ONE
+  // classification law the snapshot's SERVICE_FEE obligation runs. The
+  // allocator must see the identical rows or the exact payment records
+  // "phân bổ 0 ₫ vào 0 khoản nợ" while the fee's debt stands (QA Silversea
+  // UI 1128: 1.231 ₫ due → allocations []). A fee already issued on a bill
+  // is excluded — the bill's totalInclVat already carries it (the snapshot's
+  // issuedExpense exclusion), so counting both would be double-collectible.
+  const serviceFeeLedgerRows = tripScopedInstructions
+    ? []
+    : await executor.select({
+      txnId: s.ledger.txnId,
+      ledgerId: s.ledger.id,
+      txnType: s.ledger.txnType,
+      debit: s.ledger.debit,
+      credit: s.ledger.credit,
+      note: s.ledger.note,
+      timestamp: s.ledger.timestamp,
+      originalDueDate: s.ledger.originalDueDate,
+      processingDueDate: s.ledger.processingDueDate,
+    }).from(s.ledger)
+      .where(and(
+        eq(s.ledger.entityType, 'CUSTOMER'),
+        eq(s.ledger.entityId, customerId),
+        sql`${s.ledger.txnId} > 0`,
+        or(
+          eq(s.ledger.txnType, TxnType.SERVICE_FEE),
+          eq(s.ledger.txnType, TxnType.ADJUSTMENT),
+        )!,
+      ));
+  const serviceFeeKeys = new Set(
+    serviceFeeLedgerRows
+      .filter((row) => row.txnType === TxnType.SERVICE_FEE && row.txnId != null)
+      .map((row) => row.txnId as number),
+  );
+  const serviceFeeGroupRows = serviceFeeLedgerRows.filter((row) => (
+    row.txnId != null && (
+      row.txnType === TxnType.SERVICE_FEE
+      || (row.txnType === TxnType.ADJUSTMENT
+        && serviceFeeKeys.has(row.txnId)
+        && isServiceFeeAdjustmentRow(row.note))
+    )
+  ));
+  const serviceFeeIds = [...new Set(serviceFeeGroupRows.map((row) => row.txnId as number))];
+  // Past payments allocated to fee targets (txnId = fee id) join the group's
+  // net so an already-settled fee never collects twice.
+  const serviceFeePaymentRows = serviceFeeKeys.size === 0 ? [] : await executor.select({
+    txnId: s.ledger.txnId,
+    debit: s.ledger.debit,
+    credit: s.ledger.credit,
+  }).from(s.ledger)
+    .where(and(
+      eq(s.ledger.entityType, 'CUSTOMER'),
+      eq(s.ledger.entityId, customerId),
+      eq(s.ledger.txnType, TxnType.PAYMENT_RECEIVED),
+      inArray(s.ledger.txnId, [...serviceFeeKeys]),
+    ));
+  const serviceFeeNetByKey = new Map<number, {
+    outstanding: number;
+    ledgerId: number;
+    issueTimestamp: string;
+    originalDueDate: string | null;
+    processingDueDate: string | null;
+  }>();
+  const absorbServiceFeeRow = (row: { txnId: number | null; ledgerId?: number; debit?: string | null; credit?: string | null; timestamp?: Date | null; originalDueDate?: string | null; processingDueDate?: string | null }) => {
+    const feeId = row.txnId;
+    if (feeId == null) return;
+    const current = serviceFeeNetByKey.get(feeId) ?? {
+      outstanding: 0,
+      ledgerId: row.ledgerId ?? Number.MAX_SAFE_INTEGER,
+      issueTimestamp: new Date(row.timestamp ?? 0).toISOString(),
+      originalDueDate: row.originalDueDate ?? null,
+      processingDueDate: row.processingDueDate ?? null,
+    };
+    current.outstanding += Number(row.debit ?? 0) - Number(row.credit ?? 0);
+    if (row.ledgerId != null && row.ledgerId < current.ledgerId) current.ledgerId = row.ledgerId;
+    const candidateTimestamp = new Date(row.timestamp ?? 0).toISOString();
+    const candidateDue = effectiveDueDate(row.processingDueDate ?? null, row.originalDueDate ?? null, candidateTimestamp);
+    const currentDue = effectiveDueDate(current.processingDueDate, current.originalDueDate, current.issueTimestamp);
+    if (candidateDue.localeCompare(currentDue) < 0) {
+      current.issueTimestamp = candidateTimestamp;
+      current.originalDueDate = row.originalDueDate ?? null;
+      current.processingDueDate = row.processingDueDate ?? null;
+    }
+    serviceFeeNetByKey.set(feeId, current);
+  };
+  for (const row of serviceFeeGroupRows) absorbServiceFeeRow(row);
+  for (const row of serviceFeePaymentRows) absorbServiceFeeRow(row);
+  // The issued-expense exclusion — same document law as the snapshot
+  // (EXPENSE-anchored lines of issued DEBIT_NOTEs carry the fee on the bill).
+  const issuedServiceFeeIds = serviceFeeIds.length === 0 ? [] : (
+    await executor.select({ expenseId: s.billingDocumentLines.sourceId })
+      .from(s.billingDocumentLines)
+      .innerJoin(s.billingDocuments, eq(s.billingDocuments.id, s.billingDocumentLines.documentId))
+      .where(and(
+        eq(s.billingDocumentLines.sourceType, 'EXPENSE'),
+        inArray(s.billingDocumentLines.sourceId, serviceFeeIds),
+        eq(s.billingDocuments.entityType, 'CUSTOMER'),
+        eq(s.billingDocuments.entityId, customerId),
+        eq(s.billingDocuments.type, 'DEBIT_NOTE'),
+        isNull(s.billingDocuments.deletedAt),
+        sql`coalesce(${s.billingDocuments.debitNoteStatus}, 'DRAFT') not in ('DRAFT', 'CANCELED')`,
+      ))
+  ).map((row) => row.expenseId as number);
+  // Fee → trip code for the receipt's ledger note and the dialog label.
+  const collectibleServiceFeeIds = serviceFeeIds.filter((feeId) => !issuedServiceFeeIds.includes(feeId));
+  const serviceFeeAuthorities: ReceivableAllocationCandidate[] = [];
+  for (const [feeId, group] of serviceFeeNetByKey) {
+    if (!collectibleServiceFeeIds.includes(feeId)) continue;
+    const outstanding = Math.max(0, group.outstanding);
+    if (outstanding <= 0) continue;
+    serviceFeeAuthorities.push({
+      sourceTripId: null,
+      targetType: 'SERVICE_FEE',
+      targetId: feeId,
+      billingDocumentId: null,
+      originalDueDate: group.originalDueDate,
+      processingDueDate: group.processingDueDate,
+      effectiveDueDate: effectiveDueDate(group.processingDueDate, group.originalDueDate, group.issueTimestamp),
+      issueTimestamp: group.issueTimestamp,
+      ledgerId: group.ledgerId,
+    });
+    outstandingByTargetKey.set(`SERVICE_FEE:${feeId}`, outstanding);
+  }
+  if (collectibleServiceFeeIds.length > 0) {
+    const feeTripRows = await executor.select({
+      expenseId: s.tripExpenses.id,
+      tripCode: s.trips.tripCode,
+    }).from(s.tripExpenses)
+      .leftJoin(s.trips, eq(s.trips.id, s.tripExpenses.tripId))
+      .where(inArray(s.tripExpenses.id, collectibleServiceFeeIds));
+    for (const row of feeTripRows) {
+      if (row.tripCode) tripCodeByFeeId.set(row.expenseId, row.tripCode);
+    }
   }
 
   const authorityRows = collectibleTripIds.length === 0 ? [] : await executor.select({
@@ -795,7 +946,7 @@ export async function getTripReceivableState(
     );
   }
 
-  return { resolvedTripIds, tripCodeById, authorityByTripId, outstandingByTargetKey, documentAuthorities };
+  return { resolvedTripIds, tripCodeById, authorityByTripId, outstandingByTargetKey, documentAuthorities, serviceFeeAuthorities, tripCodeByFeeId };
 }
 
 async function getLegacyReceiptConflict(executor: Executor, receiptId: string): Promise<boolean> {
@@ -860,6 +1011,7 @@ export async function loadPaymentReceiptResultTx(executor: Executor, paymentRece
   const allocations = await executor.select({
     tripId: s.paymentAllocations.sourceTripId,
     targetId: s.paymentAllocations.targetId,
+    targetType: s.paymentAllocations.targetType,
     amount: s.paymentAllocations.amount,
     processingDueDate: s.paymentAllocations.processingDueDateSnapshot,
     issueTimestamp: s.paymentAllocations.issueTimestampSnapshot,
@@ -867,6 +1019,25 @@ export async function loadPaymentReceiptResultTx(executor: Executor, paymentRece
     .from(s.paymentAllocations)
     .where(eq(s.paymentAllocations.paymentReceiptId, paymentReceiptId))
     .orderBy(asc(s.paymentAllocations.allocationOrder), asc(s.paymentAllocations.id));
+
+  // SIL-1488 — a fee-targeted allocation cannot resolve a trip code from
+  // tripId (its anchor is trip_expenses.id): resolve the fee's trip once so
+  // the dialog shows "Phí chi hộ chuyến <code>" instead of a bare id.
+  const feeAllocationIds = allocations
+    .filter((allocation) => allocation.targetType === 'SERVICE_FEE')
+    .map((allocation) => allocation.targetId);
+  const feeLabelByExpenseId = new Map<number, string>();
+  if (feeAllocationIds.length > 0) {
+    const feeTripRows = await executor.select({
+      expenseId: s.tripExpenses.id,
+      tripCode: s.trips.tripCode,
+    }).from(s.tripExpenses)
+      .leftJoin(s.trips, eq(s.trips.id, s.tripExpenses.tripId))
+      .where(inArray(s.tripExpenses.id, feeAllocationIds));
+    for (const row of feeTripRows) {
+      feeLabelByExpenseId.set(row.expenseId, row.tripCode ? `Phí chi hộ chuyến ${row.tripCode}` : 'Phí chi hộ');
+    }
+  }
 
   return {
     id: receipt.id,
@@ -878,6 +1049,10 @@ export async function loadPaymentReceiptResultTx(executor: Executor, paymentRece
       amount: Number(allocation.amount),
       processingDueDate: allocation.processingDueDate,
       issueTimestamp: new Date(allocation.issueTimestamp ?? receipt.createdAt).toISOString(),
+      targetType: allocation.targetType as PaymentReceiptAllocation['targetType'],
+      ...(allocation.targetType === 'SERVICE_FEE'
+        ? { label: feeLabelByExpenseId.get(allocation.targetId) ?? 'Phí chi hộ' }
+        : {}),
     })),
     allocatedTotal: Number(receipt.allocatedTotal),
     unappliedAmount: Number(receipt.unappliedAmount),
@@ -948,7 +1123,7 @@ async function createOrReplayPaymentReceiptTx(
 
   let allocations: Array<{
     sourceTripId: number | null;
-    targetType: 'TRIP' | 'BILLING_DOCUMENT';
+    targetType: 'TRIP' | 'BILLING_DOCUMENT' | 'SERVICE_FEE';
     targetId: number;
     billingDocumentId: number | null;
     amount: number;
@@ -1008,7 +1183,7 @@ async function createOrReplayPaymentReceiptTx(
     // bill win over its document-only twin (the mapped entry carries the trip
     // anchor the journal row keeps).
     allocations = planOldestDueAllocations(
-      [...authorityByTripId.values(), ...receivableState.documentAuthorities],
+      [...authorityByTripId.values(), ...receivableState.documentAuthorities, ...receivableState.serviceFeeAuthorities],
       outstandingByTargetKey,
       input.receivedAmount,
     );
@@ -1053,6 +1228,11 @@ async function createOrReplayPaymentReceiptTx(
 
     for (const allocation of allocations) {
       const docAnchored = allocation.sourceTripId == null && allocation.targetType === 'BILLING_DOCUMENT';
+      // SIL-1488 — a fee-targeted payment anchors its journal row on the fee
+      // id (the same anchor the SERVICE_FEE authority and the snapshot's
+      // group net read), never txnId 0 (the unapplied-cash marker).
+      const feeAnchored = allocation.sourceTripId == null && allocation.targetType === 'SERVICE_FEE';
+      const feeLabel = feeAnchored ? receivableState.tripCodeByFeeId.get(allocation.targetId) || '' : '';
       const tripLabel = allocation.sourceTripId != null ? tripCodeById.get(allocation.sourceTripId) || '' : '';
       // SIL-1361 (FIN-05) — "giữ tham chiếu hóa đơn": a payment against a
       // billed obligation keeps its invoice reference on the journal row. A
@@ -1063,12 +1243,14 @@ async function createOrReplayPaymentReceiptTx(
         ? ` — Giấy báo nợ #${allocation.billingDocumentId}`
         : '';
       ledgerCredits.push({
-        txnId: docAnchored ? allocation.targetId : allocation.sourceTripId ?? 0,
+        txnId: feeAnchored || docAnchored ? allocation.targetId : allocation.sourceTripId ?? 0,
         receiptId: input.receiptId,
         credit: allocation.amount,
         note: docAnchored
           ? `Thanh toán Giấy báo nợ #${allocation.targetId}`
-          : `${tripLabel ? `Thanh toán chuyến ${tripLabel}` : 'Thanh toán chuyến'}${invoiceRef}`,
+          : feeAnchored
+            ? (feeLabel ? `Thanh toán phí chi hộ chuyến ${feeLabel}` : 'Thanh toán phí chi hộ')
+            : `${tripLabel ? `Thanh toán chuyến ${tripLabel}` : 'Thanh toán chuyến'}${invoiceRef}`,
       });
     }
   }

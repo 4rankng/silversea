@@ -1599,6 +1599,12 @@ export interface PaymentReceiptAllocation {
   amount: number;
   processingDueDate: string | null;
   issueTimestamp: string;
+  /** SIL-1488 — the authority the money landed on. SERVICE_FEE rows anchor on
+   *  trip_expenses.id (a recorded chi-hộ fee), not a trip, so they carry a
+   *  display `label` instead of resolving a trip code. Optional for deploy
+   *  skew: an older backend omits both keys. */
+  targetType?: 'TRIP' | 'BILLING_DOCUMENT' | 'SERVICE_FEE';
+  label?: string;
 }
 
 export interface PaymentReceiptResult {

@@ -222,9 +222,19 @@ function isDebtOffsetAdjustmentRow(note: string | null, txnId: number): boolean 
     || normalized.includes(`offset ${txnId}`);
 }
 
-function isServiceFeeAdjustmentRow(note: string | null): boolean {
+/**
+ * The recorded chi-hộ fee law (one definition shared with the receipt
+ * engine's SERVICE_FEE authority, SIL-1488): a SERVICE_FEE row's corrections
+ * post lowercase 'Điều chỉnh phí chi hộ chuyến …' (the
+ * trip-expense-ledger-source note contract) and 'Tạm ứng/nộp hộ' variants —
+ * matched case-insensitively so they land in the SAME SERVICE_FEE group as
+ * the fee they correct. Exported because the receipt engine's allocator must
+ * classify the identical rows or a payment never reaches the fee's debt.
+ */
+export function isServiceFeeAdjustmentRow(note: string | null): boolean {
   if (!note) return false;
-  return note.includes('Phí chi hộ') || note.includes('Tạm ứng/nộp hộ');
+  const normalized = note.toLocaleLowerCase('vi');
+  return normalized.includes('phí chi hộ') || normalized.includes('tạm ứng/nộp hộ');
 }
 
 /**
@@ -483,11 +493,20 @@ export async function getCustomerReceivableSnapshots(
     row.txnId != null,
   );
 
+  // SIL-1488 — a fee-targeted payment's txnId is trip_expenses.id, never a
+  // trip id: it must not seed tripKeys (it would reclassify the fee's
+  // ADJUSTMENT corrections into a phantom TRIP group before the fee law
+  // applies). serviceFeeKeys below is built from SERVICE_FEE rows.
+  const serviceFeeKeySeed = new Set(
+    ledgerRowsWithTxnId
+      .filter((row) => row.txnId > 0 && row.txnType === 'SERVICE_FEE')
+      .map((row) => `${row.customerId}:${row.txnId}`),
+  );
   const tripKeys = new Set(
     ledgerRowsWithTxnId
       .filter((row) => row.txnId > 0 && (
         row.txnType === 'TRIP_REVENUE'
-        || row.txnType === 'PAYMENT_RECEIVED'
+        || (row.txnType === 'PAYMENT_RECEIVED' && !serviceFeeKeySeed.has(`${row.customerId}:${row.txnId}`))
         || row.txnType === 'UNLOCK_REVERSAL'
       ))
       .map((row) => `${row.customerId}:${row.txnId}`),
@@ -529,15 +548,28 @@ export async function getCustomerReceivableSnapshots(
         || (issuedDocIdsByCustomer.get(row.customerId)?.has(row.txnId) ?? false)
       ) {
         authorityType = 'BILLING_DOCUMENT';
+      } else if (isServiceFeeAdjustmentRow(row.note) && serviceFeeKeys.has(relationKey)) {
+        // SIL-1488 — the fee's own group is the tighter claim and must win
+        // before the tripKeys fallback: a fee-targeted payment row shares the
+        // fee's txnId and would otherwise reclassify the correction as TRIP.
+        authorityType = 'SERVICE_FEE';
       } else if (tripKeys.has(relationKey)) {
         authorityType = 'TRIP';
-      } else if (isServiceFeeAdjustmentRow(row.note) && serviceFeeKeys.has(relationKey)) {
-        authorityType = 'SERVICE_FEE';
       } else if (isDebtOffsetAdjustmentRow(row.note, row.txnId) && debtOffsetKeys.has(relationKey)) {
         authorityType = 'DEBT_OFFSET';
       } else {
         authorityType = 'OTHER';
       }
+    }
+    // SIL-1488 (FIN 09) — a payment allocated to a recorded chi-hộ fee (the
+    // receipt engine posts txnId = trip_expenses.id, targetType SERVICE_FEE)
+    // nets INSIDE that fee's SERVICE_FEE group the way trip payments net
+    // inside their TRIP group; without this branch the debt page keeps
+    // showing the fee after the money arrived. Doc-anchored txnIds keep
+    // their SIL-1361 classification in the branch below.
+    if (row.txnType === 'PAYMENT_RECEIVED'
+      && serviceFeeKeys.has(`${row.customerId}:${row.txnId}`)) {
+      authorityType = 'SERVICE_FEE';
     }
     if (row.txnType === 'PAYMENT_RECEIVED'
       && (issuedDocIdsByCustomer.get(row.customerId)?.has(row.txnId) ?? false)) {
