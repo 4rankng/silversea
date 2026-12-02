@@ -116,7 +116,7 @@ describe('admin advance settlement ledger density', () => {
     } else {
       expect(screen.getByText('Tạm ứng quyết toán')).toBeTruthy();
       expect(screen.getByText('Tổng chi phí')).toBeTruthy();
-      expect(screen.getByText('Hoàn lại')).toBeTruthy();
+      expect(screen.getByText('Hoàn lại (cấn trừ)')).toBeTruthy();
     }
     expect(screen.getByText(/TRP-202607-0042/)).toBeTruthy();
     expect(screen.getByText(/Công ty Biển Bạc/)).toBeTruthy();

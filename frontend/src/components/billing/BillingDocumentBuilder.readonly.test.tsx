@@ -93,7 +93,7 @@ describe('Giấy báo nợ editor', () => {
     const docNum = screen.getByText('#27');
     const heading = docNum.closest('h2');
     expect(heading?.textContent).toContain('Giấy báo nợ #27');
-    expect(screen.getByText('Đã phát hành')).toBeTruthy();
+    expect(screen.getByText('Đã gửi')).toBeTruthy();
   });
 
   it('exports an issued note as read-only — never persists against it', async () => {

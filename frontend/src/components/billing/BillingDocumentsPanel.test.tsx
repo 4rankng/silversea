@@ -97,7 +97,7 @@ describe('Giấy báo nợ history cards', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Xem lịch sử/ }));
 
     const sent = within(rowOf('#26'));
-    expect(sent.getByText('Đã phát hành')).toBeTruthy();
+    expect(sent.getByText('Đã gửi')).toBeTruthy();
     expect(sent.getByText('Phát hành ngày 21/11/2026')).toBeTruthy();
 
     const canceled = within(rowOf('#27'));
@@ -105,7 +105,7 @@ describe('Giấy báo nợ history cards', () => {
     expect(canceled.getByText('Hủy ngày 23/11/2026')).toBeTruthy();
 
     const draft = within(rowOf('#25'));
-    expect(draft.getByText('Nháp')).toBeTruthy();
+    expect(draft.getByText('Bản nháp')).toBeTruthy();
     expect(draft.queryByText(/Phát hành ngày/)).toBeNull();
   });
 
