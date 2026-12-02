@@ -97,6 +97,54 @@ export function pageWorkInboxItems<T extends WorkInboxItemBase>(items: T[], quer
 
 export { businessTitleOrDash } from '../lib/business-keys';
 
+// SIL-1514 (PORTAL-02) — queue read-law for the customer's delivery answer.
+// The answer is a shipment-level fact: a CONFIRMED response completes the lot
+// and silences the confirm request no matter which delivery event the lane
+// selected (a newer attempt, or a content version that moved on after the
+// answer — the answer predates both). A DISPUTED answer is answered-but-
+// waiting: never plain "Hoàn tất", never re-asked. Only an unanswered
+// delivery asks the customer to respond.
+export function classifyCustomerDeliveryQueue(args: {
+  status: string | null;
+  responseDecision: 'CONFIRMED' | 'DISPUTED' | null;
+  hasDelivery: boolean;
+  publishedSource: boolean;
+  acceptedPod: boolean;
+}): {
+  done: boolean;
+  disputed: boolean;
+  needsResponse: boolean;
+  subtitle: string;
+  state: WorkInboxItemBase['state'];
+  priority: number;
+  deliveryTruth: CustomerWorkInboxItem['deliveryTruth'];
+  deliveryResponseRequired: boolean;
+} {
+  const disputed = args.responseDecision === 'DISPUTED';
+  const confirmed = args.responseDecision === 'CONFIRMED';
+  const done = args.status === 'COMPLETED' && confirmed;
+  const needsResponse = args.hasDelivery && args.responseDecision == null;
+  // A disputed delivery is NOT done: the customer answered, but the answer
+  // is a dispute awaiting the manager's decision — it must never read as
+  // plain "Hoàn tất" with the reason dropped.
+  return {
+    done,
+    disputed,
+    needsResponse,
+    subtitle: done ? 'Đã hoàn tất và đã xác nhận nhận hàng' : disputed ? 'Đã báo sai lệch giao hàng — chờ Quản lý xem xét' : needsResponse ? args.publishedSource ? 'Đã giao hàng (xuất bản từ điều vận) — chờ khách hàng xác nhận nhận' : 'Tài xế đã báo giao; đang chờ phản hồi của khách hàng' : 'Đang theo dõi',
+    state: done ? 'DONE' : needsResponse ? 'ACTION' : 'WAITING',
+    priority: needsResponse ? 100 : disputed ? 80 : done ? 0 : 30,
+    // Delivery truth is EVENT-derived: a driver report or accepted POD is
+    // evidence; only a genuinely IN_TRANSIT shipment may claim transport.
+    // An assigned-but-not-departed lot reads NO_REPORT — the portal list
+    // must never claim movement the shipment's own history disproves.
+    // The customer's own confirmation is the strongest evidence and outranks
+    // every other source (previously stuck at PUBLISHED_DELIVERY/DRIVER_REPORTED).
+    deliveryTruth: confirmed ? 'CUSTOMER_CONFIRMED' : args.acceptedPod ? 'POD_ACCEPTED' : args.hasDelivery ? args.publishedSource ? 'PUBLISHED_DELIVERY' : 'DRIVER_REPORTED' : args.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT',
+    deliveryResponseRequired: needsResponse,
+  };
+}
+
 export async function customerWorkInbox(customerId: number, query: InboxQuery) {
   const shipments = await db.select({
     id: s.shipments.id,
@@ -155,28 +203,28 @@ export async function customerWorkInbox(customerId: number, query: InboxQuery) {
   const podRows = deliveryTripIds.length === 0 ? [] : await db.select({ tripId: s.tripPodSubmissions.tripId, status: s.tripPodSubmissions.status, version: s.tripPodSubmissions.submissionVersion, id: s.tripPodSubmissions.id }).from(s.tripPodSubmissions).where(inArray(s.tripPodSubmissions.tripId, deliveryTripIds)).orderBy(desc(s.tripPodSubmissions.submissionVersion), desc(s.tripPodSubmissions.id));
   const latestPodByTrip = new Map<number, typeof podRows[number]>();
   for (const pod of podRows) if (!latestPodByTrip.has(pod.tripId)) latestPodByTrip.set(pod.tripId, pod);
-  const responses = deliveryEventIds.length === 0 ? [] : await db.select({
-    eventId: s.customerDeliveryResponses.customerVisibleEventId,
-    eventVersion: s.customerDeliveryResponses.eventVersion,
+  // The customer's answer is a SHIPMENT-level fact, read with the same law as
+  // the portal detail (getShipmentDeliveryResponse): the newest response by
+  // respondedAt decides, regardless of which delivery event this lane happens
+  // to select. Keying the lookup on (eventId, current contentVersion) went
+  // blind when a newer delivery attempt got selected or the event's content
+  // version moved on after the answer — the queue then re-demanded a
+  // confirmation the customer had already given and re-offered the buttons.
+  const responses = shipmentIds.length === 0 ? [] : await db.select({
+    shipmentId: s.customerVisibleEvents.shipmentId,
     decision: s.customerDeliveryResponses.decision,
     reason: s.customerDeliveryResponses.reason,
     respondedAt: s.customerDeliveryResponses.respondedAt,
-  }).from(s.customerDeliveryResponses).where(and(eq(s.customerDeliveryResponses.customerId, customerId), inArray(s.customerDeliveryResponses.customerVisibleEventId, deliveryEventIds)));
-  const responseByKey = new Map(responses.map((response) => [`${response.eventId}:${response.eventVersion}`, response]));
+  }).from(s.customerDeliveryResponses).innerJoin(s.customerVisibleEvents, eq(s.customerVisibleEvents.id, s.customerDeliveryResponses.customerVisibleEventId)).where(and(eq(s.customerDeliveryResponses.customerId, customerId), inArray(s.customerVisibleEvents.shipmentId, shipmentIds))).orderBy(desc(s.customerDeliveryResponses.respondedAt), desc(s.customerDeliveryResponses.id));
+  const latestResponseByShipment = new Map<number, typeof responses[number]>();
+  for (const response of responses) if (!latestResponseByShipment.has(response.shipmentId)) latestResponseByShipment.set(response.shipmentId, response);
   const items: CustomerWorkInboxItem[] = [];
   for (const shipment of shipments) {
     const attemptDelivery = latestDeliveryByShipment.get(shipment.id);
     const publishedDelivery = publishedDeliveryByShipment.get(shipment.id);
     const publishedSource = attemptDelivery == null && publishedDelivery != null;
     const delivery = attemptDelivery ?? (publishedDelivery ? { shipmentId: shipment.id, tripId: null, eventId: publishedDelivery.id, eventVersion: publishedDelivery.contentVersion, occurredAt: publishedDelivery.occurredAt } : undefined);
-    const response = delivery?.eventId != null ? responseByKey.get(`${delivery.eventId}:${delivery.eventVersion}`) : undefined;
-    const hasResponse = response != null;
-    const needsResponse = Boolean(delivery && !hasResponse);
-    // A disputed delivery is NOT done: the customer answered, but the answer
-    // is a dispute awaiting the manager's decision — it must never read as
-    // plain "Hoàn tất" with the reason dropped.
-    const disputed = response?.decision === 'DISPUTED';
-    const done = shipment.status === 'COMPLETED' && response?.decision === 'CONFIRMED';
+    const response = latestResponseByShipment.get(shipment.id) ?? null;
     const acceptedPod = delivery?.tripId != null && latestPodByTrip.get(delivery.tripId)?.status === 'ACCEPTED';
     const deliveryResponse = response ? {
       decision: response.decision,
@@ -184,15 +232,9 @@ export async function customerWorkInbox(customerId: number, query: InboxQuery) {
       respondedAt: response.respondedAt.toISOString(),
       reviewStatus: response.decision === 'DISPUTED' ? 'PENDING_REVIEW' as const : 'NOT_REQUIRED' as const,
     } : null;
-    items.push({ id: `shipment:${shipment.id}`, entityType: 'shipment', entityId: shipment.id, title: billBookingTitle(shipment.blNumber, shipment.bookingRef), subtitle: done ? 'Đã hoàn tất và đã xác nhận nhận hàng' : disputed ? 'Đã báo sai lệch giao hàng — chờ Quản lý xem xét' : needsResponse ? publishedSource ? 'Đã giao hàng (xuất bản từ điều vận) — chờ khách hàng xác nhận nhận' : 'Tài xế đã báo giao; đang chờ phản hồi của khách hàng' : 'Đang theo dõi', state: done ? 'DONE' : needsResponse ? 'ACTION' : 'WAITING', priority: needsResponse ? 100 : disputed ? 80 : done ? 0 : 30, dueAt: shipment.due ? new Date(`${shipment.due}T00:00:00.000Z`).toISOString() : null, freshnessAt: (delivery?.occurredAt ?? shipment.updatedAt).toISOString(), blockers: disputed ? [{ code: 'CUSTOMER_DISPUTE', label: 'Sai lệch giao hàng đang chờ Quản lý xem xét', ownerRole: 'MANAGER', ownerLabel: 'Quản lý' }] : emptyParty, advisories: emptyParty, nextAction: needsResponse && delivery?.eventId ? { label: 'Phản hồi giao hàng', targetRoute: `/portal/shipments/${shipment.id}` } : null, targetRoute: `/portal/shipments/${shipment.id}`, shipmentId: shipment.id, containerSummary: containerSummaryByShipment.get(shipment.id) ?? null,
-      // Delivery truth is EVENT-derived: a driver report or accepted POD is
-      // evidence; only a genuinely IN_TRANSIT shipment may claim transport.
-      // An assigned-but-not-departed lot reads NO_REPORT — the portal list
-      // must never claim movement the shipment's own history disproves.
-      // SIL-1514 (PORTAL-02) — nguồn giao hàng = XÁC NHẬN KHÁCH khi khách đã
-      // xác nhận nhận hàng: lời khách là chứng cứ mạnh nhất, đè mọi nguồn
-      // khác (trước đây kẹt ở PUBLISHED_DELIVERY dù đã xác nhận).
-      deliveryTruth: response?.decision === 'CONFIRMED' ? 'CUSTOMER_CONFIRMED' : acceptedPod ? 'POD_ACCEPTED' : delivery ? publishedSource ? 'PUBLISHED_DELIVERY' : 'DRIVER_REPORTED' : shipment.status === 'IN_TRANSIT' ? 'IN_TRANSIT' : 'NO_REPORT', deliveryResponseRequired: needsResponse, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null, deliveryResponse });
+    const classification = classifyCustomerDeliveryQueue({ status: shipment.status, responseDecision: response?.decision ?? null, hasDelivery: delivery != null, publishedSource, acceptedPod });
+    items.push({ id: `shipment:${shipment.id}`, entityType: 'shipment', entityId: shipment.id, title: billBookingTitle(shipment.blNumber, shipment.bookingRef), subtitle: classification.subtitle, state: classification.state, priority: classification.priority, dueAt: shipment.due ? new Date(`${shipment.due}T00:00:00.000Z`).toISOString() : null, freshnessAt: (delivery?.occurredAt ?? shipment.updatedAt).toISOString(), blockers: classification.disputed ? [{ code: 'CUSTOMER_DISPUTE', label: 'Sai lệch giao hàng đang chờ Quản lý xem xét', ownerRole: 'MANAGER', ownerLabel: 'Quản lý' }] : emptyParty, advisories: emptyParty, nextAction: classification.needsResponse && delivery?.eventId ? { label: 'Phản hồi giao hàng', targetRoute: `/portal/shipments/${shipment.id}` } : null, targetRoute: `/portal/shipments/${shipment.id}`, shipmentId: shipment.id, containerSummary: containerSummaryByShipment.get(shipment.id) ?? null,
+      deliveryTruth: classification.deliveryTruth, deliveryResponseRequired: classification.deliveryResponseRequired, deliveryEventId: delivery?.eventId ?? null, deliveryEventVersion: delivery?.eventVersion ?? null, deliveryResponse });
   }
   return pageWorkInboxItems(items, query);
 }
