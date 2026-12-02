@@ -351,6 +351,12 @@ export interface DriverIncidentalCost {
   occurredAt: string;
   note: string | null;
   receiptStorageKey: string | null;
+  /** SIL-1465 — the receipt lane's paper numbers and the converted invoice
+   *  pair the read paths emit (listIncidentalCosts / create map them through;
+   *  /my-trips renders "HĐ <số>" from invoiceNumber after [Đổi sang Hóa đơn]). */
+  receiptNumber: string | null;
+  invoiceNumber: string | null;
+  invoiceDate: string | null;
   recordedBy: number | null;
   createdAt: Date;
 }

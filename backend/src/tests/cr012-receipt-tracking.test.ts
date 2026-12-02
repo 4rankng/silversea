@@ -23,6 +23,7 @@ import postgres from 'postgres';
 import type { Sql } from 'postgres';
 import { ApiError } from '../errors';
 import { Role, type ExpenseAccountingCreate } from '@tingting/shared';
+import type * as DriverFulfillment from '../services/driver-fulfillment.service';
 
 const TMP_DB = `cr012_receipt_tracking_${Date.now().toString(36)}`;
 const TMP_URL = 'postgres://postgres:postgres@localhost:5441/' + TMP_DB;
@@ -54,6 +55,7 @@ let services: {
   createAccountingExpense: CreateService['createAccountingExpense'];
   createTripExpense: Forwarder['createTripExpense'];
   updateTripExpense: Forwarder['updateTripExpense'];
+  listIncidentalCosts: typeof DriverFulfillment.listIncidentalCosts;
 };
 let dbHandle: import('../db').Executor;
 
@@ -196,12 +198,14 @@ before(async () => {
   const opsExpenses = await import('../services/ops-expenses.service');
   const createService = await import('../services/expense-accounting-create.service');
   const forwarder = await import('../services/forwarder.service');
+  const driverFulfillment = await import('../services/driver-fulfillment.service');
   services = {
     createOpsExpense: opsExpenses.createOpsExpense,
     updateOpsExpense: opsExpenses.updateOpsExpense,
     createAccountingExpense: createService.createAccountingExpense,
     createTripExpense: forwarder.createTripExpense,
     updateTripExpense: forwarder.updateTripExpense,
+    listIncidentalCosts: driverFulfillment.listIncidentalCosts,
   };
   const dbModule = await import('../db');
   dbHandle = dbModule.db;
@@ -670,6 +674,30 @@ describe('CR12-04 — PUT /receipt-tracking/convert', () => {
     assert.equal(body.row.status, 'DA_DOI');
     const [native] = await sql`select invoice_number from ops_expense_entries where id = ${ops.id}`;
     assert.equal(native.invoice_number, 'HD-DOI-1');
+  });
+
+  test('SIL-1465 QA 13738 — đồng bộ ngược: sau [Đổi sang Hóa đơn], dòng lái xe đọc lại từ /my-trips mang số HĐ mới', async () => {
+    const [cost] = await sql`insert into driver_incidental_costs
+      (trip_id, driver_id, cost_type, amount, occurred_at, evidence_kind, fee_name, note)
+      values (${fx.tripId}, ${fx.driverId}, 'OTHER', 123459, ${DAY}, 'RECEIPT', 'Phí vệ sinh', 'CR012 sync-back')
+      returning id`;
+    const { status, body } = await postConvert({
+      sourceKind: 'DRIVER',
+      sourceId: cost.id,
+      invoiceNumber: 'HD-QA1201-DRV-123459',
+      invoiceDate: DAY,
+      note: null,
+    }, 'cr012-convert-syncback');
+    assert.equal(status, 200);
+    assert.equal(body.row?.invoiceNumber, 'HD-QA1201-DRV-123459');
+    // QA 13738: "Sau tải lại /my-trips, dòng gốc vẫn hiện nhãn Phiếu thu và
+    // không thấy số hóa đơn mới" — listIncidentalCosts là đường đọc lại của
+    // /my-trips; sau convert nó phải mang số HĐ mới (FE hiện "HĐ <số>").
+    const list = await services.listIncidentalCosts(fx.tripId, fx.driverId);
+    const row = list.find((item) => item.id === cost.id);
+    assert.ok(row, 'dòng chi phí phải có trong danh sách /my-trips');
+    assert.equal(row.invoiceNumber, 'HD-QA1201-DRV-123459',
+      'sau convert, /my-trips phải đọc lại được số HĐ mới');
   });
 
   test('gửi lại cùng Idempotency-Key + cùng nội dung → đúng kết quả đã ghi', async () => {
