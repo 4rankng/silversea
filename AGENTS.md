@@ -141,6 +141,16 @@ Run every gate the change can affect; fix failures rather than weakening checks.
 | Frontend tests | `cd frontend && pnpm test` | all pass |
 | Build | `make build` | succeeds |
 
+Test entrypoints are clean-clone safe. `pnpm install` builds `shared/dist`
+(shared `prepare`), so `@tingting/shared` resolves even before any build, and
+repo-root `pnpm test` / `npx vitest run` runs the frontend suite through root
+`vitest.config.ts` (delegating to `frontend/vitest.config.ts`: jsdom, setup,
+aliases) — equivalent to `cd frontend && pnpm test` from any directory. One
+precondition stays: the production-bundle pins
+(`src/styles/numeric-identity.styles.test.ts`) read `frontend/dist/assets`, so
+run `pnpm --dir frontend build` before the full frontend suite in a fresh
+clone; the failing test names that command itself.
+
 Shared contracts, schema, RBAC or financial calculation changes require the full
 set. Docs-only changes require their context/link checks.
 The versioned hook `scripts/githooks/pre-commit` is wired through

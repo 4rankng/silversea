@@ -110,7 +110,7 @@ describe('SIL-830 — settlement surfaces read the operational (short) customer 
       assert.equal(source.split(LEGAL_NAME_PROJECTION).length - 1, 0,
         `${file} must not feed any surface the raw s.customers.name`);
     }
-    assert.equal(advanceSettlementSource.split(SHORT_NAME_PROJECTION).length - 1, 3,
-      'all three advance-settlement projections converted');
+    assert.equal(advanceSettlementSource.split(SHORT_NAME_PROJECTION).length - 1, 4,
+      'every advance-settlement projection converts to the short-name law (tripwire count: four in-file surfaces today — a new surface must arrive already converted and update this pin)');
   });
 });

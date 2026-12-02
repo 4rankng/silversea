@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "make dev",
     "setup": "make setup",
+    "test": "vitest run",
     "build": "pnpm --dir shared build && pnpm --dir backend build && pnpm --dir frontend build",
     "lint": "eslint .",
     "context": "node scripts/context-for.mjs",
@@ -51,6 +52,7 @@
     "eslint": "^10.4.1",
     "puppeteer-core": "^25.16.0",
     "typescript-eslint": "^8.61.0",
+    "vitest": "^4.1.12",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.2/xlsx-0.20.2.tgz"
   },
   "packageManager": "pnpm@10.33.0+sha512.10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319"

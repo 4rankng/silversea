@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-02 — test(repo): clean-clone hợp đồng test — root vitest config ủy quyền frontend + shared build khi install; hết FAIL toàn tập import `@tingting/shared` và collection 2926/8519
+
+Repro QA (clone sạch origin/main b2010385): vitest gọi từ root repo không tải
+`frontend/vitest.config.ts` nên rơi qua entry `@tingting/shared` →
+`shared/dist/index.js` — artifact gitignore, không tồn tại trong clone — mỗi
+file test dây chuyền shared chết ở import
+`Failed to resolve entry for package "@tingting/shared"`. Đúng 3 file ghim
+seam route/quyền truy cập FAIL toàn tập ("no tests" — import, không phải
+assertion): `App.accounting-routes.test.tsx` (tuyến Kế toán incl.
+/accounting/receipt-tracking), `App.audit-route.test.tsx` (/audit-logs),
+`App.chot-debit-access.test.tsx` (ma trận /accounting/chot-debit) — cả ba
+import `Role` từ `@tingting/shared` ngay dòng đầu. Collection rơi 2926 vs
+8519 vì phần lớn file không load được. Main repo cũ qua cửa nhờ `shared/dist`
+còn sót từ build trước. Cùng bệnh với backend: 157 file test import shared
+chết trong clone sạch.
+
+- **Config** — root `vitest.config.ts` ủy quyền `test.projects: ['frontend']`
+  (jsdom + `src/test-setup.ts` + alias `@tingting/shared` → `../shared/src`
+  theo config gốc); thêm script `test` + pin `vitest` ở root để `pnpm test` /
+  `npx vitest run` từ root chạy đúng suite, không tải bản vitest rời rạc.
+- **Setup** — `shared` thêm `prepare` (`pnpm run build`): `pnpm install` trong
+  clone sạch tự dựng `shared/dist`, backend test và alias-less resolve đều
+  qua — hết phụ thuộc artifact build bị gitignore.
+- **Docs** — AGENTS.md: ghi entrypoint root + tiền đề `pnpm --dir frontend
+  build` cho pin production-bundle (`numeric-identity.styles.test` đọc
+  `frontend/dist/assets`, tự nêu đúng lệnh trong thông báo lỗi).
+- **Pins** — hai ghim backend stale cùng lứa (gate `pnpm test:unit`):
+  `sil830-settlement-customer-short-name` tripwire đếm projection tên viết
+  tắt 3→4 (surface phiếu vượt ứng SIL-1420 đã convert đúng luật từ trước,
+  ghim đếm chưa theo); `shipment-debit-summary-unpriced-freeze` 5 expectation
+  cập nhật shape `{total, surcharge, formulaNote}` theo trường phụ phí dầu
+  SIL-1350 — luật freeze (ô trống vs 0₫, cộng cước, hồi sinh intake) giữ
+  nguyên, chỉ shape khai báo thiếu cột mới.
+- **Verify** — clean clone: 3 file ghim 16/16 xanh từ cả root lẫn frontend
+  entrypoint; suite frontend đủ collection (8519+ — full run trong clone).
+
 ## 2026-12-02 — fix(accounting): SIL-1465 CR12-04 — Đổi sang Hóa đơn chặn trùng số HĐ TRÊN CÙNG lô qua mọi kho (kể cả dòng lái xe); đổi chéo lô vẫn đi được
 
 Repro QA 1939 (build a4f3fbf0, surface Theo dõi phiếu thu): phiếu thu lái xe

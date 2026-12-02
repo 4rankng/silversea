@@ -97,7 +97,7 @@ describe('loadFreightSnapshotChannelByLot — unpriced dummy freezes never read 
       scriptedExecutor([dummyTripLeg(772), pricedIntake(772)]),
       [772],
     );
-    assert.deepEqual(channel.get(772), { total: 3_952_000, formulaNote: pricedIntake(772).formulaText });
+    assert.deepEqual(channel.get(772), { total: 3_952_000, surcharge: 0, formulaNote: pricedIntake(772).formulaText });
   });
 
   it('legacy MANUAL_ZERO_RESULT (table 0, terms 0, total 0) stays skipped — SIL-731 law kept', async () => {
@@ -113,7 +113,7 @@ describe('loadFreightSnapshotChannelByLot — unpriced dummy freezes never read 
       scriptedExecutor([{ ...dummyTripLeg(2), pricingTableId: 33, fuelNormId: 4, fuelPricePeriodId: 9 }]),
       [2],
     );
-    assert.deepEqual(channel.get(2), { total: 0, formulaNote: null });
+    assert.deepEqual(channel.get(2), { total: 0, surcharge: 0, formulaNote: null });
   });
 
   it('QA retest 13/11 — missing-norm zero (real table id, fuel_norm_id 0) → NO channel (blank), not 0', async () => {
@@ -142,7 +142,7 @@ describe('loadFreightSnapshotChannelByLot — unpriced dummy freezes never read 
       ]),
       [3],
     );
-    assert.deepEqual(channel.get(3), { total: 1_500_000, formulaNote: null });
+    assert.deepEqual(channel.get(3), { total: 1_500_000, surcharge: 0, formulaNote: null });
   });
 
   it('an intake-only dummy (table 0, terms 1) is skipped too — the guard runs before the branch', async () => {
@@ -173,7 +173,7 @@ describe('SIL-1050 (K2.61) — chân đã hủy không hồi sinh intake freeze'
       ),
       [772],
     );
-    assert.deepEqual(channel.get(772), { total: 3_952_000, formulaNote: pricedIntake(772).formulaText });
+    assert.deepEqual(channel.get(772), { total: 3_952_000, surcharge: 0, formulaNote: pricedIntake(772).formulaText });
   });
 
   it('lô chưa từng phân xe (không có trip nào): intake-only lot vẫn tính một lần', async () => {
@@ -181,6 +181,6 @@ describe('SIL-1050 (K2.61) — chân đã hủy không hồi sinh intake freeze'
       scriptedExecutor([pricedIntake(300)], []),
       [300],
     );
-    assert.deepEqual(channel.get(300), { total: 3_952_000, formulaNote: pricedIntake(300).formulaText });
+    assert.deepEqual(channel.get(300), { total: 3_952_000, surcharge: 0, formulaNote: pricedIntake(300).formulaText });
   });
 });
