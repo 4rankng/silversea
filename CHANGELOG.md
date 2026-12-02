@@ -18,8 +18,14 @@ chết trong clone sạch.
 
 - **Config** — root `vitest.config.ts` ủy quyền `test.projects: ['frontend']`
   (jsdom + `src/test-setup.ts` + alias `@tingting/shared` → `../shared/src`
-  theo config gốc); thêm script `test` + pin `vitest` ở root để `pnpm test` /
-  `npx vitest run` từ root chạy đúng suite, không tải bản vitest rời rạc.
+  theo config gốc, đường dẫn project tuyệt đối); `frontend/vitest.config.ts`
+  anchor `process.chdir(__dirname)` khi load — các pin nguồn đọc CSS/TSX qua
+  `process.cwd()` (hàng trăm file styles/source-scan) nay resolve giống hệt
+  `cd frontend && pnpm test` từ mọi entrypoint (trước đây chạy từ root là
+  ENOENT `src/components/…css` đúng lúc collect). Filter file theo path
+  frontend-relative (`src/...`) từ mọi thư mục. Thêm script `test` + pin
+  `vitest` ở root để `pnpm test` / `npx vitest run` từ root chạy đúng suite,
+  không tải bản vitest rời rạc.
 - **Setup** — `shared` thêm `prepare` (`pnpm run build`): `pnpm install` trong
   clone sạch tự dựng `shared/dist`, backend test và alias-less resolve đều
   qua — hết phụ thuộc artifact build bị gitignore.

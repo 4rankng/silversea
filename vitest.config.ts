@@ -1,4 +1,7 @@
 import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
+
+const frontendRoot = fileURLToPath(new URL('./frontend', import.meta.url));
 
 /**
  * Repo-root vitest entry — the clean-clone contract seam.
@@ -18,6 +21,6 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
-    projects: ['frontend'],
+    projects: [frontendRoot],
   },
 });

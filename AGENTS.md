@@ -145,11 +145,14 @@ Test entrypoints are clean-clone safe. `pnpm install` builds `shared/dist`
 (shared `prepare`), so `@tingting/shared` resolves even before any build, and
 repo-root `pnpm test` / `npx vitest run` runs the frontend suite through root
 `vitest.config.ts` (delegating to `frontend/vitest.config.ts`: jsdom, setup,
-aliases) — equivalent to `cd frontend && pnpm test` from any directory. One
-precondition stays: the production-bundle pins
-(`src/styles/numeric-identity.styles.test.ts`) read `frontend/dist/assets`, so
-run `pnpm --dir frontend build` before the full frontend suite in a fresh
-clone; the failing test names that command itself.
+aliases) — equivalent to `cd frontend && pnpm test` from any directory. The
+frontend config anchors `process.chdir(__dirname)` at load so the source-pin
+tests (which read CSS/TSX via `process.cwd()`) resolve identically from every
+entrypoint; vitest file filters therefore use frontend-relative paths
+(`src/...`) from any directory. One precondition stays: the
+production-bundle pins (`src/styles/numeric-identity.styles.test.ts`) read
+`frontend/dist/assets`, so run `pnpm --dir frontend build` before the full
+frontend suite in a fresh clone; the failing test names that command itself.
 
 Shared contracts, schema, RBAC or financial calculation changes require the full
 set. Docs-only changes require their context/link checks.

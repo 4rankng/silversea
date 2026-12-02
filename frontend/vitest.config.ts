@@ -2,6 +2,15 @@ import { defineConfig } from 'vitest/config';
 import { resolve } from 'path';
 import { cpus } from 'node:os';
 
+// Source-pin tests read CSS/TSX files via `resolve(process.cwd(), 'src/…')` —
+// the canonical contract is "cwd == the frontend package root" (what
+// `cd frontend && pnpm test` gives). Vitest workers inherit the INVOCATION
+// cwd, so any other entrypoint (repo-root `pnpm test` / `npx vitest`) resolved
+// those pins against the wrong directory (ENOENT at collection). Anchor once
+// here: config code runs in the main process before workers spawn, workers
+// inherit the anchored cwd, and canonical runs see a no-op.
+process.chdir(__dirname);
+
 export default defineConfig({
   test: {
     globals: true,
