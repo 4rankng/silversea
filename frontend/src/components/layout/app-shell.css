@@ -171,13 +171,22 @@ html.pwa-standalone .app-main {
     display: none;
   }
 
-  /* SIL-899 — the section header keeps its EXPANDED box on the rail (same
-     min-height/padding/margins as `.sidebar-section-label` + `.sidebar-section-toggle`
-     give it expanded, so every item below keeps its Y position); the text
-     and chevron swap for a thin 1px divider per CR-010.1. Inert on the rail:
-     accordion-toggling here would desync rail rows vs bloom rows. */
+  /* SIL-1522 — the section header is a COMPACT divider on the rail. SIL-899
+     kept its expanded 44px box so the hover bloom swapped rows at identical
+     Y, but an unlabeled 44px box with a hairline near its bottom reads as a
+     dead empty gap (owner screenshot 02/12: one void under the brand, two
+     between the item groups on the dispatcher rail). Cursor parity only
+     needs rail == bloom — the bloom swaps in place; the pinned expanded pane
+     is its own persistent layout and keeps the tall labeled header. The
+     bloom therefore inherits this same compact box (sidebar-hover.css no
+     longer re-prints the header labels): every rail row and its bloom
+     replacement share one Y. Inert here and in the bloom: accordion
+     toggling stays a pinned-open affordance. */
   .app.sidebar-closed .sidebar-section-label {
     pointer-events: none;
+    min-height: 0;
+    height: 21px;
+    padding: 0 10px;
   }
 
   .app.sidebar-closed .sidebar-section-label > span,
@@ -185,20 +194,16 @@ html.pwa-standalone .app-main {
     display: none;
   }
 
-  /* The rail reads the header as a full-width hairline. `margin-inline` cancels
-     the label's 10px side padding so the rule spans the nav's content width
-     (the same 4px inset the item pills keep); `top` centers the 1px line in
-     the header's 44px expanded box — the 16/8 padding would otherwise park it
-     against the following group. The old short dim flex:1 dash read as a
-     stray mark. Test contract (Sidebar.styles.test.ts): height stays 1px, no
-     min-height/padding overrides on the header box (SIL-899 Y parity). */
+  /* The divider spans the nav's content width (margin-inline cancels the 10px
+     side padding — the same full-bleed inset the item pills keep against the
+     nav gutter) and centers in the 21px box via the header's own
+     align-items:center. Test contract (Sidebar.styles.test.ts): compact box,
+     1px line, no top-offset hack. */
   .app.sidebar-closed .sidebar-section-label::after {
     content: '';
     flex: 1;
     height: 1px;
     margin-inline: -10px;
-    position: relative;
-    top: -4px;
     background: rgba(255, 255, 255, 0.16);
   }
 

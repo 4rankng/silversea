@@ -79,36 +79,46 @@ describe('CR-010.1 — collapsed-rail hover bloom', () => {
   });
 });
 
-describe('SIL-899 — collapsed-rail Y parity (rail == hover bloom == expanded)', () => {
+describe('SIL-899/SIL-1522 — collapsed-rail Y parity (rail == hover bloom)', () => {
   const appShell = readFileSync(resolve(process.cwd(), 'src/components/layout/app-shell.css'), 'utf8');
   const hoverCss = readFileSync(resolve(process.cwd(), 'src/components/layout/sidebar-hover.css'), 'utf8');
 
-  it('keeps the section header in flow on the rail with its expanded box, text swapped for a 1px hairline', () => {
-    // The old display:none collapsed the header rows to 0px, so every icon
-    // below the first group header drifted up (QA round 10: 18→338px) and
-    // the bloom highlighted/opened the wrong item.
+  it('renders the section header as one compact inert divider on the rail (SIL-1522)', () => {
+    // SIL-899 kept the header's expanded 44px box so the bloom swapped rows
+    // at identical Y — but the unlabeled box with a bottom-parked hairline
+    // read as a dead empty gap (owner report 02/12: three voids on the
+    // dispatcher rail, one under the brand, two between item groups). The
+    // header is now a 21px centered divider. It still stays in flow (no
+    // display:none): the divider IS the layout, and the bloom inherits the
+    // same box (test below).
     expect(appShell).not.toMatch(/\.app\.sidebar-closed \.sidebar-section-label\s*\{[^}]*display:\s*none/);
     expect(appShell).toMatch(
       /\.app\.sidebar-closed \.sidebar-section-label\s*\{[^}]*pointer-events:\s*none;/,
     );
     expect(appShell).toMatch(
+      /\.app\.sidebar-closed \.sidebar-section-label\s*\{[^}]*min-height:\s*0;/,
+    );
+    expect(appShell).toMatch(
+      /\.app\.sidebar-closed \.sidebar-section-label\s*\{[^}]*height:\s*21px;/,
+    );
+    expect(appShell).toMatch(
+      /\.app\.sidebar-closed \.sidebar-section-label\s*\{[^}]*padding:\s*0 10px;/,
+    );
+    expect(appShell).toMatch(
       /\.app\.sidebar-closed \.sidebar-section-label::after\s*\{[^}]*height:\s*1px;/,
     );
-    // No vertical metric overrides: the rail header box == the expanded one.
-    expect(appShell).not.toMatch(/\.app\.sidebar-closed \.sidebar-section-label\s*\{[^}]*min-height:/);
-    expect(appShell).not.toMatch(/\.app\.sidebar-closed \.sidebar-section-label\s*\{[^}]*padding:/);
+    // Centered by the header's own align-items:center — the old top:-4px
+    // parked the line at the bottom of the tall box, inside the void.
+    expect(appShell).not.toMatch(/\.app\.sidebar-closed \.sidebar-section-label::after\s*\{[^}]*top:/);
   });
 
-  it('the bloom re-prints the header labels and drops the hairline', () => {
-    expect(hoverCss).toMatch(
-      /\.app\.sidebar-closed\.sidebar-hover-open \.sidebar-section-label\s*\{[^}]*pointer-events:\s*auto;/,
-    );
-    expect(hoverCss).toMatch(
-      /\.app\.sidebar-closed\.sidebar-hover-open \.sidebar-section-label > span[^{]*\{[^}]*display:\s*inline;/,
-    );
-    expect(hoverCss).toMatch(
-      /\.app\.sidebar-closed\.sidebar-hover-open \.sidebar-section-label::after\s*\{[^}]*content:\s*none;/,
-    );
+  it('keeps the bloom on the same compact divider — no label re-print (SIL-1522)', () => {
+    // The bloom replaces the rail in place under a stationary cursor: any
+    // header-box difference between rail and bloom re-opens the SIL-899
+    // wrong-item click. The compact divider comes from app-shell's
+    // .app.sidebar-closed scope (the bloom root carries that class), so
+    // sidebar-hover.css must carry NO section-header rules of its own.
+    expect(hoverCss).not.toMatch(/sidebar-hover-open [^{]*\.sidebar-section-label/);
   });
 
   it('brand and nav vertical metrics are identical in all three states', () => {

@@ -42,21 +42,13 @@
     scrollbar-width: thin;
   }
 
-  .app.sidebar-closed.sidebar-hover-open .sidebar-section-label {
-    display: flex;
-    pointer-events: auto;
-  }
-
-  /* SIL-899 — the rail swaps the header text for a hairline; the pane
-     prints the real labels again and drops the divider. */
-  .app.sidebar-closed.sidebar-hover-open .sidebar-section-label > span,
-  .app.sidebar-closed.sidebar-hover-open .sidebar-section-label .sidebar-section-chevron {
-    display: inline;
-  }
-
-  .app.sidebar-closed.sidebar-hover-open .sidebar-section-label::after {
-    content: none;
-  }
+  /* SIL-1522 — the section header keeps the rail's COMPACT divider in the
+     bloom too: the bloom replaces the rail in place under a stationary
+     cursor, so its header box must equal the rail's or the wrong item lands
+     under the pointer (SIL-899). Section titles read in the pinned expanded
+     pane; the bloom carries item labels and dividers only. No header rules
+     live in this file — app-shell's .app.sidebar-closed scope owns the
+     divider, and the bloom root carries that class. */
 
   .app.sidebar-closed.sidebar-hover-open .sidebar-item {
     min-height: var(--control-max-h);
