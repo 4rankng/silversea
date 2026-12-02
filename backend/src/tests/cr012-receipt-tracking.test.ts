@@ -740,3 +740,75 @@ describe('CR12-04 — PUT /receipt-tracking/convert', () => {
     assert.ok(noKey.status === 400 || noKey.status === 428, `thiếu mã phải bị từ chối, nhận ${noKey.status}`);
   });
 });
+
+describe('CR12-04 SIL-1465 — chống trùng Số HĐ TRÊN CÙNG LÔ qua mọi kho (convert)', () => {
+  // QA 1939 (SIL-1465 FAIL limb, repro C1/C2 trên trip 308/lô 800): hai dòng
+  // phiếu thu lái xe CÙNG lô đổi cùng một số HĐ — dòng sau phải 409 đúng
+  // thông điệp ("kể cả qua dòng khác của lô"); đổi CHÉO LÔ vẫn thành công
+  // (CR-011 §5.1.6 — một hóa đơn giấy có thể che hai lô); số HĐ mới hoàn toàn
+  // vẫn đổi được. Trước bản sửa, kho driver miễn mọi cuộc quét conflict nên
+  // same-lot lọt lưới.
+  let c1 = 0;
+  let c2 = 0;
+  let c3 = 0;
+  let cB = 0;
+
+  test.before(async () => {
+    const [row1] = await sql`insert into driver_incidental_costs
+      (trip_id, driver_id, cost_type, amount, occurred_at, evidence_kind, fee_name, note)
+      values (${fx.tripId}, ${fx.driverId}, 'OTHER', 12346, ${DAY}, 'RECEIPT', 'Phí vệ sinh', 'SIL-1465 C1') returning id`;
+    c1 = row1.id;
+    const [row2] = await sql`insert into driver_incidental_costs
+      (trip_id, driver_id, cost_type, amount, occurred_at, evidence_kind, fee_name, note)
+      values (${fx.tripId}, ${fx.driverId}, 'OTHER', 12346, ${DAY}, 'RECEIPT', 'Phí vệ sinh', 'SIL-1465 C2') returning id`;
+    c2 = row2.id;
+    const [row3] = await sql`insert into driver_incidental_costs
+      (trip_id, driver_id, cost_type, amount, occurred_at, evidence_kind, fee_name, note)
+      values (${fx.tripId}, ${fx.driverId}, 'OTHER', 12346, ${DAY}, 'RECEIPT', 'Phí vệ sinh', 'SIL-1465 C3') returning id`;
+    c3 = row3.id;
+    const [routeB] = await sql`insert into routes (name) values (${'CR012 tuyến B ' + suffix}) returning id`;
+    const [tripB] = await sql`insert into trips (trip_code, customer_id, route_id, shipment_id, driver_id, status, departure_date)
+      values (${'CR012-T-B-' + suffix}, ${fx.customerId}, ${routeB.id}, ${fx.lotB}, ${fx.driverId}, 'CREATED', ${DAY}) returning id`;
+    const [rowB] = await sql`insert into driver_incidental_costs
+      (trip_id, driver_id, cost_type, amount, occurred_at, evidence_kind, fee_name, note)
+      values (${tripB.id}, ${fx.driverId}, 'OTHER', 12346, ${DAY}, 'RECEIPT', 'Phí vệ sinh', 'SIL-1465 CB') returning id`;
+    cB = rowB.id;
+  });
+
+  test('trùng số HĐ ĐÃ ĐỔI trên CÙNG lô (dòng khác của lô) → 409 đúng thông điệp, dòng sau không bị ghi', async () => {
+    const first = await postConvert({
+      sourceKind: 'DRIVER', sourceId: c1,
+      invoiceNumber: 'HD-SL1465-A', invoiceDate: DAY, note: null,
+    }, 'sl1465-holder');
+    assert.equal(first.status, 200, `dòng giữ số phải đổi được, nhận ${first.status}: ${JSON.stringify(first.body)}`);
+
+    const clash = await postConvert({
+      sourceKind: 'DRIVER', sourceId: c2,
+      invoiceNumber: 'HD-SL1465-A', invoiceDate: DAY, note: null,
+    }, 'sl1465-same-lot');
+    assert.equal(clash.status, 409, `trùng cùng lô phải 409, nhận ${clash.status}: ${JSON.stringify(clash.body)}`);
+    assert.equal(String(clash.body.error), 'Số hóa đơn HD-SL1465-A đã tồn tại trên lô này.');
+    const [native] = await sql`select invoice_number from driver_incidental_costs where id = ${c2}`;
+    assert.equal(native.invoice_number, null, 'dòng bị chặn không được ghi số HĐ');
+  });
+
+  test('trùng số HĐ đang sống ở LÔ KHÁC → đổi thành công (một hóa đơn giấy che nhiều lô)', async () => {
+    const { status, body } = await postConvert({
+      sourceKind: 'DRIVER', sourceId: cB,
+      invoiceNumber: 'HD-SL1465-A', invoiceDate: DAY, note: null,
+    }, 'sl1465-cross-lot');
+    assert.equal(status, 200, `cross-lot convert phải thành công, nhận ${status}: ${JSON.stringify(body)}`);
+    assert.equal(body.row?.invoiceNumber, 'HD-SL1465-A');
+    assert.equal(body.row?.status, 'DA_DOI');
+  });
+
+  test('số HĐ mới hoàn toàn → đổi thành công', async () => {
+    const { status, body } = await postConvert({
+      sourceKind: 'DRIVER', sourceId: c3,
+      invoiceNumber: 'HD-SL1465-NEW', invoiceDate: DAY, note: null,
+    }, 'sl1465-fresh');
+    assert.equal(status, 200, `số mới phải đổi được, nhận ${status}: ${JSON.stringify(body)}`);
+    assert.equal(body.row?.invoiceNumber, 'HD-SL1465-NEW');
+    assert.equal(body.row?.status, 'DA_DOI');
+  });
+});

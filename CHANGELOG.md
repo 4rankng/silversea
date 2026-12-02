@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-02 — fix(accounting): SIL-1465 CR12-04 — Đổi sang Hóa đơn chặn trùng số HĐ TRÊN CÙNG lô qua mọi kho (kể cả dòng lái xe); đổi chéo lô vẫn đi được
+
+Repro QA 1939 (build a4f3fbf0, surface Theo dõi phiếu thu): phiếu thu lái xe
+QA2-1465-C2 (trip 308, lô 800) đổi sang hóa đơn bằng số HĐ
+HD-QA1201-DRV-123459 vốn đã sống trên CÙNG lô 800 qua dòng C1 — hệ thống
+thành công im lặng, số HĐ sống trên 3 dòng (66 lô 690 + 67/68 cùng lô 800).
+Mong đợi: 409 "Số hóa đơn … đã tồn tại trên lô này." khi số HĐ trùng với số
+HĐ ĐÃ ĐỔI trên cùng lô (kể cả qua dòng khác của lô); đổi chéo LÔ vẫn thành
+công (CR-011 §5.1.6 — một hóa đơn giấy có thể che hai lô).
+
+- **BE** — `receipt-tracking.service` (`assertInvoiceNumberFreeOnLot`): cuộc
+  quét per-lô của đường convert nay quét cả kho `driver_incidental_costs`
+  (join `trips` theo lô, fold số như mọi kho, tự-loại dòng đang đổi) bên cạnh
+  OPS + TRIP — trước đây kho driver miễn mọi cuộc quét conflict (CR-011) nên
+  hai dòng lái xe cùng lô lọt lưới. Đổi chéo lô không đổi: quét theo lô nên
+  số HĐ sống ở lô khác không chạm. Luật tạo mới (ledger-wide SIL-1101) và các
+  index DB (driver vẫn không có unique index — pin sil1109) không đổi. FE
+  không sửa: dialog convert đã hiện thông điệp 409 của server inline
+  (`role="alert"`), nay có lỗi để hiện.
+- **Test** — `cr012-receipt-tracking.test` +3 (trùng-cùng-lô → 409 đúng
+  thông điệp + dòng bị chặn không ghi số; trùng-khác-lô → 200; số mới hoàn
+  toàn → 200); scoped xanh cr012 19/19, sil1109 + sil1465-ops 9/9,
+  `AccountingReceiptTrackingPage.test` 7/7, `tsc --noEmit` backend sạch.
+
 ## 2026-12-02 — fix(driver): SIL-1515 EPOD-01 — cờ e-POD OFF thì mọi wording thiếu chứng từ đọc là Tùy chọn; ON giữ nguyên wording chặn theo từng category
 
 Repro QA (build 0a91b366, cờ e-POD OFF, chuyến FCL/LCL đủ mốc, 0 file): trang

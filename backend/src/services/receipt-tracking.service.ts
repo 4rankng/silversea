@@ -373,8 +373,11 @@ function missingRowError(kind: ReceiptSourceKind): ApiError {
  *  movement — so the SIL-1101 ledger-wide law (K2.119's duplicate-payment
  *  harm) stays on every CREATION lane while here one paper may legitimately
  *  cover two lots (the CR-011 §5.1.6 rationale, already law for the driver
- *  store). The lot's live rows in the OPS + TRIP stores conflict — the driver
- *  store stays exempt from conflict scans (CR-011). A row with no lot
+ *  store). The lot's live rows in the OPS + TRIP + DRIVER stores conflict —
+ *  every cost store joins the per-lô scan (QA 1939: the driver store's
+ *  CR-011 exemption let two rows of one lot carry one number); the driver
+ *  store stays exempt only from the CREATION lanes' ledger-wide law and from
+ *  any DB unique index. A row with no lot
  *  (supplier bills, shipmentless trips) keeps the ledger-wide law: there is
  *  no lot to scope to. Same case/space-insensitive fold as everywhere;
  *  voided/rejected rows never conflict. The folded-number advisory lock
@@ -424,6 +427,27 @@ async function assertInvoiceNumberFreeOnLot(
   if (tripHit) {
     throw new ApiError(409, duplicateOpsInvoiceMessage(invoiceNumber), undefined,
       { code: 'INVOICE_NUMBER_DUPLICATE_ON_LOT', invoiceNumber: tripHit.invoiceNumber });
+  }
+  // QA 1939 (SIL-1465 FAIL limb) — the driver store was exempt from conflict
+  // scans entirely (CR-011), so two driver rows of ONE lot could convert the
+  // same paper number and mint it twice. The per-lô law covers every cost
+  // store on the lot ("kể cả qua dòng khác của lô"); the CR-011 §5.1.6
+  // exemption survives only as CROSS-lô freedom — rows of another lot never
+  // reach this scan. No approval filter: the store has no void/reject state.
+  const [driverHit] = await executor.select({ invoiceNumber: s.driverIncidentalCosts.invoiceNumber })
+    .from(s.driverIncidentalCosts)
+    .innerJoin(s.trips, eq(s.trips.id, s.driverIncidentalCosts.tripId))
+    .where(and(
+      eq(s.trips.shipmentId, shipmentId),
+      isNotNull(s.driverIncidentalCosts.invoiceNumber),
+      sql`regexp_replace(lower(${s.driverIncidentalCosts.invoiceNumber}), '[[:space:]]+', '', 'g') = ${normalized}`,
+      exclude.sourceKind === 'DRIVER' ? ne(s.driverIncidentalCosts.id, exclude.sourceId) : undefined,
+    ))
+    .orderBy(s.driverIncidentalCosts.id)
+    .limit(1);
+  if (driverHit) {
+    throw new ApiError(409, duplicateOpsInvoiceMessage(invoiceNumber), undefined,
+      { code: 'INVOICE_NUMBER_DUPLICATE_ON_LOT', invoiceNumber: driverHit.invoiceNumber });
   }
 }
 
@@ -486,9 +510,9 @@ export async function convertReceiptTrackingRow(
         .where(eq(s.driverIncidentalCosts.id, input.sourceId)).limit(1);
       if (!row) throw missingRowError('DRIVER');
       // The driver store left the DB-level unique index (SIL-1109 follow-up /
-      // CR-011) and stays exempt from conflict scans; the lot's OPS + TRIP
-      // rows still conflict (CR12-04 same-lot law), and the guard still wraps
-      // the update for the exotic race.
+      // CR-011) but joins the conflict scan since QA 1939: the lot's OPS +
+      // TRIP + DRIVER rows all conflict (CR12-04 same-lot law), and the
+      // guard still wraps the update for the exotic race.
       await assertInvoiceNumberFreeOnLot(executor, invoiceNumber, row.shipmentId, { sourceKind: 'DRIVER', sourceId: row.id });
       await executor.update(s.driverIncidentalCosts)
         .set({ invoiceNumber, invoiceDate: input.invoiceDate })
