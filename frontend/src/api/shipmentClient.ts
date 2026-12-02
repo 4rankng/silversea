@@ -332,6 +332,11 @@ export interface ShipmentDetail {
     carrierType: 'OWN' | 'EXTERNAL' | null;
     externalCarrierId: number | null;
     externalCarrierName: string | null;
+    /** SIL-1508 (DIS-09) — external driver contact, live trip read-through
+     *  else planned fulfillment fields; seeds the PHÂN XE inputs and the
+     *  "Tài xế:" readback chip. */
+    externalDriverName?: string | null;
+    externalDriverPhone?: string | null;
     /** SIL-1160 (K10.16) — the assignment rides a LIVE trip (not soft-deleted,
      *  not CANCELED): the edit form's per-container Xóa gate. Optional so a
      *  rolling deployment can lag the wire; absent → no trip fact (the gate

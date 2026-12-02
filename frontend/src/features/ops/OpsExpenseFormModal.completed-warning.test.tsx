@@ -106,3 +106,23 @@ describe('ops expense form — cost-locked lot names the lock before entry (SIL-
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
   });
 });
+
+// QA retest 02/12 (build 74d7af0d): the 409 came from the LOT cost lock while
+// accountingLocked was false — the modal showed the amber promise, enabled
+// Save, then died on POST 409. The cost lock must gate exactly like the
+// accounting lock: banner first, no promise, dead Save.
+describe('ops expense form — LOT cost lock gates entry too (SIL-1494 QA retest 02/12)', { timeout: 20_000 }, () => {
+  const costLockedOrder: OpsOrderItem = { ...completedOrder, id: 1603, accountingLocked: false, costLocked: true };
+
+  it('COMPLETED + khóa lô chi phí (kế toán mở): banner khóa chi phí hiện ngay, không hứa ghi nhận, Lưu bị khóa', async () => {
+    await show(costLockedOrder);
+    expect(screen.getByText(/Lô hàng đã khóa chi phí\. Cần Quản trị, Giám đốc hoặc Kế toán mở khóa/)).toBeVisible();
+    expect(screen.queryByText(/khoản chi vẫn được ghi nhận/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+  });
+
+  it('lô chỉ khóa chi phí KHÔNG hiện cảnh báo đối soát khả hành', async () => {
+    await show(costLockedOrder);
+    expect(screen.queryByText(/Lô hàng đã hoàn thành — khoản chi vẫn được ghi nhận/)).not.toBeInTheDocument();
+  });
+});

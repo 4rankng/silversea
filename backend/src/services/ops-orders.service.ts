@@ -153,6 +153,21 @@ export async function listOpsOrders(
     ).map((row) => row.shipmentId),
   );
 
+  // SIL-1494 QA retest 02/12 — the accounting lock is not the only 409: an
+  // active LOT cost lock rejects every ops expense write with the shared
+  // message (assertShipmentCostUnlocked). Surface it on the same item so the
+  // modal can gate banner + Save before entry, exactly like accountingLocked.
+  const costLockedShipmentIds = new Set<number>(
+    shipmentIds.length === 0 ? [] : (await db
+      .select({ shipmentId: s.shipmentCostLocks.shipmentId })
+      .from(s.shipmentCostLocks)
+      .where(and(
+        inArray(s.shipmentCostLocks.shipmentId, shipmentIds),
+        isNull(s.shipmentCostLocks.unlockedAt),
+      ))
+    ).map((row) => row.shipmentId),
+  );
+
   return rows.map((row) => {
     // id↔number pairs stay aligned; only numbered vỏ enter the two projected
     // arrays so the expense form's value/label zip can never mispair.
@@ -183,6 +198,7 @@ export async function listOpsOrders(
       cargoMode: row.cargoMode,
       packageCount: row.packageCount,
       accountingLocked: lockedShipmentIds.has(row.id),
+      costLocked: costLockedShipmentIds.has(row.id),
     };
   });
 }

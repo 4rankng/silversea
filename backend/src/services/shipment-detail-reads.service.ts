@@ -522,6 +522,13 @@ export async function listShipmentCarrierAssignments(shipmentId: number, executo
     carrierType: s.shipmentFulfillments.plannedCarrierType,
     externalCarrierId: s.shipmentFulfillments.plannedExternalCarrierId,
     externalCarrierName: CUSTOMER_OPERATIONAL_NAME,
+    // SIL-1508 (DIS-09) — external driver contact rides the same read-through
+    // law as the plate (SIL-714): the live trip's trip_carrier_info contact,
+    // else the planned fulfillment fields. Without these two columns the
+    // ledger's PHÂN XE row seeded empty and the "Tài xế:" readback chip could
+    // never render (QA retest 02/12, fixture SHP-2612-00047).
+    externalDriverName: sql<string | null>`coalesce(${s.tripCarrierInfo.externalDriverName}, ${s.shipmentFulfillments.plannedExternalDriverName})`,
+    externalDriverPhone: sql<string | null>`coalesce(${s.tripCarrierInfo.externalDriverPhone}, ${s.shipmentFulfillments.plannedExternalDriverPhone})`,
     // SIL-1160 (K10.16): whether the fulfillment rides a LIVE trip (not
     // soft-deleted, not CANCELED) — the same law as the lot-level
     // hasLiveTrips and the drawer's per-row Xóa guard. The Sửa lô form reads
@@ -540,6 +547,7 @@ export async function listShipmentCarrierAssignments(shipmentId: number, executo
       isNull(s.trips.deletedAt),
       ne(s.trips.status, 'CANCELED'),
     ))
+    .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
     .where(and(
       eq(s.shipmentFulfillments.shipmentId, shipmentId),
       isNull(s.shipmentFulfillments.canceledAt),

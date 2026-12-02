@@ -31,6 +31,9 @@ export interface OpsOrderItem {
   /** SIL-1494 (UX-08): the lot carries an active accounting lock — expense
    *  writes are refused, so the form must say so before entry. */
   accountingLocked?: boolean;
+  /** SIL-1494 QA retest 02/12: active LOT cost lock — the OTHER 409 the
+   *  expense form must name up front (assertShipmentCostUnlocked). */
+  costLocked?: boolean;
 }
 
 export interface OpsWalletSummary {
