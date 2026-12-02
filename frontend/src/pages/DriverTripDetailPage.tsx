@@ -215,7 +215,15 @@ function DriverTripDetailContent() {
     if (!trip || !validFulfillmentId || closed) return;
     const milestoneIndex = MILESTONES.findIndex((milestone) => milestone.eventType === eventType);
     if (milestoneIndex !== nextMilestoneIndex) return;
-    const idempotencyKey = buildIdempotencyKey('driver', 'task', validFulfillmentId, 'milestone', eventType, 'version', trip.version);
+    // SIL-1521 — one FRESH key per press (the unlock/reconcile precedent): the
+    // deterministic driver:task:<fid>:milestone:<type>:version:<trip.version>
+    // key collided with the FIRST dispatch's stored row when ops re-issued the
+    // order (re-created trip on the same fulfillment — version resets, key
+    // repeats), and the replayed payload carries a new occurredAt, so the hash
+    // differs and runIdempotent answers 409 "Khóa giao dịch trùng" instead of
+    // recording the acceptance. A per-press UUID never hits a stored key; a
+    // genuine double-accept lands on the BE milestone-sequence 409 instead.
+    const idempotencyKey = crypto.randomUUID();
     setAccepting(true);
     try {
       await driverClient.recordProgress(validFulfillmentId, {

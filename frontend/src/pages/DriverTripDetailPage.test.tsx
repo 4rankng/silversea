@@ -2493,6 +2493,32 @@ describe('other-running-trips soft notice (CR-011)', () => {
     progress.mockRestore();
   });
 
+  it('SIL-1521: each accept press ships a FRESH Idempotency-Key — a re-dispatch second press can never replay the first dispatch’s stored key', async () => {
+    // Repro: đợt phát lại reused the deterministic key
+    // driver:task:<fid>:milestone:order_received:version:<trip.version> — a
+    // re-created trip on the same fulfillment repeats the version, the key
+    // hits the FIRST dispatch's stored row with a different payload (new
+    // occurredAt), and the driver's accept 409'd "Khóa giao dịch trùng".
+    boardItems = [];
+    useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED, tradeDirection: 'IMPORT' }), isLoading: false, error: null, refetch: vi.fn().mockResolvedValue(undefined) });
+    useDriverTaskProgressMock.mockReturnValue({ data: { items: [] }, isLoading: false, refetch: vi.fn().mockResolvedValue(undefined) });
+    const progress = vi.spyOn(driverClient, 'recordProgress').mockResolvedValue({} as never);
+    progress.mockClear();
+    renderPage();
+    const button = await screen.findByRole('button', { name: /Nhận lệnh vận chuyển/ });
+    fireEvent.click(button);
+    await waitFor(() => expect(progress).toHaveBeenCalledTimes(1));
+    // Round 2 — the re-dispatch press: same fulfillment, same visible state,
+    // but the wire must carry a NEW key so it can never match the stored one.
+    fireEvent.click(button);
+    await waitFor(() => expect(progress).toHaveBeenCalledTimes(2));
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    expect(progress.mock.calls[0]![2]).toMatch(uuid);
+    expect(progress.mock.calls[1]![2]).toMatch(uuid);
+    expect(progress.mock.calls[1]![2]).not.toBe(progress.mock.calls[0]![2]);
+    progress.mockRestore();
+  });
+
   it('an ordinary accept failure stays a plain error toast — no blocking banner ever', async () => {
     boardItems = [];
     useDriverTaskDetailMock.mockReturnValue({ data: makeTaskDetail({ status: TripStatus.CREATED, tradeDirection: 'IMPORT' }), isLoading: false, error: null, refetch: vi.fn() });
