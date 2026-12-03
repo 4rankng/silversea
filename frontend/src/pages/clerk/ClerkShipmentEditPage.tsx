@@ -16,7 +16,9 @@ import { ShipmentCreateWorkspace } from '../../features/shipments/create/Shipmen
  */
 export default function ClerkShipmentEditPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  // SIL-1508 seam: useAuth() is null outside AuthProvider (bare test renders
+  // and any future un-wired host) — degrade to logged-out instead of crash.
+  const { user } = useAuth() ?? { user: null };
   const shipmentId = Number(id);
   if (!Number.isInteger(shipmentId) || shipmentId <= 0) {
     return <Navigate to="/shipments" replace />;
