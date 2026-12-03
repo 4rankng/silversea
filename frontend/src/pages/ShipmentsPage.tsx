@@ -137,6 +137,13 @@ export default function ShipmentsPage() {
   // /shipments/:id authority"): intake editors get the shared form in edit
   // context, everyone else gets the SAME shared form read-only (view context).
   const canEditLot = !!user?.role && (user.role === Role.ADMIN || user.role === Role.MANAGER || user.role === Role.CUS);
+  // SIL-1508 (DIS-09): the drawer's PHÂN XE contact edit mirrors the BE plan
+  // endpoint's requireRoles exactly (ADMIN/MANAGER/DISPATCHER — the same law
+  // as /dispatch-detail). CUS reaches the drawer's edit form and reads the
+  // recorded contact read-only: every driver-contact write route
+  // (/dispatch-detail-plan-rows/:id/plan|carrier, /trips/:id/reassign)
+  // refuses CUS.
+  const canEditDriverContact = !!user?.role && (user.role === Role.ADMIN || user.role === Role.MANAGER || user.role === Role.DISPATCHER);
   const userRole = getModernRole(user?.role || '').toUpperCase();
   const isOps = userRole === Role.OPS || userRole === 'FORWARDER';
   // SIL-748 (owner product decision 09/11): CUS declares lot expenses from the
@@ -824,7 +831,7 @@ export default function ShipmentsPage() {
                   context) — never the page navigation. */}
               <ShipmentCreateWorkspace
                 {...(canEditLot
-                  ? { editTarget: { shipmentId: drawerItem.id } }
+                  ? { editTarget: { shipmentId: drawerItem.id, canEditDriverContact } }
                   : { viewTarget: { shipmentId: drawerItem.id } })}
                 hostExits={{
                   onSaved: closeDrawerAfterSave,

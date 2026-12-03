@@ -1,4 +1,6 @@
 import { Navigate, useParams } from 'react-router-dom';
+import { Role } from '@tingting/shared';
+import { useAuth } from '../../hooks/useAuth';
 import { ShipmentCreateWorkspace } from '../../features/shipments/create/ShipmentCreateWorkspace';
 
 /**
@@ -6,12 +8,19 @@ import { ShipmentCreateWorkspace } from '../../features/shipments/create/Shipmen
  * Tạo lô hàng workspace in edit mode (same fields, same layout, same
  * validation; submit PATCHes the lot). An invalid id lands on the detail
  * route's own not-found handling instead of a broken form.
+ *
+ * SIL-1508 (DIS-09): the PHÂN XE contact edit rides the same host-owned-role
+ * law as the /shipments drawer — the BE plan endpoint's requireRoles
+ * (ADMIN/MANAGER/DISPATCHER). The route guard (shipmentEditorOnly) admits
+ * CUS too, and CUS reads the recorded contact read-only.
  */
 export default function ClerkShipmentEditPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const shipmentId = Number(id);
   if (!Number.isInteger(shipmentId) || shipmentId <= 0) {
     return <Navigate to="/shipments" replace />;
   }
-  return <ShipmentCreateWorkspace editTarget={{ shipmentId }} />;
+  const canEditDriverContact = !!user?.role && (user.role === Role.ADMIN || user.role === Role.MANAGER || user.role === Role.DISPATCHER);
+  return <ShipmentCreateWorkspace editTarget={{ shipmentId, canEditDriverContact }} />;
 }

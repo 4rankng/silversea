@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../lib/api';
 import { actionErrorMessage, NETWORK_FAILURE_SAVE_MESSAGE } from '../../../lib/api/action-error';
+import { updateDispatchDetailPlan } from '../../../api/dispatchPlanningClient';
 import { useToast } from '../../../components/shared/Toast';
 import {
   createShipmentDeclaration,
@@ -88,6 +89,32 @@ interface UseShipmentCreateWorkflowArgs {
    * inline warning (the inline effect may have raced the submit).
    */
   onDuplicateConflict?: (conflict: ShipmentReferenceConflict) => void;
+  /**
+   * SIL-1508 (DIS-09) — the edit-mode PHÂN XE section's TOUCHED external
+   * driver contacts (draft ≠ baseline). Each rides the SAME atomic dispatch
+   * plan endpoint the /dispatch-detail editor uses — one write law
+   * (ADMIN/MANAGER/DISPATCHER; CUS never reaches this array), one contact
+   * contract (undefined = unchanged, ''/null = clear), and the BE keeps the
+   * trip's Đã phát lệnh status and the lot note untouched. The strict plan
+   * contract re-asserts the row's stored estimates, so each entry echoes the
+   * detail wire's numbers unchanged. Empty/absent → no plan call at all.
+   */
+  driverContactSaves?: Array<{
+    fulfillmentId: number;
+    fulfillmentVersion: number;
+    externalCarrierId: number;
+    plannedRevenue: number | null;
+    plannedCarrierCost: number | null;
+    externalDriverName: string | null;
+    externalDriverPhone: string | null;
+  }>;
+  /**
+   * Per-row success echo: the plan save bumps the fulfillment version, so
+   * the workspace resets that row's baseline (values + version) — a save
+   * whose sibling row failed retries only the failed row, with fresh
+   * versions and no double write on the saved one.
+   */
+  onDriverContactSaved?: (fulfillmentId: number, nextVersion: number, name: string | null, phone: string | null) => void;
 }
 
 /** Owns the durable create/retry state machine; presentation stays in the workspace. */
@@ -101,6 +128,8 @@ export function useShipmentCreateWorkflow({
   editSeed,
   customerNotes,
   onDuplicateConflict,
+  driverContactSaves,
+  onDriverContactSaved,
 }: UseShipmentCreateWorkflowArgs) {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -268,6 +297,29 @@ export function useShipmentCreateWorkflow({
         }
       }
 
+      // SIL-1508 (DIS-09) — the touched external-driver contacts ride the
+      // SAME atomic dispatch plan endpoint the /dispatch-detail editor uses.
+      // expectedShipmentVersion is the workflow's LIVE version (the root PUT
+      // and container reconcile above already bumped it); the plan write
+      // leaves the shipment version untouched, so the state machine's
+      // subsequent steps stay version-consistent. The BE syncs the contact
+      // onto the live trip (read-through law), keeps the trip status and the
+      // lot note untouched, and answers the verbatim 409 when the driver
+      // already acknowledged the job. Idempotency keys ride the client fn.
+      for (const contact of driverContactSaves ?? []) {
+        const result = await updateDispatchDetailPlan(contact.fulfillmentId, {
+          expectedFulfillmentVersion: contact.fulfillmentVersion,
+          expectedShipmentVersion: attempt.version,
+          carrierType: 'EXTERNAL',
+          externalCarrierId: contact.externalCarrierId,
+          plannedRevenue: contact.plannedRevenue,
+          plannedCarrierCost: contact.plannedCarrierCost,
+          externalDriverName: contact.externalDriverName,
+          externalDriverPhone: contact.externalDriverPhone,
+        });
+        onDriverContactSaved?.(contact.fulfillmentId, result.fulfillmentVersion, contact.externalDriverName, contact.externalDriverPhone);
+      }
+
       if (intent === 'SUBMIT') {
         const submitPayload = {
           expectedVersion: version,
@@ -330,7 +382,7 @@ export function useShipmentCreateWorkflow({
     } finally {
       setSaving(null);
     }
-  }, [containers, customerNotes, editSeed, form, navigate, onDuplicateConflict, onSaved, onValidationIssues, readiness, sites, toast]);
+  }, [containers, customerNotes, driverContactSaves, editSeed, form, navigate, onDriverContactSaved, onDuplicateConflict, onSaved, onValidationIssues, readiness, sites, toast]);
 
   return { clearFeedback, reportError: setSubmitError, save, saving, submitError, duplicateConflict };
 }

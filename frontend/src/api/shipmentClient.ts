@@ -332,11 +332,19 @@ export interface ShipmentDetail {
     carrierType: 'OWN' | 'EXTERNAL' | null;
     externalCarrierId: number | null;
     externalCarrierName: string | null;
-    /** SIL-1508 (DIS-09) — external driver contact, live trip read-through
-     *  else planned fulfillment fields; seeds the PHÂN XE inputs and the
-     *  "Tài xế:" readback chip. */
+    // SIL-1508 (DIS-09) — external driver contact, live trip read-through
+    // else planned fulfillment fields; seeds the PHÂN XE inputs and the
+    // "Tài xế:" readback chip.
     externalDriverName?: string | null;
     externalDriverPhone?: string | null;
+    /** SIL-1508 (DIS-09) — the row's stored dispatch estimates ('1500000' |
+     *  null). The Sửa-lô drawer's contact save rides the atomic dispatch plan
+     *  endpoint (/dispatch-detail's own), whose strict contract re-asserts
+     *  these; the drawer echoes the stored values so a contact-only save can
+     *  never erase the dispatcher's numbers. Optional wire fields: a stale
+     *  fixture without them renders the row read-only. */
+    plannedRevenue?: string | null;
+    plannedCarrierCost?: string | null;
     /** SIL-1160 (K10.16) — the assignment rides a LIVE trip (not soft-deleted,
      *  not CANCELED): the edit form's per-container Xóa gate. Optional so a
      *  rolling deployment can lag the wire; absent → no trip fact (the gate

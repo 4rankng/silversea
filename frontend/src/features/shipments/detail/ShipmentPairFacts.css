@@ -32,3 +32,30 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* SIL-1508 (DIS-09) — the Sửa-lô drawer's editable PHÂN XE row: the carrier
+   identity line, then the Tên/SĐT pair. The pair wraps onto its own line and
+   the inputs flex-grow without a forced min-width, so the 390px drawer band
+   stacks the fields instead of scrolling sideways (every row already wraps,
+   never truncates — the same contract as above). */
+.shipment-pair-facts__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.shipment-pair-facts__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 160px;
+  min-width: 0;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.shipment-pair-facts__field .input {
+  width: 100%;
+}

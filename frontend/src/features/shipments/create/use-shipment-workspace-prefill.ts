@@ -4,7 +4,7 @@ import { ApiError } from '../../../lib/api';
 import { ShipmentStatus } from '@tingting/shared';
 import type { ShipmentDocumentSet, ShipmentLotStatusSummary } from '@tingting/shared';
 import type { ShipmentContainerDraft, ShipmentCreateFormState } from './shipment-create-model';
-import { buildShipmentEditPrefill, shipmentDriverContacts, type ShipmentEditSeed } from './shipment-edit-prefill';
+import { buildShipmentEditPrefill, shipmentDriverContacts, type ShipmentEditDetail, type ShipmentEditSeed } from './shipment-edit-prefill';
 import { shipmentPairFacts, type ShipmentPairFacts } from '../detail/shipment-pair-facts';
 
 interface UseShipmentWorkspacePrefillArgs {
@@ -76,6 +76,11 @@ export function useShipmentWorkspacePrefill({
   // SIL-1508 (DIS-09) — the lot's recorded external driver contacts, kept
   // across reloads like the seed so the PHÂN XE readback never flashes empty.
   const [viewDriverContacts, setViewDriverContacts] = useState<string[]>([]);
+  // SIL-1508 (DIS-09) — the SAME payload's structured carrier assignments:
+  // the edit-mode PHÂN XE section's per-row source (fulfillment id/version +
+  // stored contact + estimates echo for the plan save). Kept across reloads
+  // like the sibling readback so the rows never flash empty while refetching.
+  const [viewCarrierAssignments, setViewCarrierAssignments] = useState<ShipmentEditDetail['carrierAssignments']>([]);
 
   useEffect(() => {
     if (pinnedShipmentId == null) return;
@@ -105,6 +110,9 @@ export function useShipmentWorkspacePrefill({
         // SIL-1508 (DIS-09) — the same payload's external driver contacts
         // (read-through law), the PHÂN XE readback rows on the review page.
         setViewDriverContacts(shipmentDriverContacts(detail.carrierAssignments));
+        // SIL-1508 (DIS-09) — the same payload's structured assignments, the
+        // edit-mode PHÂN XE section's per-row source.
+        setViewCarrierAssignments(detail.carrierAssignments ?? []);
         // SIL-453: the review page's cost drawer names the lot by its
         // business key (AGENTS §2: internal ids never display).
         setViewLotCode(detail.shipment.shipmentCode ?? detail.shipment.blNumber ?? detail.shipment.bookingRef ?? null);
@@ -159,5 +167,5 @@ export function useShipmentWorkspacePrefill({
     // comment above describes.
   }, [pinnedShipmentId, reloadNonce, setContainers, setCustomerNotes, setForm, viewMode]);
 
-  return { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewLotCode, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, viewDriverContacts, reload };
+  return { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewLotCode, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, viewDriverContacts, viewCarrierAssignments, reload };
 }

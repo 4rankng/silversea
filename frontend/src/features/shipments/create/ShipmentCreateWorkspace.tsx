@@ -81,6 +81,26 @@ const newContainer = createEmptyContainer;
 const LOCKED_DECLARATION_REASON = 'Lô hàng đã khóa kế toán; không thể sửa tờ khai.';
 
 /**
+ * SIL-1508 (DIS-09) — one editable external-driver contact row in the
+ * drawer's PHÂN XE section. `initial*` is the pristine wire pair (the
+ * touch-gate baseline); `version` is the fulfillment's optimistic-lock
+ * version the plan save needs, refreshed by each successful save.
+ */
+interface DriverContactDraft {
+  fulfillmentId: number;
+  version: number;
+  externalCarrierId: number;
+  carrierLabel: string;
+  containerLabel: string | null;
+  revenueRaw: string | null;
+  carrierCostRaw: string | null;
+  name: string;
+  phone: string;
+  initialName: string;
+  initialPhone: string;
+}
+
+/**
  * SIL-171 (FB-147): "Sửa lô" opens THIS workspace in edit mode. `editTarget`
  * pins the lot: the detail is fetched once, mapped onto the same form state
  * (validation identical to create), and the workflow PATCHes the existing lot
@@ -94,7 +114,13 @@ const LOCKED_DECLARATION_REASON = 'Lô hàng đã khóa kế toán; không thể
  * form layout everywhere: create → view → edit.
  */
 export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, actionsHost }: {
-  editTarget?: { shipmentId: number };
+  /** `canEditDriverContact` (SIL-1508) rides the target under the same
+   *  host-owned-role law: the BE driver-contact write (`PATCH
+   *  /dispatch-detail-plan-rows/:id/plan`) admits ADMIN/MANAGER/DISPATCHER —
+   *  CUS reaches the drawer's edit form and reads the contact read-only.
+   *  Hosts owning useAuth pass the flag; the workspace owns the drafts and
+   *  the save wiring. */
+  editTarget?: { shipmentId: number; canEditDriverContact?: boolean };
   /** `canEditLot` rides the target so the host page (owner of useAuth)
    *  decides the role gate; the workspace layers the accounting lock on top.
    *  `canDeleteLot` (SIL-688) follows the same pattern: the host reads
@@ -227,13 +253,75 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
   // SIL-171 edit + SIL-481 view: the pinned-lot fetch/prefill lives in its
   // own hook (structure-guard split debt, D1 note).
   const pinnedShipmentId = editTarget?.shipmentId ?? viewTarget?.shipmentId;
-  const { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, viewDriverContacts, reload: reloadLot } = useShipmentWorkspacePrefill({
+  const { editSeed, editLoadError, editLoadNotFound, viewLocked, editBaselineRef, viewDocumentSet, viewStatusSummary, viewLotCompleted, viewPairFacts, viewDriverContacts, viewCarrierAssignments, reload: reloadLot } = useShipmentWorkspacePrefill({
     pinnedShipmentId,
     viewMode,
     setForm,
     setContainers,
     setCustomerNotes,
   });
+
+  // ── SIL-1508 (DIS-09): the drawer's PHÂN XE contact drafts. One draft per
+  // EXTERNAL carrier assignment (the wire's read-through pair); the editable
+  // branch renders inputs only for the roles the BE plan endpoint admits —
+  // CUS (and any other non-dispatch role) reads the same rows as chips below.
+  const editCanEditDriverContact = Boolean(editTarget?.canEditDriverContact);
+  const [driverContacts, setDriverContacts] = useState<DriverContactDraft[]>([]);
+  // Re-seeded whenever a (re)read lands: the drafts mirror the wire like the
+  // form prefill does. `initial*` is the baseline the touch gate and the
+  // dirty/leave guard read; a per-row successful plan save rewrites it, so a
+  // partially-failed sequence retries only the rows that still differ.
+  useEffect(() => {
+    setDriverContacts((viewCarrierAssignments ?? [])
+      .filter((row) => row.carrierType === 'EXTERNAL' && row.externalCarrierId != null)
+      .map((row) => ({
+        fulfillmentId: row.fulfillmentId,
+        version: row.fulfillmentVersion,
+        externalCarrierId: row.externalCarrierId as number,
+        carrierLabel: row.externalCarrierName ?? 'Nhà xe ngoài',
+        containerLabel: row.containerTypeName ?? row.containerTypeCode ?? null,
+        revenueRaw: row.plannedRevenue ?? null,
+        carrierCostRaw: row.plannedCarrierCost ?? null,
+        name: (row.externalDriverName ?? '').trim(),
+        phone: (row.externalDriverPhone ?? '').trim(),
+        initialName: (row.externalDriverName ?? '').trim(),
+        initialPhone: (row.externalDriverPhone ?? '').trim(),
+      })));
+  }, [viewCarrierAssignments]);
+  const driverContactsDirty = driverContacts.some((row) => (
+    row.name !== row.initialName || row.phone !== row.initialPhone
+  ));
+  // Touch-gated like the /dispatch-detail editor: an untouched row never
+  // reaches the wire (no plan call, no version bump, no audit noise). The
+  // estimates echo converts with the dispatch grid's own law (parseEst): a
+  // stored numeric string rides back as a number, an empty cell as null —
+  // a contact-only save must never rewrite the dispatcher's numbers.
+  const driverContactSaves = useMemo(() => (
+    !viewMode && editCanEditDriverContact
+      ? driverContacts
+          .filter((row) => row.name !== row.initialName || row.phone !== row.initialPhone)
+          .map((row) => ({
+            fulfillmentId: row.fulfillmentId,
+            fulfillmentVersion: row.version,
+            externalCarrierId: row.externalCarrierId,
+            plannedRevenue: row.revenueRaw != null && row.revenueRaw.trim() !== '' ? Number(row.revenueRaw) : null,
+            plannedCarrierCost: row.carrierCostRaw != null && row.carrierCostRaw.trim() !== '' ? Number(row.carrierCostRaw) : null,
+            externalDriverName: row.name.trim() === '' ? null : row.name.trim(),
+            externalDriverPhone: row.phone.trim() === '' ? null : row.phone.trim(),
+          }))
+      : []
+  ), [driverContacts, editCanEditDriverContact, viewMode]);
+  function handleDriverContactSaved(fulfillmentId: number, nextVersion: number, name: string | null, phone: string | null) {
+    setDriverContacts((current) => current.map((row) => (
+      row.fulfillmentId === fulfillmentId
+        ? { ...row, version: nextVersion, name: name ?? '', phone: phone ?? '', initialName: name ?? '', initialPhone: phone ?? '' }
+        : row
+    )));
+  }
+  const showDriverContactEditor = !viewMode && editCanEditDriverContact && driverContacts.length > 0;
+  const showDriverContactSection = viewMode
+    ? viewDriverContacts.length > 0
+    : showDriverContactEditor || viewDriverContacts.length > 0;
 
   useEffect(() => {
     let revalidateInFlight = false;
@@ -396,7 +484,10 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
       // Prefill still in flight: the untouched EMPTY_FORM is not user data,
       // so the page cannot be dirty before the baseline exists.
       if (editBaselineRef.current === null) return false;
-      return editBaselineRef.current !== JSON.stringify([form, containers, customerNotes]);
+      // SIL-1508 (DIS-09): a typed driver contact is data too — the leave
+      // guard must arm on a contact-only edit exactly like on a form edit.
+      return driverContactsDirty
+        || editBaselineRef.current !== JSON.stringify([form, containers, customerNotes]);
     }
     const hasFormData = Object.entries(form).some(([key, value]) => (
       key === 'cargoMode' ? value !== EMPTY_FORM.cargoMode
@@ -414,7 +505,7 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
       Object.entries(row).some(([key, value]) => key !== 'key' && value !== '' && value !== undefined)
     ));
     return hasFormData || hasContainerData || customerNotes.trim() !== '';
-  }, [containers, customerNotes, editBaselineRef, editTarget, form, viewMode]);
+  }, [containers, customerNotes, driverContactsDirty, editBaselineRef, editTarget, form, viewMode]);
 
   // ── UX-03 (QA 28/11, staging): leaving /shipments/new through the sidebar,
   // browser Back or a refresh threw the typed draft away without a word. The
@@ -488,6 +579,11 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
     onValidationIssues: setValidationIssues,
     customerNotes,
     onDuplicateConflict: reportServerConflict,
+    // SIL-1508 (DIS-09): the touched PHÂN XE contacts ride the same save —
+    // the plan step fires after the lot PATCH and closes before onSaved, so
+    // "Lưu thay đổi" can never strand a typed contact on a dismissed drawer.
+    driverContactSaves,
+    onDriverContactSaved: handleDriverContactSaved,
     // UX-03: a successful save IS the leave — the stored draft dies with it
     // and the guard clears as the workspace unmounts. onSaved replaces the
     // hook's internal landing with the SAME destination law (create → the
@@ -1508,22 +1604,77 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
             <ShipmentPairFacts facts={viewPairFacts} />
           )}
 
-          {/* SIL-1508 (DIS-09) — the review page's PHÂN XE readback: the
-              recorded external driver contact ('Tài xế: tên · sđt'), the
-              detail wire's assignment chips through the plate's read-through
-              law. A containerless LCL lot owns no container line anywhere on
-              this page, so these rows are the ONLY place the pair can be
-              discovered; a lot with no recorded contact prints nothing
-              (absence is not data). View mode only — the intake-shaped form
-              deliberately carries no PHÂN XE section. */}
-          {viewMode && viewDriverContacts.length > 0 && (
+          {/* SIL-1508 (DIS-09) — the PHÂN XE block. View mode keeps the
+              read-only readback chips (the recorded 'Tài xế: tên · sđt' pair
+              through the plate's read-through law). Edit mode — the QA
+              repro's exact gap: the drawer opened the intake-shaped form with
+              NO driver surface at all — now renders one row per EXTERNAL
+              carrier assignment: recorded contact as INPUTS for the roles the
+              BE plan endpoint admits (ADMIN/MANAGER/DISPATCHER — the same
+              requireRoles law as /dispatch-detail; CUS reaches the drawer's
+              edit form but every driver-contact write route refuses it, so
+              CUS reads chips), saved by the form's Lưu thay đổi through the
+              workflow's plan step. A lot with no EXTERNAL fulfillment prints
+              nothing (absence is not data). */}
+          {showDriverContactSection && (
             <section className="shipment-pair-facts" aria-label="Phân xe">
-              {viewDriverContacts.map((contact) => (
-                <div key={contact} className="shipment-pair-facts__row">
-                  <span className="shipment-pair-facts__label">PHÂN XE</span>
-                  <span className="shipment-pair-facts__value">{`Tài xế: ${contact}`}</span>
-                </div>
-              ))}
+              {showDriverContactEditor ? (
+                driverContacts.map((row) => (
+                  <div key={row.fulfillmentId} className="shipment-pair-facts__row">
+                    <span className="shipment-pair-facts__label">PHÂN XE</span>
+                    <span className="shipment-pair-facts__value">
+                      {row.containerLabel ? `${row.carrierLabel} · ${row.containerLabel}` : row.carrierLabel}
+                    </span>
+                    <span className="shipment-pair-facts__fields">
+                      <label className="shipment-pair-facts__field">
+                        <span>Tên tài xế</span>
+                        <input
+                          className="input"
+                          type="text"
+                          value={row.name}
+                          maxLength={100}
+                          placeholder="Tên tài xế xe ngoài"
+                          disabled={controlsDisabled}
+                          aria-label={`Tên tài xế — ${row.carrierLabel}`}
+                          onChange={(event) => {
+                            const { value } = event.target;
+                            setDriverContacts((current) => current.map((entry) => (
+                              entry.fulfillmentId === row.fulfillmentId ? { ...entry, name: value } : entry
+                            )));
+                            clearFeedback();
+                          }}
+                        />
+                      </label>
+                      <label className="shipment-pair-facts__field">
+                        <span>SĐT tài xế</span>
+                        <input
+                          className="input"
+                          type="tel"
+                          value={row.phone}
+                          maxLength={20}
+                          placeholder="SĐT tài xế xe ngoài"
+                          disabled={controlsDisabled}
+                          aria-label={`SĐT tài xế — ${row.carrierLabel}`}
+                          onChange={(event) => {
+                            const { value } = event.target;
+                            setDriverContacts((current) => current.map((entry) => (
+                              entry.fulfillmentId === row.fulfillmentId ? { ...entry, phone: value } : entry
+                            )));
+                            clearFeedback();
+                          }}
+                        />
+                      </label>
+                    </span>
+                  </div>
+                ))
+              ) : (
+                viewDriverContacts.map((contact) => (
+                  <div key={contact} className="shipment-pair-facts__row">
+                    <span className="shipment-pair-facts__label">PHÂN XE</span>
+                    <span className="shipment-pair-facts__value">{`Tài xế: ${contact}`}</span>
+                  </div>
+                ))
+              )}
             </section>
           )}
 

@@ -529,6 +529,14 @@ export async function listShipmentCarrierAssignments(shipmentId: number, executo
     // never render (QA retest 02/12, fixture SHP-2612-00047).
     externalDriverName: sql<string | null>`coalesce(${s.tripCarrierInfo.externalDriverName}, ${s.shipmentFulfillments.plannedExternalDriverName})`,
     externalDriverPhone: sql<string | null>`coalesce(${s.tripCarrierInfo.externalDriverPhone}, ${s.shipmentFulfillments.plannedExternalDriverPhone})`,
+    // SIL-1508 (DIS-09) — the row's stored estimates. The Sửa-lô drawer's
+    // driver-contact save reuses the atomic plan endpoint (/dispatch-detail's
+    // own, same ADMIN/MANAGER/DISPATCHER role law), whose strict contract
+    // requires the estimates echo; the drawer sends these values back
+    // unchanged so a contact-only save never rewrites the dispatcher's
+    // numbers.
+    plannedRevenue: s.shipmentFulfillments.plannedRevenue,
+    plannedCarrierCost: s.shipmentFulfillments.plannedCarrierCost,
     // SIL-1160 (K10.16): whether the fulfillment rides a LIVE trip (not
     // soft-deleted, not CANCELED) — the same law as the lot-level
     // hasLiveTrips and the drawer's per-row Xóa guard. The Sửa lô form reads
