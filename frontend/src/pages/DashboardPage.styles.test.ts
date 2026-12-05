@@ -28,14 +28,15 @@ describe('dashboard introduction wrapping — DASH-POLISH-001', () => {
 
 // QA 28/11 wave — fleet card and KPI strip.
 describe('dashboard QA 28/11 — fleet scope labels and KPI grid balance', () => {
-  it('labels the transit stat with its trip scope (95 trips is not 49 trucks)', () => {
+  it('renders the fleet stat labels bare — scope parentheticals removed', () => {
     expect(source).toContain('Chuyến đang chạy');
-    // SIL-1343 — every fleet-box number states its scope: the trips box names
-    // the trucks behind the trips and the ready box names "chưa chạy", so
-    // /dashboard 26 (xe chưa chạy) vs /fleet 42 (có lái xe) read as two
-    // scopes instead of one contradiction.
-    expect(source).toContain('Chuyến đang chạy ({fleet.runningTrucks}/{fleet.total} xe)');
-    expect(source).toContain('Sẵn sàng (xe chưa chạy)');
+    // 2026-12-05 — the SIL-1343 scope parentheticals were removed from the
+    // fleet card by request; the trips-vs-trucks scope note lives in the
+    // code comment now, not the UI.
+    expect(source).toContain('<div className="k">Sẵn sàng</div>');
+    expect(source).toContain('<div className="k">Chuyến đang chạy</div>');
+    expect(source).not.toContain('xe chưa chạy');
+    expect(source).not.toContain('{fleet.runningTrucks}/{fleet.total}');
   });
 
   it('the KPI row is the shared SummaryRail band — no page-local KPI grid to unbalance', () => {

@@ -16,7 +16,8 @@ export const runningSum = (values: number[]): number[] => {
 };
 
 /** SIL-1314 — bảng 'Tình trạng đội xe': 'Chuyến đang chạy' đếm CHUYẾN (nhãn
- *  đã ghi rõ phạm vi theo SIL-1343/1344), còn 'Sẵn sàng' và 'Tỷ lệ sử dụng'
+ *  không còn ghi phạm vi — parenthetical SIL-1343/1344 gỡ 2026-12-05), còn
+ *  'Sẵn sàng' và 'Tỷ lệ sử dụng'
  *  phải nói trên ĐẦU KÉO — tử/mẫu dùng số đầu kéo đang chạy thật (distinct
  *  truckId của chuyến sống). Lấy số chuyến chia cho tổng đầu kéo từng cho ra
  *  'Tỷ lệ sử dụng 194%' và 'Sẵn sàng 0' với 95 chuyến / 49 đầu kéo. */
