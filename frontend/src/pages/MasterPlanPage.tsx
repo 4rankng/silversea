@@ -12,6 +12,7 @@ import { toastActionError } from '../lib/api/action-error';
 import { DisabledActionTip } from '../components/shared/DisabledActionTip';
 import { SkeletonTable } from '../components/shared/Skeleton';
 import { useDispatchMasterPlan } from '../features/dispatch/master-plan/useDispatchMasterPlan';
+import { notifyDispatchPlanDataChanged } from '../features/dispatch/dispatchPlanDataSync';
 import { exportMasterPlanWorksheet } from '../features/dispatch/master-plan/masterPlanExport';
 import { MasterPlanFilters } from '../features/dispatch/master-plan/MasterPlanFilters';
 import { MasterPlanGrid } from '../features/dispatch/master-plan/MasterPlanGrid';
@@ -378,9 +379,13 @@ export default function MasterPlanPage() {
             // replace the cont body was built on.
             if (isLclLotRow(updated)) {
               void masterPlan.refetch();
+              // CTO 08/12 two-way sync — the detail board re-derives its rows.
+              notifyDispatchPlanDataChanged();
               return;
             }
             masterPlan.replaceItem(updated);
+            // CTO 08/12 two-way sync — the detail board re-derives its rows.
+            notifyDispatchPlanDataChanged();
           }}
         />
       )}
@@ -400,6 +405,8 @@ export default function MasterPlanPage() {
             // column hides itself, the floating bar closes with it).
             exitLclMergeMode();
             masterPlan.refetch();
+            // CTO 08/12 two-way sync — the detail board re-derives its rows.
+            notifyDispatchPlanDataChanged();
           }}
         />
       )}

@@ -15,6 +15,7 @@ import {
 import { configClient } from '../../../api/configClient';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { businessDateISO } from '../../../lib/format';
+import { onDispatchPlanDataChanged } from '../dispatchPlanDataSync';
 
 const PAGE_SIZE = 20;
 
@@ -205,6 +206,25 @@ export function useDispatchMasterPlan() {
   // and once on visibility regain so the dispatcher screen stays in sync
   // with the driver app's "Hoàn thành chuyến" action.
   useAutoRefresh(refetch, 30_000);
+
+  // CTO 08/12 two-way allocation sync — writes from the detail board (the
+  // Điều phối cell assign editor, plate save, hủy phân xe) and other tabs
+  // re-derive the Phân bổ counts here within one debounced background read
+  // instead of waiting for the 30s timer.
+  const syncRefreshTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    const unsubscribe = onDispatchPlanDataChanged(() => {
+      if (syncRefreshTimerRef.current != null) window.clearTimeout(syncRefreshTimerRef.current);
+      syncRefreshTimerRef.current = window.setTimeout(() => {
+        syncRefreshTimerRef.current = null;
+        setRefreshKey((value) => value + 1);
+      }, 300);
+    });
+    return () => {
+      unsubscribe();
+      if (syncRefreshTimerRef.current != null) window.clearTimeout(syncRefreshTimerRef.current);
+    };
+  }, []);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 

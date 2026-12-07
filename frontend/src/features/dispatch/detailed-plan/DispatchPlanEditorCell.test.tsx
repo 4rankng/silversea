@@ -310,38 +310,39 @@ describe('QA-AUDIT-UI-92 complete assignment facts', () => {
 });
 
 describe('SIL-500 — carrier click-to-edit (KHĐ 26/10)', () => {
-  it('an unassigned cell reads ONE muted Chưa phân xe placeholder, not a button (K4.14/SIL-953)', () => {
+  it('an unassigned cell reads ONE muted Chưa phân nhà xe button that opens the editor (CTO 08/12 — supersedes K4.14/SIL-953)', async () => {
     mockFleetResources();
     const unassigned = row();
     unassigned.dispatch = { ...unassigned.dispatch, carrierName: null, assignedPlate: null };
     renderCell(unassigned, {}, { open: false });
-    // K3.98 (SIL-932): one muted label. K4.14 (SIL-953): the unassigned
-    // cell is quiet — no button chrome; the assign verb lives in the ⋯
-    // row menu ('Sửa điều phối').
-    const label = screen.getByText('Chưa phân xe');
+    // CTO rule 08/12: the cell IS the assign affordance — bấm mở editor
+    // điều phối để gán nhà xe + xe ngay tại ô. K3.98's one-label law stands,
+    // renamed; the old 'Chưa phân xe' wording is gone from this surface.
+    const label = screen.getByText('Chưa phân nhà xe');
     expect(label.className).toContain('is-placeholder');
-    expect(label.closest('button')).toBeNull();
-    expect(screen.queryByText('Chưa phân nhà xe')).toBeNull();
+    expect(label.closest('button')).not.toBeNull();
+    expect(screen.queryByText('Chưa phân xe')).toBeNull();
     expect(screen.queryByText('SilverSea')).toBeNull();
     const cell = label.closest('.dispatch-assignment-cell') as HTMLElement;
-    expect(within(cell).getAllByText('Chưa phân xe')).toHaveLength(1);
-    expect(within(cell).queryByRole('button')).toBeNull();
+    expect(within(cell).getAllByText('Chưa phân nhà xe')).toHaveLength(1);
+    fireEvent.click(label);
+    expect(await screen.findByRole('heading', { name: 'Chỉnh sửa điều phối · MSCU1234567' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nhà xe')).not.toBeDisabled();
   });
 
-  it('a carrier-less external row reads the SAME Chưa phân xe label — no Chưa phân nhà xe filler (SIL-932)', () => {
+  it('a carrier-less external row reads the SAME Chưa phân nhà xe label — one label per unassigned shape (CTO 08/12)', () => {
     mockFleetResources();
     const carrierless = row();
     carrierless.dispatch = { ...carrierless.dispatch, carrierType: 'EXTERNAL', carrierName: null, externalCarrierId: null, assignedPlate: null };
     renderCell(carrierless, {}, { open: false });
-    // K3.98 (SIL-932): every unassigned shape carries ONE muted label.
-    // The external-with-no-carrier shape used to fall through to a second
-    // label, 'Chưa phân nhà xe', which QA counted mixed across one page.
-    const label = screen.getByText('Chưa phân xe');
+    // K3.98 (SIL-932) one-label law + CTO 08/12 wording: every unassigned
+    // shape carries the SAME muted label — never two unassigned labels on
+    // one page.
+    const label = screen.getByText('Chưa phân nhà xe');
     expect(label.className).toContain('is-placeholder');
-    expect(label.closest('button')).toBeNull();
-    expect(screen.queryByText('Chưa phân nhà xe')).toBeNull();
+    expect(screen.queryByText('Chưa phân xe')).toBeNull();
     const cell = label.closest('.dispatch-assignment-cell') as HTMLElement;
-    expect(within(cell).getAllByText('Chưa phân xe')).toHaveLength(1);
+    expect(within(cell).getAllByText('Chưa phân nhà xe')).toHaveLength(1);
   });
 
   it('a live issued (not yet accepted) trip opens the editor from the carrier click — SIL-1236', async () => {

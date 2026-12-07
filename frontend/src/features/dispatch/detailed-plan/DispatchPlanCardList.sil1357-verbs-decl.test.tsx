@@ -146,7 +146,7 @@ describe('SIL-1357 — ⋯ menu đủ "Hoàn thành" + "Phát lệnh" theo trạ
     expect(document.querySelector('.dpcard')?.textContent ?? '').not.toContain('Chưa phân xe');
   });
 
-  it('chưa phân xe: cả hai KHÓA (lý do phân xe / chưa phát lệnh)', () => {
+  it('chưa phân nhà xe: cả hai KHÓA (lý do phân xe / chưa phát lệnh)', () => {
     renderCards([row({
       dispatch: {
         carrierType: null, carrierName: null, externalCarrierId: null, externalCarrierVehicleId: null,
@@ -157,7 +157,7 @@ describe('SIL-1357 — ⋯ menu đủ "Hoàn thành" + "Phát lệnh" theo trạ
     const issue = menuItem(menu, 'Phát lệnh');
     const complete = menuItem(menu, 'Hoàn thành');
     expect(issue.getAttribute('aria-disabled')).toBe('true');
-    expect(issue.getAttribute('title')).toBe('Chưa phân xe — lưu điều phối trước khi phát lệnh.');
+    expect(issue.getAttribute('title')).toBe('Chưa phân nhà xe — lưu điều phối trước khi phát lệnh.');
     expect(complete.getAttribute('aria-disabled')).toBe('true');
     expect(complete.getAttribute('title')).toBe('Chưa phát lệnh — chưa có chuyến để hoàn thành.');
   });

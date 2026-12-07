@@ -27,6 +27,7 @@ import { billBookingReference } from '../../../lib/business-reference';
 import { DISPATCH_VERSION_CONFLICT_MESSAGE, STALE_DATA_RELOAD_MESSAGE } from '../../../lib/version-conflict-messages';
 import { dispatchShipment, updateCusShipmentContainerLine, type DispatchShipmentRequest } from '../../../api/shipmentClient';
 import { detectIssueSoftConfirm, detectSaveSoftConfirm } from './dispatchSoftConfirm';
+import { notifyDispatchPlanDataChanged, onDispatchPlanDataChanged } from '../dispatchPlanDataSync';
 
 const PAGE_SIZE = 50;
 
@@ -213,6 +214,26 @@ export function useDispatchDetailPlan() {
   // useAutoRefresh comment in useDispatchMasterPlan for the full rationale.
   useAutoRefresh(refetch, 30_000);
 
+  // CTO 08/12 two-way allocation sync — a write on the sibling board (master
+  // plan popover / LCL truck / group assign, this tab or another browser tab)
+  // re-derives this grid within one debounced background read instead of
+  // waiting for the 30s auto-refresh. Debounced so batch writers (the
+  // quick-assign loop, a group save) collapse into one fetch.
+  const syncRefreshTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    const unsubscribe = onDispatchPlanDataChanged(() => {
+      if (syncRefreshTimerRef.current != null) window.clearTimeout(syncRefreshTimerRef.current);
+      syncRefreshTimerRef.current = window.setTimeout(() => {
+        syncRefreshTimerRef.current = null;
+        refetch();
+      }, 300);
+    });
+    return () => {
+      unsubscribe();
+      if (syncRefreshTimerRef.current != null) window.clearTimeout(syncRefreshTimerRef.current);
+    };
+  }, [refetch]);
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // Three-state header sort: unsorted → ascending → descending → unsorted.
@@ -271,6 +292,10 @@ export function useDispatchDetailPlan() {
           ? { ...item, lotFullyPlated: false }
           : item));
       }
+      // CTO 08/12 two-way sync — the plate write changes the shared
+      // allocation facts; the master board (this tab + other tabs) re-derives
+      // its Phân bổ counts without waiting for the 30s timer.
+      notifyDispatchPlanDataChanged();
       return result;
     } catch (mutationError) {
       const status = (mutationError as { status?: number }).status;
@@ -329,6 +354,9 @@ export function useDispatchDetailPlan() {
             : item;
         }));
       }
+      // CTO 08/12 two-way sync — the carrier write is exactly the fact the
+      // master board's Phân bổ counts aggregate.
+      notifyDispatchPlanDataChanged();
       return result;
     } catch (mutationError) {
       setAssignmentError((mutationError as { status?: number }).status === 409
@@ -501,6 +529,9 @@ export function useDispatchDetailPlan() {
       if (result.lotFullyPlated) {
         setLotBanner(`Lô ${lotBannerReference(row)} đã phân xe đủ.`);
       }
+      // CTO 08/12 two-way sync — the atomic save carries the carrier/vehicle
+      // block the master board's Phân bổ counts aggregate.
+      notifyDispatchPlanDataChanged();
       return result;
     } catch (mutationError) {
       const status = (mutationError as { status?: number }).status;

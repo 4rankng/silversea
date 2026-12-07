@@ -118,10 +118,10 @@ describe('DispatchPlanCardList — 3-dòng info (C3L-01)', () => {
     expect(card.textContent).not.toContain('15E-012.34 · Nguyễn Văn Hải');
   });
 
-  it('unassigned rows read the desktop-cell placeholders (Chưa phân xe / Chưa có tài xế)', () => {
+  it('unassigned rows read the desktop-cell placeholders (Chưa phân nhà xe / Chưa có tài xế)', () => {
     renderCards([row({ dispatch: { ...row().dispatch, carrierType: null, carrierName: null, assignedPlate: null, assignedDriverName: null, assignedDriverPhone: null } })]);
     const info = document.querySelector('.dpcard__info') as HTMLElement;
-    expect(info.querySelector('.dpcard__plate')?.textContent).toBe('Chưa phân xe');
+    expect(info.querySelector('.dpcard__plate')?.textContent).toBe('Chưa phân nhà xe');
     expect(info.querySelector('.dpcard__driver-name')?.textContent).toBe('Chưa có tài xế');
     expect(info.querySelector('.dpcard__driver-phone')).toBeNull();
   });

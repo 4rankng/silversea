@@ -9,6 +9,7 @@ import { AddLotsToCostGroupDialog } from '../features/dispatch/detailed-plan/Add
 import { QuickAssignCarrierModal, type QuickAssignCarrierPayload } from '../features/dispatch/detailed-plan/QuickAssignCarrierModal';
 import { selectPairCandidates } from '../features/dispatch/detailed-plan/pairCandidates';
 import { useDispatchDetailPlan } from '../features/dispatch/detailed-plan/useDispatchDetailPlan';
+import { notifyDispatchPlanDataChanged } from '../features/dispatch/dispatchPlanDataSync';
 import { bulkIssueRowIdentity, bulkIssueRows, bulkIssueTargets, type BulkIssueOutcome, type BulkIssueWarning } from '../features/dispatch/detailed-plan/bulkIssueOrders';
 import { clearBulkIssueProgress, loadBulkIssueProgress, reconcileBulkIssueProgress, saveBulkIssueProgress, type BulkIssueProgress } from '../features/dispatch/detailed-plan/bulkIssueProgress';
 import { StuckTripsBanner } from '../features/dispatch/StuckTripsBanner';
@@ -222,6 +223,9 @@ export default function DispatchDetailPlanPage() {
   const handleExternalPlateSaved = () => {
     setPlateRow(null);
     void detailPlan.refresh();
+    // CTO 08/12 two-way sync — the plate rides the shared allocation facts
+    // (the master board's Đã gán biển pill reads the same column).
+    notifyDispatchPlanDataChanged();
     toast({ kind: 'success', message: 'Đã cập nhật biển số xe ngoài.' });
   };
 
@@ -247,9 +251,12 @@ export default function DispatchDetailPlanPage() {
         await unassignPlannedRow(cancelDispatchRow);
       }
       await detailPlan.refresh();
+      // CTO 08/12 two-way sync — hủy phân xe clears the shared allocation
+      // facts; the master board re-derives its Phân bổ counts.
+      notifyDispatchPlanDataChanged();
       toast({
         kind: 'success',
-        message: 'Đã hủy phân xe. Lô hàng đã trở về trạng thái Chưa phân xe để phân xe mới.',
+        message: 'Đã hủy phân xe. Lô hàng đã trở về trạng thái Chưa phân nhà xe để phân xe mới.',
       });
       setCancelDispatchRow(null);
     } catch (err) {
@@ -963,7 +970,7 @@ export default function DispatchDetailPlanPage() {
         message={
           cancelDispatchRow
             ? (cancelDispatchRow.dispatch.tripId != null && cancelDispatchRow.dispatch.tripStatus !== 'CANCELED'
-              ? `Bạn có chắc chắn muốn hủy phân xe cho lô ${billBookingReference(cancelDispatchRow.docs.billNumber)}? Chuyến xe sẽ bị hủy và lô hàng sẽ được trả về trạng thái Chưa phân xe để bạn có thể phân xe mới.`
+              ? `Bạn có chắc chắn muốn hủy phân xe cho lô ${billBookingReference(cancelDispatchRow.docs.billNumber)}? Chuyến xe sẽ bị hủy và lô hàng sẽ được trả về trạng thái Chưa phân nhà xe để bạn có thể phân xe mới.`
               : `Bạn có chắc chắn muốn hủy phân xe cho lô ${billBookingReference(cancelDispatchRow.docs.billNumber)}? Nhà xe và biển số dự kiến sẽ bị gỡ để bạn có thể phân xe mới.`)
             : ''
         }
