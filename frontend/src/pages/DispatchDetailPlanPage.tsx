@@ -751,7 +751,12 @@ export default function DispatchDetailPlanPage() {
           onStartLclMerge={lclMergeMode ? undefined : startLclMergeFromRow}
           onUnmergeLclGroup={setUnmergeGroupId}
           onUnmergeLclLot={setUnmergeLot}
-          onLclTruckUpdated={() => { void detailPlan.refresh(); }}
+          onLclTruckUpdated={() => {
+            void detailPlan.refresh();
+            // CTO 08/12 two-way sync — the popup's carrier/plate writes stamp
+            // the fulfillment columns the master board aggregates.
+            notifyDispatchPlanDataChanged();
+          }}
           onChangeGroupTruck={setGroupTruckRow}
           onAddLotsToGroup={setAddLotsGroupRow}
           onDeleteLot={canDeleteLot ? requestDeleteLot : undefined}
@@ -1008,6 +1013,9 @@ export default function DispatchDetailPlanPage() {
             // column hides itself and the floating bar closes with it.
             exitLclMergeMode();
             void detailPlan.refresh();
+            // CTO 08/12 two-way sync — persistLclCostCarrier stamps the
+            // allocation columns of every member fulfillment.
+            notifyDispatchPlanDataChanged();
           }}
         />
       )}
@@ -1021,6 +1029,9 @@ export default function DispatchDetailPlanPage() {
           onClose={() => setGroupTruckRow(null)}
           onSaved={() => {
             void detailPlan.refresh();
+            // CTO 08/12 two-way sync — updateLclTruck mirrors the plate onto
+            // the assigned fulfillments the master board aggregates.
+            notifyDispatchPlanDataChanged();
           }}
           onCarrierSave={(pick) => saveGroupCarrier(groupTruckRow, pick)}
         />
@@ -1033,7 +1044,12 @@ export default function DispatchDetailPlanPage() {
           groupRow={addLotsGroupRow}
           candidates={detailPlan.items}
           onClose={() => setAddLotsGroupRow(null)}
-          onAdded={() => { void detailPlan.refresh(); }}
+          onAdded={() => {
+            void detailPlan.refresh();
+            // CTO 08/12 two-way sync — the joined lots' fulfillments gain
+            // the group carrier columns the master board aggregates.
+            notifyDispatchPlanDataChanged();
+          }}
         />
       )}
 
