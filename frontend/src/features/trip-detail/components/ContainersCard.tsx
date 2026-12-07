@@ -7,7 +7,7 @@ import { useAuthedPhotoUrls } from '../../../lib/api/photo';
 import { qk } from '../../../api/keys';
 import { PhotoViewer } from '../../../components/PhotoViewer';
 import '../../../components/PhotoViewer.css';
-import { formatNumber } from '../../../lib/format';
+import { formatWeight } from '../../../lib/format';
 
 /** Shape returned by GET /api/trips/:id/containers (listTripContainers). */
 export interface ServerContainer {
@@ -167,7 +167,9 @@ export function ContainersCard({ tripId }: Props) {
                           <div className="cf">
                             <span className="cf-label">Trọng lượng</span>
                             <span className="cf-value mono">
-                              {c.cargoWeightKg ? `${formatNumber(Number(c.cargoWeightKg))} kg` : '—'}
+                              {/* CTO 02/12 (SIL-1523): container cargo reads tấn;
+                                  synthetic LCL rows hide this fact entirely. */}
+                              {c.cargoWeightKg ? formatWeight(c.cargoWeightKg, 'FCL') : '—'}
                             </span>
                           </div>
                         </>

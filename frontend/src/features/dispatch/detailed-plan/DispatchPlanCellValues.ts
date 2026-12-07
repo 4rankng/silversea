@@ -316,7 +316,7 @@ export function lclCargoLine(row: DispatchDetailPlanRow): string | null {
 export function lclMeasureLine(row: DispatchDetailPlanRow): string | null {
   const lcl = row.lcl;
   const weight = row.container.cargoWeightKg != null && row.container.cargoWeightKg !== ''
-    ? formatWeight(row.container.cargoWeightKg)
+    ? formatWeight(row.container.cargoWeightKg, row.cargoMode)
     : null;
   if (!lcl) return weight;
   return [

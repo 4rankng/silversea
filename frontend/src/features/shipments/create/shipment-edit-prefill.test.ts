@@ -375,13 +375,15 @@ describe('SIL-846 — Trọng tải (Loại xe tính cước) edit prefill', () 
   });
 });
 
-// Spec alignment 24/11 (item 03, wiki §9.2): storage is kg, the LCL input
-// unit is tấn — the edit form hydrates ÷1000 with dead trailing zeros gone.
-describe('24/11 item 03 — LCL weight prefills as tấn', () => {
-  it('converts kg storage to the tấn input ("5000" → "5", "1922" → "1.922", "1200000" → "1200")', () => {
-    expect(buildShipmentEditPrefill(detailFixture({ cargoMode: 'LCL', cargoWeightKg: '5000' })).form.cargoWeightKg).toBe('5');
-    expect(buildShipmentEditPrefill(detailFixture({ cargoMode: 'LCL', cargoWeightKg: '1922' })).form.cargoWeightKg).toBe('1.922');
-    expect(buildShipmentEditPrefill(detailFixture({ cargoMode: 'LCL', cargoWeightKg: '1200000' })).form.cargoWeightKg).toBe('1200');
+// CTO 02/12 (SIL-1523): the LCL input enters KG uniformly (the 24/11 tấn
+// hydration is superseded) — the edit form seeds the stored kg with dead
+// decimals stripped ("15000.00" → "15000"), the FB-069 edit-input contract.
+describe('CTO 02/12 — LCL weight prefills as kg', () => {
+  it('seeds the stored kg as-is ("5000" → "5000", "1922" → "1922", "1200000" → "1200000", "15000.00" → "15000")', () => {
+    expect(buildShipmentEditPrefill(detailFixture({ cargoMode: 'LCL', cargoWeightKg: '5000' })).form.cargoWeightKg).toBe('5000');
+    expect(buildShipmentEditPrefill(detailFixture({ cargoMode: 'LCL', cargoWeightKg: '1922' })).form.cargoWeightKg).toBe('1922');
+    expect(buildShipmentEditPrefill(detailFixture({ cargoMode: 'LCL', cargoWeightKg: '1200000' })).form.cargoWeightKg).toBe('1200000');
+    expect(buildShipmentEditPrefill(detailFixture({ cargoMode: 'LCL', cargoWeightKg: '15000.00' })).form.cargoWeightKg).toBe('15000');
   });
 
   it('null weight hydrates empty; a non-numeric legacy value is echoed, not zeroed', () => {

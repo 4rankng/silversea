@@ -19,7 +19,7 @@ import { useCustomerPortalScope, withCustomerScope } from './CustomerPortalScope
 import '../../styles/record-table.css';
 import '../../styles/operational-table-typography.css';
 import './PortalPages.css';
-import { formatDateTimeVN } from '../../lib/format';
+import { formatDateTimeVN, formatWeight } from '../../lib/format';
 
 interface PortalShipmentDetail {
   shipment: {
@@ -261,10 +261,10 @@ export default function PortalShipmentDetailPage() {
         <section className="portal-section">
           <h2>Containers ({containers.length})</h2>
           <div className="record-table-wrap"><table className="record-table ops-table portal-table">
-            <thead><tr><SortHeader label="Số container" sortKey="containerNumber" sort={containerSort} onSortChange={applyContainerSort} /><SortHeader label="Seal" sortKey="sealNumber" sort={containerSort} onSortChange={applyContainerSort} /><SortHeader label="Lịch giao" sortKey="appointmentAt" sort={containerSort} onSortChange={applyContainerSort} /><SortHeader label="Trọng lượng (kg)" sortKey="cargoWeightKg" sort={containerSort} onSortChange={applyContainerSort} /></tr></thead>
+            <thead><tr><SortHeader label="Số container" sortKey="containerNumber" sort={containerSort} onSortChange={applyContainerSort} /><SortHeader label="Seal" sortKey="sealNumber" sort={containerSort} onSortChange={applyContainerSort} /><SortHeader label="Lịch giao" sortKey="appointmentAt" sort={containerSort} onSortChange={applyContainerSort} /><SortHeader label="Trọng lượng" sortKey="cargoWeightKg" sort={containerSort} onSortChange={applyContainerSort} /></tr></thead>
             <tbody>
               {containers.map((c) => (
-                <tr key={c.id}><td data-label="Số container">{c.containerNumber ?? '—'}</td><td data-label="Seal">{c.sealNumber ?? '—'}</td><td data-label="Lịch giao">{fmt(c.customerAppointmentAt)}</td><td data-label="Trọng lượng (kg)">{c.cargoWeightKg ?? '—'}</td></tr>
+                <tr key={c.id}><td data-label="Số container">{c.containerNumber ?? '—'}</td><td data-label="Seal">{c.sealNumber ?? '—'}</td><td data-label="Lịch giao">{fmt(c.customerAppointmentAt)}</td><td data-label="Trọng lượng">{formatWeight(c.cargoWeightKg, shipment.cargoMode === 'LCL' ? 'LCL' : 'FCL')}</td></tr>
               ))}
             </tbody>
           </table></div>

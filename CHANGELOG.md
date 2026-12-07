@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026-12-07 — feat(fe): SIL-1523 RULE CTO 02/12 — Khối lượng: nhập kg thống nhất + nhãn kg cạnh ô; hiển thị FCL tấn / LCL kg qua formatWeight dùng chung; DB vẫn kg
+
+Quy tắc CTO (ticket SIL-1523): GIỮ NGUYÊN DB lưu kg, chỉ đổi UI nhập + hàm
+format hiển thị. (1) NHẬP: mọi ô nhập khối lượng (Tạo/Sửa lô, Chi tiết cont,
+thẻ chuyến…) nhập thống nhất kg + nhãn kg hiện rõ ngay cạnh ô. (2) HÀNG CONT
+(FCL): tự quy đổi kg → tấn khi hiển thị (÷1.000, bỏ số 0 thập phân vô nghĩa;
+24500 → "24,5 tấn") trên TẤT CẢ màn: CUS, Điều vận, Kế toán, Lái xe. (3) HÀNG
+LẺ (LCL): giữ kg + dấu phân cách hàng nghìn (1922 → "1.922 kg"). Supersede
+spec 24/11 item 03 (ô nhập LCL theo tấn + ×1000) — mọi ô nhập nay là kg.
+
+- **FE format dùng chung** — `lib/format.ts` `formatWeight(kg, mode, options?)`
+  với mode `'FCL' | 'LCL'` BẮT BUỘC (tsc liệt kê từng chỗ hiển thị khi đổi
+  luật): FCL = tấn như CUS-08 (3 số lẻ = precision kg-integer), LCL = kg với
+  grouping vi-VN (2 số lẻ = precision numeric(10,2)). Thêm `formatTonnage` cho
+  trục TRỌNG TẢI (tải trọng xe/cont — "Xe 15 tấn", payload cont) luôn là tấn.
+- **FE hiển thị** — mọi chỗ gọi formatWeight kèm mode đúng hàng: CUS
+  (CusShipmentRow, CusLotView incl. cột cont của drawer LCL, cusExport),
+  Điều vận (DetailedPlanGrid, DispatchPlanCardList, DispatchPlanCellValues,
+  MasterPlanCellValues + 3 thanh chọn gộp LCL «Tổng …» của MasterPlan/
+  DispatchDetail/ShipmentContainers), Kế toán (PhoiPhieuControlPage —
+  'Trọng lượng hàng' FCL; containerPayloadKg → formatTonnage), Lái xe
+  (DriverTripsPage theo classification LẺ/LẤY LẺ → kg, DriverContainerCard
+  tấn — card chỉ render chuyến FCL, SIL-918), portal khách (bảng cont + header
+  bỏ "(kg)", mode theo shipment.cargoMode), ContainersCard màn văn phòng
+  ("4.200 kg" → "4,2 tấn"). Chuỗi cảnh báo pairWeight (chỉ text) giữ nguyên.
+- **FE nhập** — ô LCL "Trọng lượng (tấn)" → "Trọng lượng (kg)" (UnitInput +
+  suffix kg; model bỏ ×1000, prefill bỏ ÷1000 — seed kg thô theo FB-069);
+  thêm nhãn kg cạnh ô cho ContainerAddForm (suffix), ShipmentContainerLedger
+  quick-edit (unit span + aria-label), ContainerInstancesCard (unit span +
+  CSS). Wire/DB không đổi — payload vẫn kg như trước. UnitInput thêm props
+  `error`/`disabled` (tùy chọn, backward-compatible).
+- **Pins** — format.helpers.test (2 mode + formatTonnage, ghim verify CTO
+  24500 → "24,5 tấn" / 1922 → "1.922 kg"); shipment-create-model +
+  shipment-edit-prefill (kg as-is); master-plan/detailed-plan/CUS LCL display
+  '1,922 tấn' → '1.922 kg' (grid/card/export/cus-cards/ShipmentsPage summary);
+  thanh gộp 'Tổng X tấn' → 'Tổng X kg' (MasterPlanPage/gop-hang/
+  AssignTruckGroupDialog); ContainersCard '4.200 kg' → '4,2 tấn'; portal sort
+  header + cells; ClerkShipmentCreatePage label regex tấn → kg.
+- **Verify** — FE scoped 457/457 + 4/4 xanh; `tsc -b` 0; FULL FE 8648/8649 —
+  1 fail còn lại là flake song song của SalaryAttendancePage.workday-save
+  ('thiếu lý do' — `commission-form__error` race, pass 2/2 khi chạy riêng;
+  code lương không nằm trong diff này). Không branch, commit thẳng main; KHÔNG
+  deploy theo QUY TAC.
+
 ## 2026-12-02 — test(repo): clean-clone hợp đồng test — root vitest config ủy quyền frontend + shared build khi install; hết FAIL toàn tập import `@tingting/shared` và collection 2926/8519
 
 Repro QA (clone sạch origin/main b2010385): vitest gọi từ root repo không tải

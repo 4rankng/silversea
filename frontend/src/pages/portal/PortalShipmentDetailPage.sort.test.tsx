@@ -80,8 +80,8 @@ describe('PortalShipmentDetailPage containers sort headers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Seal' }));
     expect(columnByLabel('Seal')).toEqual(['SL-2', 'SL-3', '—']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Trọng lượng (kg)' }));
-    expect(columnByLabel('Trọng lượng (kg)')).toEqual(['1000', '3000', '—']);
+    fireEvent.click(screen.getByRole('button', { name: 'Trọng lượng' }));
+    expect(columnByLabel('Trọng lượng')).toEqual(['1 tấn', '3 tấn', '—']);
   });
   it('keeps a back action while loading and recovers detail errors without leaving the route', async () => {
     apiMock.get.mockRejectedValueOnce(new Error('Unavailable'));

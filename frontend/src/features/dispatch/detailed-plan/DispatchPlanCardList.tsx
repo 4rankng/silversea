@@ -129,7 +129,7 @@ function cargoLine(row: DispatchDetailPlanRow): string {
     return [
       serial,
       row.container.containerTypeLabel,
-      row.container.cargoWeightKg ? formatWeight(row.container.cargoWeightKg) : null,
+      row.container.cargoWeightKg ? formatWeight(row.container.cargoWeightKg, 'FCL') : null,
     ].filter(Boolean).join(' · ');
   }
   return [

@@ -369,7 +369,7 @@ describe('DetailedPlanGrid', () => {
     // pre-FB-092 "Lô hàng lẻ" wording is gone.
     expect(screen.getByText('Lẻ')).toBeTruthy();
     expect(screen.queryByText('MSCU1234567')).toBeNull();
-    expect(screen.getByText(/3,2 tấn/)).toBeTruthy();
+    expect(screen.getByText(/3.200 kg/)).toBeTruthy();
   });
 
   it('shows "Chưa có số" for a missing container number', () => {

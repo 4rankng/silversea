@@ -9,7 +9,7 @@ import { listPhoiPhieuRows, listPhoiPhieuStk, updatePhoiPhieuAccountantNote, typ
 import { qk } from '../../api/keys';
 import { useAuth } from '../../hooks/useAuth';
 import { PhoiPhieuReportSection } from './PhoiPhieuControlPage.reports';
-import { formatCurrency, formatDate, formatMoney, formatWeight, businessDateISO } from '../../lib/format';
+import { formatCurrency, formatDate, formatMoney, formatTonnage, formatWeight, businessDateISO } from '../../lib/format';
 import { billBookingReference } from '../../lib/business-reference';
 import { PageHeader } from '../../components/UI';
 import { Money } from '../../components/shared/Money';
@@ -718,7 +718,7 @@ export default function PhoiPhieuControlPage() {
         facts: [
           { key: 'factory', label: 'Nhà máy', value: row.factoryName ?? 'Chưa có nhà máy', primary: true },
           { key: 'route', label: 'Tuyến', value: row.routeName ?? 'Chưa có tuyến', primary: true },
-          { key: 'container', label: 'Container', value: <>{row.containerNumber ?? '—'} · {row.containerTypeLabel ?? '—'}{row.containerPayloadKg != null ? <> · {formatWeight(row.containerPayloadKg)}</> : null}</>, primary: true },
+          { key: 'container', label: 'Container', value: <>{row.containerNumber ?? '—'} · {row.containerTypeLabel ?? '—'}{row.containerPayloadKg != null ? <> · {formatTonnage(row.containerPayloadKg)}</> : null}</>, primary: true },
           { key: 'date', label: 'Ngày hẹn', value: formatDate(row.transportDate ?? null, { empty: 'Chưa có ngày hẹn' }), primary: true },
           { key: 'phoiDate', label: 'Ngày nhận phơi', value: row.phoiTakenDate ? formatDate(row.phoiTakenDate, { empty: '—' }) : '—' },
           { key: 'status', label: 'Trạng thái', value: row.tripStatus ? STATUS_LABELS[row.tripStatus] ?? '—' : '—', primary: true },
@@ -753,7 +753,7 @@ export default function PhoiPhieuControlPage() {
             : '—' },
           // Ticket 18/11 Task 3.1 — trọng tải merged into the container fact;
           // the 'Trọng tải container' prefixed fact is gone with it.
-          { key: 'weight', label: 'Trọng lượng hàng', value: row.cargoWeightKg != null ? formatWeight(row.cargoWeightKg) : 'Chưa có' },
+          { key: 'weight', label: 'Trọng lượng hàng', value: row.cargoWeightKg != null ? formatWeight(row.cargoWeightKg, 'FCL') : 'Chưa có' },
           { key: 'sites', label: 'Địa điểm nâng / hạ', value: <>{row.liftSite ?? '—'} → {row.dropSite ?? '—'}</> },
           { key: 'truck', label: 'Biển số xe', value: row.plateNumber ?? '—' },
           { key: 'carrier', label: 'Nhà vận tải', value: row.carrierName ?? 'Chưa xác định nhà vận tải' },
@@ -914,7 +914,7 @@ export default function PhoiPhieuControlPage() {
                       mọi màn — formatWeight là hàm dùng chung. */}
                   <span className="ppc-identity">{row.containerNumber ?? '—'}</span>
                   <br /><small>{row.containerTypeLabel ?? '—'}</small>
-                  <br /><small>{formatWeight(row.containerPayloadKg)}</small>
+                  <br /><small>{formatTonnage(row.containerPayloadKg)}</small>
                 </td>
                 )}
                 {!boardColumns.isHidden('diadiem') && <td className="ppc-col--diadiem">{row.liftSite ?? '—'} → {row.dropSite ?? '—'}</td>}

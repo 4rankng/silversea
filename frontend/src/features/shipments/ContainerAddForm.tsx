@@ -162,6 +162,7 @@ export function ContainerAddForm({
           onChange={(event) => setWeightOverride(event.target.value)}
           disabled={saving}
           onKeyDown={escapeCancels}
+          suffix="kg"
         />
         <div className="container-add-form__actions">
           <UUIButton size="sm" color="secondary" onPress={onCancel} isDisabled={saving}>

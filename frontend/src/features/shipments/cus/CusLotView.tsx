@@ -552,11 +552,15 @@ function ContainerGroupCell({
   detail,
   editable,
   actions,
+  weightMode,
 }: {
   line: ShipmentCusWorkspaceContainerLine;
   detail?: ShipmentCusWorkspaceDetail;
   editable: boolean;
   actions?: CusLotContainerLineActions;
+  /** CTO 02/12 (SIL-1523) — the LOT's cargo kind decides the weight unit
+   *  (an LCL lot's container line carries the lot's own cargo). */
+  weightMode: 'FCL' | 'LCL';
 }) {
   const save = (field: ContainerGroupField, value: string) => (
     actions?.onSaveField(line, field, value) ?? Promise.resolve(false)
@@ -668,7 +672,7 @@ function ContainerGroupCell({
       />
       <ContainerGroupLine
         label="Trọng lượng"
-        value={weightRaw ? formatWeight(weightRaw) : ''}
+        value={weightRaw ? formatWeight(weightRaw, weightMode) : ''}
         placeholder="Nhập kg"
         emptyText="Chưa có trọng lượng"
         ariaLabel={`Chỉnh sửa trọng lượng — dòng ${line.ordinal}`}
@@ -973,11 +977,11 @@ export function CusLotView({
                 <p>
                   {lclPackageCount != null ? `${formatNumber(lclPackageCount)} kiện${lclPackageType?.trim() ? ` · Quy cách ${lclPackageType.trim()}` : ''}` : 'Hàng lẻ (LCL)'}
                   {' · Trọng lượng '}
-                  {lclWeightKg ? formatWeight(String(lclWeightKg)) : dash}
+                  {lclWeightKg ? formatWeight(String(lclWeightKg), 'LCL') : dash}
                 </p>
               ) : (
                 <p>
-                  {containers.length} container · Trọng lượng {containers.length > 0 && totalWeight > 0 ? formatWeight(String(totalWeight)) : dash}
+                  {containers.length} container · Trọng lượng {containers.length > 0 && totalWeight > 0 ? formatWeight(String(totalWeight), 'FCL') : dash}
                 </p>
               )}
             </header>
@@ -1052,6 +1056,7 @@ export function CusLotView({
                               detail={detail}
                               editable={canEditCargoLines}
                               actions={containerLineActions}
+                              weightMode={isLcl ? 'LCL' : 'FCL'}
                             />
                           </td>
                           <td>

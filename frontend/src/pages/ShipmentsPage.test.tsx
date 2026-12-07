@@ -820,7 +820,7 @@ describe('ShipmentsPage — CUS closeout workspace', () => {
     const secondType = within(masterRow()).getByText('1x20DC');
     expect(secondType.className).toContain('cus-cargo-summary__containers');
     expect(within(masterRow()).queryByText('1x40HC + 1x20DC')).toBeNull();
-    expect(within(masterRow()).getByText('25 tấn · 52,5 CBM')).toBeTruthy();
+    expect(within(masterRow()).getByText('25.000 kg · 52,5 CBM')).toBeTruthy();
   });
 
   it('renders note previews as compact supporting text rather than table headings', async () => {

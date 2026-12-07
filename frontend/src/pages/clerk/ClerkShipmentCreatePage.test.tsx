@@ -1278,9 +1278,9 @@ describe('ClerkShipmentCreatePage', { timeout: 30_000 }, () => {
     // QA1-007: the two required LCL cargo labels carry the visual mark now —
     // prefix regex keeps the match on the label text proper.
     fireEvent.change(screen.getByLabelText(/Số lượng/), { target: { value: '8' } });
-    // spec-2411 §9.2 (153303bc): the LCL intake takes weight in tấn — the
-    // label names the input unit; the model converts to kg on the wire.
-    fireEvent.change(screen.getByLabelText(/Trọng lượng \(tấn\)/), { target: { value: '1200' } });
+    // CTO 02/12 (SIL-1523): the LCL intake takes weight in KG uniformly —
+    // the label names the input unit and the model stores the value as entered.
+    fireEvent.change(screen.getByLabelText(/Trọng lượng \(kg\)/), { target: { value: '1200' } });
     // Thể tích (CBM) stays blank on purpose. "Tạo lô hàng" runs the full
     // CREATE intake validation (prod round-16), so the schedule datetime must
     // be set — SIL-587: the field is always visible and segmented; a complete

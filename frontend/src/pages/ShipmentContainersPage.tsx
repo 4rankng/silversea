@@ -390,7 +390,8 @@ export default function ShipmentContainersPage() {
   // count and its tick. Only UNGROUPED lots feed the merge action.
   const selectedRows = selectedLotRows;
   const mergeableRows = selectedRows.filter((row) => row.revGroupId == null);
-  // GP-01 clause — «Tổng X tấn | Y CBM» from the lot rows' own measures; a
+  // GP-01 clause — «Tổng X kg | Y CBM» (CTO 02/12: LCL totals read kg) from
+  // the lot rows' own measures; a
   // measure no picked lot carries drops from the clause entirely.
   const selectionMeasureClause = (() => {
     let weight = 0;
@@ -404,7 +405,7 @@ export default function ShipmentContainersPage() {
       if (row.raw.cargoVolumeCbm != null && Number.isFinite(cbm)) { volume += cbm; hasVolume = true; }
     }
     return [
-      hasWeight ? formatWeight(String(weight)) : null,
+      hasWeight ? formatWeight(String(weight), 'LCL') : null,
       hasVolume ? formatVolumeCbm(String(volume)) : null,
     ].filter(Boolean).join(' | ');
   })();
@@ -634,7 +635,7 @@ export default function ShipmentContainersPage() {
         ) : <>
           <ShipmentContainerLedger rows={items} showOwner={isCus && team} hiddenColumns={ledgerColumns.hidden} totalContainers={totalContainers} today={today} sort={sort} onSortChange={applySort} mergeMode={canManageMerge && mergeMode} showGroupUnmerge={canManageMerge} onRevGroupUnmerged={() => { void detail.loadRows(); }} onOpenLotEditor={(row) => navigate(`/shipments/${row.shipmentId}/edit`)} selectedLotIds={selectedLotIds} onSelectLot={selectLot} footer={<Pagination page={page} totalPages={totalPages} pageSize={pageSize} pageSizeOptions={SHIPMENT_CUS_PAGE_SIZES} onPageSizeChange={(nextSize) => updateParam('limit', String(nextSize))} summary={<span className="ds-pagination__summary">Trang này có <b>{formatNumber(items.length)}</b> / <b>{formatNumber(totalContainers)}</b> container phù hợp</span>} onChange={(nextPage) => updateParam('page', String(nextPage))} />} onUpdateExternalPlate={canUpdatePlate ? updateExternalPlate : undefined} activeEdit={detail.activeEdit} editLoadingRowId={detail.editLoadingRowId} editError={detail.editError} onStartEdit={(row, mode, triggerId) => void detail.startEdit(row, mode, triggerId)} onCancelEdit={detail.cancelEdit} onSaveIdentity={detail.saveIdentity} onSaveDocuments={saveDocuments} onSaveContainer={detail.saveContainer} onSaveRoute={detail.saveRoute} onSaveVehicle={detail.saveVehicle} onSaveSchedule={detail.saveSchedule} onSaveNotes={detail.saveNotes} onCopyAppointment={copyAppointment} onCopyDeclaration={copyDeclaration} onCompleteExternalTrip={canCloseExternal ? completeExternalTrip : undefined} />
           {/* Spec 23/10 §2 — the Bottom Floating Bar (shared lcl-merge.css
-              look): «Đang chọn N lô: Tổng X tấn | Y CBM — Lô 1 giữ 100% tiền
+              look): «Đang chọn N lô: Tổng X kg | Y CBM — Lô 1 giữ 100% tiền
               thu khách…» + [Bỏ chọn] + [Gộp hàng] (opens the §4.2 popup).
               Hidden entirely outside the mode or with no picks. */}
           {canManageMerge && mergeMode && selectedRows.length > 0 && (

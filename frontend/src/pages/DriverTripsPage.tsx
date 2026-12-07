@@ -137,6 +137,10 @@ function JourneyCard({ view, tagLabels, pairSize }: { view: CardView; tagLabels:
   // edits on closed trips anyway.
   const isSplit = contIndex != null;
   const cont = isSplit ? strips[contIndex] : strips[0];
+  // CTO 02/12 (SIL-1523): the weight unit follows the RUN's cargo kind —
+  // LẺ/LẤY LẺ runs carry loose cargo (kg), container runs read tấn.
+  const weightMode: 'FCL' | 'LCL' =
+    card.classification === 'LCL' || card.classification === 'LCL_PICKUP' ? 'LCL' : 'FCL';
   const canEditContainers = card.bucket !== 'HISTORY' && !card.pairLocked;
   // K10.22 (SIL-947, KB §10.4.5): "2 thẻ liền kề có dấu hiệu cùng cặp" —
   // every card of a clamp names its position: the split per-container cards
@@ -272,9 +276,10 @@ function JourneyCard({ view, tagLabels, pairSize }: { view: CardView; tagLabels:
               {isPresent(cont.containerTypeName) ? (
                 <span className="driver-journey-card__cont-type">{cont.containerTypeName}</span>
               ) : null}
-              {/* SIL-733 (standard CUS-08) — payload formatted in tons (e.g. "12 tấn") */}
+              {/* SIL-733 (standard CUS-08) + CTO 02/12 (SIL-1523) — payload
+                  formatted per the run's cargo kind (e.g. "12 tấn") */}
               {isPresent(cont.cargoWeightKg) ? (
-                <span className="driver-journey-card__cont-weight" data-testid="cont-weight">{formatWeight(cont.cargoWeightKg)}</span>
+                <span className="driver-journey-card__cont-weight" data-testid="cont-weight">{formatWeight(cont.cargoWeightKg, weightMode)}</span>
               ) : null}
               {isPresent(cont.sealNumber) ? (
                 <span className="driver-journey-card__seal">Seal {cont.sealNumber}</span>

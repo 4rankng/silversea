@@ -240,26 +240,48 @@ export function formatPercent(n: number | null | undefined, options?: FormatValu
 }
 
 /**
- * Cargo weight displayed in TẤN with the Vietnamese decimal comma, e.g.
- * stored "24.000" kg renders "24 tấn" and "18.500" kg renders "18,5 tấn"
- * (CUS-08, QA round 21/10 — tickets 211026125242/211026125715/211026125815):
- * the customer reads container weights in tấn and flagged the vi-VN kg
- * grouping dots ("5.000", "18.500") as dead decimals after the comma.
- * Storage stays kg — a display-only ÷1000, the numeric(10,2) column and the
- * API are untouched. 3 fraction digits give kg-INTEGER precision — a stored
- * sub-kg tail (numeric(10,2) can hold 0,01 kg) rounds at the 4th tấn digit,
- * the same accepted rounding cap as formatVolumeCbm's 3 digits. Trailing
- * zeros drop like every other house measure.
+ * Cargo weight display — THE shared implementation of the CTO rule 02/12
+ * (SIL-1523). Storage stays kg (numeric(10,2) column and API untouched); the
+ * unit on screen follows the cargo kind, on every screen (CUS, Điều vận, Kế
+ * toán, Lái xe):
  *
- * Accepts the string column value the grids read as well as a number: the
- * dispatch grids carry weight from the API as a decimal string, while report
- * surfaces hold a parsed number. Both grids had their own copy with a slightly
- * different signature, so a caller could not share one helper between them.
+ * - 'FCL' (hàng cont) renders TẤN — kg ÷ 1000 with the Vietnamese decimal
+ *   comma, dead zeros dropped: "24500" → "24,5 tấn", "18500" → "18,5 tấn"
+ *   (CUS-08 lineage, QA round 21/10 — tickets 211026125242/…5715/…5815: the
+ *   customer flagged the vi-VN kg grouping dots "5.000"/"18.500" as dead
+ *   decimals after the comma). 3 fraction digits give kg-INTEGER precision —
+ *   a stored sub-kg tail (0,01 kg) rounds at the 4th tấn digit, the same
+ *   accepted cap as formatVolumeCbm's 3 digits.
+ * - 'LCL' (hàng lẻ) keeps KG with the vi-VN thousand separator: "1922" →
+ *   "1.922 kg", "18500" → "18.500 kg". 2 fraction digits match the
+ *   numeric(10,2) column precision, so no stored digit is ever rounded away.
  *
- * A non-numeric non-empty value is echoed back verbatim rather than becoming
- * "NaN tấn" — a bad cell should show what the record says.
+ * Trailing zeros drop like every other house measure ("1922.00" → "1.922 kg",
+ * "4000.00" → "4 tấn"). Accepts the string column value the grids read as
+ * well as a number — the dispatch grids carry weight from the API as a
+ * decimal string, while report surfaces hold a parsed number. A non-numeric
+ * non-empty value is echoed back verbatim rather than becoming "NaN tấn" — a
+ * bad cell should show what the record says.
+ *
+ * Rated CAPACITY (tải trọng — "Xe 15 tấn", container payload) is a vehicle/
+ * container spec, not cargo weight: use formatTonnage.
  */
-export function formatWeight(kg: string | number | null | undefined, options?: FormatValueOptions): string {
+export function formatWeight(kg: string | number | null | undefined, mode: 'FCL' | 'LCL', options?: FormatValueOptions): string {
+  const empty = options?.empty ?? '—';
+  if (kg == null || kg === '') return empty;
+  const value = Number(kg);
+  if (!Number.isFinite(value)) return String(kg);
+  return mode === 'LCL'
+    ? `${viVnWithDecimals(2).format(value)} kg`
+    : `${viVnWithDecimals(3).format(value / 1000)} tấn`;
+}
+
+/**
+ * Rated capacity (tải trọng) in tấn — the vehicle/container SPEC axis
+ * ("Xe 15 tấn", "Cont 40 nặng - Trọng tải >= 20 tấn"), always tấn regardless
+ * of any lot's cargo mode. Cargo weight uses formatWeight instead.
+ */
+export function formatTonnage(kg: string | number | null | undefined, options?: FormatValueOptions): string {
   const empty = options?.empty ?? '—';
   if (kg == null || kg === '') return empty;
   const value = Number(kg);

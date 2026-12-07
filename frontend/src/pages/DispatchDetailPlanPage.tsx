@@ -779,7 +779,7 @@ export default function DispatchDetailPlanPage() {
             <span className="lcl-selection-bar__totals">
               {mergeSelectionHasCont
                 ? `Đang chọn ${selectedLclRows.length} dòng để gán nhà xe`
-                : `Đang chọn ${selectedLclRows.length} lô: Tổng ${formatWeight(String(selectionTotals.weight))}`
+                : `Đang chọn ${selectedLclRows.length} lô: Tổng ${formatWeight(String(selectionTotals.weight), 'LCL')}`
                   + ` | ${formatVolumeCbm(String(selectionTotals.volume))}`}
             </span>
             {!mergeSelectionHasCont && (

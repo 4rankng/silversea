@@ -412,7 +412,7 @@ describe('REQ-19 — AssignTruckGroupDialog cargo-fit advisory', () => {
     await pickVehicleClass('Xe 3.5 tấn');
     const fit = screen.getByRole('status');
     expect(fit.textContent).toContain('Tổng 2 lô');
-    expect(fit.textContent).toContain('3 tấn');
+    expect(fit.textContent).toContain('3.000 kg');
     expect(fit.textContent).toContain('8 CBM');
     expect(fit.textContent).toContain('vừa tải (3,5 tấn)');
     expect(fit.className).not.toContain('assign-truck-group__fit--over');

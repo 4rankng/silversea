@@ -556,7 +556,10 @@ export function ContainerInstancesCard({ tripId, expectedCount = 1, requiresPhot
                     </div>
                     <div className="ci-field-group">
                       <label className="ci-label" htmlFor={`containerWeight-${row._key}`}>Trọng lượng (kg)</label>
-                      <input id={`containerWeight-${row._key}`} type="number" className="input ci-input-sm" placeholder="Ví dụ: 24500" value={row.cargoWeightKg} onChange={(e) => updateRow(row._key, "cargoWeightKg", e.target.value)} min={0} max={99999999.99} />
+                      <div className="ci-unit-row">
+                        <input id={`containerWeight-${row._key}`} type="number" className="input ci-input-sm" placeholder="Ví dụ: 24500" value={row.cargoWeightKg} onChange={(e) => updateRow(row._key, "cargoWeightKg", e.target.value)} min={0} max={99999999.99} />
+                        <span className="ci-unit" aria-hidden="true">kg</span>
+                      </div>
                     </div>
                     <div className="ci-field-group">
                       <label className="ci-label" htmlFor={`containerNotes-${row._key}`}>Ghi chú container</label>

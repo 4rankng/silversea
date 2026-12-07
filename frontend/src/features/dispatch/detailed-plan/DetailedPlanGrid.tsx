@@ -1297,8 +1297,8 @@ export function DetailedPlanGrid({
                               snapshot, so dispatch/CUS/driver stay in lockstep. */}
                           <DispatchContainerNumberCell row={row} onSaved={onRowsChanged} />
                           <div className="detailed-plan-grid__line" data-empty={!row.container.containerTypeLabel ? 'true' : undefined} title={row.container.containerTypeLabel ?? undefined}>{row.container.containerTypeLabel ?? '—'}</div>
-                          <div className="detailed-plan-grid__line detailed-plan-grid__line--muted" data-empty={row.container.cargoWeightKg == null || row.container.cargoWeightKg === '' ? 'true' : undefined} title={formatWeight(row.container.cargoWeightKg)}>
-                            {formatWeight(row.container.cargoWeightKg)}
+                          <div className="detailed-plan-grid__line detailed-plan-grid__line--muted" data-empty={row.container.cargoWeightKg == null || row.container.cargoWeightKg === '' ? 'true' : undefined} title={formatWeight(row.container.cargoWeightKg, 'FCL')}>
+                            {formatWeight(row.container.cargoWeightKg, 'FCL')}
                           </div>
                         </>
                       ) : (

@@ -345,7 +345,7 @@ describe('MasterPlanCardList — phone card list (owner redesign 23/10)', () => 
     });
 
     expect(screen.getByText('5 PALLET')).toBeTruthy();
-    expect(screen.getByText(/1,922 tấn · 4 CBM/)).toBeTruthy();
+    expect(screen.getByText(/1.922 kg · 4 CBM/)).toBeTruthy();
     // FB-105 §3 — Nhập: kho under Nâng, nhà máy under Trả (the meta run).
     expect(screen.getByText(/Nâng Kho Lấy Hàng Đồng Nai → Trả Nhà máy Long Minh/)).toBeTruthy();
     expect(screen.queryByText('Chưa có cont')).toBeNull();
@@ -366,7 +366,7 @@ describe('MasterPlanCardList — phone card list (owner redesign 23/10)', () => 
     // The shared composer pins the bare count; the CARD appends the default
     // unit so the fact reads ('5' alone is unreadable — ticket 1140).
     expect(document.querySelector('.mpcard__cargo')?.textContent).toBe('5 kiện');
-    expect(screen.getByText(/1,922 tấn · 4 CBM/)).toBeTruthy();
+    expect(screen.getByText(/1.922 kg · 4 CBM/)).toBeTruthy();
   });
 
   it('SIL-982 (id 1141): the fallback clock dedupes the date — the instant never repeats the date line', () => {

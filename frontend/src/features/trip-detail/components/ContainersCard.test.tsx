@@ -84,7 +84,7 @@ describe('ContainersCard', () => {
     expect(screen.getByText('MSKU1234567')).toBeTruthy();
     expect(screen.getByText('SEAL-001')).toBeTruthy();
     expect(screen.getByText('40 feet cao (40HC)')).toBeTruthy();
-    expect(screen.getByText('4.200 kg')).toBeTruthy();
+    expect(screen.getByText('4,2 tấn')).toBeTruthy();
     expect(screen.getByText('Hàng dễ vỡ')).toBeTruthy();
   });
 });

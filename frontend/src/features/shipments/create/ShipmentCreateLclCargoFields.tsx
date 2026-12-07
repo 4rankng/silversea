@@ -6,6 +6,7 @@ import {
   UTextField as TextField,
 } from './uui-fields';
 import { shipmentCreateGridStyle } from './ShipmentCreateSections';
+import { UnitInput } from '../../../components/shared/EntityFormParts';
 import { useVehicleSizeClasses } from '../../../hooks/useCatalogQueries';
 import { vehicleClassSectionedOptions } from '../../../lib/vehicle-class-options';
 import type { ShipmentCreateFormState } from './shipment-create-model';
@@ -115,18 +116,18 @@ export function ShipmentCreateLclCargoFields({
           />
         </div>
         <div data-field-id="shipment-cargo-weight">
-          <TextField
-            id="shipment-cargo-weight"
-            // Spec 24/11 (item 03, wiki §9.2): the LCL form takes weight in
-            // TẤN — the label names the input unit and the model converts to
-            // the kg storage unit before the API call.
-            label="Trọng lượng (tấn)"
-            required
-            type="number"
-            min="0"
-            step="0.001"
+          {/* CTO 02/12 (SIL-1523): EVERY weight input enters KG uniformly —
+              the 24/11 tấn input is superseded; the model stores the value
+              as entered and the kg unit reads in the label and beside the
+              field (UnitInput suffix). */}
+          <UnitInput
+            label="Trọng lượng (kg)"
+            unit="kg"
+            isRequired
+            min={0}
+            step={0.01}
             value={form.cargoWeightKg}
-            onChange={(event) => update('cargoWeightKg', event.target.value)}
+            onChange={(value) => update('cargoWeightKg', value)}
             disabled={saving}
             error={issueByField.get('shipment-cargo-weight')}
           />

@@ -575,12 +575,11 @@ export function buildShipmentRootPayload(
     expectedDeliveryDate: form.cargoMode === 'LCL'
       ? (form.lclClosingAt ? form.lclClosingAt.slice(0, 10) : form.expectedDeliveryDate || null)
       : undefined,
-    // Spec 24/11 (item 03, wiki §9.2): the LCL input unit is TẤN — the draft
-    // string carries tấn and the payload converts to the kg storage unit
-    // (×1000, rounded at the milli-ton step = integer kg) before sending.
+    // CTO 02/12 (SIL-1523): the LCL input enters KG uniformly (the 24/11 tấn
+    // input + ×1000 conversion are superseded) — the value stores as entered.
     // FCL keeps kg per-container on the rows; the lot-level field stays null.
     cargoWeightKg: form.cargoMode === 'LCL' && form.cargoWeightKg
-      ? String(Math.round(Number(form.cargoWeightKg) * 1000))
+      ? String(Number(form.cargoWeightKg))
       : null,
     cargoVolumeCbm: form.cargoMode === 'LCL' ? form.cargoVolumeCbm.trim() || null : null,
     packageCount: form.cargoMode === 'LCL' && form.packageCount ? Number(form.packageCount) : null,

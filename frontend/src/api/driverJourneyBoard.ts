@@ -61,7 +61,9 @@ export interface DriverJourneyCard {
   containerTypeName: string | null;
   sealNumber: string | null;
   /** shipments_containers.cargo_weight_kg, display-ready ("15000") — the
-   *  card renders "· 15.000 kg" (card 20261004_356); null when unweighted. */
+   *  card renders it via formatWeight per the run's cargo kind ("· 15 tấn" on
+   *  container runs, kg on LẺ/LẤY LẺ runs — CTO 02/12, SIL-1523); null when
+   *  unweighted. */
   cargoWeightKg: string | null;
   /**
    * SIL-815 — the trip's OWN containers (trip_containers), the exact list the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatISODate, formatMoney, formatDateTimeShort, formatVolumeCbm, formatWeight } from './format';
+import { formatISODate, formatMoney, formatDateTimeShort, formatVolumeCbm, formatWeight, formatTonnage } from './format';
 
 describe('formatMoney', () => {
   it('formats integers with vi-VN grouping and no symbol', () => {
@@ -79,28 +79,53 @@ describe('formatVolumeCbm (FB-091)', () => {
     expect(formatVolumeCbm('n/a')).toBe('n/a');
     // Whitespace is not "empty": Number('   ') is 0, exactly as formatWeight
     // treats it ("0 tấn"). Pinned so the two house measures cannot drift apart.
-    expect(formatVolumeCbm('   ')).toBe(formatWeight('   ').replace('tấn', 'CBM'));
+    expect(formatVolumeCbm('   ')).toBe(formatWeight('   ', 'FCL').replace('tấn', 'CBM'));
   });
 });
 
-describe('formatWeight in tấn (CUS-08, QA 21/10 — tickets 211026125242/211026125715/211026125815)', () => {
-  // The customer doc writes container weights as "5.000" / "18.500" and wants
-  // "5" / "18,5": storage is kg (numeric(10,2) — "21000.00"), display is tấn
-  // with the vi-VN decimal comma and no dead zeros after it.
-  it('converts stored kg to tấn and strips the dead decimals', () => {
-    expect(formatWeight('5000')).toBe('5 tấn');
-    expect(formatWeight('18500')).toBe('18,5 tấn');
-    expect(formatWeight('4000.00')).toBe('4 tấn');
-    expect(formatWeight('21000.00')).toBe('21 tấn');
-    expect(formatWeight(17500)).toBe('17,5 tấn');
-    expect(formatWeight('1922')).toBe('1,922 tấn');
-    expect(formatWeight('500')).toBe('0,5 tấn');
-    expect(formatWeight('0')).toBe('0 tấn');
+describe('formatWeight (CTO 02/12, SIL-1523 — FCL reads tấn, LCL reads kg)', () => {
+  // Storage is kg (numeric(10,2) — "21000.00") and never changes; the unit on
+  // screen follows the cargo kind. FCL (hàng cont) converts kg → tấn with the
+  // vi-VN decimal comma and no dead zeros ("24500" → "24,5 tấn" — CUS-08, QA
+  // 21/10 tickets 211026125242/211026125715/211026125815). LCL (hàng lẻ)
+  // keeps kg with the vi-VN thousand separator ("1922" → "1.922 kg").
+  it('converts stored kg to tấn for FCL and strips the dead decimals', () => {
+    expect(formatWeight('24500', 'FCL')).toBe('24,5 tấn');
+    expect(formatWeight('5000', 'FCL')).toBe('5 tấn');
+    expect(formatWeight('18500', 'FCL')).toBe('18,5 tấn');
+    expect(formatWeight('4000.00', 'FCL')).toBe('4 tấn');
+    expect(formatWeight('21000.00', 'FCL')).toBe('21 tấn');
+    expect(formatWeight(17500, 'FCL')).toBe('17,5 tấn');
+    expect(formatWeight('1922', 'FCL')).toBe('1,922 tấn');
+    expect(formatWeight('500', 'FCL')).toBe('0,5 tấn');
+    expect(formatWeight('0', 'FCL')).toBe('0 tấn');
+  });
+  it('keeps kg with the thousand separator for LCL', () => {
+    expect(formatWeight('1922', 'LCL')).toBe('1.922 kg');
+    expect(formatWeight('1922.00', 'LCL')).toBe('1.922 kg');
+    expect(formatWeight('18500', 'LCL')).toBe('18.500 kg');
+    expect(formatWeight(5000, 'LCL')).toBe('5.000 kg');
+    expect(formatWeight('1922.5', 'LCL')).toBe('1.922,5 kg');
+    expect(formatWeight('500', 'LCL')).toBe('500 kg');
+    expect(formatWeight('0', 'LCL')).toBe('0 kg');
   });
   it('keeps the empty and verbatim-echo contract of the other house measures', () => {
-    expect(formatWeight(null)).toBe('—');
-    expect(formatWeight(undefined)).toBe('—');
-    expect(formatWeight('')).toBe('—');
-    expect(formatWeight('n/a')).toBe('n/a');
+    expect(formatWeight(null, 'FCL')).toBe('—');
+    expect(formatWeight(undefined, 'LCL')).toBe('—');
+    expect(formatWeight('', 'FCL')).toBe('—');
+    expect(formatWeight('n/a', 'FCL')).toBe('n/a');
+    expect(formatWeight('n/a', 'LCL')).toBe('n/a');
+  });
+});
+
+describe('formatTonnage (rated tải trọng — always tấn)', () => {
+  // The vehicle/container CAPACITY axis ("Xe 15 tấn", container payload):
+  // always tấn, whatever a lot's cargo kind is.
+  it('renders the rating in tấn regardless of cargo kind', () => {
+    expect(formatTonnage('26500')).toBe('26,5 tấn');
+    expect(formatTonnage('15000')).toBe('15 tấn');
+    expect(formatTonnage('15000.00')).toBe('15 tấn');
+    expect(formatTonnage(null)).toBe('—');
+    expect(formatTonnage('n/a')).toBe('n/a');
   });
 });

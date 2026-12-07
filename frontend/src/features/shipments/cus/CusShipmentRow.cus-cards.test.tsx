@@ -171,7 +171,7 @@ describe('CusShipmentRow — card 191026181942 (tổng quan hàng lẻ)', () => 
       weightKg: '5000',
       volumeCbm: '12',
     }));
-    expect(container.querySelector('.cus-cargo-summary__containers')?.textContent).toBe('10 Pallet / 5 tấn · 12 CBM');
+    expect(container.querySelector('.cus-cargo-summary__containers')?.textContent).toBe('10 Pallet / 5.000 kg · 12 CBM');
     expect(container.querySelector('.cus-cargo-summary__weight')).toBeNull();
   });
 
@@ -185,14 +185,14 @@ describe('CusShipmentRow — card 191026181942 (tổng quan hàng lẻ)', () => 
     }));
     const line = container.querySelector('.cus-cargo-summary__line')!;
     expect(line).toBeTruthy();
-    expect(line.querySelector('.cus-cargo-summary__containers')?.textContent).toBe('10 Pallet / 5 tấn · 12 CBM');
+    expect(line.querySelector('.cus-cargo-summary__containers')?.textContent).toBe('10 Pallet / 5.000 kg · 12 CBM');
     const badge = line.querySelector('.cus-cargo-summary__lcl-badge')!;
     expect(badge).toBeTruthy();
     expect(badge.textContent).toBe('Lẻ');
     expect(badge.getAttribute('title')).toBe('Hàng lẻ (LCL)');
     // The chip trails the quantity text (suffix '· Lẻ'); the visual gap is
     // the line's flex spacing, so the text nodes concatenate without one.
-    expect(line.textContent).toBe('10 Pallet / 5 tấn · 12 CBM·Lẻ');
+    expect(line.textContent).toBe('10 Pallet / 5.000 kg · 12 CBM·Lẻ');
   });
 
   it('keeps one line per type for a mixed multi-type LCL summary, chip trailing the last line', () => {
@@ -208,7 +208,7 @@ describe('CusShipmentRow — card 191026181942 (tổng quan hàng lẻ)', () => 
     expect(lines.map((line) => line.textContent)).toEqual([
       '1x40HC',
       '1x20DC',
-      '25 tấn · 52,5 CBM·Lẻ',
+      '25.000 kg · 52,5 CBM·Lẻ',
     ]);
     const badge = container.querySelector('.cus-cargo-summary__lcl-badge')!;
     expect(badge.textContent).toBe('Lẻ');
@@ -230,13 +230,13 @@ describe('CusShipmentRow — card 191026181942 (tổng quan hàng lẻ)', () => 
   it('R4a suppresses the CBM segment when the lot carries no volume — no "— CBM"', () => {
     const { container } = renderRow(makeItem({ cargoMode: 'LCL', volumeCbm: null }));
     const line = container.querySelector('.cus-cargo-summary__line')!;
-    expect(line.textContent).toContain('1,2 tấn');
+    expect(line.textContent).toContain('1.200 kg');
     expect(line.textContent).not.toContain('CBM');
   });
 
   it('R4a keeps the CBM segment when a volume exists', () => {
     const { container } = renderRow(makeItem({ cargoMode: 'LCL', volumeCbm: '3.5' }));
-    expect(container.querySelector('.cus-cargo-summary__line')!.textContent).toContain('1,2 tấn · 3,5 CBM');
+    expect(container.querySelector('.cus-cargo-summary__line')!.textContent).toContain('1.200 kg · 3,5 CBM');
   });
 
   it('R4b renders the muted "Chưa phân xe" signal for an unallocated containerless lot', () => {

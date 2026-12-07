@@ -476,8 +476,10 @@ export function DriverContainerCard({ tripId, readOnly = false, containers: sour
                       {c.containerTypeName && (
                         <div className="dcc-bento__hero-meta">
                           {c.containerTypeName}
-                          {/* SIL-733 (standard CUS-08) — payload formatted in tons (e.g. "12 tấn") */}
-                          {c.cargoWeightKg ? <> · {formatWeight(c.cargoWeightKg)}</> : null}
+                          {/* SIL-733 (standard CUS-08) + CTO 02/12 (SIL-1523) —
+                              container cargo formatted in tấn (e.g. "12 tấn");
+                              the card renders FCL trips only (SIL-918). */}
+                          {c.cargoWeightKg ? <> · {formatWeight(c.cargoWeightKg, 'FCL')}</> : null}
                         </div>
                       )}
                     </div>

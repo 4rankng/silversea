@@ -315,7 +315,7 @@ export default function MasterPlanPage() {
             {selectedLcl.length > 0 && (
               <div className="lcl-selection-bar" role="status">
                 <span className="lcl-selection-bar__totals">
-                  Đang chọn {selectedLcl.length} lô: Tổng {formatWeight(String(selectionTotals.weight))}
+                  Đang chọn {selectedLcl.length} lô: Tổng {formatWeight(String(selectionTotals.weight), 'LCL')}
                   {' | '}
                   {formatVolumeCbm(String(selectionTotals.volume))}
                 </span>

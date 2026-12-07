@@ -126,6 +126,25 @@
   font-weight: 500;
 }
 
+/* CTO 02/12 (SIL-1523): the kg unit reads right beside every weight input. */
+.ci-unit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ci-unit-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ci-unit {
+  flex: none;
+  color: var(--fg-3);
+  font-size: var(--text-caption-size);
+}
+
 .ci-field-warning {
   display: flex;
   flex-wrap: wrap;

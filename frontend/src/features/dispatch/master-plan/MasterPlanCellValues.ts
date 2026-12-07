@@ -310,8 +310,8 @@ export type CargoCellLine = { text: string; muted: boolean; empty: boolean; iden
  *
  * LCL (FB-091) — a containerless lot has no container demand to print, so the
  * cell states the lot's own CUS cargo fields instead of "Chưa có cont":
- * `[số lượng] [loại bao bì]` over `[tấn] · [CBM]`, e.g.
- * `5 PALLET` / `1,922 tấn · 4 CBM`. CBM is optional for LCL (helpdesk
+ * `[số lượng] [loại bao bì]` over `[kg] · [CBM]`, e.g.
+ * `5 PALLET` / `1.922 kg · 4 CBM` (CTO 02/12 — LCL weight reads kg). CBM is optional for LCL (helpdesk
  * 2026-10-13), so each measure joins the line only when the lot has one;
  * a lot that entered neither keeps "—" rather than a bare unit.
  *
@@ -325,7 +325,7 @@ export function cargoCellLines(item: ShipmentListItem, scheduleDate?: string | n
       .filter(Boolean)
       .join(' ');
     const measures = [
-      item.cargoWeightKg ? formatWeight(item.cargoWeightKg) : null,
+      item.cargoWeightKg ? formatWeight(item.cargoWeightKg, 'LCL') : null,
       item.cargoVolumeCbm ? formatVolumeCbm(item.cargoVolumeCbm) : null,
     ].filter(Boolean).join(' · ');
     return [
@@ -333,7 +333,7 @@ export function cargoCellLines(item: ShipmentListItem, scheduleDate?: string | n
       { text: measures || '—', muted: true, empty: !measures },
     ];
   }
-  const weight = formatWeight(item.totalCargoWeightKg);
+  const weight = formatWeight(item.totalCargoWeightKg, 'FCL');
   const containerSummarySource = dayContainerSummary(item, scheduleDate) ?? item.containerTypeSummary;
   return [
     ...formatContainerSummaryLines(containerSummarySource)

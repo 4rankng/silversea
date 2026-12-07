@@ -158,7 +158,7 @@ describe('SIL-547 — [Gộp hàng] mode on Chi tiết lô hàng', () => {
     await enterMergeMode();
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn lô BILL-LCL-1' }));
-    expect(screen.getByText(/Đang chọn 1 lô: Tổng 5 tấn \| 12,5 CBM/)).toBeTruthy();
+    expect(screen.getByText(/Đang chọn 1 lô: Tổng 5.000 kg \| 12,5 CBM/)).toBeTruthy();
     // Under 2 ungrouped picks the merge action is disabled WITH its reason.
     // (The bar's action reads "Gộp hàng"; its title "Gộp xe thu khách" is the
     // tooltip, not the accessible name.)

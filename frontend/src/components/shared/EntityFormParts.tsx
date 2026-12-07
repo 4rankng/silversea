@@ -29,7 +29,7 @@ export function EntityFormSection({ icon: Icon, label, children }: { icon: Lucid
 /** Numeric input with an in-field unit suffix ("ngày", "tấn", "L/100km").
  * Composes the kit's TextField + InputBase so the label stays associated
  * with the input for free; the suffix is a pointer-events-none overlay. */
-export function UnitInput({ label, unit, icon, value, onChange, placeholder, min, max, step, hint, isRequired, autoFocus, size, padClassName = 'pr-12' }: {
+export function UnitInput({ label, unit, icon, value, onChange, placeholder, min, max, step, hint, error, isRequired, disabled, autoFocus, size, padClassName = 'pr-12' }: {
   label: string;
   unit: string;
   icon?: LucideIcon;
@@ -40,7 +40,10 @@ export function UnitInput({ label, unit, icon, value, onChange, placeholder, min
   max?: number;
   step?: number | 'any';
   hint?: ReactNode;
+  /** Validation message rendered in the error tone (replaces `hint`). */
+  error?: string;
   isRequired?: boolean;
+  disabled?: boolean;
   autoFocus?: boolean;
   size?: 'sm' | 'md';
   /** Extra right padding class so text never runs under the suffix. */
@@ -49,7 +52,7 @@ export function UnitInput({ label, unit, icon, value, onChange, placeholder, min
   const compact = useContext(ModalCompactContext);
   const resolvedSize = size ?? (compact ? 'sm' : 'md');
   return (
-    <TextField value={value} onChange={onChange} autoFocus={autoFocus} isRequired={isRequired} size={resolvedSize}>
+    <TextField value={value} onChange={onChange} autoFocus={autoFocus} isRequired={isRequired} isDisabled={disabled} size={resolvedSize}>
       <Label isRequired={isRequired}>{label}</Label>
       <div className="entity-unit-wrap">
         <InputBase
@@ -59,11 +62,12 @@ export function UnitInput({ label, unit, icon, value, onChange, placeholder, min
           step={step}
           placeholder={placeholder}
           icon={icon}
+          isDisabled={disabled}
           inputClassName={padClassName}
         />
         <span className="entity-unit-suffix" aria-hidden="true">{unit}</span>
       </div>
-      {hint && <HintText>{hint}</HintText>}
+      {(error ?? hint) && <HintText isInvalid={Boolean(error)}>{error ?? hint}</HintText>}
     </TextField>
   );
 }

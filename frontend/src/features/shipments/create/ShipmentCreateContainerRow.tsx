@@ -378,11 +378,12 @@ export function ShipmentCreateContainerRow({
             microLabelText="Trọng lượng"
             contractLabel="Trọng lượng (kg)"
             fieldId={`container-${row.key}-weight`}
-            // SIL-930 (KB §3.7.4 K3.99): weight DISPLAYS in tấn ("18.500 kg →
-            // 18,5 tấn", vi-VN) via the shared formatWeight — the old local
-            // formatter printed bare kg "18.500", reading as 18.500 tấn. The
-            // EDIT stays raw kg (contractLabel + unit span below).
-            value={formatWeight(row.cargoWeightKg, { empty: '' })}
+            // SIL-930 (KB §3.7.4 K3.99) + CTO 02/12 (SIL-1523): this row is
+            // FCL-only, so weight DISPLAYS in tấn ("18.500 kg → 18,5 tấn",
+            // vi-VN) via the shared formatWeight — the old local formatter
+            // printed bare kg "18.500", reading as 18.500 tấn. The EDIT stays
+            // raw kg (contractLabel + unit span below).
+            value={formatWeight(row.cargoWeightKg, 'FCL', { empty: '' })}
             emptyText="Nhập kg"
             numeric
             triggerAriaLabel={`Chỉnh sửa trọng lượng — dòng ${index + 1}`}

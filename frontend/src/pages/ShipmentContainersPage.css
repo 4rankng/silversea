@@ -675,6 +675,10 @@
 .shipment-container-ledger__editor-grid > label { display: grid; min-width: 0; gap: 5px; }
 .shipment-container-ledger__editor-grid > label > span,
 .shipment-container-ledger__editor-grid [data-label] { color: var(--ink-3); font-size: var(--text-label-size); font-weight: var(--fw-bold); line-height: 1.3; }
+/* CTO 02/12 (SIL-1523): the kg unit reads right beside every weight input. */
+.shipment-container-ledger__unit-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.shipment-container-ledger__unit-row input { flex: 1 1 auto; min-width: 0; }
+.shipment-container-ledger__unit { flex: none; color: var(--ink-3); font-size: var(--text-caption-size); }
 .shipment-container-ledger__editor-grid input:not([data-uui-control] input),
 .shipment-container-ledger__editor-grid select,
 .shipment-container-ledger__editor-grid textarea,

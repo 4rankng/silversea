@@ -308,7 +308,7 @@ export function CusShipmentRow({
               const cleanSummary = item.containerSummary && !item.containerSummary.includes('cont') ? item.containerSummary : null;
               const primaryDemand = countAndType ?? cleanSummary;
               const specLines = splitContainerSummaryLines(primaryDemand);
-              const weightStr = item.weightKg != null ? formatWeight(item.weightKg) : null;
+              const weightStr = item.weightKg != null ? formatWeight(item.weightKg, 'LCL') : null;
               const volumeStr = item.volumeCbm ? `${formatQuantity(item.volumeCbm)} CBM` : null;
               const measures = [weightStr, volumeStr].filter(Boolean).join(' · ');
               const quantityText = [specLines[0] ?? '', measures].filter(Boolean).join(' / ');
@@ -379,7 +379,7 @@ export function CusShipmentRow({
                     without a volume prints no CBM segment at all; the "— CBM"
                     placeholder sat beside real weight as if the volume were
                     measured and zero. Weight reads tấn (CUS-08). */}
-                {formatWeight(item.weightKg)}
+                {formatWeight(item.weightKg, 'FCL')}
               </span>
             </span>
           )}

@@ -46,7 +46,7 @@ import type { ShipmentListItem } from '../../../api/shipmentClient';
 import { lclVehicleSourcingRule, LclVehicleSourcing, LCL_VEHICLE_SOURCING_LABELS, assessLclCargoFit } from '@tingting/shared';
 import { vehicleClassSectionedOptions } from '../../../lib/vehicle-class-options';
 import { billBookingReference } from '../../../lib/business-reference';
-import { formatVolumeCbm, formatWeight } from '../../../lib/format';
+import { formatTonnage, formatVolumeCbm, formatWeight } from '../../../lib/format';
 import { QuickAddVehicleDialog } from './QuickAddVehicleDialog';
 import { QuickAddButton } from '../../../components/shared/QuickAddButton';
 import './AssignTruckGroupDialog.css';
@@ -203,12 +203,12 @@ export function AssignTruckGroupDialog({
   );
   const fitLine = (() => {
     if (cargoFit == null || selectedClass == null) return null;
-    const totals = `Tổng ${rows.length} lô: ${cargoFit.totalWeightKg != null ? `${formatWeight(String(cargoFit.totalWeightKg))} · ` : ''}${totalCbm > 0 ? formatVolumeCbm(String(totalCbm)) : '— CBM'}`;
+    const totals = `Tổng ${rows.length} lô: ${cargoFit.totalWeightKg != null ? `${formatWeight(String(cargoFit.totalWeightKg), 'LCL')} · ` : ''}${totalCbm > 0 ? formatVolumeCbm(String(totalCbm)) : '— CBM'}`;
     switch (cargoFit.status) {
       case 'FITS':
-        return `${totals} — ${selectedClass.name}: vừa tải (${formatWeight(String(cargoFit.tonnageKg!))})`;
+        return `${totals} — ${selectedClass.name}: vừa tải (${formatTonnage(String(cargoFit.tonnageKg!))})`;
       case 'OVER':
-        return `${totals} — VƯỢT TẢI TRỌNG ${selectedClass.name} (${formatWeight(String(cargoFit.tonnageKg!))})`;
+        return `${totals} — VƯỢT TẢI TRỌNG ${selectedClass.name} (${formatTonnage(String(cargoFit.tonnageKg!))})`;
       case 'NO_WEIGHT':
         return `Chưa có kg của lô nào để đối chiếu tải trọng ${selectedClass.code} — nhập trọng lượng từng lô trước khi quyết định loại xe.`;
       case 'CONTAINER_CLASS':

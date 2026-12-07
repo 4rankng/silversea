@@ -5,6 +5,7 @@
 // so the workspace keeps its structure-guard shape and the mapping is
 // unit-testable without React.
 import { formatVietnamDateTimeInput } from '../../../lib/shipment-operations';
+import { stripDecimalTrailingZeros } from '../../../lib/format';
 import type { ShipmentDetail, ShipmentPricingProjection } from '../../../api/shipmentClient';
 import {
   createEmptyContainer,
@@ -206,14 +207,12 @@ export function buildShipmentEditPrefill(detail: ShipmentEditDetail): ShipmentEd
     // SIL-660: the LCL lot-level declaration round-trips through the edit
     // form (empty on FCL — the field is LCL-only).
     declarationNumber: lclDeclarationRow?.declarationNumber ?? '',
-    // Spec 24/11 (item 03, wiki §9.2): storage is kg, the LCL input unit is
-    // tấn — the edit form hydrates ÷1000 with dead trailing zeros stripped
-    // ("5000" → "5", "1922" → "1.922"). The value only renders/sends on LCL
-    // (the FCL path reads the per-container rows), so the conversion is safe
-    // for both prefills.
-    cargoWeightKg: shipment.cargoWeightKg != null && Number.isFinite(Number(shipment.cargoWeightKg))
-      ? String(Number(shipment.cargoWeightKg) / 1000)
-      : shipment.cargoWeightKg ?? '',
+    // CTO 02/12 (SIL-1523): the LCL input enters KG uniformly (the 24/11 tấn
+    // ÷1000 hydration is superseded) — the field seeds the STORED kg with the
+    // dead decimals stripped ("15000.00" → "15000"), the FB-069 edit-input
+    // contract. The value only renders/sends on LCL (the FCL path reads the
+    // per-container rows), so the seeding is safe for both prefills.
+    cargoWeightKg: stripDecimalTrailingZeros(shipment.cargoWeightKg),
     cargoVolumeCbm: shipment.cargoVolumeCbm ?? '',
     packageCount: shipment.packageCount != null ? String(shipment.packageCount) : '',
     packageType: shipment.packageType ?? '',

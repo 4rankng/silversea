@@ -79,14 +79,14 @@ describe('MasterPlanGrid — LCL rows (FB-091)', () => {
     render(<MasterPlanGrid items={[lclItem()]} onAllocate={vi.fn()} />);
     const cargo = cell('Tổng quan hàng hóa');
     expect(within(cargo).getByText('5 PALLET')).toBeTruthy();
-    expect(within(cargo).getByText('1,922 tấn · 4 CBM')).toBeTruthy();
+    expect(within(cargo).getByText('1.922 kg · 4 CBM')).toBeTruthy();
     expect(screen.queryByText('Chưa có cont')).toBeNull();
   });
 
   it('drops the CBM measure — not the line — when the optional volume is blank', () => {
     render(<MasterPlanGrid items={[lclItem({ cargoVolumeCbm: null })]} onAllocate={vi.fn()} />);
     const cargo = cell('Tổng quan hàng hóa');
-    expect(within(cargo).getByText('1,922 tấn')).toBeTruthy();
+    expect(within(cargo).getByText('1.922 kg')).toBeTruthy();
     expect(cargo.textContent).not.toContain('CBM');
   });
 
@@ -136,7 +136,7 @@ describe('MasterPlanGrid — LCL rows (FB-091)', () => {
       'Kho Trả Hàng Q.7',
       // K4.6 (SIL-951): the merged 'NHẬP LẺ' badge heads the cargo column —
       // the sheet mirrors the board's LCL badge, so the direction prints once.
-      'NHẬP LẺ\n5 PALLET\n1,922 tấn · 4 CBM',
+      'NHẬP LẺ\n5 PALLET\n1.922 kg · 4 CBM',
     ]));
   });
 });

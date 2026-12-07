@@ -67,6 +67,7 @@ export async function collectCusWorksheetItems(filters: CusWorksheetFilters): Pr
 
 /** Map one row to the worksheet's seven multi-line columns. */
 export function mapCusWorksheetRow(item: ShipmentCusWorkspaceListItem): string[] {
+  const weight = formatWeight(item.weightKg, item.cargoMode === 'LCL' ? 'LCL' : 'FCL');
   return [
     [item.customerName ?? '—', item.effectiveFactoryNames.length > 0 ? item.effectiveFactoryNames.join(' + ') : item.factoryName ?? '', item.routeName ?? item.deliveryLocation ?? ''].filter(Boolean).join('\n'),
     // Card 262 AC3: a lot holds MANY tờ khai, so the Chứng từ column carries
@@ -78,7 +79,7 @@ export function mapCusWorksheetRow(item: ShipmentCusWorkspaceListItem): string[]
     // an LCL lot exports "NHẬP LẺ"/"XUẤT LẺ" exactly like the cell shows;
     // the bare direction call printed plain "Nhập" and contradicted it.
     [directionLabel(item.direction, item.cargoMode), item.shippingLineName ?? '', item.isCombined ? 'Đóng kết hợp' : ''].filter(Boolean).join('\n'),
-    [cargoModeLabel(item.cargoMode), item.containerSummary || worksheetQuantity(item), formatWeight(item.weightKg) === '—' ? '' : formatWeight(item.weightKg), item.volumeCbm ? `${formatQuantity(item.volumeCbm)} CBM` : ''].filter(Boolean).join('\n'),
+    [cargoModeLabel(item.cargoMode), item.containerSummary || worksheetQuantity(item), weight === '—' ? '' : weight, item.volumeCbm ? `${formatQuantity(item.volumeCbm)} CBM` : ''].filter(Boolean).join('\n'),
     // A lot whose readiness is WAITING_DATE is officially "chưa chốt lịch"
     // even when one cont already has a date (partial appointments) — the
     // sheet must not contradict the board's warning.

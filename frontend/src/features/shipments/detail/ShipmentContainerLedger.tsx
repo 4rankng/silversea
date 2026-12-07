@@ -859,7 +859,7 @@ function InlineEditor({
               operator typed after Tab (QA-R13-FIVE). Arrow Down + Enter
               commits a pick; click-to-open still works (openOnPress). */}
           <label><span>Loại container</span><USearchableField id={`shipment-detail-container-type-${line.id}`} label="Loại container" hideLabel openOnType openApiRef={typeOpenApi} value={containerTypeId} onChange={setContainerTypeId} options={detail.selectors.containerTypes.map((item) => ({ value: String(item.id), label: item.label, searchText: `${item.code} ${item.name}` }))} placeholder="Chọn loại container" disabled={saving || line.fieldAccess.containerTypeId.mode === 'READ_ONLY'} /></label>
-          <label><span>Trọng lượng (kg)</span><input type="number" min="0" step="0.01" value={cargoWeightKg} onChange={(event) => setCargoWeightKg(event.target.value)} disabled={saving || line.fieldAccess.cargoWeightKg.mode === 'READ_ONLY'} /></label>
+          <label><span>Trọng lượng (kg)</span><div className="shipment-container-ledger__unit-row"><input type="number" aria-label="Trọng lượng (kg)" min="0" step="0.01" value={cargoWeightKg} onChange={(event) => setCargoWeightKg(event.target.value)} disabled={saving || line.fieldAccess.cargoWeightKg.mode === 'READ_ONLY'} /><span className="shipment-container-ledger__unit" aria-hidden="true">kg</span></div></label>
           <label><span>Thể tích (CBM)</span><input type="number" min="0" step="0.001" value={cargoVolumeCbm} onChange={(event) => setCargoVolumeCbm(event.target.value)} disabled={saving || line.fieldAccess.cargoVolumeCbm.mode === 'READ_ONLY'} /></label>
         </div>
       )}
