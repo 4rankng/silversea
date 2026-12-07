@@ -93,7 +93,12 @@ describe('SIL-1449 — click ngày Chờ việc sang Nghỉ riêng', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '25/11/2026 — Chờ việc' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu ngày công' }));
-    expect(await screen.findByText('Nhập lý do nghỉ riêng.')).toBeVisible();
+    // Modal entrance sets inline opacity:0 on .modal then fades 0→1 (180ms,
+    // rAF-driven). jest-dom's toBeVisible walks ancestors, so an assertion
+    // racing the first frame reads opacity:'0' → flaky "not visible".
+    // Wait for the entrance to settle; the error must still be VISIBLE.
+    const errorEl = await screen.findByText('Nhập lý do nghỉ riêng.');
+    await waitFor(() => expect(errorEl).toBeVisible());
     expect(h.updateCalls).toHaveLength(0);
   });
 
