@@ -2125,7 +2125,18 @@ export function ShipmentContainerLedger({
                         !hasLotAllocation ? (
                           <span className="shipment-container-ledger__missing">Chưa phân xe</span>
                         ) : (
-                          <strong>{`${row.carrierName?.trim() || '—'} - BKS Thực: ${lotActualPlate}`}</strong>
+                          // CR-011.2 Q2 restoration (SIL-1526 r33 D2 follow-through):
+                          // the remainder count is dispatch-status info, not
+                          // hàng-lẻ chrome — any partly assigned lot-level row
+                          // (COMBINED/SINGLE/LCL alike) names its unassigned
+                          // remainder. D2 invariant stands: no BKS editors, no
+                          // hàng-lẻ labels here.
+                          <>
+                            <strong>{`${row.carrierName?.trim() || '—'} - BKS Thực: ${lotActualPlate}`}</strong>
+                            {lotContainersUnassigned > 0 && lotContainersAssigned > 0 && (
+                              <span className="shipment-container-ledger__missing">Còn {lotContainersUnassigned} cont chưa phân xe</span>
+                            )}
+                          </>
                         )
                       ) : lotBillingDiffers ? (
                         <>
