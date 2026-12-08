@@ -135,9 +135,10 @@ describe('SIL-935 — dòng điều vận hiển thị chip Chờ bổ sung bi�
     ]);
     expect(screen.queryByText('Chờ bổ sung biển')).toBeNull();
     // HOT-03 (CR-011.2): explicit OWN fleet allocation without plate shows
-    // 'SilverSea' + 'Chờ chọn xe'; unassigned (carrierType: null) shows 'Chưa phân xe'.
+    // 'SilverSea' + 'Chờ chọn xe'; unassigned (carrierType: null) shows
+    // 'Chưa phân nhà xe' (FB-151/SIL-1524 wording).
     expect(screen.getByText('Chờ chọn xe')).toBeTruthy();
-    expect(screen.getByText('Chưa phân xe')).toBeTruthy();
+    expect(screen.getByText('Chưa phân nhà xe')).toBeTruthy();
   });
 
   it('card <640px: xe ngoài chưa biển → chip Chờ bổ sung biển trên card', () => {

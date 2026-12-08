@@ -273,11 +273,11 @@ export function DispatchPlanCardList({
           ? null
           : issuedRow || issueStatus === 'ISSUED' || issueStatus === 'ACCEPTED'
             ? 'Đã phát lệnh — Hủy phân xe để phát lệnh mới.'
-            // SIL-1157 (K4.71) — "Chưa phân xe" is the carrier-less state
+            // SIL-1157 (K4.71) — the carrier-less state reads its own reason
             // only; an OWN carrier picked but no vehicle yet reads its own
-            // reason (the card never prints "Chưa phân xe" there).
+            // reason (the card never prints the unassigned label there).
             : row.dispatch.carrierName == null
-              ? 'Chưa phân xe — lưu điều phối trước khi phát lệnh.'
+              ? 'Chưa phân nhà xe — lưu điều phối trước khi phát lệnh.'
               : 'Chưa chọn xe — lưu xe trong Sửa điều phối trước khi phát lệnh.';
         const completeLockedReason = canCompleteExternal
           ? null
@@ -310,10 +310,11 @@ export function DispatchPlanCardList({
               {/* SIL-1157 (KB Ch.4 §4.1.3 K4.71 — HOT-03 card parity): the
                   plate slot reads the desktop Điều phối cell's THREE state
                   branches, one label per state. Đã có biển → BKS. Chưa phân
-                  xe (carrier-less) → the single muted 'Chưa phân xe'
-                  (SIL-932/K3.98), never the chờ-biển chip. Xe nhà đã gán
+                  nhà xe (carrier-less) → the single muted 'Chưa phân nhà xe'
+                  (SIL-932/K3.98 label law; FB-151/SIL-1524 wording), never the
+                  chờ-biển chip. Xe nhà đã gán
                   chưa biển → carrier name + 'Chờ chọn xe', never
-                  'Chưa phân xe'. Xe ngoài đã gán chưa biển → the head chip's
+                  'Chưa phân nhà xe'. Xe ngoài đã gán chưa biển → the head chip's
                   single 'Chờ bổ sung biển' while AWAITING_PLATE (SIL-1398
                   DSP-07 — the Folio separate status for an empty plate; a
                   'Chờ bổ sung biển' pill here was the second, duplicate label QA
@@ -325,7 +326,7 @@ export function DispatchPlanCardList({
                   {row.dispatch.assignedPlate}
                 </span>
               ) : row.dispatch.carrierName == null ? (
-                <span className="dpcard__plate" title="Chưa phân xe">Chưa phân xe</span>
+                <span className="dpcard__plate" title="Chưa phân nhà xe">Chưa phân nhà xe</span>
               ) : row.dispatch.carrierType === 'OWN' ? (
                 <>
                   <span className="dpcard__plate" title={row.dispatch.carrierName}>{row.dispatch.carrierName}</span>

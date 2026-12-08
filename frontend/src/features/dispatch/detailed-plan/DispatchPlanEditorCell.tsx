@@ -1141,7 +1141,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
         : issuedRow
           ? 'Đã phát lệnh — Hủy phân xe để phát lệnh mới.'
           : issueStatus === 'UNASSIGNED'
-            ? 'Chưa phân xe — chọn nhà xe và lưu điều phối trước khi phát lệnh.'
+            ? 'Chưa phân nhà xe — chọn nhà xe và lưu điều phối trước khi phát lệnh.'
             : null;
   const completeDisabledReason = saving
     ? 'Đang lưu thay đổi — chưa hoàn thành được.'
@@ -1149,16 +1149,19 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
       ? 'Đang phát lệnh — chưa hoàn thành được.'
       : null;
 
-  // K3.98 (SIL-932, QA 24/11): an unassigned row reads ONE muted label
-  // 'Chưa phân xe' — every unassigned shape, not just OWN-without-vehicle.
-  // The backend sends carrierName null for the whole family (OWN-without-
-  // vehicle is what Hủy phân xe leaves behind; a carrier-less planned row
-  // used to fall through to the 'Chưa phân nhà xe' filler — that second
-  // label is what QA counted mixed across one page). The plate line below
-  // stays EMPTY — it would only duplicate the same label.
+  // K3.98 (SIL-932, QA 24/11): an unassigned row reads ONE muted label —
+  // every unassigned shape, not just OWN-without-vehicle. The backend sends
+  // carrierName null for the whole family (OWN-without-vehicle is what Hủy
+  // phân xe leaves behind; a carrier-less planned row used to fall through to
+  // a second filler label — that duplicate is what QA counted mixed across
+  // one page). The plate line below stays EMPTY — it would only duplicate the
+  // same label.
+  // FB-151 (SIL-1524, KB Ch.3 §3.7.4): on the Kế hoạch Chi tiết Xe screen the
+  // unassigned-carrier state reads 'Chưa phân nhà xe' — 'Chưa phân xe' here
+  // was confused with the master plan's lot-level vehicle-assignment states.
   const carrierName = row.dispatch.carrierName;
   const unassigned = carrierName == null;
-  const carrierLabel = carrierName ?? 'Chưa phân xe';
+  const carrierLabel = carrierName ?? 'Chưa phân nhà xe';
 
   return (
     <div className="dispatch-assignment-cell" data-cell-label="Điều phối">
@@ -1191,10 +1194,11 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
         {/* SIL-518 (owner 26/10): a row without a plate renders NO placeholder
             line — the "CUS sẽ bổ sung" italic filler is noise (the owner: the
             line below is EMPTY). K3.98 (SIL-932): when the carrier line itself
-            already reads 'Chưa phân xe' (any unassigned row), the plate line
-            stays empty instead of printing the label twice. SIL-935 (KB
-            §7.2.1 K7.20): an EXTERNAL carrier with no plate yet IS a named
-            state — the 'Chờ bổ sung biển' chip sits where the plate line would. */}
+            already reads 'Chưa phân nhà xe' (any unassigned row, FB-151/
+            SIL-1524), the plate line stays empty instead of printing the label
+            twice. SIL-935 (KB §7.2.1 K7.20): an EXTERNAL carrier with no plate
+            yet IS a named state — the 'Chờ bổ sung biển' chip sits where the
+            plate line would. */}
         {currentPlate ? (
           <span className="dispatch-assignment-cell__plate">{currentPlate}</span>
         ) : row.dispatch.carrierType === 'OWN' && carrierName != null ? (
@@ -1644,7 +1648,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
                 <p className="dispatch-assignment-dialog__issue-hint">
                   {planDirty
                     ? 'Lưu thay đổi điều phối ở trên trước khi phát lệnh.'
-                    : 'Chưa phân xe — chọn nhà xe và lưu điều phối trước khi phát lệnh.'}
+                    : 'Chưa phân nhà xe — chọn nhà xe và lưu điều phối trước khi phát lệnh.'}
                 </p>
               ) : (
                 <IssueOrderFields
