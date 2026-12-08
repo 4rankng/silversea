@@ -121,8 +121,14 @@
 
 /* SIL-1413 (id 1813) — 'an cot all-empty' (the register's hide rule "tự ẩn
    cột nào toàn —"): a value column whose data is missing for EVERY rendered
-   row hides — a DISPLAY rule only, reversible when data appears. */
-.users-table-panel .user-col--all-empty {
+   row hides — a DISPLAY rule only, reversible when data appears. The
+   .record-table link is load-bearing: record-table.css's table-mode restore
+   (.record-table-wrap--table … tbody td, specificity (0,2,2), active from
+   768px up) forces cells back to display: table-cell, so the bare
+   .users-table-panel form (0,2,0) lost for td — headers hid while body cells
+   stayed, shifting every column under the fixed layout. (0,3,0) outranks
+   every record-table rule. */
+.users-table-panel .record-table .user-col--all-empty {
   display: none;
 }
 

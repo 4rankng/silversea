@@ -139,7 +139,7 @@ describe('UserTable — SIL-1413 (id 1813) styles law', () => {
   });
 
   it('all-empty columns hide via the display rule (no data or definition mutation)', () => {
-    expect(bare).toMatch(/\.users-table-panel \.user-col--all-empty\s*\{\s*display:\s*none;/);
+    expect(bare).toMatch(/\.users-table-panel \.record-table \.user-col--all-empty\s*\{\s*display:\s*none;/);
   });
 
   it('D4: the filter strip drops its redundant card chrome and the legend block tightens', () => {
