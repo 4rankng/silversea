@@ -273,10 +273,9 @@ export function DispatchPlanCardList({
           ? null
           : issuedRow || issueStatus === 'ISSUED' || issueStatus === 'ACCEPTED'
             ? 'Đã phát lệnh — Hủy phân xe để phát lệnh mới.'
-            // SIL-1157 (K4.71) — the carrier-less state keeps its own reason
-            // (CTO 08/12 wording: 'Chưa phân nhà xe'); an OWN carrier picked
-            // but no vehicle yet reads its own reason (the card never prints
-            // the unassigned label there).
+            // SIL-1157 (K4.71) — the carrier-less state reads its own reason
+            // only; an OWN carrier picked but no vehicle yet reads its own
+            // reason (the card never prints the unassigned label there).
             : row.dispatch.carrierName == null
               ? 'Chưa phân nhà xe — lưu điều phối trước khi phát lệnh.'
               : 'Chưa chọn xe — lưu xe trong Sửa điều phối trước khi phát lệnh.';
@@ -312,10 +311,10 @@ export function DispatchPlanCardList({
                   plate slot reads the desktop Điều phối cell's THREE state
                   branches, one label per state. Đã có biển → BKS. Chưa phân
                   nhà xe (carrier-less) → the single muted 'Chưa phân nhà xe'
-                  (SIL-932 one-label law + CTO 08/12 wording), never the
-                  chờ-biển chip. Xe nhà đã gán chưa biển → carrier name +
-                  'Chờ chọn xe', never the unassigned label. Xe ngoài đã gán
-                  chưa biển → the head chip's
+                  (SIL-932/K3.98 label law; FB-151/SIL-1524 wording), never the
+                  chờ-biển chip. Xe nhà đã gán
+                  chưa biển → carrier name + 'Chờ chọn xe', never
+                  'Chưa phân nhà xe'. Xe ngoài đã gán chưa biển → the head chip's
                   single 'Chờ bổ sung biển' while AWAITING_PLATE (SIL-1398
                   DSP-07 — the Folio separate status for an empty plate; a
                   'Chờ bổ sung biển' pill here was the second, duplicate label QA

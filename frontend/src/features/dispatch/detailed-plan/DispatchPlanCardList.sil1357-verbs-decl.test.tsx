@@ -132,7 +132,7 @@ describe('SIL-1357 — ⋯ menu đủ "Hoàn thành" + "Phát lệnh" theo trạ
     await waitFor(() => expect(onIssueOrder).toHaveBeenCalledTimes(1));
   });
 
-  it('xe nhà đã gán chưa biển (Chờ chọn xe): send KHÓA "Chưa chọn xe" — không bao giờ đọc "Chưa phân xe" (SIL-1157)', () => {
+  it('xe nhà đã gán chưa biển (Chờ chọn xe): send KHÓA "Chưa chọn xe" — không bao giờ đọc nhãn chưa phân nhà xe (SIL-1157)', () => {
     renderCards([row({
       dispatch: {
         carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null,
@@ -143,7 +143,7 @@ describe('SIL-1357 — ⋯ menu đủ "Hoàn thành" + "Phát lệnh" theo trạ
     const send = [...slot.querySelectorAll('button')][0];
     expect(send.getAttribute('aria-disabled')).toBe('true');
     expect(send.getAttribute('title')).toBe('Chưa chọn xe — lưu xe trong Sửa điều phối trước khi phát lệnh.');
-    expect(document.querySelector('.dpcard')?.textContent ?? '').not.toContain('Chưa phân xe');
+    expect(document.querySelector('.dpcard')?.textContent ?? '').not.toContain('Chưa phân nhà xe');
   });
 
   it('chưa phân nhà xe: cả hai KHÓA (lý do phân xe / chưa phát lệnh)', () => {

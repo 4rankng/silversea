@@ -189,7 +189,9 @@ export function requiredSlots(
   });
   slots.push({
     fieldId: 'shipment-cargo-weight',
-    label: 'Trọng lượng (tấn)',
+    // SIL-1523 (QA 08/12): the banner names the field's own unit — the input
+    // is kg (UnitInput), so "Trọng lượng (tấn)" here contradicted the ô.
+    label: 'Trọng lượng (kg)',
     done: Boolean(form.cargoWeightKg) && Number(form.cargoWeightKg) > 0,
   });
   // CBM is deliberately absent: helpdesk 2026-10-13 made it optional, and an

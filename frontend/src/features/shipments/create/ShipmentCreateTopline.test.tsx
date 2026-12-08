@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { ShipmentCreateTopline } from './ShipmentCreateTopline';
-import { requiredCompletion } from './ShipmentCreateTopline.progress';
+import { missingRequiredLabels, requiredCompletion } from './ShipmentCreateTopline.progress';
 import {
   EMPTY_SHIPMENT_CREATE_FORM,
   createEmptyContainer,
@@ -179,5 +179,28 @@ describe('SIL-481 view-mode topline (post-create review)', () => {
     // degradation, the accounting-locked disabled Sửa) stay covered at the
     // workspace level in ShipmentCreateWorkspace.view-mode.test.tsx.
     expect(document.querySelector('.csc-topline')!.querySelectorAll('button')).toHaveLength(0);
+  });
+});
+
+// SIL-1523 (QA 08/12, owner verdict comment 14606 — bug 2): the LCL "Còn
+// thiếu" banner named "Trọng lượng (tấn)" while the ô it points at is
+// "Trọng lượng (kg)" — the contradiction read as "enter tấn" and put a
+// 1000× weight one keystroke away. The hint must name the field exactly.
+describe('SIL-1523 — the LCL missing hint names the weight ô in kg', () => {
+  it('the missing weight slot reads "Trọng lượng (kg)" and no slot still says tấn', () => {
+    // Identity-filled LCL missing exactly the weight (and schedule/trọng tải
+    // stay absent on purpose — the hint is slot order, the weight seat is
+    // what this pin watches).
+    const labels = missingRequiredLabels({ ...IDENTITY_FILLED, cargoMode: 'LCL' }, []);
+    expect(labels).toContain('Trọng lượng (kg)');
+    for (const label of labels) {
+      expect(label, label).not.toContain('tấn');
+    }
+  });
+
+  it('a filled weight leaves no weight seat in the hint (banner goes quiet)', () => {
+    const labels = missingRequiredLabels(FULL_LCL_FORM, []);
+    expect(labels).not.toContain('Trọng lượng (kg)');
+    expect(labels).not.toContain('Trọng lượng (tấn)');
   });
 });

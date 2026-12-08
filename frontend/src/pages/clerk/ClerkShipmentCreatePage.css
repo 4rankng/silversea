@@ -1110,6 +1110,12 @@
 .csc-fline__input[type='number']::-webkit-outer-spin-button,
 .csc-fline__input[type='number']::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .csc-fline__unit { flex: none; color: var(--fg-3); font-size: var(--text-caption-size); }
+/* SIL-1523 (QA 08/12): the weight editor's unit rides INSIDE the ô — the LCL
+   UnitInput law (pointer-events-none overlay on the input's right edge) —
+   so typing never sheds the unit. The volume line keeps the bare sibling. */
+.csc-fline__inputwrap { position: relative; display: flex; flex: 1 1 auto; min-width: 0; align-items: center; }
+.csc-fline__inputwrap .csc-fline__input { padding-right: 30px; }
+.csc-fline__inputwrap .csc-fline__unit { position: absolute; right: 8px; pointer-events: none; }
 .csc-fline__save {
   flex: none;
   height: 30px;

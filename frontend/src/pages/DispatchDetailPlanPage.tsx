@@ -111,6 +111,19 @@ export default function DispatchDetailPlanPage() {
       return copy;
     });
   };
+  // SIL-1525 (FB-152, KB Ch.3 §3.7.4) — clicking the 'Chưa phân nhà xe'
+  // placeholder in the Điều phối cell opens the SAME quick-assign modal the
+  // [Gán xe] selection flow uses, preloaded with this one row: nhà xe LẪN xe
+  // (biển số + tài xế) chọn ngay tại ô. The master-plan count sync is
+  // inherent — runQuickAssign saves through savePlan into shipment_fulfillments
+  // and refetches, the shared read model both plan screens render.
+  // While the quick-assign selection mode is ON the checkboxes own the flow —
+  // the cell click stays unwired so a stray click can never silently drop
+  // the batch picks (the map is the batch session).
+  const openQuickAssignForRow = (row: DispatchDetailPlanRow) => {
+    setQuickAssignSelectedMap(new Map([[detailRowKey(row), row] as const]));
+    setQuickAssignModalOpen(true);
+  };
   // SIL-1397 (DSP-06) — the group 'Đổi nhà xe/BKS' carrier pick: persist the
   // carrier for EVERY member lot of the cost group, one plan-carrier write per
   // member (the same savePlan path the quick-assign batch uses — no new
@@ -745,6 +758,9 @@ export default function DispatchDetailPlanPage() {
               setQuickAssignMode(true);
             }
           }}
+          // SIL-1525 (FB-152) — the cell-click assign trigger; hidden while
+          // the quick-assign selection mode owns the flow (see the handler).
+          onQuickAssignRow={quickAssignMode ? undefined : openQuickAssignForRow}
           // SIL-590 (id 690) — the row menu's "Gộp hàng" owns the OFF state:
           // it turns the mode on with the row pre-picked; while ON, the CHỌN
           // checkboxes own the flow and the menu entry disappears.
@@ -966,7 +982,14 @@ export default function DispatchDetailPlanPage() {
         open={quickAssignModalOpen}
         rows={selectedQuickAssignRows}
         saving={quickAssignSaving}
-        onClose={() => { if (!quickAssignSaving) setQuickAssignModalOpen(false); }}
+        onClose={() => {
+          if (quickAssignSaving) return;
+          setQuickAssignModalOpen(false);
+          // SIL-1525 — a cell-click session that closes without saving owns
+          // no floating bar (the selection mode is OFF), so its map row must
+          // not linger; the batch session (mode ON) keeps its picks.
+          if (!quickAssignMode) setQuickAssignSelectedMap(new Map());
+        }}
         onConfirm={runQuickAssign}
       />
 

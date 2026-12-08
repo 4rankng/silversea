@@ -5,19 +5,19 @@ import type { DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient'
 import { DispatchPlanCardList } from './DispatchPlanCardList';
 
 /**
- * K3.98 (SIL-932, QA 24/11 — /dispatch-detail) one-label law, renamed by the
- * CTO rule 08/12: ONE muted 'Chưa phân nhà xe' for every row that owns no
- * vehicle (the old wording 'Chưa phân xe' read as "no vehicle" — the missing
- * fact is the nhà xe).
+ * K3.98 (SIL-932, QA 24/11 — /dispatch-detail) — ONE muted unassigned label
+ * for every row that owns no carrier. FB-151 (SIL-1524, KB Ch.3 §3.7.4): the
+ * label reads 'Chưa phân nhà xe' on this screen — 'Chưa phân xe' was confused
+ * with the master plan's lot-level vehicle-assignment states.
  *
  * The desktop Điều phối cell was unified in SIL-932: a row with NO carrier
- * reads the single unassigned label on the carrier line and nothing else. The
- * <640px phone card kept a SECOND label source — the 'Chờ bổ sung biển' chip
- * (SIL-935 / KB §7.2.1 K7.20) — and rendered it for EVERY external row without
- * a plate, including the carrier-less ones that own no vehicle at all.
- * 'Chờ bổ sung biển' names an external vehicle that IS assigned but has no
- * plate yet; on a carrier-less row it is a second, wrong label for the same
- * state QA counted mixed.
+ * reads the single muted unassigned label on the carrier line and nothing
+ * else. The <640px phone card kept a SECOND label source — the 'Chờ bổ sung
+ * biển' chip (SIL-935 / KB §7.2.1 K7.20) — and rendered it for EVERY external
+ * row without a plate, including the carrier-less ones that own no vehicle at
+ * all. 'Chờ bổ sung biển' names an
+ * external vehicle that IS assigned but has no plate yet; on a carrier-less
+ * row it is a second, wrong label for the same state QA counted mixed.
  *
  * These cases pin the card to the desktop law:
  *   - carrier-less row (OWN or EXTERNAL) → the muted 'Chưa phân nhà xe', NO chip;

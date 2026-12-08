@@ -201,6 +201,11 @@ interface DetailedPlanGridProps {
   lclMergeMode?: boolean;
   onToggleLclMergeMode?: () => void;
   onAssignSelectedLcl?: () => void;
+  /** FB-152 (SIL-1525, KB Ch.3 §3.7.4) — clicking the unassigned 'Chưa phân
+   *  nhà xe' placeholder in the Điều phối cell opens the page's quick-assign
+   *  modal preloaded with THIS row (nhà xe + xe: biển số + tài xế). Pages
+   *  that don't pass it keep the quiet placeholder (K4.14). */
+  onQuickAssignRow?: (row: DispatchDetailPlanRow) => void;
   /** SIL-884 (5.1) — [Phát lệnh hàng loạt] mode: ON reveals the leading
    *  checkboxes gated to 'Đã điều xe' rows without a lệnh yet. The page owns
    *  the selection set + the batch release (same on-demand law as Gộp hàng). */
@@ -322,6 +327,7 @@ export function DetailedPlanGrid({
   selectedQuickAssignKeys,
   onToggleQuickAssignSelection,
   onToggleQuickAssignMode,
+  onQuickAssignRow,
   onUnmergeLclGroup,
   onUnpairTrip,
   onUnmergeLclLot,
@@ -1282,6 +1288,7 @@ export function DetailedPlanGrid({
                       onCompleteExternalTrip={onCompleteExternalTrip}
                       onIssueOrder={onIssueOrder}
                       onChangeGroupTruck={onChangeGroupTruck}
+                      onQuickAssign={onQuickAssignRow ? () => onQuickAssignRow(row) : undefined}
                       openRequest={editRequest?.key === detailRowKey(row) ? editRequest : null}
                       onOpenRequestConsumed={consumeEditRequest}
                     />

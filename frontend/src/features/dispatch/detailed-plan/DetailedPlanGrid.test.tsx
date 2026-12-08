@@ -555,13 +555,13 @@ describe('DetailedPlanGrid', () => {
     const { container } = renderGrid([item]);
     const cell = container.querySelector<HTMLElement>('td[data-label="Điều phối"]');
     if (!cell) throw new Error('Missing actual assignment cell');
-    // CTO rule 08/12 (supersedes K4.14/SIL-953's quiet law): the unassigned
-    // cell carries ONE muted button opening the assign editor; the ⋯ row
-    // menu keeps 'Sửa điều phối' beside it.
-    expect(cell.querySelectorAll('button')).toHaveLength(1);
-    // K3.98 (SIL-932) one-label law + CTO 08/12 wording: the unassigned row
+    // K4.14 (SIL-953): the unassigned cell is QUIET — one muted placeholder
+    // label, no button chrome; the assign verb lives in the ⋯ row menu.
+    expect(cell.querySelectorAll('button')).toHaveLength(0);
+    // K3.98 (SIL-932) + FB-151 (SIL-1524, KB Ch.3 §3.7.4): the unassigned row
     // shape is OWN with NO carrier name — the cell reads 'Chưa phân nhà xe'
-    // exactly once and invents no carrier.
+    // exactly once and invents no carrier ('Chưa phân xe' is the master
+    // plan's lot-level vocabulary, banned on this screen).
     expect(within(cell).getAllByText('Chưa phân nhà xe')).toHaveLength(1);
     expect(within(cell).getByText('Chưa phân nhà xe').className).toContain('is-placeholder');
     expect(within(cell).queryByText('SilverSea')).toBeNull();

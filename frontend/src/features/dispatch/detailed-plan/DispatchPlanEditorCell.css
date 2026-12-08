@@ -197,7 +197,7 @@
      (4.76:1 on white); italic + regular weight already mark the
      placeholder semantic. SIL-753: the carrier line joins the group —
      an unassigned row reads 'Chưa phân nhà xe' there instead of an invented
-     carrier name. */
+     carrier name (FB-151/SIL-1524 wording). */
   color: var(--fg-3);
   font-family: inherit;
   font-style: italic;

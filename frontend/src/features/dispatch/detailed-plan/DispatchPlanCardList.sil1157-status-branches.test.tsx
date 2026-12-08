@@ -1,13 +1,15 @@
 // SIL-1157 (KB Ch.4 §4.1.3 K4.71 — HOT-03 card parity, QA retest5 27/11) —
 // the <640px phone card reads the SAME three status branches as the desktop
 // Điều phối cell, one label per state:
-//   • chưa phân xe (no carrier) → the single muted 'Chưa phân xe';
+//   • chưa phân nhà xe (no carrier) → the single muted 'Chưa phân nhà xe'
+//     (FB-151/SIL-1524 wording);
 //   • đã phân xe chưa biển → xe nhà: carrier name + 'Chờ chọn xe' (never
-//     'Chưa phân xe'); xe ngoài: the single 'Chờ bổ sung biển' the
+//     'Chưa phân nhà xe'); xe ngoài: the single 'Chờ bổ sung biển' the
 //     head chip already carries (no duplicate 'Chờ bổ sung biển' pill; SIL-1398
 //     DSP-07 restores the Folio separate status for an empty plate);
 //   • đã có biển → the plate itself, no waiting label.
-// The QA defect: xe nhà chưa biển printed 'Chưa phân xe' on the card, and an
+// The QA defect: xe nhà chưa biển printed the unassigned label on the card,
+// and an
 // external pending-plate card wore the status label + a duplicate 'Chờ biển'
 // pill (the pill's old label) at the same time. Scoping note: the card mounts a hidden plan editor (desktop
 // cell) for its ⋯ dialog — positives assert inside `.dpcard__info` /
@@ -72,13 +74,13 @@ const renderCards = (items: DispatchDetailPlanRow[]) => {
 };
 
 describe('SIL-1157 / K4.71 — phone card status branches', () => {
-  it('xe nhà đã gán chưa biển: SilverSea + Chờ chọn xe, never Chưa phân xe', () => {
+  it('xe nhà đã gán chưa biển: SilverSea + Chờ chọn xe, never Chưa phân nhà xe', () => {
     renderCards([baseRow()]);
     const card = document.querySelector('li.dpcard') as HTMLElement;
     const info = card.querySelector('.dpcard__info') as HTMLElement;
     expect(info.querySelector('.dpcard__plate')?.textContent).toBe('SilverSea');
     expect(within(info).getByText('Chờ chọn xe')).toBeTruthy();
-    expect(card.textContent).not.toContain('Chưa phân xe');
+    expect(card.textContent).not.toContain('Chưa phân nhà xe');
     expect(card.textContent).not.toContain('Chờ bổ sung biển');
   });
 
@@ -118,7 +120,6 @@ describe('SIL-1157 / K4.71 — phone card status branches', () => {
     expect(info.querySelector('.dpcard__plate')?.textContent).toBe('15E-012.34');
     expect(card.textContent).not.toContain('Chờ chọn xe');
     expect(card.textContent).not.toContain('Chờ bổ sung biển');
-    expect(card.textContent).not.toContain('Chờ bổ sung biển');
-    expect(card.textContent).not.toContain('Chưa phân xe');
+    expect(card.textContent).not.toContain('Chưa phân nhà xe');
   });
 });

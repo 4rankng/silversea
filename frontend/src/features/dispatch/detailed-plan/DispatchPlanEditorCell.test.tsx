@@ -176,6 +176,7 @@ function renderCell(
     onCompleteExternalTrip?: (row: DispatchDetailPlanRow) => void;
     onEnsureFulfillment?: (row: DispatchDetailPlanRow) => Promise<DispatchDetailPlanRow | null>;
     onChangeGroupTruck?: (row: DispatchDetailPlanRow) => void;
+    onQuickAssign?: () => void;
   } = {},
   /** SIL-500 — the cell's carrier line is click-to-edit again; the row ⋯ menu
    *  opens the same editor through the openRequest signal. `open: true`
@@ -209,6 +210,7 @@ function renderCell(
       onIssueOrder={(handlers.onIssueOrder as never) ?? (defaultIssueOrder as never)}
       onEnsureFulfillment={handlers.onEnsureFulfillment}
       onChangeGroupTruck={handlers.onChangeGroupTruck}
+      onQuickAssign={handlers.onQuickAssign}
       openRequest={open ? { key, nonce } : null}
       onOpenRequestConsumed={vi.fn()}
     />
@@ -310,36 +312,36 @@ describe('QA-AUDIT-UI-92 complete assignment facts', () => {
 });
 
 describe('SIL-500 — carrier click-to-edit (KHĐ 26/10)', () => {
-  it('an unassigned cell reads ONE muted Chưa phân nhà xe button that opens the editor (CTO 08/12 — supersedes K4.14/SIL-953)', async () => {
+  it('an unassigned cell reads ONE muted Chưa phân nhà xe placeholder, not a button (K4.14/SIL-953 + FB-151/SIL-1524)', () => {
     mockFleetResources();
     const unassigned = row();
     unassigned.dispatch = { ...unassigned.dispatch, carrierName: null, assignedPlate: null };
     renderCell(unassigned, {}, { open: false });
-    // CTO rule 08/12: the cell IS the assign affordance — bấm mở editor
-    // điều phối để gán nhà xe + xe ngay tại ô. K3.98's one-label law stands,
-    // renamed; the old 'Chưa phân xe' wording is gone from this surface.
+    // K3.98 (SIL-932): one muted label. K4.14 (SIL-953): the unassigned
+    // cell is quiet — no button chrome; the assign verb lives in the ⋯
+    // row menu ('Sửa điều phối'). FB-151 (SIL-1524): the label reads
+    // 'Chưa phân nhà xe' — 'Chưa phân xe' is the master plan's lot-level
+    // vocabulary and was confused with it.
     const label = screen.getByText('Chưa phân nhà xe');
     expect(label.className).toContain('is-placeholder');
-    expect(label.closest('button')).not.toBeNull();
+    expect(label.closest('button')).toBeNull();
     expect(screen.queryByText('Chưa phân xe')).toBeNull();
     expect(screen.queryByText('SilverSea')).toBeNull();
     const cell = label.closest('.dispatch-assignment-cell') as HTMLElement;
     expect(within(cell).getAllByText('Chưa phân nhà xe')).toHaveLength(1);
-    fireEvent.click(label);
-    expect(await screen.findByRole('heading', { name: 'Chỉnh sửa điều phối · MSCU1234567' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Nhà xe')).not.toBeDisabled();
+    expect(within(cell).queryByRole('button')).toBeNull();
   });
 
-  it('a carrier-less external row reads the SAME Chưa phân nhà xe label — one label per unassigned shape (CTO 08/12)', () => {
+  it('a carrier-less external row reads the SAME unassigned label — one muted Chưa phân nhà xe (SIL-932)', () => {
     mockFleetResources();
     const carrierless = row();
     carrierless.dispatch = { ...carrierless.dispatch, carrierType: 'EXTERNAL', carrierName: null, externalCarrierId: null, assignedPlate: null };
     renderCell(carrierless, {}, { open: false });
-    // K3.98 (SIL-932) one-label law + CTO 08/12 wording: every unassigned
-    // shape carries the SAME muted label — never two unassigned labels on
-    // one page.
+    // K3.98 (SIL-932): every unassigned shape carries ONE muted label —
+    // no per-shape filler (the old external filler is today's shared label).
     const label = screen.getByText('Chưa phân nhà xe');
     expect(label.className).toContain('is-placeholder');
+    expect(label.closest('button')).toBeNull();
     expect(screen.queryByText('Chưa phân xe')).toBeNull();
     const cell = label.closest('.dispatch-assignment-cell') as HTMLElement;
     expect(within(cell).getAllByText('Chưa phân nhà xe')).toHaveLength(1);
@@ -365,6 +367,46 @@ describe('SIL-500 — carrier click-to-edit (KHĐ 26/10)', () => {
     const cell = container.querySelector('.dispatch-assignment-cell') as HTMLElement;
     expect(cell.querySelectorAll('button')).toHaveLength(0);
     expect(within(cell).getByText('SilverSea').tagName).toBe('SPAN');
+  });
+});
+
+// FB-152 (SIL-1525, KB Ch.3 §3.7.4) — the unassigned 'Chưa phân nhà xe'
+// placeholder becomes the assign trigger where the page wires onQuickAssign:
+// one click opens the quick-assign dialog (nhà xe + xe: biển số + tài xế)
+// without the [Gán xe] selection detour. The cell raises; the page owns the
+// modal (page-level pin: DispatchDetailPlanPage.quick-assign.test.tsx).
+describe('FB-152 / SIL-1525 — the unassigned carrier placeholder is click-to-assign', () => {
+  it('wired: the placeholder renders as the assign trigger and raises the click without opening the plan editor', () => {
+    mockFleetResources();
+    const unassigned = row();
+    unassigned.dispatch = { ...unassigned.dispatch, carrierName: null, assignedPlate: null };
+    const onQuickAssign = vi.fn();
+    renderCell(unassigned, { onQuickAssign }, { open: false });
+    const trigger = screen.getByRole('button', { name: 'Gán nhà xe / xe · MSCU1234567' });
+    expect(trigger.className).toContain('is-placeholder');
+    expect(trigger.textContent).toBe('Chưa phân nhà xe');
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(trigger);
+    expect(onQuickAssign).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Chỉnh sửa điều phối/)).toBeNull();
+  });
+
+  it('unwired mounts (hidden card editor, unwired pages) keep the K4.14 quiet placeholder', () => {
+    mockFleetResources();
+    const unassigned = row();
+    unassigned.dispatch = { ...unassigned.dispatch, carrierName: null, assignedPlate: null };
+    renderCell(unassigned, {}, { open: false });
+    const label = screen.getByText('Chưa phân nhà xe');
+    expect(label.closest('button')).toBeNull();
+  });
+
+  it('a COMPLETED row never gains the trigger even when wired — frozen history stays frozen', () => {
+    mockFleetResources();
+    const done = row({ taskStatus: 'COMPLETED' as DispatchDetailPlanRow['taskStatus'] });
+    done.dispatch = { ...done.dispatch, carrierName: null, assignedPlate: null };
+    renderCell(done, { onQuickAssign: vi.fn() }, { open: false });
+    const cell = screen.getByText('Chưa phân nhà xe').closest('.dispatch-assignment-cell') as HTMLElement;
+    expect(cell.querySelectorAll('button')).toHaveLength(0);
   });
 });
 

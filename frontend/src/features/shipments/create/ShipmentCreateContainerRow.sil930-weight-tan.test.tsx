@@ -183,3 +183,29 @@ describe("SIL-930 — TRỌNG LƯỢNG displays '18,5 tấn' (KB §3.7.4 K3.99)"
     await waitFor(() => expect(weightTrigger(0).textContent).toContain('18,5 tấn'));
   });
 });
+
+// SIL-1523 (QA 08/12, owner verdict comment 14606 — bug 1): the container
+// weight ô must read like the LCL UnitInput — the visible label names "(kg)"
+// and the kg suffix rides INSIDE the input (never a placeholder that typing
+// sheds). Covers Tạo lô FCL and Sửa lô: one component, both modes.
+describe('SIL-1523 — the weight ô names kg on the label and pins the suffix in-field', () => {
+  it('the ghost line micro-label reads "Trọng lượng (kg)"', async () => {
+    renderCreate();
+    await waitFor(() => expect(weightTrigger(0)).toBeTruthy());
+    const line = document.querySelector('.csc-fline[data-field-id$="-weight"]')!;
+    expect(line.getAttribute('data-label')).toBe('Trọng lượng (kg)');
+    expect(line.querySelector('.csc-fline__microlabel')!.textContent).toBe('Trọng lượng (kg)');
+  });
+
+  it('the kg suffix sits inside the input box and stays while typing', async () => {
+    renderCreate();
+    await waitFor(() => expect(weightTrigger(0)).toBeTruthy());
+    fireEvent.click(weightTrigger(0));
+    const input = weightInput(0);
+    const wrap = input.closest('.csc-fline__inputwrap');
+    expect(wrap).toBeTruthy();
+    expect(wrap!.querySelector('.csc-fline__unit')!.textContent).toBe('kg');
+    fireEvent.change(input, { target: { value: '24500' } });
+    expect(input.closest('.csc-fline__inputwrap')!.querySelector('.csc-fline__unit')!.textContent).toBe('kg');
+  });
+});

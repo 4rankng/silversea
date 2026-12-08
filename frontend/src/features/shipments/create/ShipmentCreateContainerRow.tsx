@@ -375,7 +375,7 @@ export function ShipmentCreateContainerRow({
             anchorRef={weightTriggerRef}
             cardRef={weightPanelRef}
             panelId={weightPanelId}
-            microLabelText="Trọng lượng"
+            microLabelText="Trọng lượng (kg)"
             contractLabel="Trọng lượng (kg)"
             fieldId={`container-${row.key}-weight`}
             // SIL-930 (KB §3.7.4 K3.99) + CTO 02/12 (SIL-1523): this row is
@@ -396,24 +396,29 @@ export function ShipmentCreateContainerRow({
             onCancel={() => closeGroupLine('weight', true)}
           >
             <div className="csc-fline__editor">
-              <input
-                className="csc-fline__input"
-                type="number"
-                min={0}
-                step={0.01}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-label={`Trọng lượng (kg) — dòng ${index + 1}`}
-                disabled={saving}
-                value={weightDraft}
-                onChange={(event) => setWeightDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing) return;
-                  if (event.key === 'Escape') { event.preventDefault(); closeGroupLine('weight', true); }
-                  if (event.key === 'Enter') { event.preventDefault(); commitWeight(); }
-                }}
-              />
-              <span className="csc-fline__unit" aria-hidden="true">kg</span>
+              {/* SIL-1523 (QA 08/12): the kg suffix rides INSIDE the ô — the
+                  LCL UnitInput law (in-field overlay, never a placeholder) —
+                  so the unit stays pinned while the operator types. */}
+              <div className="csc-fline__inputwrap">
+                <input
+                  className="csc-fline__input"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label={`Trọng lượng (kg) — dòng ${index + 1}`}
+                  disabled={saving}
+                  value={weightDraft}
+                  onChange={(event) => setWeightDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === 'Escape') { event.preventDefault(); closeGroupLine('weight', true); }
+                    if (event.key === 'Enter') { event.preventDefault(); commitWeight(); }
+                  }}
+                />
+                <span className="csc-fline__unit" aria-hidden="true">kg</span>
+              </div>
               <button
                 type="button"
                 className="csc-fline__save"
