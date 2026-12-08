@@ -800,11 +800,12 @@ coreRoutes.get(
   }),
 );
 
+// SIL-1526 drill-down (owner CT0 08/12): READ has no lot-scope gate — a row
+// visible on either chứng-từ list always opens (drawer body + /edit). Write
+// handlers below keep their assertCusLotVisible scope guard.
 coreRoutes.get('/:id', asyncHandler(async (req: Request, res: Response) => {
   const id = parseId(req, res);
   if (id === null) return;
-  // Nhóm CUS: lô ngoài phạm vi trả 404 như lô không tồn tại.
-  await assertCusLotVisible(id, getUser(req));
   res.json(await getShipmentDetail(id, getUser(req)));
 }));
 

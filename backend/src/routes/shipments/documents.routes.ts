@@ -283,8 +283,8 @@ documentsRoutes.delete(
 documentsRoutes.get('/:id/containers', asyncHandler(async (req: Request, res: Response) => {
   const id = parseId(req, res);
   if (id === null) return;
-  // Nhóm CUS: lô ngoài phạm vi = 404 như lô không tồn tại.
-  await assertCusLotVisible(id, getUser(req));
+  // SIL-1526 drill-down (owner CT0 08/12): READ has no lot-scope gate — a row
+  // visible on either chứng-từ list always opens. PUT below keeps its guard.
   // 404 if the shipment itself is missing, rather than returning an empty
   // list that would mask the missing parent.
   const detail = await getShipmentDetail(id, getUser(req));
