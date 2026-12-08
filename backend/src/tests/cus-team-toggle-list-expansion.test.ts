@@ -1,13 +1,13 @@
-// SIL-851 (2) — endpoint-level gate for the [Hiện thông tin lô hàng team]
-// toggle on GET /api/shipments/cus-workspace (the /shipments list CUS calls):
-// team=true widens to the ACTIVE group's creators' lots; team off stays
-// own-only (+ the NULL/non-CUS-creator fallback arms, both modes); the
-// widening COLLAPSES when the group is INACTIVE — the exact mechanism behind
-// the QA "regression" round: the only groups on staging (probe 'QA Team 1/2')
-// were deactivated between rounds, so the toggle had nothing to widen to.
-// The query law itself is unit-pinned (cus-visibility.test.ts); this gate
-// exercises the REAL route + schema + service so the wire contract (team
-// param survives the zod schema, total + creatorCode per row) cannot drift.
+// SIL-1526 follow-through — the [Hiện thông tin lô hàng team] toggle on
+// GET /api/shipments/cus-workspace is RETIRED (CT0 08/12: mọi lô đều thấy
+// trên cả 2 màn — the list carries no created_by/visibility narrowing in any
+// mode; the old SIL-851 team-open pins failed from 2c782adf onward). What is
+// still wire-contract: the retired `team` query key parses-and-drops on BOTH
+// CUS workboards instead of 400ing an older client (schema D3), the result
+// set is identical with and without it, and the Ticket 18/11 Task 1.2
+// creatorCode still rides every row. The no-narrowing query law itself is
+// unit-pinned (sil1526-chung-tu-lot-visibility.test.ts); this gate exercises
+// the REAL route + schema + service so the wire contract cannot drift.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -142,19 +142,23 @@ function asViewer(): void {
   actingUser = { id: viewerId, username: 'thanh-view', fullName: 'Đinh Thành Viên' };
 }
 
-describe('CUS team toggle — GET /shipments/cus-workspace expansion law (SIL-851)', () => {
-  test('toggle OFF: own lots + the non-CUS-creator fallback lot, NOT the teammate lots', async () => {
+describe('CUS team toggle retired — list parity + team-key drop law (SIL-1526)', () => {
+  // SIL-1526 (CT0 08/12) supersedes SIL-851 r4's team-open scoping: the list
+  // select carries NO created_by/visibility narrowing in ANY mode, so the
+  // retired `team` flag cannot change the result set — and (schema D3) the
+  // key parses-and-drops instead of 400ing an older client.
+  test('every seeded lot lists with team off — own + teammate + ops-created', async () => {
     asViewer();
     const page = await list('');
-    assert.equal(page.total, 3, `own 2 + ops-created 1: ${JSON.stringify(page)}`);
+    assert.equal(page.total, 6, `own 2 + teammate 3 + ops 1: ${JSON.stringify(page)}`);
     const ids = page.items.map((item) => item.id).sort((a, b) => a - b);
-    assert.deepEqual(ids, [ownLotA, ownLotB, opsLot].sort((a, b) => a - b));
+    assert.deepEqual(ids, [ownLotA, ownLotB, ...teammateLots, opsLot].sort((a, b) => a - b));
   });
 
-  test('toggle ON (team=true): the ACTIVE teammate lots appear with creatorCode per row', async () => {
+  test('?team=true still parses (no 400) and returns the SAME result set with creatorCode per row', async () => {
     asViewer();
     const page = await list('?team=true');
-    assert.equal(page.total, 6, `own 2 + teammate 3 + ops 1: ${JSON.stringify(page)}`);
+    assert.equal(page.total, 6, `the retired flag must not change the result: ${JSON.stringify(page)}`);
     const creatorByLot = Object.fromEntries(page.items.map((item) => [item.id, item.creatorCode]));
     for (const lot of teammateLots) {
       assert.equal(creatorByLot[lot], 'tiep-team', `teammate lot ${lot} must ride creatorCode tiep-team`);
@@ -162,19 +166,22 @@ describe('CUS team toggle — GET /shipments/cus-workspace expansion law (SIL-85
     assert.equal(creatorByLot[ownLotA], 'thanh-view');
   });
 
-  test('teammate private lot search: team=true finds it, team off does not (QA repro MSCU7712000111)', async () => {
+  test('teammate private lot search: found in both modes (visibility narrowing retired)', async () => {
     asViewer();
     const found = await list('?team=true&searchSuffix=TEAM-B-2');
     assert.equal(found.total, 1);
     assert.equal(found.items[0]?.id, teammateLots[1]);
     const withoutTeam = await list('?searchSuffix=TEAM-B-2');
-    assert.equal(withoutTeam.total, 0);
+    assert.equal(withoutTeam.total, 1);
+    assert.equal(withoutTeam.items[0]?.id, teammateLots[1]);
   });
 
-  test('group INACTIVE: team=true collapses back to own-only — the QA data root cause', async () => {
+  test('group INACTIVE changes nothing — no query mode narrows the list', async () => {
     asViewer();
     await sql`update cus_groups set status = 'INACTIVE' where id = ${groupId}`;
     const page = await list('?team=true');
-    assert.equal(page.total, 3, `no ACTIVE group → arm 2 empty → own + fallback: ${JSON.stringify(page)}`);
+    assert.equal(page.total, 6, `inactive group must not matter: ${JSON.stringify(page)}`);
+    const off = await list('');
+    assert.equal(off.total, 6);
   });
 });

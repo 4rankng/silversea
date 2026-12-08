@@ -49,9 +49,13 @@ const shipmentCusWorkspaceQueryShape = {
   // chạy ngoài rows, 'false' only catalog-flow rows, absent = no filter.
   isAdHoc: z.enum(['true', 'false']).optional(),
   // SIL-1526: the team-visibility flag retired with the own-only list default
-  // (mọi lô đều thấy trên cả 2 màn). Unknown `team` values are stripped, so
-  // older clients keep working; debit-merge/shipment-debit-summary carry
-  // their own `team` fields under their own laws.
+  // (mọi lô đều thấy trên cả 2 màn). The key stays DECLARED and drops on
+  // parse: under .strict() an undeclared `team` would 400 an older client
+  // (cached page, bookmark) still sending ?team=…, breaking the
+  // backwards-compat this shape promises. Every OTHER unknown key still 400s
+  // under .strict(); debit-merge/shipment-debit-summary carry their own
+  // `team` fields under their own laws.
+  team: z.unknown().optional().transform(() => undefined),
   transportDateFrom: z.string().date().optional(),
   transportDateTo: z.string().date().optional(),
   customerId: z.coerce.number().int().positive().optional(),

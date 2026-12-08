@@ -67,6 +67,23 @@ test('overview query rejects the detail-only informationStatus parameter', () =>
   assert.equal(result.success, false);
 });
 
+test('retired `team` query key parses and drops on both CUS workboards; other unknown keys still fail', () => {
+  // SIL-1526 retired the flag (mọi lô đều thấy), but an older client (cached
+  // page, bookmark) may still send ?team=… — the shape's comment promises it
+  // keeps working, so the key is declared-and-dropped rather than rejected by
+  // .strict(). Any OTHER undeclared key still 400s exactly as before.
+  const overview = shipmentCusWorkspaceQuerySchema.safeParse({ team: 'true', page: 2 });
+  assert.equal(overview.success, true, '?team=true must not 400 the overview workboard');
+  assert.equal(overview.data?.team, undefined);
+  assert.equal(overview.data?.page, 2);
+
+  const containers = shipmentCusContainerQuerySchema.safeParse({ team: 'false', informationStatus: 'MISSING' });
+  assert.equal(containers.success, true, '?team=false must not 400 the container workboard');
+  assert.equal(containers.data?.team, undefined);
+
+  assert.equal(shipmentCusWorkspaceQuerySchema.safeParse({ obsoleteFlag: 'x' }).success, false);
+});
+
 test('container query accepts informationStatus=MISSING and defaults are shared', () => {
   const result = shipmentCusContainerQuerySchema.safeParse({ informationStatus: 'MISSING' });
   assert.equal(result.success, true);
