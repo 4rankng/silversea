@@ -28,7 +28,6 @@ import { getCusShipmentWorkspaceDetail } from '../api/shipmentClient';
 import { ShipmentCreateWorkspace } from '../features/shipments/create/ShipmentCreateWorkspace';
 import { CusLotDrawerFooter } from '../features/shipments/cus/CusLotDrawerFooter';
 import { CusShipmentRow, CUS_ROW_COLUMNS } from '../features/shipments/cus/CusShipmentRow';
-import { CusTeamVisibilityToggle } from '../components/shared/CusTeamVisibilityToggle';
 import { SHIPMENT_CUS_PAGE_SIZES, readCusPageSize, useCusWorkspaceState } from '../features/shipments/cus/use-cus-workspace-state';
 import { useCusActions } from '../features/shipments/cus/use-cus-actions';
 import { exportCusWorksheet } from '../features/shipments/cus/cusExport';
@@ -149,13 +148,6 @@ export default function ShipmentsPage() {
   // SIL-748 (owner product decision 09/11): CUS declares lot expenses from the
   // drawer too — the [Khai chi phí] entry is no longer Ops/Admin/Manager-only.
   const canDeclareOpsExpense = isOps || userRole === Role.ADMIN || userRole === Role.MANAGER || userRole === Role.CUS;
-  // Ticket 18/11 Task 1.2 — the team-visibility switch is a CUS-only
-  // affordance: other roles were never scoped by the backend law, so the
-  // toggle would only lie to them.
-  const isCus = user?.role === Role.CUS;
-  // Default OFF per mount (no URL state): reopening the board always starts
-  // scoped to the account's own lots.
-  const [team, setTeam] = useState(false);
   const [expenseOrder, setExpenseOrder] = useState<OpsOrderItem | null>(null);
   const [searchParams, setSearchParams, latestSearchParams] = useQueuedSearchParams();
   const page = Math.max(1, Number(searchParams.get('page') || 1) || 1);
@@ -220,7 +212,7 @@ export default function ShipmentsPage() {
 
   const ws = useCusWorkspaceState({
     page, pageSize, searchSuffix: suffixParam, transportDateFrom: dateFrom, transportDateTo: dateTo,
-    direction, bucket: selectedBuckets.length === 1 ? (selectedBuckets[0] as ShipmentCusBucket) : '', adHoc, team, sortKey, sortDir,
+    direction, bucket: selectedBuckets.length === 1 ? (selectedBuckets[0] as ShipmentCusBucket) : '', adHoc, sortKey, sortDir,
   }, drawerId);
   // K1.32 (SIL-1078) — Back giữ cả vị trí cuộn: lưu depth của MAIN.app-body
   // khi rời trang, khôi phục sau khi dữ liệu đã render (ws.data có sẵn từ
@@ -611,9 +603,6 @@ export default function ShipmentsPage() {
           }}
           actions={(
             <>
-              {/* Ticket 18/11 Task 1.2 — CUS-only team switch leads the
-                  action slot (the merge toggle's slot on Chi tiết lô hàng). */}
-              {isCus && <CusTeamVisibilityToggle checked={team} onChange={setTeam} />}
               {hasFilters && (
                 <UUIButton
                   type="button" size="sm" color="tertiary"
@@ -725,9 +714,6 @@ export default function ShipmentsPage() {
                       item={item}
                       dateFrom={dateFrom}
                       dateTo={dateTo}
-                      // Ticket 18/11 Task 1.2 — team mode prints the NV phụ
-                      // trách line; OFF (and null creators) never render it.
-                      showOwner={team}
                       hiddenColumns={rowColumns.hidden}
                       // SIL-1150 (QA 28/11): every data cell opens the lot's
                       // drawer — the per-cell quick-edit dialogs are retired;

@@ -48,10 +48,10 @@ const shipmentCusWorkspaceQueryShape = {
   // 20260917_12: tri-state ad-hoc list filter — 'true' returns only lệnh
   // chạy ngoài rows, 'false' only catalog-flow rows, absent = no filter.
   isAdHoc: z.enum(['true', 'false']).optional(),
-  // Nhóm CUS team visibility (ticket 18/11 Task 1.2): absent/'false' = mặc
-  // định chỉ lô của chính tài khoản CUS; 'true' mở rộng truy vấn theo nhóm
-  // ACTIVE (cùng nhóm thấy lô + debit của nhau). Non-CUS roles ignore it.
-  team: z.enum(['true', 'false']).optional(),
+  // SIL-1526: the team-visibility flag retired with the own-only list default
+  // (mọi lô đều thấy trên cả 2 màn). Unknown `team` values are stripped, so
+  // older clients keep working; debit-merge/shipment-debit-summary carry
+  // their own `team` fields under their own laws.
   transportDateFrom: z.string().date().optional(),
   transportDateTo: z.string().date().optional(),
   customerId: z.coerce.number().int().positive().optional(),
@@ -318,9 +318,9 @@ export const shipmentCusWorkspaceListItemSchema = z.object({
   bucket: z.nativeEnum(ShipmentCusBucket),
   bucketLabel: z.string(),
   customerName: z.string().nullable(),
-  // Ticket 18/11 Task 1.2 — team mode shows WHO owns each lot: the creator's
-  // display name (fullName) and account code (username). Null when the lot
-  // has no creator or the creator row is gone.
+  // SIL-1526 — boards show every lot, so the owner line reads WHO owns each
+  // lot: the creator's display name (fullName) and account code (username).
+  // Null when the lot has no creator or the creator row is gone.
   creatorName: z.string().nullable(),
   creatorCode: z.string().nullable(),
   factoryName: z.string().nullable(),
@@ -946,8 +946,8 @@ export const shipmentCusContainerFlatRowSchema = z.object({
   customerId: z.number().int().positive().nullable(),
   isAdHoc: z.boolean(),
   customerName: z.string().nullable(),
-  // Ticket 18/11 Task 1.2 — the lot's creator rides the flat row so team
-  // mode prints the owner on every ledger row (twin of the overview item).
+  // SIL-1526 — the lot's creator rides the flat row so the owner line prints
+  // on every ledger row (twin of the overview item).
   creatorName: z.string().nullable(),
   creatorCode: z.string().nullable(),
   factoryName: z.string().nullable(),

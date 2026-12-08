@@ -1058,12 +1058,6 @@ const LEDGER_SPEC_TEN_SUM = ([
 
 interface ShipmentContainerLedgerProps {
   rows: ShipmentCusContainerFlatRow[];
-  /**
-   * Ticket 18/11 Task 1.2 — team mode ON prints each row's owner (NV phụ
-   * trách) in the identity cell. OFF — or a null creator — renders nothing
-   * extra. Text wraps, never truncates.
-   */
-  showOwner?: boolean;
   totalContainers: number;
   today: string;
   footer?: ReactNode;
@@ -1142,7 +1136,6 @@ interface ShipmentContainerLedgerProps {
 
 export function ShipmentContainerLedger({
   rows,
-  showOwner = false,
   totalContainers,
   today,
   footer,
@@ -1799,10 +1792,11 @@ export function ShipmentContainerLedger({
                       {row.customerName ? <NameCell as="strong" name={row.customerName} /> : fallback(null, 'Chưa có khách hàng')}
                       {row.factoryName ? <NameCell name={row.factoryName} /> : fallback(null, 'Chưa có nhà máy')}
                       {row.routeName ? <NameCell as="em" name={row.routeName} /> : fallback(null, 'Chưa có tuyến đường')}
-                      {/* Ticket 18/11 Task 1.2 — team mode: who owns this lot.
-                          A null creator renders nothing; a present name never
-                          truncates. */}
-                      {showOwner && row.creatorName != null && (
+                      {/* SIL-1526 — boards show every lot, so the owner line
+                          (NV phụ trách) renders whenever the row has a
+                          creator. A null creator renders nothing; a present
+                          name never truncates. */}
+                      {row.creatorName != null && (
                         <span className="shipment-container-ledger__owner" data-owner-line>
                           {`NV phụ trách: ${row.creatorName}${row.creatorCode ? ` (${row.creatorCode})` : ''}`}
                         </span>

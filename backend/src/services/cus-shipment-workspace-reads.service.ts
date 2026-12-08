@@ -36,7 +36,6 @@ import { classificationWithActivePair } from './trip-pair-rules.service';
 import { resolveCarrierPaymentTermWarnings } from './carrier-payment-term.service';
 import type { ShipmentCusWorkspaceContainerLine } from '@tingting/shared';
 import { loadCusShipmentStatusCounts } from './cus-shipment-status-census.service';
-import { cusVisibilityCondition } from './cus-visibility.service';
 import { loadRevManualPriceByLot } from './revenue-override-read.service';
 
 // Executor comes from ../db (the one Executor seam).
@@ -217,38 +216,14 @@ export function normalizePlate(value: string): string {
 }
 
 /**
- * Row-visibility conditions for the CUS workspace lists.
- *
- * ADMIN/MANAGER/ACCOUNTANT/DISPATCHER are never scoped — every lot is
- * actionable for them. Vai CUS reads the team-visibility law
- * (cus-visibility.service): lô của mình + của người cùng nhóm ACTIVE +
- * fallback (created_by NULL / creator không phải CUS). The customer-link
- * fallbacks below remain for any actor whose token still carries customer
- * links (portal-compat paths only).
+ * Customer-link scoping for the customer OPTIONS picker (portal-compat
+ * actors whose token carries customer links). Lot ROWS are never narrowed
+ * here anymore — SIL-1526: mọi lô đều thấy trên cả 2 màn Chứng từ.
  */
 function portalCustomerScopeConditions(actor: AuthUser): SQL[] {
   if (actor.customerIds?.length) return [inArray(s.shipments.customerId, actor.customerIds)];
   if (actor.customerId != null) return [eq(s.shipments.customerId, actor.customerId)];
   return [];
-}
-
-async function buildScopeConditions(
-  actor: AuthUser,
-  opts?: { includeTeam?: boolean },
-  // Executor-seam convention (optional-last): tests drive the per-lot scope
-  // with a fake so the drill-down law stays unit-testable without a database.
-  executor: Executor = db,
-): Promise<SQL[]> {
-  if (
-    actor.role === Role.ADMIN
-    || actor.role === Role.MANAGER
-    || actor.role === Role.ACCOUNTANT
-    || actor.role === Role.DISPATCHER
-  ) {
-    return [];
-  }
-  if (actor.role === Role.CUS) return cusVisibilityCondition(executor, actor, opts);
-  return portalCustomerScopeConditions(actor);
 }
 
 
@@ -875,9 +850,13 @@ async function loadSelectors(customerId: number | null, executor: Executor = db)
 
 export async function loadShipmentRow(
   shipmentId: number,
-  actor: AuthUser,
   executor: Executor = db,
 ) {
+  // SIL-1526 drill-down law (supersedes SIL-851 r4's team-open scoping): the
+  // row select carries NO creator/visibility narrowing — it must resolve
+  // every lot the two Chứng từ lists show (LUẬT: mọi lô đều thấy trên cả 2
+  // màn), so a visible row always opens. Write routes keep their
+  // assertCusLotVisible scope guard separately.
   const [row] = await executor.select({
     shipment: s.shipments,
     customerName: CUSTOMER_DISPLAY_NAME,
@@ -889,13 +868,6 @@ export async function loadShipmentRow(
       eq(s.shipments.id, shipmentId),
       isNull(s.shipments.deletedAt),
       ne(s.shipments.status, ShipmentStatus.CANCELED),
-      // SIL-851 r4: per-lot detail reads stay team-open in BOTH toggle modes
-      // (drill-down law, same as assertCusLotVisible) — the workspace drawer
-      // opens from a team-widened list row, so the teammate lot must resolve
-      // here too; without arm 2 the row-level guard passes and this select
-      // 404s 'Không tìm thấy lô hàng CUS.' Cross-team isolation is unchanged
-      // (arms 1/3/4 identical). Same executor as the row select (one seam).
-      ...(await buildScopeConditions(actor, { includeTeam: true }, executor)),
     ))
     .limit(1);
   if (!row) throw new ApiError(404, 'Không tìm thấy lô hàng CUS.');
@@ -980,9 +952,19 @@ export async function buildWorkspaceDetail(
   };
 }
 
-async function buildShipmentPageConditions(
+/**
+ * SIL-1526 (CTO 08/12 — supersedes ticket 18/11 Task 1.2's own-only list
+ * default): LUẬT MỚI — mọi lô đều thấy trên cả 2 màn Chứng từ (Tổng quan
+ * /shipments + Chi tiết /shipments-detail). The two lists' conditions carry
+ * NO creator/visibility narrowing for any role: a lot may not vanish from
+ * either screen because of who created it. The same array feeds the page
+ * rows, `total` and the status-tab counts, so the three can never disagree.
+ * Per-lot WRITE guards (assertCusLotVisible on the mutation routes) keep the
+ * 18/11 scope law — "thấy" here is read-only; write authority is a separate
+ * law.
+ */
+export function buildShipmentPageConditions(
   query: ShipmentCusWorkspaceQuery | ShipmentCusContainerQuery,
-  actor: AuthUser,
   searchMode: 'shipment' | 'container',
 ) {
   const activeLockExists = sql`exists (
@@ -994,10 +976,6 @@ async function buildShipmentPageConditions(
   const conditions = [
     isNull(s.shipments.deletedAt),
     ne(s.shipments.status, ShipmentStatus.CANCELED),
-    // Ticket 18/11 Task 1.2 — default OWN-ONLY for CUS; `team=1` (nút Hiện
-    // thông tin lô hàng team) widens to the ACTIVE group. Single-lot loads
-    // (loadShipmentRow) stay team-open so drill-down from a team list works.
-    ...(await buildScopeConditions(actor, { includeTeam: query.team === 'true' })),
   ];
   const transportDate = searchMode === 'container'
     // SIL-434: per-row-source day — container rows filter on the appointment
@@ -1191,7 +1169,7 @@ export async function listCusShipmentWorkspace(
   query: ShipmentCusWorkspaceQuery,
   actor: AuthUser,
 ): Promise<ShipmentCusWorkspaceListResponse> {
-  const conditions = await buildShipmentPageConditions(query, actor, 'shipment');
+  const conditions = buildShipmentPageConditions(query, 'shipment');
   // Card 081026093520: the page, its `total`, and the status-tab counts read
   // one REPEATABLE READ snapshot (the container list's precedent), so the tab
   // numerals can never disagree with the list behind them. The counts are
@@ -1231,17 +1209,18 @@ export async function getCusShipmentWorkspaceDetail(
   shipmentId: number,
   actor: AuthUser,
 ): Promise<ShipmentCusWorkspaceDetail> {
-  const row = await loadShipmentRow(shipmentId, actor);
+  const row = await loadShipmentRow(shipmentId);
   return buildWorkspaceDetail(row, actor);
 }
 
 /**
- * Lot-level flat row (card 365): the ONE row a container-less LCL lot gets on
- * the container workboard, so the Chi Tiết list agrees with the Tổng quan
- * list. LCL lots are forbidden from owning containers, so there is no
- * container line to project — container-scoped cells are read-only and the
- * lot's own data (identity, docs, schedule, lot-level allocation) carries the
- * row. Identity is `-shipmentId` (see shipmentCusContainerFlatRowSchema).
+ * Lot-level flat row (SIL-1526 law — supersedes card 365's LCL-only scope):
+ * the ONE row a container-less lot gets on the container workboard (any
+ * cargoMode — FCL, LCL, legacy null), so the Chi Tiết list agrees with the
+ * Tổng quan list and every lot shows on both screens. There is no container
+ * line to project — container-scoped cells are read-only and the lot's own
+ * data (identity, docs, schedule, lot-level allocation) carries the row.
+ * Identity is `-shipmentId` (see shipmentCusContainerFlatRowSchema).
  */
 /**
  * Card 261022093846 (Zalo khách 22/10): a containerless LCL lot has NO
@@ -1267,7 +1246,22 @@ export function lotLiftDropPoints(input: {
   };
 }
 
-function buildLotFlatRow(
+/**
+ * SIL-1526 — the classification a lot reads when no dispatch allocation (or
+ * active pair) decides it: LCL lots read 'LCL'; anything else reads
+ * 'COMBINED' when the lot is combined, 'SINGLE' otherwise. Shared by the
+ * lot-level flat row and the container rows so both screens' PHÂN LOẠI cells
+ * can never disagree.
+ */
+export function lotRowClassificationFallback(
+  cargoMode: string | null,
+  isCombined: boolean,
+): 'LCL' | 'COMBINED' | 'SINGLE' {
+  if (cargoMode === CARGO_MODE.LCL) return 'LCL';
+  return isCombined ? 'COMBINED' : 'SINGLE';
+}
+
+export function buildLotFlatRow(
   row: ShipmentListRow,
   actor: AuthUser,
   support: WorkspaceSupport,
@@ -1317,7 +1311,7 @@ function buildLotFlatRow(
   });
   const legacyLiftSite = resolveLiftSite(support, null, lotAssignment);
   const legacyDropoffSite = resolveDropoffSite(support, null, lotAssignment);
-  const readOnly = { mode: 'READ_ONLY' as const, reason: 'Lô hàng lẻ không có dòng container; hãy thao tác trên Tổng quan lô hàng.' };
+  const readOnly = { mode: 'READ_ONLY' as const, reason: 'Lô chưa có dòng container; hãy thao tác trên Tổng quan lô hàng.' };
   // SIL-1151 (KB Ch.3 §3.4.2) — the lot row's own số tờ khai is the lot-level
   // declaration entity number, the same value the wire's declarationNumber
   // field prints.
@@ -1342,7 +1336,7 @@ function buildLotFlatRow(
     declarationNumber: lotDeclarationNumber,
     shippingLineName: trimOrNull(row.shipment.shippingLineName),
     isCombined: row.shipment.isCombined,
-    classification: lotAssignment?.dispatchClassification ?? 'LCL',
+    classification: lotAssignment?.dispatchClassification ?? lotRowClassificationFallback(row.shipment.cargoMode, row.shipment.isCombined),
     direction: (row.shipment.tradeDirection ?? (row.shipment.blNumber ? 'IMPORT' : (row.shipment.bookingRef ? 'EXPORT' : null))) as 'IMPORT' | 'EXPORT' | null,
     containerNumber: null,
     containerTypeLabel: null,
@@ -1471,7 +1465,7 @@ export async function listCusShipmentContainers(
   query: ShipmentCusContainerQuery,
   actor: AuthUser,
 ): Promise<ShipmentCusContainerFlatResponse> {
-  const conditions = await buildShipmentPageConditions(query, actor, 'container');
+  const conditions = buildShipmentPageConditions(query, 'container');
   const offset = (query.page - 1) * query.limit;
   // Explicit `nulls last` keeps empty cells at the bottom in both directions
   // (Postgres would otherwise float NULLs first on desc). Cargo rank + id stay
@@ -1494,13 +1488,13 @@ export async function listCusShipmentContainers(
   // container deleted between the page query and the support load can no
   // longer produce a silently dropped row (`if (!container) continue`).
   //
-  // Row source (card 365): shipments LEFT JOIN containers, keeping every real
-  // container row AND one lot-level row per container-less LCL lot. The old
-  // FROM shipment_containers INNER JOIN shipments dropped every LCL lot —
-  // LCL is forbidden from owning containers, so the overview showed the lot
-  // while this board could never render it. FCL (and legacy null cargoMode)
-  // lots without containers stay excluded, exactly as before.
-  const rowSource = or(isNotNull(s.shipmentContainers.id), eq(s.shipments.cargoMode, CARGO_MODE.LCL))!;
+  // Row source (SIL-1526 law — supersedes card 365's LCL-only gate): shipments
+  // LEFT JOIN containers, keeping every real container row AND one lot-level
+  // row per container-less lot REGARDLESS of cargoMode (FCL, LCL, legacy
+  // null). LUẬT: mọi lô đều thấy trên cả 2 màn Chứng từ — a lot may never
+  // vanish from this board because it has no container yet (the old
+  // `or(container.id, cargoMode='LCL')` gate dropped every container-less
+  // FCL/null-cargoMode lot while Tổng quan showed it).
   const [selectedContainers, totalRows, customerOptions] = await db.transaction(async (tx) => {
     const [containers, totals, options] = await Promise.all([
       tx.select({
@@ -1513,13 +1507,13 @@ export async function listCusShipmentContainers(
         .leftJoin(s.customers, eq(s.customers.id, s.shipments.customerId))
         .leftJoin(s.routes, eq(s.routes.id, sql<number>`coalesce(${s.shipmentContainers.routeId}, ${s.shipments.routeId})`))
         .leftJoin(liftPort, eq(liftPort.id, s.shipmentContainers.pickupPortId))
-        .where(and(...conditions, rowSource))
+        .where(and(...conditions))
         .orderBy(...sortOrder)
         .limit(query.limit)
         .offset(offset),
       tx.select({ value: count() }).from(s.shipments)
         .leftJoin(s.shipmentContainers, eq(s.shipmentContainers.shipmentId, s.shipments.id))
-        .where(and(...conditions, rowSource)),
+        .where(and(...conditions)),
       loadActorScopedCustomerOptions(actor, tx),
     ]);
     return [containers, totals, options] as const;
@@ -1639,7 +1633,7 @@ export async function listCusShipmentContainers(
         containerAssignment?.dispatchClassification,
         containerAssignment?.pairStatus === 'ACTIVE' ? containerAssignment?.pairKind : null,
       )
-        ?? (row.shipment.cargoMode === CARGO_MODE.LCL ? 'LCL' : (row.shipment.isCombined ? 'COMBINED' : 'SINGLE')),
+        ?? lotRowClassificationFallback(row.shipment.cargoMode, row.shipment.isCombined),
       direction: (row.shipment.tradeDirection ?? (row.shipment.blNumber ? 'IMPORT' : (row.shipment.bookingRef ? 'EXPORT' : null))) as 'IMPORT' | 'EXPORT' | null,
       containerNumber: line.containerNumber,
       containerTypeLabel: line.containerTypeLabel,

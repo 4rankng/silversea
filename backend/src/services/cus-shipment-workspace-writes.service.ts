@@ -956,7 +956,7 @@ export async function updateCusShipmentContainerLine(args: {
       await lockShipmentFreightRate(tx, { shipmentId: args.shipmentId });
     }
 
-    const detail = await buildWorkspaceDetail(await loadShipmentRow(args.shipmentId, args.actor, tx), args.actor, tx);
+    const detail = await buildWorkspaceDetail(await loadShipmentRow(args.shipmentId, tx), args.actor, tx);
     const line = detail.containers.find((item) => item.id === args.containerId);
     if (!line) throw new ApiError(500, 'Không thể tải lại dòng container vừa cập nhật.');
     // Card 171026122100 (FB-109): report the auto-copy only when at least one
@@ -1301,7 +1301,7 @@ export async function addCusShipmentContainer(args: {
     await projectShipmentScheduleAndVersion(tx, args.shipmentId, args.actor.userId);
     await lockShipmentFreightRate(tx, { shipmentId: args.shipmentId });
 
-    const detail = await buildWorkspaceDetail(await loadShipmentRow(args.shipmentId, args.actor, tx), args.actor, tx);
+    const detail = await buildWorkspaceDetail(await loadShipmentRow(args.shipmentId, tx), args.actor, tx);
     const line = detail.containers.find((item) => item.id === inserted!.id);
     if (!line) throw new ApiError(500, 'Không thể tải lại dòng container vừa thêm.');
     return {

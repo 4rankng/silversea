@@ -97,9 +97,10 @@ cusWorkspaceRoutes.get(
   asyncHandler(async (req: Request, res: Response) => {
     const shipmentId = parseId(req, res);
     if (shipmentId === null) return;
-    // Nhóm CUS: mọi handler theo lô (đọc + ghi container/custody/lock/xóa)
-    // đều qua một luật — lô ngoài phạm vi = 404 như lô không tồn tại.
-    await assertCusLotVisible(shipmentId, getUser(req));
+    // SIL-1526: LUẬT ĐỌC — mọi lô đều thấy trên cả 2 màn Chứng từ, nên lượt
+    // mở drawer (đọc) KHÔNG còn assert phạm vi: một dòng đã thấy trên bảng
+    // thì mở được. Luật GHI giữ nguyên assertCusLotVisible ở mọi handler ghi
+    // (container/custody/lock/xóa) — lô ngoài phạm vi ghi = 404 như cũ.
     res.json(await getCusShipmentWorkspaceDetail(shipmentId, getUser(req)));
   }),
 );
