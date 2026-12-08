@@ -236,8 +236,6 @@ export default function DispatchDetailPlanPage() {
   const handleExternalPlateSaved = () => {
     setPlateRow(null);
     void detailPlan.refresh();
-    // CTO 08/12 two-way sync — the plate rides the shared allocation facts
-    // (the master board's Đã gán biển pill reads the same column).
     notifyDispatchPlanDataChanged();
     toast({ kind: 'success', message: 'Đã cập nhật biển số xe ngoài.' });
   };
@@ -264,8 +262,6 @@ export default function DispatchDetailPlanPage() {
         await unassignPlannedRow(cancelDispatchRow);
       }
       await detailPlan.refresh();
-      // CTO 08/12 two-way sync — hủy phân xe clears the shared allocation
-      // facts; the master board re-derives its Phân bổ counts.
       notifyDispatchPlanDataChanged();
       toast({
         kind: 'success',
@@ -769,8 +765,6 @@ export default function DispatchDetailPlanPage() {
           onUnmergeLclLot={setUnmergeLot}
           onLclTruckUpdated={() => {
             void detailPlan.refresh();
-            // CTO 08/12 two-way sync — the popup's carrier/plate writes stamp
-            // the fulfillment columns the master board aggregates.
             notifyDispatchPlanDataChanged();
           }}
           onChangeGroupTruck={setGroupTruckRow}
@@ -1036,8 +1030,6 @@ export default function DispatchDetailPlanPage() {
             // column hides itself and the floating bar closes with it.
             exitLclMergeMode();
             void detailPlan.refresh();
-            // CTO 08/12 two-way sync — persistLclCostCarrier stamps the
-            // allocation columns of every member fulfillment.
             notifyDispatchPlanDataChanged();
           }}
         />
@@ -1052,8 +1044,6 @@ export default function DispatchDetailPlanPage() {
           onClose={() => setGroupTruckRow(null)}
           onSaved={() => {
             void detailPlan.refresh();
-            // CTO 08/12 two-way sync — updateLclTruck mirrors the plate onto
-            // the assigned fulfillments the master board aggregates.
             notifyDispatchPlanDataChanged();
           }}
           onCarrierSave={(pick) => saveGroupCarrier(groupTruckRow, pick)}
@@ -1069,8 +1059,6 @@ export default function DispatchDetailPlanPage() {
           onClose={() => setAddLotsGroupRow(null)}
           onAdded={() => {
             void detailPlan.refresh();
-            // CTO 08/12 two-way sync — the joined lots' fulfillments gain
-            // the group carrier columns the master board aggregates.
             notifyDispatchPlanDataChanged();
           }}
         />

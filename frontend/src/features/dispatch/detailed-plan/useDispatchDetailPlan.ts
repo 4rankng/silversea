@@ -214,11 +214,6 @@ export function useDispatchDetailPlan() {
   // useAutoRefresh comment in useDispatchMasterPlan for the full rationale.
   useAutoRefresh(refetch, 30_000);
 
-  // CTO 08/12 two-way allocation sync — a write on the sibling board (master
-  // plan popover / LCL truck / group assign, this tab or another browser tab)
-  // re-derives this grid within one debounced background read instead of
-  // waiting for the 30s auto-refresh. Debounced so batch writers (the
-  // quick-assign loop, a group save) collapse into one fetch.
   const syncRefreshTimerRef = useRef<number | null>(null);
   useEffect(() => {
     const unsubscribe = onDispatchPlanDataChanged(() => {
@@ -292,9 +287,6 @@ export function useDispatchDetailPlan() {
           ? { ...item, lotFullyPlated: false }
           : item));
       }
-      // CTO 08/12 two-way sync — the plate write changes the shared
-      // allocation facts; the master board (this tab + other tabs) re-derives
-      // its Phân bổ counts without waiting for the 30s timer.
       notifyDispatchPlanDataChanged();
       return result;
     } catch (mutationError) {
@@ -354,8 +346,6 @@ export function useDispatchDetailPlan() {
             : item;
         }));
       }
-      // CTO 08/12 two-way sync — the carrier write is exactly the fact the
-      // master board's Phân bổ counts aggregate.
       notifyDispatchPlanDataChanged();
       return result;
     } catch (mutationError) {
@@ -529,8 +519,6 @@ export function useDispatchDetailPlan() {
       if (result.lotFullyPlated) {
         setLotBanner(`Lô ${lotBannerReference(row)} đã phân xe đủ.`);
       }
-      // CTO 08/12 two-way sync — the atomic save carries the carrier/vehicle
-      // block the master board's Phân bổ counts aggregate.
       notifyDispatchPlanDataChanged();
       return result;
     } catch (mutationError) {

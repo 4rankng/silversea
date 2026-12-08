@@ -379,12 +379,10 @@ export default function MasterPlanPage() {
             // replace the cont body was built on.
             if (isLclLotRow(updated)) {
               void masterPlan.refetch();
-              // CTO 08/12 two-way sync — the detail board re-derives its rows.
               notifyDispatchPlanDataChanged();
               return;
             }
             masterPlan.replaceItem(updated);
-            // CTO 08/12 two-way sync — the detail board re-derives its rows.
             notifyDispatchPlanDataChanged();
           }}
         />
@@ -405,7 +403,6 @@ export default function MasterPlanPage() {
             // column hides itself, the floating bar closes with it).
             exitLclMergeMode();
             masterPlan.refetch();
-            // CTO 08/12 two-way sync — the detail board re-derives its rows.
             notifyDispatchPlanDataChanged();
           }}
         />
