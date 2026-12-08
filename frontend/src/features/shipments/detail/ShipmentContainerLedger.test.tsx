@@ -511,9 +511,10 @@ describe('documents column split + cell click-to-edit (FB-109/113 v2, SIL-477)',
     return { view, onStartEdit };
   }
 
-  // Card 261022213755c (TiepVu 22/10-2): a lot-level row IS an LCL lot, so
-  // its direction cell reads "Nhập lẻ"/"Xuất lẻ"; container rows keep the
-  // plain "Nhập"/"Xuất" — lẻ vs cont reads apart at a glance.
+  // Card 261022213755c, corrected by SIL-1526 follow-through: a lot-level
+  // LCL-classified row reads "Nhập lẻ"/"Xuất lẻ"; container rows (and a
+  // container-less SINGLE/COMBINED lot) keep the plain "Nhập"/"Xuất" — lẻ vs
+  // cont reads apart at a glance.
   it('direction cell reads Nhập lẻ/Xuất lẻ for lot-level (LCL) rows and plain Nhập/Xuất for container rows', () => {
     const containerImport = renderIdleLedger([baseRow({ direction: 'IMPORT' })]);
     expect(containerImport.view.container.querySelectorAll('.shipment-container-ledger__direction')[0].textContent).toBe('Nhập');
@@ -523,11 +524,11 @@ describe('documents column split + cell click-to-edit (FB-109/113 v2, SIL-477)',
     expect(containerExport.view.container.querySelectorAll('.shipment-container-ledger__direction')[0].textContent).toBe('Xuất');
     containerExport.view.unmount();
 
-    const lotImport = renderIdleLedger([baseRow({ id: -7, isLotLevel: true, containerNumber: null, direction: 'IMPORT' })]);
+    const lotImport = renderIdleLedger([baseRow({ id: -7, isLotLevel: true, containerNumber: null, classification: 'LCL', direction: 'IMPORT' })]);
     expect(lotImport.view.container.querySelectorAll('.shipment-container-ledger__direction')[0].textContent).toBe('Nhập lẻ');
     lotImport.view.unmount();
 
-    const lotExport = renderIdleLedger([baseRow({ id: -8, isLotLevel: true, containerNumber: null, direction: 'EXPORT' })]);
+    const lotExport = renderIdleLedger([baseRow({ id: -8, isLotLevel: true, containerNumber: null, classification: 'LCL', direction: 'EXPORT' })]);
     expect(lotExport.view.container.querySelectorAll('.shipment-container-ledger__direction')[0].textContent).toBe('Xuất lẻ');
   });
 
@@ -1796,7 +1797,7 @@ describe('ShipmentContainerLedger LCL lot route cell (card 261022093846)', () =>
     expect(within(cell).getByText('Nhà máy ASKEY')).toBeTruthy();
     expect(within(cell).queryByText('Chưa cập nhật')).toBeNull();
     expect(cell.querySelector('.shipment-container-ledger__route--lot')?.getAttribute('title'))
-      .toBe('Lô lẻ: không nâng/hạ — đóng tại Kho CFS Long Biên, trả tại Nhà máy ASKEY');
+      .toBe('Lô không có container: không nâng/hạ — đóng tại Kho CFS Long Biên, trả tại Nhà máy ASKEY');
   });
 
   it('NANGHA-R2 LCL XUẤT: prints the swapped pair the backend resolved (Đóng nhà máy / Trả kho)', () => {
@@ -1814,7 +1815,7 @@ describe('ShipmentContainerLedger LCL lot route cell (card 261022093846)', () =>
     expect(within(cell).getAllByText('—')).toHaveLength(2);
     expect(within(cell).queryByText('Chưa cập nhật')).toBeNull();
     expect(cell.querySelector('.shipment-container-ledger__route--lot')?.getAttribute('title'))
-      .toBe('Lô lẻ: không nâng/hạ — đóng tại chưa rõ, trả tại chưa rõ');
+      .toBe('Lô không có container: không nâng/hạ — đóng tại chưa rõ, trả tại chưa rõ');
   });
 
   it('NANGHA-R4 container rows keep the Nâng/Hạ pair, placeholder included', () => {

@@ -20,13 +20,14 @@ export function lclClassificationLabel(
     : `${DISPATCH_CLASSIFICATION_LABELS[row.classification]} · ${suffix}`;
 }
 
-export function directionLabel(direction: ShipmentCusContainerFlatRow['direction'], isLotLevel = false): string {
-  // Card 261022213755c: a lot-level row IS an LCL lot (container-less), so
-  // its direction reads "Nhập lẻ"/"Xuất lẻ" — lẻ vs cont reads apart at a
-  // glance in the same direction cell.
-  if (direction === 'IMPORT') return isLotLevel ? 'Nhập lẻ' : 'Nhập';
-  if (direction === 'EXPORT') return isLotLevel ? 'Xuất lẻ' : 'Xuất';
-  return isLotLevel ? 'Lẻ' : '—';
+export function directionLabel(direction: ShipmentCusContainerFlatRow['direction'], isLcl = false): string {
+  // SIL-1526 follow-through: "Nhập lẻ/Xuất lẻ" is the LCL reading, not a
+  // lot-level reading — a container-less lot classified SINGLE/COMBINED (the
+  // SIL-1526 fallback law) is Đơn/Kết hợp and reads plain "Nhập"/"Xuất",
+  // matching the Tổng quan badge. Callers pass `classification === 'LCL'`.
+  if (direction === 'IMPORT') return isLcl ? 'Nhập lẻ' : 'Nhập';
+  if (direction === 'EXPORT') return isLcl ? 'Xuất lẻ' : 'Xuất';
+  return isLcl ? 'Lẻ' : '—';
 }
 
 export function formatScheduleTime(row: ShipmentCusContainerFlatRow): string | null {

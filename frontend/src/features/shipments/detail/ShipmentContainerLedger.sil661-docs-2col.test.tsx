@@ -240,7 +240,7 @@ describe('SIL-661 — dialog «Chỉnh sửa chứng từ và hãng tàu» bố 
   });
 
   it('LCL lot rows keep the SIL-503 lot-level line and never show the container variants', () => {
-    const lotRow = row({ id: -71, isLotLevel: true, containerNumber: null, raw: { containerNumber: null, containerTypeId: null, cargoWeightKg: null, cargoVolumeCbm: null } });
+    const lotRow = row({ id: -71, isLotLevel: true, containerNumber: null, classification: 'LCL', raw: { containerNumber: null, containerTypeId: null, cargoWeightKg: null, cargoVolumeCbm: null } });
     const pseudoLine = line({ id: -71, containerNumber: null, raw: { containerNumber: null, containerTypeId: null, cargoWeightKg: null, cargoVolumeCbm: null, routeId: null }, fieldAccess: { ...line().fieldAccess, containerNumber: access('READ_ONLY', 'Lô hàng lẻ không có dòng container.') } });
     documentsSession({ row: lotRow, line: pseudoLine });
     expect(docsGrid().textContent).toContain('Số tờ khai lưu theo LÔ hàng lẻ — nhập hoặc sửa số một lần cho cả lô.');

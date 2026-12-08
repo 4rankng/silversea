@@ -159,6 +159,14 @@ const DISPATCH_STRIP_COLORS: Record<DispatchStatus, string> = {
  *  override-aware value (SIL-548: the in-cell cước-thu editor updates the
  *  display the moment its save lands, before the refetch). */
 function lotSpecLine(row: ShipmentCusContainerFlatRow, revCode: string | null): string {
+  // SIL-1526 follow-through: the settlement strip is the HÀNG LẺ lot's own
+  // line. A container-less lot classified SINGLE/COMBINED (the shared
+  // lotRowClassificationFallback: FCL/null → SINGLE, ghép → COMBINED) is not
+  // hàng lẻ — it keeps a neutral lot identity, never "Lô hàng lẻ", and the
+  // Thu/Trả truck classes stay LCL-only.
+  if (row.classification !== 'LCL') {
+    return row.billOrBookNumber ? `lô ${row.billOrBookNumber}` : 'lô hàng';
+  }
   const parts = ['Lô hàng lẻ'];
   if (revCode) parts.push(`Thu: Xe ${revCode}`);
   if (row.costVehicleClassCode) parts.push(`Trả: Xe ${row.costVehicleClassCode}`);
@@ -171,7 +179,12 @@ function lotSpecLine(row: ShipmentCusContainerFlatRow, revCode: string | null): 
  *  announced purpose must never call a lot a "container số N". */
 function rowSubjectFor(row: ShipmentCusContainerFlatRow): string {
   if (row.containerNumber) return row.containerNumber;
-  if (row.isLotLevel) return row.billOrBookNumber ? `lô ${row.billOrBookNumber}` : 'lô hàng lẻ';
+  if (row.isLotLevel) {
+    if (row.billOrBookNumber) return `lô ${row.billOrBookNumber}`;
+    // SIL-1526 follow-through: "hàng lẻ" is the LCL reading only — a
+    // container-less SINGLE/COMBINED lot stays neutral "lô hàng".
+    return row.classification === 'LCL' ? 'lô hàng lẻ' : 'lô hàng';
+  }
   return `container số ${row.ordinal}`;
 }
 
@@ -718,7 +731,9 @@ function InlineEditor({
       ) : (
         <div className="shipment-container-ledger__editor-heading">
           <strong>Chỉnh sửa {modeLabel}</strong>
-          <span>{row.containerNumber || (row.isLotLevel ? (row.billOrBookNumber ? `Lô ${row.billOrBookNumber}` : 'Lô hàng lẻ') : `Container số ${row.ordinal}`)}</span>
+          {/* SIL-1526 follow-through: "Lô hàng lẻ" names an LCL lot only — a
+              container-less SINGLE/COMBINED lot edits as neutral "Lô hàng". */}
+          <span>{row.containerNumber || (row.isLotLevel ? (row.billOrBookNumber ? `Lô ${row.billOrBookNumber}` : (row.classification === 'LCL' ? 'Lô hàng lẻ' : 'Lô hàng')) : `Container số ${row.ordinal}`)}</span>
         </div>
       )}
       {mode === 'identity' && (
@@ -767,7 +782,7 @@ function InlineEditor({
           {/* SIL-661: the per-container persistence guidance line is gone —
               the 2-column dialog drops prose. The LCL variant (SIL-503) is a
               separate ruling and stays for lot-level rows only. */}
-          {row.isLotLevel && <small>Số tờ khai lưu theo LÔ hàng lẻ — nhập hoặc sửa số một lần cho cả lô.</small>}
+          {row.isLotLevel && <small>Số tờ khai lưu theo LÔ{row.classification === 'LCL' ? ' hàng lẻ' : ''} — nhập hoặc sửa số một lần cho cả lô.</small>}
           {/* Card 171026122140 (FB-113): positions 3 and 4 of the requested
               order. The direction select keeps its handler verbatim — it still
               owns the Bill-vs-Booking switch and clears the other side. */}
@@ -1681,6 +1696,13 @@ export function ShipmentContainerLedger({
           <tbody>
             {rows.map((row) => {
               const edit = activeEdit?.row.id === row.id ? activeEdit : null;
+              // SIL-1526 follow-through (defect D2): isLotLevel means "row is a
+              // container-less lot" (structural). Only a lot CLASSIFIED LCL
+              // (the shared lotRowClassificationFallback) carries the hàng-lẻ
+              // chrome — "Nhập lẻ", "Lô hàng lẻ", the cước/xe/BKS controls. A
+              // container-less FCL/null lot (SINGLE) or ghép leg (COMBINED)
+              // renders neutral labels matching the Tổng quan badge.
+              const isLclRow = row.classification === 'LCL';
               const missingDate = row.transportDate == null;
               const missingVehicleToday = row.transportDate === today && (!row.carrierName || !row.plateNumber);
               const appointmentInput = formatVietnamDateTimeInput(row.customerAppointmentAt);
@@ -1765,13 +1787,14 @@ export function ShipmentContainerLedger({
                   } : undefined}
                 >
                   {/* SIL-547 (spec 23/10 §2) — the CHỌN cell: an enabled checkbox
-                      on LOT-level (LCL) rows only. A container line can never
-                      join a CUS rev group, so its cell carries the muted dash —
-                      the "lọc mờ dòng Cont" clause, and columns stay aligned
-                      under table-layout: fixed. */}
+                      on LCL-classified lot rows only. A container line can never
+                      join a CUS rev group, and neither can a container-less
+                      SINGLE/COMBINED lot (SIL-1526) — those cells carry the
+                      muted dash — the "lọc mờ dòng Cont" clause, and columns stay
+                      aligned under table-layout: fixed. */}
                   {mergeMode && (
                     <td data-label="Chọn" className="shipment-container-ledger__cell--select">
-                      {row.isLotLevel === true && onSelectLot ? (
+                      {isLclRow && onSelectLot ? (
                         <input
                           type="checkbox"
                           className="shipment-container-ledger__lot-select"
@@ -1839,7 +1862,7 @@ export function ShipmentContainerLedger({
                   <td data-label="Nhập/Xuất" className={cellClassName(documentsEditable, 'documents')}>
                     {editableCell(row, 'documents', documentsEditable,
                       <div className="shipment-container-ledger__multiline">
-                        <b className={`shipment-container-ledger__direction shipment-container-ledger__direction--${row.direction?.toLowerCase() ?? 'unknown'}`}>{directionLabel(row.direction, Boolean(row.isLotLevel))}</b>
+                        <b className={`shipment-container-ledger__direction shipment-container-ledger__direction--${row.direction?.toLowerCase() ?? 'unknown'}`}>{directionLabel(row.direction, isLclRow)}</b>
                       </div>,
                       { rendersEditor: false, triggerKey: 'direction', cellLabel: 'Nhập/Xuất' })}
                   </td>
@@ -1871,15 +1894,23 @@ export function ShipmentContainerLedger({
                         className={row.isLotLevel ? 'shipment-container-ledger__code shipment-container-ledger__code--phrase' : 'shipment-container-ledger__code'}
                         title={row.isLotLevel ? undefined : (row.containerNumber || undefined)}
                       >{row.isLotLevel ? lotSpecLine(row, lotRevCode) : fallback(row.containerNumber, `Container số ${row.ordinal}`)}</strong>
-                      {row.isLotLevel
+                      {row.classification === 'LCL'
                         ? (lotRevCode == null && row.costVehicleClassCode == null
                           && <span className="shipment-container-ledger__missing">Chưa chọn loại xe tính cước</span>)
-                        : <span>{fallback(row.containerTypeLabel, 'Chưa rõ loại container')}</span>}
+                        : row.isLotLevel
+                          // SIL-1526: a container-less SINGLE/COMBINED lot has no
+                          // container type and no LCL truck classes — neutral,
+                          // not the LCL "Chưa chọn loại xe tính cước" hint.
+                          ? null
+                          : <span>{fallback(row.containerTypeLabel, 'Chưa rõ loại container')}</span>}
                       {/* SIL-548 (spec 23/10 §4.1) — the lot's own CƯỚC THU
                           KHÁCH output lives ON the row: the muted label's
                           action (the card 191026181942 one-label law), the
-                          same in-cell pattern as the BKS plate editors. */}
-                      {row.isLotLevel && (
+                          same in-cell pattern as the BKS plate editors.
+                          SIL-1526 follow-through: cước-thu khách is an LCL
+                          output — a container-less SINGLE/COMBINED lot gets no
+                          LCL controls. */}
+                      {row.classification === 'LCL' && (
                         <InlineEditHost
                           editing={revFactsRowId === row.id}
                           label={`Sửa cước thu khách cho lô ${row.billOrBookNumber || 'hàng lẻ'}`}
@@ -1917,7 +1948,7 @@ export function ShipmentContainerLedger({
                           id={`ledger-tach-nhom-${row.shipmentId}`}
                           groupId={(row.revGroupId ?? row.costGroupId) as string}
                           dimension={row.revGroupId != null ? 'REV' : 'COST'}
-                          lotRef={row.billOrBookNumber || 'hàng lẻ'}
+                          lotRef={row.billOrBookNumber || `lô #${row.shipmentId}`}
                           disabledReason={null}
                           onUnmerged={() => onRevGroupUnmerged?.()}
                         />
@@ -1939,7 +1970,7 @@ export function ShipmentContainerLedger({
                       ? (
                         <div
                           className="shipment-container-ledger__route shipment-container-ledger__route--lot"
-                          title={`Lô lẻ: không nâng/hạ — đóng tại ${row.liftSite ?? 'chưa rõ'}, trả tại ${row.dropoffSite ?? 'chưa rõ'}`}
+                          title={`Lô không có container: không nâng/hạ — đóng tại ${row.liftSite ?? 'chưa rõ'}, trả tại ${row.dropoffSite ?? 'chưa rõ'}`}
                         >
                           <span><small>Đóng</small>{fallback(row.liftSite, '—')}</span>
                           <span><small>Trả</small>{fallback(row.dropoffSite, '—')}</span>
@@ -1987,7 +2018,7 @@ export function ShipmentContainerLedger({
                           one row read the same status twice. The amber cell tint
                           (__vehicle-pending) keeps the attention cue without the
                           duplicate label. */}
-                      {row.isLotLevel ? (
+                      {row.classification === 'LCL' ? (
                         !hasLotAllocation ? (
                           <>
                             <span className="shipment-container-ledger__missing">Chưa phân xe</span>
@@ -2084,6 +2115,17 @@ export function ShipmentContainerLedger({
                             <span className="shipment-container-ledger__missing">Còn {lotContainersUnassigned} cont chưa phân xe</span>
                           )}
                         </>
+                        )
+                      ) : row.isLotLevel ? (
+                        // SIL-1526 follow-through: a container-less non-LCL lot
+                        // (SINGLE/COMBINED) carries no hàng-lẻ dispatch chrome —
+                        // no "Nhập BKS thực/ảo" editors. The cell stays a neutral
+                        // pending/done line ("Chưa phân xe" pending label law,
+                        // card 191026181942).
+                        !hasLotAllocation ? (
+                          <span className="shipment-container-ledger__missing">Chưa phân xe</span>
+                        ) : (
+                          <strong>{`${row.carrierName?.trim() || '—'} - BKS Thực: ${lotActualPlate}`}</strong>
                         )
                       ) : lotBillingDiffers ? (
                         <>
