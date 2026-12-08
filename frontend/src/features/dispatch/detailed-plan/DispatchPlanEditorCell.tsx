@@ -147,6 +147,12 @@ interface DispatchPlanEditorCellProps {
   openRequest?: { key: string; nonce: number; focusVehicle?: boolean } | null;
   /** Clears the grid's pending open-request once consumed. */
   onOpenRequestConsumed?: () => void;
+  /** FB-152 (SIL-1525, KB Ch.3 §3.7.4) — the unassigned carrier placeholder
+   *  becomes click-to-assign: the click raises to the page, which opens the
+   *  SAME quick-assign modal the [Gán xe] selection flow uses, preloaded
+   *  with this one row (nhà xe + xe: biển số + tài xế). Unwired mounts
+   *  (hidden card editor, unwired pages) keep the quiet placeholder. */
+  onQuickAssign?: () => void;
   disabled?: boolean;
 }
 
@@ -265,7 +271,7 @@ function vehicleBody(value: string): VehicleBody | null {
  * hợp flag is CUS-owned and has no control here — the checkbox was removed as
  * redundant with the Kết hợp classification.
  */
-export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTrip, onIssueOrder, onEnsureFulfillment, autoOpenFulfillmentId, onAutoOpenConsumed, onChangeGroupTruck, openRequest, onOpenRequestConsumed, disabled = false }: DispatchPlanEditorCellProps) {
+export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTrip, onIssueOrder, onEnsureFulfillment, autoOpenFulfillmentId, onAutoOpenConsumed, onChangeGroupTruck, openRequest, onOpenRequestConsumed, onQuickAssign, disabled = false }: DispatchPlanEditorCellProps) {
   const [open, setOpen] = useState(false);
   // SIL-1244 round 2 — the race arm is the dialog-OPEN snapshot of
   // driverAccepted: a grid refetch mid-edit (the driver's acceptance lands
@@ -1169,7 +1175,12 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
           QUIET — one muted placeholder label, no button chrome. The assign
           affordance stays one click away in the ⋯ row menu ('Sửa điều phối',
           the menu's most common verb on unassigned rows); SIL-500's
-          click-to-edit carrier line remains for ASSIGNED rows only. */}
+          click-to-edit carrier line remains for ASSIGNED rows only.
+          FB-152 (SIL-1525, KB Ch.3 §3.7.4) supersedes the quiet law where the
+          page wires `onQuickAssign`: the placeholder itself becomes the
+          assign trigger, opening the quick-assign dialog (nhà xe + xe: biển
+          số + tài xế) without the [Gán xe] selection detour. Unwired mounts
+          stay quiet. */}
       {carrierEditable && !unassigned ? (
         <button
           type="button"
@@ -1184,6 +1195,17 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
             : canReassign
               ? 'Chuyến đã phát lệnh — sửa điều phối sẽ cập nhật luôn lệnh đang chạy'
               : `Bấm để phân nhà xe / sửa điều phối · ${identity}`}
+        >
+          {carrierLabel}
+        </button>
+      ) : unassigned && carrierEditable && onQuickAssign ? (
+        <button
+          type="button"
+          className="dispatch-assignment-cell__carrier dispatch-assignment-cell__carrier--action is-placeholder"
+          onClick={onQuickAssign}
+          aria-haspopup="dialog"
+          aria-label={`Gán nhà xe / xe · ${identity}`}
+          title={`Bấm để gán nhà xe và xe (biển số, tài xế) · ${identity}`}
         >
           {carrierLabel}
         </button>

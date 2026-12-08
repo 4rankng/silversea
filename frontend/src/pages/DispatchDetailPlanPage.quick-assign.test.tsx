@@ -352,3 +352,61 @@ describe('DispatchDetailPlanPage — DSP-02 container rows select independently'
     expect([...savedContainers].sort()).toEqual([...numbers].sort());
   });
 });
+
+// SIL-1525 (FB-152, KB Ch.3 §3.7.4) — clicking the 'Chưa phân nhà xe'
+// placeholder in the Điều phối cell (tab Chưa gán xe) opens the SAME
+// quick-assign modal the [Gán xe] selection flow uses, preloaded with just
+// that row: nhà xe LẪN xe (biển số + tài xế) chọn ngay tại ô. The save rides
+// the per-row savePlan path into shipment_fulfillments and the refetch —
+// the shared read model the master plan's 3-mức counters render — so the
+// Kế hoạch Tổng quát counts move in lockstep (no separate sync path).
+describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens quick assign', () => {
+  it('the unassigned cell renders the Gán nhà xe / xe trigger and opens the modal with ONLY that row', async () => {
+    renderPage();
+    await screen.findByRole('table');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
+
+    expect(await screen.findByText('Gán nhà xe nhanh (1 dòng)')).toBeTruthy();
+    const scope = screen.getByTestId('quick-assign-scope');
+    expect(scope.textContent).toContain('TGHU1');
+    expect(scope.textContent).not.toContain('TGHU2');
+    // No floating selection bar — the cell session owns one row, mode stays OFF.
+    expect(screen.queryByText(/Đang chọn .* dòng để gán nhà xe/)).toBeNull();
+  });
+
+  it('closing the cell session without saving leaves no stale pick behind', async () => {
+    renderPage();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
+    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(screen.queryByText('Gán nhà xe nhanh (1 dòng)')).toBeNull();
+    // Reopening the SAME row preloads exactly one row again (the map reset).
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU2' }));
+    expect(await screen.findByText('Gán nhà xe nhanh (1 dòng)')).toBeTruthy();
+    expect(screen.getByTestId('quick-assign-scope').textContent).toContain('TGHU2');
+    expect(screen.getByTestId('quick-assign-scope').textContent).not.toContain('TGHU1');
+  });
+
+  it('a full pick saves through the per-row savePlan path and refetches (master-plan counts stay in sync)', async () => {
+    renderPage();
+    await screen.findByRole('table');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
+    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+
+    await waitFor(() => expect(plan.savePlan).toHaveBeenCalledTimes(1));
+    const [savedRow, savedBody] = plan.savePlan.mock.calls[0] as unknown as [DispatchDetailPlanRow, Record<string, unknown>];
+    expect(savedRow.container.containerNumber).toBe('TGHU1');
+    expect(savedBody).toMatchObject({ carrierType: 'OWN', externalCarrierId: null });
+    // The refetch carries the assignment to both plan screens' counters.
+    await waitFor(() => expect(plan.refresh).toHaveBeenCalled());
+    expect(screen.queryByText('Gán nhà xe nhanh (1 dòng)')).toBeNull();
+    expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
+  });
+});
