@@ -2,7 +2,7 @@
  * SIL-893 — [Phát lệnh hàng loạt] select column on the DetailedPlanGrid:
  *   • the header hosts the select-all over ONLY the eligible rows ('Đã điều
  *     xe' yet to release) — aria-checked reports all/mixed/none;
- *   • ineligible rows ('Chưa phân xe', 'Đã phát lệnh', 'Đã hoàn thành') keep
+ *   • ineligible rows ('Chưa phân nhà xe', 'Đã phát lệnh', 'Đã hoàn thành') keep
  *     their dimmed checkbox with the reason as its title, whatever the
  *     header does.
  */

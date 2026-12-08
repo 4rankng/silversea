@@ -9,6 +9,7 @@ import { AddLotsToCostGroupDialog } from '../features/dispatch/detailed-plan/Add
 import { QuickAssignCarrierModal, type QuickAssignCarrierPayload } from '../features/dispatch/detailed-plan/QuickAssignCarrierModal';
 import { selectPairCandidates } from '../features/dispatch/detailed-plan/pairCandidates';
 import { useDispatchDetailPlan } from '../features/dispatch/detailed-plan/useDispatchDetailPlan';
+import { notifyDispatchPlanDataChanged } from '../features/dispatch/dispatchPlanDataSync';
 import { bulkIssueRowIdentity, bulkIssueRows, bulkIssueTargets, type BulkIssueOutcome, type BulkIssueWarning } from '../features/dispatch/detailed-plan/bulkIssueOrders';
 import { clearBulkIssueProgress, loadBulkIssueProgress, reconcileBulkIssueProgress, saveBulkIssueProgress, type BulkIssueProgress } from '../features/dispatch/detailed-plan/bulkIssueProgress';
 import { StuckTripsBanner } from '../features/dispatch/StuckTripsBanner';
@@ -235,6 +236,7 @@ export default function DispatchDetailPlanPage() {
   const handleExternalPlateSaved = () => {
     setPlateRow(null);
     void detailPlan.refresh();
+    notifyDispatchPlanDataChanged();
     toast({ kind: 'success', message: 'Đã cập nhật biển số xe ngoài.' });
   };
 
@@ -260,9 +262,10 @@ export default function DispatchDetailPlanPage() {
         await unassignPlannedRow(cancelDispatchRow);
       }
       await detailPlan.refresh();
+      notifyDispatchPlanDataChanged();
       toast({
         kind: 'success',
-        message: 'Đã hủy phân xe. Lô hàng đã trở về trạng thái Chưa phân xe để phân xe mới.',
+        message: 'Đã hủy phân xe. Lô hàng đã trở về trạng thái Chưa phân nhà xe để phân xe mới.',
       });
       setCancelDispatchRow(null);
     } catch (err) {
@@ -760,7 +763,10 @@ export default function DispatchDetailPlanPage() {
           onStartLclMerge={lclMergeMode ? undefined : startLclMergeFromRow}
           onUnmergeLclGroup={setUnmergeGroupId}
           onUnmergeLclLot={setUnmergeLot}
-          onLclTruckUpdated={() => { void detailPlan.refresh(); }}
+          onLclTruckUpdated={() => {
+            void detailPlan.refresh();
+            notifyDispatchPlanDataChanged();
+          }}
           onChangeGroupTruck={setGroupTruckRow}
           onAddLotsToGroup={setAddLotsGroupRow}
           onDeleteLot={canDeleteLot ? requestDeleteLot : undefined}
@@ -986,7 +992,7 @@ export default function DispatchDetailPlanPage() {
         message={
           cancelDispatchRow
             ? (cancelDispatchRow.dispatch.tripId != null && cancelDispatchRow.dispatch.tripStatus !== 'CANCELED'
-              ? `Bạn có chắc chắn muốn hủy phân xe cho lô ${billBookingReference(cancelDispatchRow.docs.billNumber)}? Chuyến xe sẽ bị hủy và lô hàng sẽ được trả về trạng thái Chưa phân xe để bạn có thể phân xe mới.`
+              ? `Bạn có chắc chắn muốn hủy phân xe cho lô ${billBookingReference(cancelDispatchRow.docs.billNumber)}? Chuyến xe sẽ bị hủy và lô hàng sẽ được trả về trạng thái Chưa phân nhà xe để bạn có thể phân xe mới.`
               : `Bạn có chắc chắn muốn hủy phân xe cho lô ${billBookingReference(cancelDispatchRow.docs.billNumber)}? Nhà xe và biển số dự kiến sẽ bị gỡ để bạn có thể phân xe mới.`)
             : ''
         }
@@ -1024,6 +1030,7 @@ export default function DispatchDetailPlanPage() {
             // column hides itself and the floating bar closes with it.
             exitLclMergeMode();
             void detailPlan.refresh();
+            notifyDispatchPlanDataChanged();
           }}
         />
       )}
@@ -1037,6 +1044,7 @@ export default function DispatchDetailPlanPage() {
           onClose={() => setGroupTruckRow(null)}
           onSaved={() => {
             void detailPlan.refresh();
+            notifyDispatchPlanDataChanged();
           }}
           onCarrierSave={(pick) => saveGroupCarrier(groupTruckRow, pick)}
         />
@@ -1049,7 +1057,10 @@ export default function DispatchDetailPlanPage() {
           groupRow={addLotsGroupRow}
           candidates={detailPlan.items}
           onClose={() => setAddLotsGroupRow(null)}
-          onAdded={() => { void detailPlan.refresh(); }}
+          onAdded={() => {
+            void detailPlan.refresh();
+            notifyDispatchPlanDataChanged();
+          }}
         />
       )}
 
