@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-08 — fix(fe): SIL-1523 (QA verdict 08/12) — kg unit trên ô trọng lượng container FCL + banner "Còn thiếu" LCL
+
+Hai lỗi nhánh NHẬP LIỆU sau verdict QA (comment 14606) — phần hiển thị tấn/kg
+đã pass giữ nguyên.
+
+- **Ô trọng lượng container (Tạo lô FCL + Sửa lô)** — micro-label
+  "Trọng lượng" → "Trọng lượng (kg)" và hậu tố "kg" chuyển vào TRONG ô input
+  (overlay phải cố định, pattern UnitInput của ô LCL; trước nằm giữa input và
+  nút Lưu, gõ số vào mất cảm giác đơn vị). Cùng component
+  `ShipmentCreateContainerRow` nên cả hai form đều nhận; contractLabel,
+  aria-label, display tấn khi đóng editor không đổi.
+- **Banner "Còn thiếu" LCL** — slot readiness `shipment-cargo-weight` đổi
+  nhãn 'Trọng lượng (tấn)' → 'Trọng lượng (kg)' (đồng nhất với nhãn ô nhập
+  UnitInput; hết mâu thuẫn "nhập tấn" trên form đã là kg).
+- **Pins** — sil930-weight-tan thêm 2 test (micro-label "(kg)", suffix nằm
+  trong inputwrap và giữ khi gõ); topline test pin missing hint chỉ đọc kg,
+  không còn nhãn nào chứa "tấn".
+
 ## 2026-12-07 — feat(fe): SIL-1523 RULE CTO 02/12 — Khối lượng: nhập kg thống nhất + nhãn kg cạnh ô; hiển thị FCL tấn / LCL kg qua formatWeight dùng chung; DB vẫn kg
 
 Quy tắc CTO (ticket SIL-1523): GIỮ NGUYÊN DB lưu kg, chỉ đổi UI nhập + hàm
