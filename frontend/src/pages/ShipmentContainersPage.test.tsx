@@ -1197,7 +1197,10 @@ describe('ShipmentContainersPage — DOCX container workboard', () => {
     apiGet.mockResolvedValueOnce(lotLevelResponse);
     render(<MemoryRouter><ShipmentContainersPage /></MemoryRouter>);
 
-    await screen.findByText('Lô hàng lẻ');
+    // SIL-1526 D2 invariant (a4591ccc): a container-less COMBINED lot keeps a
+    // neutral identity — the strip reads "lô <B/L>", never "Lô hàng lẻ".
+    await screen.findByText('lô BILL-12345');
+    expect(screen.queryByText('Lô hàng lẻ')).toBeNull();
     expect(screen.queryByRole('button', { name: /Thêm container cùng lô/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Xóa container/ })).toBeNull();
   });
