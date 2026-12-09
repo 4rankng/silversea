@@ -56,10 +56,14 @@ describe('/shipments symmetric workboard padding (SIL-749)', () => {
   });
 
   it('SIL-612 non-regression: the create-shipment breakout stays page-local and untouched', () => {
-    // The Thông tin hàng table's edge-to-edge breakout lives in the create
-    // page's own sheet (`.csc-container-table-scroll`) and must keep its
-    // own geometry; the /shipments padding law may not reach into it.
-    expect(createCss).toMatch(/\.csc-container-table-scroll\s*\{[^}]*margin-inline:\s*-14px;[^}]*width:\s*calc\(100% \+ 28px\)/);
+    // The Thông tin hàng edge-to-edge breakout still lives in the create
+    // page's own sheet. SIL-1530 (owner 09/12, QA-passed agy r36 + owner)
+    // re-scoped it: the CARD (`.csc-container-editor`) breaks out as a whole
+    // — the toolbar rides inside — and the scroll lane fills the card with
+    // no own margin. The /shipments padding law may not reach into it.
+    expect(createCss).toMatch(/@container\s*\(min-width:\s*621px\)\s*\{[^@]*\.csc-container-editor\s*\{[^}]*margin-inline:\s*-14px;[^}]*width:\s*calc\(100% \+ 28px\)/);
+    expect(createCss).toMatch(/\.csc-container-table-scroll\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0/);
+    expect(createCss).not.toMatch(/\.csc-container-table-scroll\s*\{[^}]*margin-inline:\s*-14px/);
     // …and the /shipments sheet reaches into create-page selectors ONLY to
     // host the shared lot form in the drawer (SIL-1150, KB §3.1.7): the
     // form's page chrome (.csc-page / .csc-form-actions) re-anchors under

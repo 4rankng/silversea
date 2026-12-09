@@ -448,19 +448,21 @@
       bottom padding reserves that lane (overlay-scrollbar platforms just show
       a small inset). */
 .csc-container-table-scroll { width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 14px; border: 0; border-radius: 0; background: transparent; scrollbar-color: color-mix(in srgb, var(--accent-2) 28%, transparent) transparent; scrollbar-width: thin; }
-/* SIL-612 (owner doctrine 30/10): the cargo data table renders EDGE-TO-EDGE —
-   the scroll container breaks out of the section card's 12px 14px padding to
-   the full page width. The page itself is already full-bleed; the 8px
-   app-shell pad stays as the minimum scroll-affordance inset (second opinion
-   deepseek 30/10: a table flush to the viewport edge hides the horizontal
-   overflow cue and the macOS overlay scrollbar). Only the table and its
-   scroll container break out — the heading, the add toolbar and every other
-   card keep their inset (the alignment break is the intentional signal).
-   The -14px mirror IS the card padding (the `padding: 12px 14px !important`
-   law above in this file) — change the two together, the styles test pins
-   the pair. Gated to the desktop record (>620px container) because the
-   ≤620px phone record is stacked cards, not a comparison table (same second
-   opinion: keep the card boundary between records). */
+/* SIL-612 (owner doctrine 30/10): the cargo data table renders EDGE-TO-EDGE.
+   SIL-1530 (owner 09/12, QA-passed) re-scoped the breakout: the CARD
+   (`.csc-container-editor`) breaks out of the section card's 12px 14px
+   padding as a whole — the add toolbar rides inside — and the scroll lane
+   below fills the card with no own margin. The page itself is already
+   full-bleed; the 8px app-shell pad stays as the minimum scroll-affordance
+   inset (second opinion deepseek 30/10: a table flush to the viewport edge
+   hides the horizontal overflow cue and the macOS overlay scrollbar). Only
+   the editor card breaks out — the heading and every other card keep their
+   inset (the alignment break is the intentional signal). The -14px mirror
+   IS the card padding (the `padding: 12px 14px !important` law above in
+   this file) — change the two together, the styles test pins the pair.
+   Gated to the desktop record (>620px container) because the ≤620px phone
+   record is stacked cards, not a comparison table (same second opinion:
+   keep the card boundary between records). */
 @container (min-width: 621px) {
   /* SIL-1530: the CARD (editor) breaks out now — the toolbar rides inside
      it, so the whole sheet spans edge-to-edge together. The scroll lane

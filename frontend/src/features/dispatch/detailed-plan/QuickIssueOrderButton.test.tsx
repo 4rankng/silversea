@@ -33,7 +33,10 @@ describe('VID-DSP-02 direct release', () => {
     render(<QuickIssueOrderButton row={original} onIssueOrder={issue} />);
     fireEvent.click(screen.getByRole('button', { name: `Phát lệnh · ${expected}` }));
     await waitFor(() => expect(issue).toHaveBeenCalledTimes(1));
-    expect(issue).toHaveBeenCalledWith(original, expect.objectContaining({ carrierType: 'EXTERNAL', externalCarrierId: 8, externalPlateNumber: '15H-012.34', plannedStartAt: '2026-09-15T07:17:00.000Z' }));
+    expect(issue).toHaveBeenCalledWith(original, expect.objectContaining({ carrierType: 'EXTERNAL', externalCarrierId: 8, externalPlateNumber: '15H-012.34' }));
+    // Past fixture schedule: KB LoHangKepKetHop §3.2 (48ca6352) anchors the
+    // issue to the wall clock — never the stale slot day (a95769f1 pin law).
+    expect(new Date(issue.mock.calls[0][1].plannedStartAt).getTime()).toBeGreaterThanOrEqual(Date.now() - 60_000);
     expect(await screen.findByRole('button', { name: `Phát lệnh · ${expected}` })).not.toBeDisabled();
     expect(listFleet).not.toHaveBeenCalled();
   });
@@ -67,7 +70,10 @@ describe('VID-DSP-02 direct release', () => {
     expect(listFleet).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Phát lệnh · CSQU3054383' }));
     await waitFor(() => expect(issue).toHaveBeenCalledTimes(1));
-    expect(issue.mock.calls[0][1]).toMatchObject({ truckId: 12, driverId: 34, plannedStartAt: '2026-09-15T07:17:00.000Z' });
+    expect(issue.mock.calls[0][1]).toMatchObject({ truckId: 12, driverId: 34 });
+    // Past fixture schedule anchors to the wall clock (KB LoHangKepKetHop
+    // §3.2, 48ca6352) — assert the anchor, not the stale slot instant.
+    expect(new Date(issue.mock.calls[0][1].plannedStartAt).getTime()).toBeGreaterThanOrEqual(Date.now() - 60_000);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
@@ -165,11 +171,15 @@ describe('VID-DSP-02 direct release', () => {
   it('uses Vietnam time for a legacy date/hour row independently of the browser timezone', async () => {
     const issue = vi.fn().mockResolvedValue({});
     const legacy = row('EXTERNAL');
-    legacy.time = { deliveryDate: '2026-09-15', runHour: 14, runAt: null };
+    // A FUTURE schedule rides the appointment unchanged (KB LoHangKepKetHop
+    // §3.2) — build the fixture from a rolling +90d date so the VN-hour →
+    // UTC conversion stays testable without the past-slot anchor kicking in.
+    const day = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
+    legacy.time = { deliveryDate: day, runHour: 14, runAt: null };
     render(<QuickIssueOrderButton row={legacy} onIssueOrder={issue} />);
     fireEvent.click(screen.getByRole('button'));
     await waitFor(() => expect(issue).toHaveBeenCalledTimes(1));
-    expect(issue.mock.calls[0][1].plannedStartAt).toBe('2026-09-15T07:00:00.000Z');
+    expect(issue.mock.calls[0][1].plannedStartAt).toBe(`${day}T07:00:00.000Z`);
   });
 
   it('keeps synchronous repeated clicks and pending lookup/mutation to one request', async () => {
@@ -249,22 +259,37 @@ describe('issue payload carries the saved "Giờ trả hàng" (card 350)', () =>
   // so the synthetic value became visible and persisted.
   it('the issued plannedEndAt is the stored return time, not runAt + 2h', async () => {
     const original = row('EXTERNAL');
-    original.plannedEndAt = '2026-09-15T08:30:00.000Z';
+    // FUTURE schedule (rolling +90d): the appointment rides unchanged and a
+    // stored Giờ trả hàng still in the future keeps through the anchor
+    // (KB LoHangKepKetHop §3.2 law comment in useIssueOrder.ts). The past
+    // fixture would be wall-clock anchored, masking the card-350 semantics.
+    const runAt = new Date(Date.now() + 90 * 86_400_000);
+    runAt.setUTCHours(7, 17, 0, 0);
+    const runAtIso = runAt.toISOString();
+    const storedEndIso = new Date(runAt.getTime() + 73 * 60_000).toISOString();
+    original.time = { deliveryDate: runAtIso.slice(0, 10), runHour: 14, runAt: runAtIso };
+    original.plannedEndAt = storedEndIso;
     const issue = vi.fn().mockResolvedValue({});
     render(<QuickIssueOrderButton row={original} onIssueOrder={issue} />);
     fireEvent.click(screen.getByRole('button', { name: 'Phát lệnh · CSQU3054383' }));
     await waitFor(() => expect(issue).toHaveBeenCalledTimes(1));
-    expect(issue.mock.calls[0][1].plannedEndAt).toBe('2026-09-15T08:30:00.000Z');
-    expect(issue.mock.calls[0][1].plannedStartAt).toBe('2026-09-15T07:17:00.000Z');
+    expect(issue.mock.calls[0][1].plannedEndAt).toBe(storedEndIso);
+    expect(issue.mock.calls[0][1].plannedStartAt).toBe(runAtIso);
   });
 
   it('rows without a stored return keep the runAt + 2h estimate', async () => {
     const original = row('EXTERNAL');
+    // FUTURE schedule (rolling +90d): no stored return → end = runAt + 2h
+    // (the +2h estimate law) with the past-slot anchor never interfering.
+    const runAt = new Date(Date.now() + 90 * 86_400_000);
+    runAt.setUTCHours(7, 17, 0, 0);
+    const runAtIso = runAt.toISOString();
+    original.time = { deliveryDate: runAtIso.slice(0, 10), runHour: 14, runAt: runAtIso };
     original.plannedEndAt = null;
     const issue = vi.fn().mockResolvedValue({});
     render(<QuickIssueOrderButton row={original} onIssueOrder={issue} />);
     fireEvent.click(screen.getByRole('button', { name: 'Phát lệnh · CSQU3054383' }));
     await waitFor(() => expect(issue).toHaveBeenCalledTimes(1));
-    expect(issue.mock.calls[0][1].plannedEndAt).toBe('2026-09-15T09:17:00.000Z');
+    expect(issue.mock.calls[0][1].plannedEndAt).toBe(new Date(runAt.getTime() + 2 * 3_600_000).toISOString());
   });
 });
