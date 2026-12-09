@@ -1,4 +1,5 @@
 import type { ContainerClassification, DispatchClassification, OperationalSiteContact } from '@tingting/shared';
+import { randomId } from "../lib/random-id";
 // Shipment API client — frontend transport layer for `/api/shipments/*`.
 //
 // Mirrors the `tripClient.ts` / `configClient.ts` pattern: thin helpers over
@@ -923,7 +924,7 @@ export async function saveShipmentCarrierAllocations(
 ): Promise<ShipmentCarrierAllocationResponse> {
   const suffix = mode === 'partial' ? '?mode=partial' : '';
   return api.post<ShipmentCarrierAllocationResponse>(`/shipments/${id}/carrier-allocations${suffix}`, body, {
-    headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+    headers: { 'Idempotency-Key': idempotencyKey ?? randomId() },
   });
 }
 
@@ -1310,7 +1311,7 @@ export async function updateExternalTripPlate(
   // resubmit is a new logical submission (house law — see the adjustment
   // publish flow).
   return api.patch<ExternalTripPlateContext>(SHIPMENTS.TRIP_EXTERNAL_PLATE(tripId), body,
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+    { headers: { 'Idempotency-Key': randomId() } });
 }
 
 export async function updateCusShipmentDocumentCustody(
@@ -1321,7 +1322,7 @@ export async function updateCusShipmentDocumentCustody(
   return api.post<{ version: number }>(
     SHIPMENTS.CUS_WORKSPACE_DOCUMENT_CUSTODY(shipmentId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1335,7 +1336,7 @@ export async function updateShipmentDocumentSet(
   return api.post<{ shipmentVersion: number }>(
     SHIPMENTS.CUS_WORKSPACE_DOCUMENT_SET(shipmentId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1352,7 +1353,7 @@ export async function updateCusShipmentContainerLine(
   return api.post<ShipmentCusContainerLineUpdateResult>(
     SHIPMENTS.CUS_WORKSPACE_CONTAINER_LINE(shipmentId, containerId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1366,7 +1367,7 @@ export async function addCusShipmentContainerRow(
   return api.post<ShipmentCusContainerAddResult>(
     SHIPMENTS.CUS_WORKSPACE_CONTAINER_ADD(shipmentId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1379,7 +1380,7 @@ export async function removeCusShipmentContainerRow(
   return api.post<ShipmentCusContainerRemoveResult>(
     SHIPMENTS.CUS_WORKSPACE_CONTAINER_REMOVE(shipmentId, containerId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1395,7 +1396,7 @@ export async function copyCusShipmentContainerAppointment(
   return api.post<ShipmentCusContainerAppointmentCopyResult>(
     SHIPMENTS.CUS_WORKSPACE_CONTAINER_APPOINTMENT_COPY(shipmentId, containerId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1411,7 +1412,7 @@ export async function copyCusShipmentContainerDeclaration(
   return api.post<ShipmentCusContainerDeclarationCopyResult>(
     SHIPMENTS.CUS_WORKSPACE_CONTAINER_DECLARATION_COPY(shipmentId, containerId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1423,7 +1424,7 @@ export async function confirmCusShipmentFinance(
   return api.post<{ confirmationId: number; checksum: string; replayed: boolean }>(
     SHIPMENTS.CUS_WORKSPACE_FINANCE_CONFIRM(shipmentId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1435,7 +1436,7 @@ export async function lockCusShipment(
   return api.post<{ replayed: boolean }>(
     SHIPMENTS.CUS_WORKSPACE_LOCK(shipmentId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1447,7 +1448,7 @@ export async function requestCusShipmentReopen(
   return api.post<{ replayed: boolean }>(
     SHIPMENTS.CUS_WORKSPACE_REOPEN_REQUEST(shipmentId),
     body,
-    { headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': idempotencyKey ?? randomId() } },
   );
 }
 
@@ -1458,6 +1459,6 @@ export async function dispatchShipment(
   body: DispatchShipmentRequest,
 ): Promise<DispatchShipmentResponse> {
   return api.post<DispatchShipmentResponse>(`/shipments/${id}/dispatch`, body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
