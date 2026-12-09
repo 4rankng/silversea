@@ -862,8 +862,11 @@ describe('DispatchPlanEditorCell — phát lệnh issue section', () => {
     expect(body.truckId).toBe(154);
     expect(body.driverId).toBe(8);
     expect(body.endTimeConfirmed).toBe(true);
-    // Planned times derive from the row's CUS-locked schedule (2026-08-20 08:00 +2h).
-    expect(body.plannedStartAt).toBe(new Date('2026-08-20T08:00+07:00').toISOString());
+    // The fixture's CUS-locked slot (2026-08-20 08:00) is in the PAST at run
+    // time: KB LoHangKepKetHop §3.2 (48ca6352) anchors the issue to the wall
+    // clock so departure_date is the day the truck actually runs — never the
+    // stale slot day the driver app's date-keyed view cannot see.
+    expect(new Date(body.plannedStartAt).getTime()).toBeGreaterThanOrEqual(Date.now() - 60_000);
     expect(new Date(body.plannedEndAt).getTime()).toBeGreaterThan(new Date(body.plannedStartAt).getTime());
     await waitFor(() => expect(screen.queryByText(/Chỉnh sửa điều phối/)).toBeNull());
   });
