@@ -20,7 +20,10 @@ import {
 } from './business-calendar.service';
 import { lockTripFinancialAuthority } from './trip-financial-authority-lock.service';
 import { tripCompositeSelect } from './trip-composite.service';
-import { assertCanMakeGovernanceAction } from './governance-policy';
+import {
+  assertCanMakeGovernanceAction,
+  assertDispatcherTripFigureScope,
+} from './governance-policy';
 // Import from the approval CORE (leaf), never the transition hub — the hub
 // aggregates this service via financial.service, and importing it back would
 // close a services-graph import cycle.
@@ -317,6 +320,16 @@ export async function requestTripFinancialChange(input: {
         .where(eq(s.trips.id, input.tripId)).limit(1)
         .for('update', { of: [s.trips] });
     if (!trip) throw new ApiError(404, 'Không tìm thấy chuyến đi');
+    // SIL-1532 — điều vận may correct a completed trip, but only the freight
+    // in/out figures and transport facts. A restricted key that DIFFERS from
+    // the trip's current value refuses here, at the single funnel every
+    // completed-trip figure save passes (pre-departure / actuals / bulk).
+    if (input.makerRole === Role.DISPATCHER) {
+      assertDispatcherTripFigureScope(
+        input.figures as unknown as Record<string, unknown>,
+        trip as unknown as Record<string, unknown>,
+      );
+    }
     if (trip.version !== input.expectedTripVersion) {
       throw new ApiError(409, 'Chuyến đi đã được thay đổi. Vui lòng tải lại.');
     }

@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../hooks/useAuth';
@@ -151,6 +152,9 @@ export function useTripDetailPage(id: string | undefined): TripDetailPageData {
   const permissions: TripPermissions = useMemo(() => {
     const isManagerOrAdmin = user?.role === Role.ADMIN || user?.role === Role.MANAGER;
     const isAccountant = user?.role === Role.ACCOUNTANT;
+    // SIL-1532 — điều vận keeps editing a completed trip's cước đầu vào – đầu
+    // ra; the backend scopes the governed write to freight + transport facts.
+    const isDispatcher = user?.role === Role.DISPATCHER;
     const s = trip?.status;
     // Lifecycle / structural edits (route, customer, truck, driver, status
     // transitions) stay with manager/admin only — see trip.service.ts comments
@@ -169,7 +173,7 @@ export function useTripDetailPage(id: string | undefined): TripDetailPageData {
       isManagerOrAdmin,
       canEdit: (s === TripStatus.CREATED || s === TripStatus.COMPLETED) && isManagerOrAdmin,
       canEditActuals: (s === TripStatus.IN_TRANSIT || s === TripStatus.COMPLETED)
-        && (isManagerOrAdmin || isAccountant),
+        && (isManagerOrAdmin || isAccountant || isDispatcher),
       // O2C: COMPLETED is terminal. Cancellation of a completed trip goes
       // through the governed reopen/cancel flow (canAdjust), not a direct cancel.
       canCancel: s !== TripStatus.COMPLETED && s !== TripStatus.CANCELED && isManagerOrAdmin,
@@ -277,7 +281,7 @@ export function useTripDetailPage(id: string | undefined): TripDetailPageData {
     // One idempotency key per attempt: an in-flight retry replays safely,
     // while a corrected resubmit after a failure is a NEW logical
     // submission — it must never replay the failed payload.
-    const idempotencyKey = crypto.randomUUID();
+    const idempotencyKey = randomId();
     try {
       await api.post(`/trips/${id}/adjustment`, {
         amount,

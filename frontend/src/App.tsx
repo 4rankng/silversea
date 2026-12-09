@@ -446,6 +446,17 @@ function AppRoutesInner() {
       ? el
       : <DeniedRedirect to={homeRedirect} />
   );
+  // SIL-1532 — the figure form ("Nhập số liệu" → /trips/:id/edit) is the one
+  // save surface the governed completed-trip correction flows through.
+  // DISPATCHER joins (freight-scoped server-side by
+  // assertDispatcherTripFigureScope); ACCOUNTANT stops being denied — the
+  // "Nhập số liệu" button it renders is the accountant's only figure entry
+  // on IN_TRANSIT/COMPLETED trips, and adminOnly used to bounce them.
+  const tripEditOnly = (el: ReactElement) => (
+    isAdmin || currentRole === Role.MANAGER || currentRole === Role.ACCOUNTANT || isDispatcher
+      ? el
+      : <DeniedRedirect to={homeRedirect} />
+  );
   // SIL-1263 (id 1544): '+ Thêm chuyến' → /trips/new — the create surface
   // opens for exactly the office roles backend policy.csv grants `trips,
   // write` (ADMIN wildcard, MANAGER, ACCOUNTANT). The old adminOnly guard
@@ -565,7 +576,7 @@ function AppRoutesInner() {
           <Route path="/trips" element={tripDetailOnly(page(<TripListPage />))} />
           <Route path="/trips/new" element={tripCreateOnly(page(<TripCreatePage />))} />
           <Route path="/trips/:id" element={tripDetailOnly(page(<TripDetailPage />))} />
-          <Route path="/trips/:id/edit" element={adminOnly(page(<TripEditPage />))} />
+          <Route path="/trips/:id/edit" element={tripEditOnly(page(<TripEditPage />))} />
           <Route path="/finance" element={financeReaderOnly(page(<FinancePage />))} />
           <Route path="/accounting" element={officeStaffOnly(page(<AccountingWorkspacePage />))} />
           <Route path="/accounting/expenses" element={financeReaderOnly(page(<ExpenseAccountingPage />))} />

@@ -274,8 +274,13 @@ export const GOVERNANCE_POLICY_CATALOG: Readonly<
   TRIP_FINANCIAL_CHANGE: {
     actionKind: 'TRIP_FINANCIAL_CHANGE',
     subjectType: 'TRIP',
-    createRoles: [Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT],
-    applyRoles: [Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT],
+    // SIL-1532 — DISPATCHER joins: the owner instruction lets điều vận keep
+    // correcting a completed lot's in/out freight (cước đầu vào – đầu ra)
+    // after the driver completes the trip. The dispatcher's write is scoped
+    // to freight + transport facts by assertDispatcherTripFigureScope at the
+    // make site; cost-side figures stay accounting's.
+    createRoles: [Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.DISPATCHER],
+    applyRoles: [Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.DISPATCHER],
     requiresReason: true,
     requiresEvidence: false,
     evidenceFields: [],
@@ -390,4 +395,76 @@ export function assertCanMakeGovernanceAction(actionKind: string, role: string):
 /** Direct command authorization. There are no check/approve stages or actor handoffs. */
 export function assertCanApplyGovernanceAction(actionKind: string, role: string): void {
   assertRole(role, policyForAction(actionKind).applyRoles);
+}
+
+/** SIL-1532 — the trip-figure keys điều vận may NOT change on a governed
+ *  completed-trip correction: cost-side money (nhiên liệu, cầu đường, phụ
+ *  cấp, lương, hoa hồng), VAT, and structural facts (khách, route, ngày).
+ *  Everything outside this list — cước đầu ra (revenue + biến thể), cước đầu
+ *  vào (externalFreightCost), legs/km, carrier/plate identity, notes — is the
+ *  dispatcher's lawful edit surface. Enforcement compares against the trip's
+ *  CURRENT row values, so the always-present form payload passes unchanged. */
+export const DISPATCHER_RESTRICTED_TRIP_FIGURE_KEYS = [
+  'customerId',
+  'departureDate',
+  'completedAt',
+  'routeId',
+  'fuelMode',
+  'fuelLitersOverride',
+  'fuelSupplementLiters',
+  'fuelSupplementReason',
+  'fuelActualUnitPrice',
+  'fuelSupplierId',
+  'tollsDiscount',
+  'tollsAddition',
+  'tollsStations',
+  'tollDeduction',
+  'hasReturnCargo',
+  'roadAllowanceOverride',
+  'driverSalary',
+  'customerCommission',
+  'tripWageDays',
+  'twoPointDeliveryBonus',
+  'vehicleShiftAllowance',
+  'vatRate',
+] as const;
+
+export const DISPATCHER_TRIP_FIGURE_SCOPE_MESSAGE =
+  'Điều vận chỉ được sửa cước đầu vào – đầu ra và thông tin vận chuyển của chuyến đã hoàn thành; số liệu chi phí khác (nhiên liệu, cầu đường, lương, hoa hồng) do kế toán hoặc quản lý chỉnh.';
+
+/** SIL-1532 — a DISPATCHER's governed completed-trip figure save may touch
+ *  only the freight/transport surface. A restricted key PRESENT in the
+ *  payload must equal the trip's CURRENT value (the form always submits the
+ *  whole figure object); anything that actually changes a restricted figure
+ *  refuses here. `figures` is the parsed update payload, `tripRow` the
+ *  locked composite trip row. */
+export function assertDispatcherTripFigureScope(
+  figures: Record<string, unknown>,
+  tripRow: Record<string, unknown>,
+): void {
+  for (const key of DISPATCHER_RESTRICTED_TRIP_FIGURE_KEYS) {
+    const next = figures[key];
+    if (next === undefined || dispatcherFigureUnchanged(next, tripRow[key])) continue;
+    throw new ApiError(403, DISPATCHER_TRIP_FIGURE_SCOPE_MESSAGE);
+  }
+}
+
+/** The parsed payload carries numbers and ISO strings while the composite
+ *  row carries pg-numeric strings and Date objects (drizzle `numeric` →
+ *  string, `timestamp` → Date), so an unchanged echo must compare by VALUE,
+ *  never by Object.is. Null/undefined current values stay fail-closed: a
+ *  present payload key that cannot be proven equal refuses. */
+function dispatcherFigureUnchanged(next: unknown, current: unknown): boolean {
+  if (next === null || current === null || current === undefined) return next === current;
+  if (current instanceof Date) {
+    const parsed = new Date(String(next)).getTime();
+    return !Number.isNaN(parsed) && parsed === current.getTime();
+  }
+  if (typeof current === 'boolean' || typeof next === 'boolean') return next === current;
+  if (typeof current === 'number'
+    || (typeof current === 'string' && current.trim() !== '' && Number.isFinite(Number(current)))) {
+    return (typeof next === 'number' || typeof next === 'string')
+      && Number(next) === Number(current);
+  }
+  return Object.is(next, current);
 }
