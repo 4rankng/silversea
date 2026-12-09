@@ -36,7 +36,8 @@ async function issue(args: {
   plannedEndAt: string;
   plate: string;
   idempotencyKey: string;
-}): Promise<{ status: number; body: { error?: string; trip?: { id: number; status: string } } }> {
+  confirmed?: boolean;
+}): Promise<{ status: number; body: { error?: string; code?: string; trip?: { id: number; status: string } } }> {
   const response = await fetch(`${baseUrl}/api/shipments/${args.shipmentId}/dispatch`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': args.idempotencyKey },
@@ -49,9 +50,10 @@ async function issue(args: {
       carrierType: 'EXTERNAL',
       externalCarrierId: carrierId,
       externalPlateNumber: args.plate,
+      ...(args.confirmed ? { rigOverlapCompletedConfirmed: true } : {}),
     }),
   });
-  return { status: response.status, body: await response.json() as { error?: string; trip?: { id: number; status: string } } };
+  return { status: response.status, body: await response.json() as { error?: string; code?: string; trip?: { id: number; status: string } } };
 }
 
 async function seedLclLotPair(scenario: string, opts?: { costGroupId?: string }): Promise<void> {
@@ -138,7 +140,11 @@ before(async () => {
   app.use('/api/shipments', coreRoutes);
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     const statusCode = err instanceof ApiError ? err.statusCode : 500;
-    res.status(statusCode).json({ error: err instanceof Error ? err.message : 'Lỗi máy chủ' });
+    // Same body shape as middleware/errorHandler.ts: ApiError.payload (the
+    // soft-confirm `code` carrier) is spread into the JSON body.
+    const body: Record<string, unknown> = { error: err instanceof Error ? err.message : 'Lỗi máy chủ' };
+    if (err instanceof ApiError && err.payload != null) Object.assign(body, err.payload);
+    res.status(statusCode).json(body);
   });
 
   server = app.listen(0);
@@ -161,7 +167,7 @@ after(async () => {
 });
 
 describe('SIL-1534 — same plate cannot ride two active LCL lots at once', () => {
-  test('(a) same plate overlapping window into a second LCL lot refuses 409 naming the plate + the holder lot', async () => {
+  test('(a) same plate overlapping window into a second LCL lot warns once naming the plate + the holder lot; the confirmed retry issues', async () => {
     const dup = lotByScenario.get('DUP')!;
     const first = await issue({
       shipmentId: dup.a,
@@ -173,6 +179,10 @@ describe('SIL-1534 — same plate cannot ride two active LCL lots at once', () =
     });
     assert.equal(first.status, 201, `first issue failed: ${first.body.error ?? first.status}`);
 
+    // SIL-1534 round 2 (card FB Trung Kiên 09/12) — "điều xe đóng trả nhiều
+    // lô hàng lẻ bằng cont 40'" is a designed arrangement, so the second lot
+    // no longer dead-ends: the first attempt WARNS ONCE naming the colliding
+    // lot ("Vẫn lưu?", RIG_OVERLAP_COMPLETED) and the confirmed retry issues.
     const second = await issue({
       shipmentId: dup.b,
       fulfillmentId: dup.fulfillmentB,
@@ -181,11 +191,24 @@ describe('SIL-1534 — same plate cannot ride two active LCL lots at once', () =
       plate: '50H-153.40',
       idempotencyKey: 'sil1534-dup-second',
     });
-    assert.equal(second.status, 409, `expected the duplicate to be refused, got ${second.status}: ${second.body.error}`);
+    assert.equal(second.status, 409, `expected the warn-once refusal, got ${second.status}: ${second.body.error}`);
     assert.equal(
       second.body.error,
-      'Biển số 50H-153.40 đã được điều vào lô hàng lẻ BL1534DUPA — không thể điều trùng.',
+      'Biển số 50H-153.40 đã được điều vào lô hàng lẻ BL1534DUPA trong khung giờ trùng lặp. Vẫn lưu?',
     );
+    assert.equal(second.body.code, 'RIG_OVERLAP_COMPLETED');
+
+    const confirmed = await issue({
+      shipmentId: dup.b,
+      fulfillmentId: dup.fulfillmentB,
+      plannedStartAt: `${DAY}T09:00:00+07:00`,
+      plannedEndAt: `${DAY}T13:00:00+07:00`,
+      plate: '50H-153.40',
+      idempotencyKey: 'sil1534-dup-second-confirmed',
+      confirmed: true,
+    });
+    assert.equal(confirmed.status, 201, `confirmed retry failed: ${confirmed.body.error ?? confirmed.status}`);
+    assert.equal(confirmed.body.trip?.status, 'CREATED');
   });
 
   test('(b) the holder trip COMPLETED releases the vehicle — re-dispatch onto the next LCL lot passes', async () => {

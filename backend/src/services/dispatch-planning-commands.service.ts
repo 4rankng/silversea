@@ -795,6 +795,7 @@ export async function issueOrderCreateOrUpdate(
       costGroupId: shipment.costGroupId,
       plannedStartAt,
       plannedEndAt,
+      confirmed: input.rigOverlapCompletedConfirmed === true,
     });
   }
 

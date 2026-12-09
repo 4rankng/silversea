@@ -127,9 +127,21 @@ describe('Rig-slot law — a finished trip staged slot is a hard, non-overridabl
       'dispatch-plan-conflict-scan.service.ts',
     ]) {
       const source = serviceSource(name);
-      const hardAt = source.indexOf('code: RIG_OVERLAP_FINISHED_TRIP_CODE');
-      const inviteAt = source.indexOf("code: 'RIG_OVERLAP_COMPLETED'");
+      const scopeStart = name === 'dispatch-resource-availability.service.ts'
+        ? source.indexOf('export async function assertResourceAvailability')
+        : 0;
+      const gateBody = source.slice(scopeStart);
+      const hardAt = gateBody.indexOf('code: RIG_OVERLAP_FINISHED_TRIP_CODE');
       assert.ok(hardAt > -1, `${name} must throw the hard slot tier`);
+      // SIL-1534 round 2 — the availability file now also hosts the plate
+      // residual (assertLclPlateNotDoubleBooked), a SEPARATE function defined
+      // EARLIER in the file whose confirmable invite runs only after this
+      // gate returned clean (call order pinned in
+      // sil1534-lcl-consolidation-carve.test.ts; for EXTERNAL issues the gate
+      // returns before any rig scan). Scope BOTH searches to the gate's own
+      // body so the offsets keep meaning "the hard tier answers before this
+      // gate invites".
+      const inviteAt = gateBody.indexOf("code: 'RIG_OVERLAP_COMPLETED'");
       assert.ok(inviteAt > -1, `${name} must keep its confirmable rig tiers`);
       assert.ok(hardAt < inviteAt,
         `${name}: the hard tier (offset ${hardAt}) must precede the first confirmable rig invite (offset ${inviteAt})`);

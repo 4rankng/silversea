@@ -173,6 +173,10 @@ export async function assertLclPlateNotDoubleBooked(tx: Tx, args: {
   costGroupId: string | null;
   plannedStartAt: Date;
   plannedEndAt: Date | null;
+  /** The issue dialog's rig-overlap confirm: when true, the dispatcher has
+   *  seen the colliding lô hàng lẻ named below and chose to proceed — the
+   *  consolidation run is theirs to make. */
+  confirmed?: boolean;
 }): Promise<void> {
   const plate = args.plate?.trim() ?? '';
   if (plate === '' || args.plannedEndAt == null) return;
@@ -214,8 +218,17 @@ export async function assertLclPlateNotDoubleBooked(tx: Tx, args: {
   // internal code is the last-resort fallback so the message never names
   // nothing.
   const lotRef = holder.blNumber?.trim() || holder.bookingRef?.trim() || holder.shipmentCode || 'không xác định';
-  throw new ApiError(409,
-    `${LCL_PLATE_DOUBLE_BOOK_MESSAGE_PREFIX} ${plate} đã được điều vào lô hàng lẻ ${lotRef} — không thể điều trùng.`);
+  // SIL-1534 round 2 — warn-once, not a dead end (FB-038/K8.3: "không chặn
+  // một xe một ngày; chỉ hiện thông báo nhắc nhẹ"): the first attempt names
+  // the colliding lô hàng lẻ and asks "Vẫn lưu?"; the confirmed retry —
+  // the same RIG_OVERLAP_COMPLETED contract useIssueOrder already speaks —
+  // proceeds, so the 40'-shell consolidation run can actually issue.
+  if (args.confirmed !== true) {
+    throw new ApiError(409,
+      `${LCL_PLATE_DOUBLE_BOOK_MESSAGE_PREFIX} ${plate} đã được điều vào lô hàng lẻ ${lotRef} trong khung giờ trùng lặp. Vẫn lưu?`,
+      undefined,
+      { code: 'RIG_OVERLAP_COMPLETED' });
+  }
 }
 
 /**
@@ -867,6 +880,22 @@ export async function assertResourceAvailability(tx: Tx, args: {
       }
       break;
     }
+  }
+  // SIL-1534 round 2 (card FB Trung Kiên 09/12) — the LCL consolidation
+  // carve. "Điều xe đóng trả nhiều lô hàng lẻ bằng cont 40'" is a DESIGNED
+  // arrangement: one tractor, one 40' shell, several Hàng lẻ legs in one
+  // day. When the issuing leg is LCL-classified (Lẻ / Lấy Lẻ) and every
+  // blocking holder is also an LCL-classified leg, the overlap is that
+  // arrangement — never a foreign claim — so the hard "trùng lịch kế hoạch"
+  // tiers must not fire. Ungrouped legs ride too (the lots need not share
+  // khách/tuyến to consolidate one shell). The single warning stays with the
+  // plate-only residual below (assertLclPlateNotDoubleBooked), which names
+  // the colliding lô hàng lẻ and rides the family's warn-once contract; a
+  // NON-LCL holder in the mix keeps every hard tier (never a third load).
+  if (blocking.length > 0
+    && (kep?.classification === 'LCL' || kep?.classification === 'LCL_PICKUP')
+    && blocking.every((row) => row.classification === 'LCL' || row.classification === 'LCL_PICKUP')) {
+    blocking = [];
   }
   if (blocking.some((row) => args.truckId != null && row.truckId === args.truckId)) {
     // SIL-638 (id 742) TC2 đợt 2 (QA 01/11) — the classification-mismatch
