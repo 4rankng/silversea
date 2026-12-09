@@ -142,11 +142,16 @@ export function tripHolderVisibilitySql(): SQL[] {
  *
  *  - Holders: ACTIVE trips (CREATED/IN_TRANSIT — COMPLETED/CANCELED released
  *    the vehicle, re-dispatching after a finished run stays legal) on
- *    LCL_SHIPMENT fulfillments whose claim window overlaps the issue window
- *    (the issue gate's own law: staged end, else one 8-hour shift).
+ *    LCL_SHIPMENT fulfillments or on fulfillments stamped 'Lấy Lẻ'
+ *    (dispatchClassification 'LCL_PICKUP' — the 40'-shell FCL run closing
+ *    hàng lẻ keeps its plate exactly like an LCL run; R3 C1) whose claim
+ *    window overlaps the issue window (the issue gate's own law: staged end,
+ *    else one 8-hour shift).
  *  - Identity: the holder's plate matches through EITHER arm — an OWN trip's
  *    trucks.license_plate (via truck_id) or an EXTERNAL trip's
- *    trip_carrier_info.external_plate_number — one physical vehicle.
+ *    trip_carrier_info.external_plate_number — one physical vehicle, matched
+ *    case-INSENSITIVELY (R3 C3: '51h-123.45' == '51H-123.45'; stored case is
+ *    never rewritten).
  *  - Carves (the deliberate arrangements, never duplicates):
  *      · the issuing lot's own trip (reissue/reassign updates it),
  *      · the issuing lot itself (same-lot rows are the lot's own rotation),
@@ -191,7 +196,17 @@ export async function assertLclPlateNotDoubleBooked(tx: Tx, args: {
     .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
     .leftJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
     .where(and(
-      eq(s.shipmentFulfillments.fulfillmentType, 'LCL_SHIPMENT'),
+      // R3 (C1) — the holder set is the LCL law's own people: every
+      // LCL_SHIPMENT holder, PLUS the FCL/cont holder stamped 'Lấy Lẻ'
+      // (LCL_PICKUP on the fulfillment row — the plan save's per-row Phân loại
+      // column). A 40' shell closed with hàng lẻ keeps the plate in
+      // trip_carrier_info exactly like an LCL run, so it must warn the same
+      // way; a NON-LCL_PICKUP cont holder (SINGLE/DOUBLE/COMBINED) stays out
+      // — its conflicts keep the rig scans' hard tiers (r39 6B).
+      or(
+        eq(s.shipmentFulfillments.fulfillmentType, 'LCL_SHIPMENT'),
+        eq(s.shipmentFulfillments.dispatchClassification, 'LCL_PICKUP'),
+      ),
       inArray(s.trips.status, [TripStatus.CREATED, TripStatus.IN_TRANSIT]),
       isNull(s.trips.deletedAt),
       args.tripId != null ? ne(s.trips.id, args.tripId) : undefined,
@@ -200,9 +215,12 @@ export async function assertLclPlateNotDoubleBooked(tx: Tx, args: {
       args.costGroupId != null
         ? or(isNull(s.shipments.costGroupId), ne(s.shipments.costGroupId, args.costGroupId))
         : undefined,
+      // R3 (C3) — plate identity is case-INSENSITIVE: '51H-123.45' and
+      // '51h-123.45' are one physical vehicle. Lower both sides at compare
+      // time; stored values keep their entered case (display law).
       or(
-        eq(s.trucks.licensePlate, plate),
-        eq(s.tripCarrierInfo.externalPlateNumber, plate),
+        sql`lower(${s.trucks.licensePlate}) = lower(${plate})`,
+        sql`lower(${s.tripCarrierInfo.externalPlateNumber}) = lower(${plate})`,
       ),
       // The issue gate's overlap law: staged end, else one 8-hour shift
       // (card 081026230530). plannedStartAt is not null on every issued trip.

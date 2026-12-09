@@ -76,6 +76,23 @@ async function seedLclLotPair(scenario: string, opts?: { costGroupId?: string })
   lotByScenario.set(scenario, { a: lotA.id, b: lotB.id, fulfillmentA: fulfillmentA.id, fulfillmentB: fulfillmentB.id });
 }
 
+/** An FCL/cont holder lot whose Phân loại stamps the plate law's holder set. */
+async function seedFclHolderLot(scenario: string, classification: 'SINGLE' | 'LCL_PICKUP'): Promise<{ lot: number; fulfillment: number }> {
+  const [lot] = await sql`
+    insert into shipments (customer_id, cargo_mode, shipment_code, status, route_id, bl_number)
+    values (${carrierId}, 'FCL', ${'S1534-' + scenario + '-F'}, 'READY_FOR_DISPATCH', ${routeId}, ${'BL1534' + scenario + 'F'})
+    returning id`;
+  const [container] = await sql`
+    insert into shipment_containers (shipment_id, container_number, route_id)
+    values (${lot.id}, ${'QATU' + scenario}, ${routeId})
+    returning id`;
+  const [fulfillment] = await sql`
+    insert into shipment_fulfillments (shipment_id, fulfillment_type, cargo_mode, dispatch_classification, source_shipment_version, shipment_container_id)
+    values (${lot.id}, 'FCL_CONTAINER', 'FCL', ${classification}, 1, ${container.id})
+    returning id`;
+  return { lot: lot.id, fulfillment: fulfillment.id };
+}
+
 before(async () => {
   const admin = postgres('postgres://postgres:postgres@localhost:5441/postgres');
   await admin.unsafe(`CREATE DATABASE ${TMP_DB}`);
@@ -106,6 +123,14 @@ before(async () => {
   await seedLclLotPair('OTH');
   await seedLclLotPair('GRP', { costGroupId: 'sil1534-cost-group' });
   await seedLclLotPair('GAP');
+  // R3 scenarios: an LCL issuing pair behind each FCL holder classification.
+  await seedLclLotPair('PICKUP');
+  await seedLclLotPair('SINGLEH');
+  await seedLclLotPair('CASE');
+  const pickupHolder = await seedFclHolderLot('PICKUP', 'LCL_PICKUP');
+  const singleHolder = await seedFclHolderLot('SINGLEH', 'SINGLE');
+  lotByScenario.set('PICKUP-F', { a: pickupHolder.lot, b: 0, fulfillmentA: pickupHolder.fulfillment, fulfillmentB: 0 });
+  lotByScenario.set('SINGLEH-F', { a: singleHolder.lot, b: 0, fulfillmentA: singleHolder.fulfillment, fulfillmentB: 0 });
 
   // FCL scope lot: the FCL/cont lane must keep today's behavior.
   const [fclLot] = await sql`
@@ -349,5 +374,129 @@ describe('SIL-1534 — same plate cannot ride two active LCL lots at once', () =
     assert.equal(response.status, 201,
       `FCL issue must keep today's behavior (the guard is LCL-only): ${response.body.error ?? response.status}`);
     assert.ok(dup.a > 0);
+  });
+
+  test('R3 C1 — an FCL holder classified Lấy Lẻ (LCL_PICKUP) rides the same warn-once plate law', async () => {
+    const holder = lotByScenario.get('PICKUP-F')!;
+    const issuing = lotByScenario.get('PICKUP')!;
+    const first = await issue({
+      shipmentId: holder.a,
+      fulfillmentId: holder.fulfillmentA,
+      plannedStartAt: `${DAY}T08:00:00+07:00`,
+      plannedEndAt: `${DAY}T12:00:00+07:00`,
+      plate: '50H-153.46',
+      idempotencyKey: 'sil1534-pickup-holder',
+    });
+    assert.equal(first.status, 201, `holder FCL issue failed: ${first.body.error ?? first.status}`);
+
+    // The 40' shell ('Lấy Lẻ') holds the plate exactly like an LCL run, so
+    // the next LCL dispatch onto the same overlapping window WARNS ONCE with
+    // the same RIG_OVERLAP_COMPLETED contract — never a hard refusal.
+    const second = await issue({
+      shipmentId: issuing.b,
+      fulfillmentId: issuing.fulfillmentB,
+      plannedStartAt: `${DAY}T09:00:00+07:00`,
+      plannedEndAt: `${DAY}T13:00:00+07:00`,
+      plate: '50H-153.46',
+      idempotencyKey: 'sil1534-pickup-second',
+    });
+    assert.equal(second.status, 409, `expected the warn-once refusal, got ${second.status}: ${second.body.error}`);
+    assert.equal(second.body.code, 'RIG_OVERLAP_COMPLETED');
+    assert.equal(
+      second.body.error,
+      'Biển số 50H-153.46 đã được điều vào lô hàng lẻ BL1534PICKUPF trong khung giờ trùng lặp. Vẫn lưu?',
+    );
+
+    const confirmed = await issue({
+      shipmentId: issuing.b,
+      fulfillmentId: issuing.fulfillmentB,
+      plannedStartAt: `${DAY}T09:00:00+07:00`,
+      plannedEndAt: `${DAY}T13:00:00+07:00`,
+      plate: '50H-153.46',
+      idempotencyKey: 'sil1534-pickup-second-confirmed',
+      confirmed: true,
+    });
+    assert.equal(confirmed.status, 201, `confirmed retry failed: ${confirmed.body.error ?? confirmed.status}`);
+    assert.equal(confirmed.body.trip?.status, 'CREATED');
+  });
+
+  test('R3 C1 — a NON-LCL_PICKUP cont holder never rides the plate-guard warn (hard tiers keep their law)', async () => {
+    const holder = lotByScenario.get('SINGLEH-F')!;
+    const issuing = lotByScenario.get('SINGLEH')!;
+    const first = await issue({
+      shipmentId: holder.a,
+      fulfillmentId: holder.fulfillmentA,
+      plannedStartAt: `${DAY}T08:00:00+07:00`,
+      plannedEndAt: `${DAY}T12:00:00+07:00`,
+      plate: '50H-153.47',
+      idempotencyKey: 'sil1534-single-holder',
+    });
+    assert.equal(first.status, 201, `holder FCL issue failed: ${first.body.error ?? first.status}`);
+
+    // Whatever the rig/plan scans decide for this pair, the PLATE GUARD must
+    // stay out: the "đã được điều vào lô hàng lẻ … Vẫn lưu?" copy names the
+    // LCL/LCL_PICKUP family only.
+    const second = await issue({
+      shipmentId: issuing.b,
+      fulfillmentId: issuing.fulfillmentB,
+      plannedStartAt: `${DAY}T09:00:00+07:00`,
+      plannedEndAt: `${DAY}T13:00:00+07:00`,
+      plate: '50H-153.47',
+      idempotencyKey: 'sil1534-single-second',
+    });
+    assert.ok(
+      !(second.body.error ?? '').includes('đã được điều vào lô hàng lẻ'),
+      `plate guard must not warn on a SINGLE holder: ${second.body.error ?? second.status}`,
+    );
+  });
+
+  test('R3 C3 — plate identity matches case-insensitively; stored case is never rewritten', async () => {
+    const pair = lotByScenario.get('CASE')!;
+    const first = await issue({
+      shipmentId: pair.a,
+      fulfillmentId: pair.fulfillmentA,
+      plannedStartAt: `${DAY}T08:00:00+07:00`,
+      plannedEndAt: `${DAY}T12:00:00+07:00`,
+      plate: '50H-153.48',
+      idempotencyKey: 'sil1534-case-first',
+    });
+    assert.equal(first.status, 201, `first issue failed: ${first.body.error ?? first.status}`);
+    const stored = await sql`
+      select ci.external_plate_number from trips t
+      join trip_carrier_info ci on ci.trip_id = t.id
+      where t.shipment_id = ${pair.a} and t.deleted_at is null`;
+    assert.equal(stored[0].external_plate_number, '50H-153.48', 'stored plate keeps its entered case');
+
+    // The same physical vehicle typed lowercase must still collide.
+    const second = await issue({
+      shipmentId: pair.b,
+      fulfillmentId: pair.fulfillmentB,
+      plannedStartAt: `${DAY}T09:00:00+07:00`,
+      plannedEndAt: `${DAY}T13:00:00+07:00`,
+      plate: '50h-153.48',
+      idempotencyKey: 'sil1534-case-second',
+    });
+    assert.equal(second.status, 409, `case-insensitive match failed: ${second.status}: ${second.body.error}`);
+    assert.equal(second.body.code, 'RIG_OVERLAP_COMPLETED');
+    assert.equal(
+      second.body.error,
+      'Biển số 50h-153.48 đã được điều vào lô hàng lẻ BL1534CASEA trong khung giờ trùng lặp. Vẫn lưu?',
+    );
+
+    const confirmed = await issue({
+      shipmentId: pair.b,
+      fulfillmentId: pair.fulfillmentB,
+      plannedStartAt: `${DAY}T09:00:00+07:00`,
+      plannedEndAt: `${DAY}T13:00:00+07:00`,
+      plate: '50h-153.48',
+      idempotencyKey: 'sil1534-case-confirmed',
+      confirmed: true,
+    });
+    assert.equal(confirmed.status, 201, `confirmed retry failed: ${confirmed.body.error ?? confirmed.status}`);
+    const storedConfirmed = await sql`
+      select ci.external_plate_number from trips t
+      join trip_carrier_info ci on ci.trip_id = t.id
+      where t.shipment_id = ${pair.b} and t.deleted_at is null`;
+    assert.equal(storedConfirmed[0].external_plate_number, '50h-153.48', 'confirmed retry keeps the typed case too');
   });
 });
