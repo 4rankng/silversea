@@ -47,7 +47,7 @@ describe('SIL-753 r4 — the cancel clears the carrier assignment atomically', (
   it('the CANCELED branch releases the fulfillment plan assignment', () => {
     const clear = branch.match(/if \(trip\.fulfillmentId != null\) \{[\s\S]*?\n      \}/)?.[0] ?? '';
     assert.notEqual(clear, '', 'a fulfillment-sourced trip must release its plan assignment');
-    assert.ok(clear.includes('plannedCarrierType: \'OWN\''), "the stored shape lands on 'OWN'");
+    assert.ok(clear.includes('plannedCarrierType: null'), 'the release lands the NULL unassigned carrier (SIL-1531 — the read law renders NULL as Chưa phân nhà xe; a stored OWN re-opens as SilverSea | Chờ chọn xe)');
     assert.ok(clear.includes('plannedExternalCarrierId: null'), 'the external carrier id is cleared');
     assert.ok(clear.includes('plannedExternalCarrierVehicleId: null'), 'the external vehicle is cleared');
     assert.ok(clear.includes('plannedVehiclePlateNumber: null'), 'the placeholder plate (Bổ sung sau) is cleared');

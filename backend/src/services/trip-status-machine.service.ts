@@ -665,9 +665,13 @@ export async function transitionTripStatus(
       // inside this same cancel, that stale-version save 409'd and the
       // carrier ('4GS / Chờ bổ sung biển', placeholder plate included) stayed
       // stuck on the row forever (QA 09/11, lô QA1109-753B). Clearing here
-      // removes the second write entirely — every cancel surface (grid cell,
-      // ⋯ menu, trip workspace) lands the same unassigned shape the plan-read
-      // law renders as 'Chưa phân xe' (OWN, plate-less, external ids null).
+      // removes the second write entirely. SIL-1531 (QA 09/12, chuyến
+      // 968-971): the release lands plannedCarrierType NULL — the same
+      // unassigned shape the plan save's unassign path writes and the read
+      // law renders 'Chưa phân nhà xe'. The old 'OWN' reset predates
+      // HOT-03/CR-011.2 (a stored 'OWN' now reads 'SilverSea'), so canceled
+      // issued rows reopened as 'SilverSea | Chờ chọn xe' instead of the
+      // state the confirm dialog promises.
       if (trip.fulfillmentId != null) {
         const [planLot] = await tx.select({
           shipmentId: s.shipments.id,
@@ -680,7 +684,7 @@ export async function transitionTripStatus(
           .where(eq(s.shipmentFulfillments.id, trip.fulfillmentId))
           .limit(1);
         await tx.update(s.shipmentFulfillments).set({
-          plannedCarrierType: 'OWN',
+          plannedCarrierType: null,
           plannedExternalCarrierId: null,
           plannedExternalCarrierVehicleId: null,
           plannedVehiclePlateNumber: null,
