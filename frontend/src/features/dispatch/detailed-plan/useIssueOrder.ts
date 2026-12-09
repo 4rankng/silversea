@@ -33,6 +33,30 @@ function defaultIssueTimes(): { plannedStartAt: string; plannedEndAt: string } {
  *  Exported for the SIL-884 bulk runner — same derivation, one source of
  *  truth, so a batch release cannot diverge from the row release. */
 export function draftIssueTimesFor(row: DispatchDetailPlanRow): { plannedStartAt: string; plannedEndAt: string } {
+  const derived = deriveIssueTimesFromSchedule(row);
+  // KB LoHangKepKetHop §3.2 (QA 08/12 kẹp 'không nhận được lệnh tiếp theo'):
+  // an issued order must land on the day the truck actually runs. A CUS-locked
+  // schedule instant already in the PAST at issue time anchored the trip to
+  // that stale day — the kẹp legs issued 20:05 on 08/12 carried
+  // departure_date 05/12 (the lot's old appointment day), and the driver
+  // app's date-keyed 'Lệnh ghép' view (default = today) found nothing:
+  // 'Hôm nay không có lệnh' on an order that was just released. A past
+  // schedule instant anchors to the wall clock — the same default the
+  // missing-schedule case rides — so departure_date is the real run day. A
+  // FUTURE schedule still rides the appointment unchanged, and a stored Giờ
+  // trả hàng that is still in the future keeps through the anchor.
+  const startMs = new Date(derived.plannedStartAt).getTime();
+  if (!Number.isNaN(startMs) && startMs >= Date.now()) return derived;
+  const anchored = defaultIssueTimes();
+  const storedEnd = row.plannedEndAt ? new Date(row.plannedEndAt) : null;
+  if (storedEnd != null && !Number.isNaN(storedEnd.getTime())
+    && storedEnd.getTime() > new Date(anchored.plannedStartAt).getTime()) {
+    anchored.plannedEndAt = toDatetimeLocalValue(storedEnd);
+  }
+  return anchored;
+}
+
+function deriveIssueTimesFromSchedule(row: DispatchDetailPlanRow): { plannedStartAt: string; plannedEndAt: string } {
   const resolveEndAt = (fallbackEnd: Date): Date => {
     if (row.plannedEndAt) {
       const stored = new Date(row.plannedEndAt);

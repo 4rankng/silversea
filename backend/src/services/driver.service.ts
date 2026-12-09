@@ -324,7 +324,6 @@ export async function getDriverTwoOrdersView(driverId: number, date?: string): P
         .leftJoin(s.customers, eq(s.tripsComposite.customerId, s.customers.id))
         .where(and(
           inArray(s.tripsComposite.id, [pair.firstTripId, pair.secondTripId]),
-          eq(s.tripsComposite.departureDate, day),
           isNull(s.tripsComposite.deletedAt),
         ))
         .orderBy(asc(s.tripsComposite.id));
