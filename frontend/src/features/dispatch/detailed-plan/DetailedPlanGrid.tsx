@@ -338,6 +338,12 @@ export function DetailedPlanGrid({
   // SIL-515: notes render in full (no clamp); the dialog is the focused
   // reading view for a long note, not the place where its tail is stored.
   const [expandedNote, setExpandedNote] = useState<{ title: string; text: string; driver?: boolean } | null>(null);
+  // SIL-1534 R3 (C4) — a failed row quick-issue reports through the SAME
+  // full-width banner the savePlan decline uses. The pinned THAO TÁC cell is
+  // a ~44px rail: the inline paragraph overflowed the viewport (+243px @1440)
+  // and painted over the plate cell, so the quick-issue errors land here and
+  // wrap in the page flow instead.
+  const [rowIssueError, setRowIssueError] = useState<string | null>(null);
   // HOT-04 (CR-011.2, QA 28/11) — cont rows ticked inside Gộp hàng carry a
   // per-row quick-assign intent: the toolbar's [Gán xe] arms on this count
   // beside the ≥2-LCL group law, and the page routes the press to the
@@ -793,9 +799,9 @@ export function DetailedPlanGrid({
         onSelectPlate={(plate) => onFilterChange({ q: plate })}
       />
 
-      {(assignmentError || inlineClassificationError || activeWeightWarning) && (
+      {(assignmentError || inlineClassificationError || activeWeightWarning || rowIssueError) && (
         <div className="dispatch-plan-page__error" role="alert">
-          <span>{activeWeightWarning?.message ?? inlineClassificationError ?? assignmentError}</span>
+          <span>{activeWeightWarning?.message ?? inlineClassificationError ?? assignmentError ?? rowIssueError}</span>
           {activeWeightWarning && (
             <div className="dispatch-plan-page__error-actions">
               <button
@@ -1533,7 +1539,7 @@ export function DetailedPlanGrid({
                       pill. Sticky right so it never scrolls away. */}
                   <td className="detailed-plan-grid__cell detailed-plan-grid__cell--actions" data-label="Thao tác">
                     <div className="detailed-plan-grid__row-actions">
-                      {canQuickIssue && <QuickIssueOrderButton row={row} onIssueOrder={handleQuickIssueOrder} />}
+                      {canQuickIssue && <QuickIssueOrderButton row={row} onIssueOrder={handleQuickIssueOrder} onError={setRowIssueError} />}
                       <DispatchRowActionsMenu
                         row={row}
                         onEditPlan={requestEditPlan}

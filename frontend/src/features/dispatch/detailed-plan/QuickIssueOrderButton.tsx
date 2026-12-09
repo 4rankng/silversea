@@ -19,9 +19,14 @@ interface QuickIssueOrderButtonProps {
   /** Issue #13 (card 3-dòng, review M1) — the card's action slot is a 44px
    *  head cell with no room for an inline error band. Pass `onError` to
    *  route a failed release to the caller's surface (the card uses the
-   *  shared toast); the inline role="alert" paragraph stays the default for
-   *  hosts with a full-width context (the old foot geometry). */
-  onError?: (message: string) => void;
+   *  shared toast; the detailed-plan grid uses the full-width page banner —
+   *  SIL-1534 R3 C4: the narrow pinned actions cell cannot host the
+   *  paragraph, it overflowed the viewport and painted over the plate cell).
+   *  The callback also carries null when the row's error resets, so host
+   *  banners clear on the next attempt like the savePlan banner does; the
+   *  inline role="alert" paragraph stays the default for hosts without a
+   *  callback (the old foot geometry). */
+  onError?: (message: string | null) => void;
   /** SIL-1357 (KB §9.4) — the card's ⋯ menu "Phát lệnh" item delegates its
    *  tap to this button so the soft-confirm issue flow stays single-sourced
    *  (one useIssueOrder instance per row, its confirm dialogs mounted beside
@@ -42,7 +47,9 @@ export function QuickIssueOrderButton({ row, onIssueOrder, variant = 'icon', onE
     row, open: false, canIssue: !locked, onIssueOrder, onIssued: () => undefined,
   });
   useEffect(() => {
-    if (issueError && onError) onError(issueError);
+    // R3 C4 — the reset (null) rides too, so a host banner clears on the
+    // next attempt exactly like the savePlan banner does.
+    if (onError) onError(issueError);
   }, [issueError, onError]);
   const identity = row.container.containerNumber?.trim() || billBookingReference(row.docs.billNumber);
   return (

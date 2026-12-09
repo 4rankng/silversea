@@ -1639,3 +1639,59 @@ describe('DetailedPlanGrid — SIL-1459 issue soft-confirm strip lifecycle', () 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
+
+describe('DetailedPlanGrid — SIL-1534 R3 C4 row-issue error surface', () => {
+  // r39 measured the inline paragraph inside the pinned THAO TÁC cell:
+  // +243px viewport overflow @1440 and a 214×10px paint-over of the plate
+  // cell. The row's failure must land in the SAME full-width banner the
+  // savePlan decline uses — a block in the page flow that wraps, cannot
+  // overlap the plate cell, and cannot overflow the viewport.
+  const PLATE_LAW_MESSAGE = 'Biển số 50H-939.91 đã được điều vào lô hàng lẻ QA-R39-UI-H1 trong khung giờ trùng lặp. Vẫn lưu?';
+
+  it('a failed row quick-issue reports in the full-width banner, never inline in the THAO TÁC cell', async () => {
+    const onIssueOrder = vi.fn().mockRejectedValue(new Error(PLATE_LAW_MESSAGE));
+    const { container } = renderGrid([row({
+      dispatch: {
+        carrierType: 'EXTERNAL', carrierName: 'Nhà xe Việt', externalCarrierId: 77,
+        externalCarrierVehicleId: null, assignedPlate: '50H-939.91',
+      },
+    })], { onIssueOrder });
+
+    fireEvent.click(screen.getByRole('button', { name: /Phát lệnh/ }));
+    const banner = await waitFor(() => {
+      const found = container.querySelector('.dispatch-plan-page__error');
+      expect(found?.textContent).toContain('đã được điều vào lô hàng lẻ');
+      return found as HTMLElement;
+    });
+    // The banner is a page-flow block ABOVE the table, not a descendant of
+    // any cell: it cannot paint over the plate cell or overflow the viewport.
+    expect(banner.closest('td')).toBeNull();
+    expect(banner.closest('.detailed-plan-grid__row')).toBeNull();
+
+    const actionsCell = container.querySelector('.detailed-plan-grid__cell--actions');
+    expect(actionsCell).toBeTruthy();
+    expect(actionsCell?.querySelector('.dispatch-assignment-dialog__error')).toBeNull();
+  });
+
+  it('the banner clears on the next attempt (the row error reset rides onError)', async () => {
+    const onIssueOrder = vi.fn()
+      .mockRejectedValueOnce(new Error(PLATE_LAW_MESSAGE))
+      .mockResolvedValue({ version: 4, trip: { id: 882, status: 'CREATED' } });
+    const { container } = renderGrid([row({
+      dispatch: {
+        carrierType: 'EXTERNAL', carrierName: 'Nhà xe Việt', externalCarrierId: 77,
+        externalCarrierVehicleId: null, assignedPlate: '50H-939.91',
+      },
+    })], { onIssueOrder });
+
+    const button = screen.getByRole('button', { name: /Phát lệnh/ });
+    fireEvent.click(button);
+    await waitFor(() => expect(container.querySelector('.dispatch-plan-page__error')?.textContent).toContain('đã được điều vào lô hàng lẻ'));
+
+    // The banner re-render may rebuild the row's DOM — re-resolve the live
+    // button node instead of reusing the stale element.
+    fireEvent.click(screen.getByRole('button', { name: /Phát lệnh/ }));
+    await waitFor(() => expect(onIssueOrder).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(container.querySelector('.dispatch-plan-page__error')).toBeNull());
+  });
+});

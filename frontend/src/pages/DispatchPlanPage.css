@@ -72,6 +72,14 @@
   flex: 0 0 auto;
 }
 
+/* SIL-1534 R3 (C4) — the banner now also carries the row quick-issue
+ * failures (plate-law copy included): the message span must always shrink
+ * and wrap, never push the banner past the viewport. */
+.dispatch-plan-page__error > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .dispatch-plan-page__loading {
   display: flex;
   justify-content: center;

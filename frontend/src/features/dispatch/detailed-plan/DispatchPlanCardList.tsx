@@ -242,7 +242,11 @@ export function DispatchPlanCardList({
   // button's inline role="alert" paragraph (QuickIssueOrderButton default).
   const toastApi = useToastOptional();
   const quickIssueOnError = toastApi
-    ? (message: string) => toastApi.toast({ kind: 'error', message })
+    ? (message: string | null) => {
+      // R3 C4 — the reset (null) carries no report; the toast is transient
+      // and needs no clearing.
+      if (message != null) toastApi.toast({ kind: 'error', message });
+    }
     : undefined;
 
   return (

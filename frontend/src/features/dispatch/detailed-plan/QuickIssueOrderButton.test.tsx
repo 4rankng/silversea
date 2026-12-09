@@ -293,3 +293,33 @@ describe('issue payload carries the saved "Giờ trả hàng" (card 350)', () =>
     expect(issue.mock.calls[0][1].plannedEndAt).toBe(new Date(runAt.getTime() + 2 * 3_600_000).toISOString());
   });
 });
+
+describe('SIL-1534 R3 C4 — the row error rides the host surface, never the pinned actions cell', () => {
+  const PLATE_LAW_MESSAGE = 'Biển số 50H-939.91 đã được điều vào lô hàng lẻ QA-R39-UI-H1 trong khung giờ trùng lặp. Vẫn lưu?';
+
+  it('with onError, a failed release reports to the host and renders no inline paragraph', async () => {
+    const issue = vi.fn().mockRejectedValue(new Error(PLATE_LAW_MESSAGE));
+    const onError = vi.fn();
+    const { container } = render(<QuickIssueOrderButton row={row('EXTERNAL')} onIssueOrder={issue} onError={onError} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Phát lệnh · CSQU3054383' }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(PLATE_LAW_MESSAGE));
+    // The inline role="alert" paragraph is the narrow-cell geometry the R3
+    // defect measured (+243px viewport overflow, plate-cell overlap) — with a
+    // host surface wired, the cell must stay clean.
+    expect(container.querySelector('.dispatch-assignment-dialog__error')).toBeNull();
+  });
+
+  it('with onError, the host receives null when the error resets on the next attempt', async () => {
+    const issue = vi.fn()
+      .mockRejectedValueOnce(new Error(PLATE_LAW_MESSAGE))
+      .mockResolvedValueOnce({} as DispatchShipmentResponse);
+    const onError = vi.fn();
+    render(<QuickIssueOrderButton row={row('EXTERNAL')} onIssueOrder={issue} onError={onError} />);
+    const button = screen.getByRole('button', { name: 'Phát lệnh · CSQU3054383' });
+    fireEvent.click(button);
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(PLATE_LAW_MESSAGE));
+    fireEvent.click(button);
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(null));
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+});
