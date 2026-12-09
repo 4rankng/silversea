@@ -187,6 +187,12 @@ export default function DispatchDetailPlanPage() {
             // (SIL-1138 touch-gated plan keys — omitted when untouched).
             ...(payload.externalDriverName ? { externalDriverName: payload.externalDriverName } : {}),
             ...(payload.externalDriverPhone ? { externalDriverPhone: payload.externalDriverPhone } : {}),
+            // SIL-1528 — Phân loại + Ghi chú tác vụ picked in the quick-assign
+            // dialog. Omitted keys ride the plan PATCH's own law (undefined =
+            // stored value untouched), so an empty pair preserves the 4-field
+            // quick-assign flow byte-for-byte.
+            ...(payload.classification ? { classification: payload.classification } : {}),
+            ...(payload.operationalNotes ? { operationalNotes: payload.operationalNotes } : {}),
             plannedRevenue: targetRow.estimates.plannedRevenue != null ? Number(targetRow.estimates.plannedRevenue) : null,
             plannedCarrierCost: targetRow.estimates.plannedCarrierCost != null ? Number(targetRow.estimates.plannedCarrierCost) : null,
           });

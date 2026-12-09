@@ -74,8 +74,11 @@ vi.mock('../api/dispatchPlanningClient', async (importOriginal) => {
 });
 
 vi.mock('../features/dispatch/detailed-plan/TripReassignDialog', () => ({ TripReassignDialog: () => null }));
+// SIL-1528 — the tag pool is per-test mutable so a task-chip pick can ride
+// the quick-assign payload; the default (empty) keeps every earlier pin.
+const taskTags = vi.hoisted(() => ({ list: [] as Array<{ id: number; label: string }> }));
 vi.mock('../features/dispatch/detailed-plan/useDispatchTaskTags', () => ({
-  useDispatchTaskTags: () => ({ tags: [], isLoading: false, error: null }),
+  useDispatchTaskTags: () => ({ tags: taskTags.list, isLoading: false, error: null }),
   useCreateDispatchTaskTag: () => ({ createTag: vi.fn(), isCreating: false }),
 }));
 const useTripDetailMock = vi.hoisted(() => vi.fn());
@@ -126,6 +129,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  taskTags.list = [];
   useTripDetailMock.mockReturnValue({ data: undefined, isLoading: false });
   plan.items = [plannedRow(1), plannedRow(2)];
   fleetResources.mockResolvedValue({ items: [] });
@@ -408,5 +412,42 @@ describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens qu
     await waitFor(() => expect(plan.refresh).toHaveBeenCalled());
     expect(screen.queryByText('Gán nhà xe nhanh (1 dòng)')).toBeNull();
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
+  });
+
+  // SIL-1528 — Phân loại + Ghi chú tác vụ picked in the quick-assign dialog
+  // ride the per-row savePlan payload and persist through the plan PATCH;
+  // an empty pick must OMIT both keys (the PATCH's omitted-key law leaves
+  // each row's stored classification/note untouched — the old flow intact).
+  it('SIL-1528: a Phân loại + task-chip pick rides savePlan; an empty pick omits both keys', async () => {
+    taskTags.list = [{ id: 1, label: 'HẾT HẠN' }];
+    renderPage();
+    await screen.findByRole('table');
+
+    // With picks: classification + operationalNotes ride the row save.
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
+    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
+    fireEvent.click(screen.getByRole('button', { name: /Phân loại/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Đơn' }));
+    fireEvent.click(screen.getByRole('button', { name: 'HẾT HẠN' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+
+    await waitFor(() => expect(plan.savePlan).toHaveBeenCalledTimes(1));
+    const [, bodyWithPicks] = plan.savePlan.mock.calls[0] as unknown as [DispatchDetailPlanRow, Record<string, unknown>];
+    expect(bodyWithPicks).toMatchObject({ carrierType: 'OWN', classification: 'SINGLE', operationalNotes: 'HẾT HẠN' });
+    await waitFor(() => expect(plan.refresh).toHaveBeenCalled());
+
+    // Without picks: BOTH keys absent from the wire body.
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU2' }));
+    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+
+    await waitFor(() => expect(plan.savePlan).toHaveBeenCalledTimes(2));
+    const [, bodyWithoutPicks] = plan.savePlan.mock.calls[1] as unknown as [DispatchDetailPlanRow, Record<string, unknown>];
+    expect(bodyWithoutPicks).not.toHaveProperty('classification');
+    expect(bodyWithoutPicks).not.toHaveProperty('operationalNotes');
   });
 });

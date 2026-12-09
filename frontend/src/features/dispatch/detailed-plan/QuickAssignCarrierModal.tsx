@@ -1,11 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal, Btn } from '../../../components/UI';
 import { SearchableSelect } from '../../../design-system';
+import { UuiSelectField } from '../../../design-system/forms/UuiSelectField';
+import type { DispatchClassification } from '@tingting/shared';
 import {
   listDispatchFleetResources,
   type DispatchDetailPlanRow,
 } from '../../../api/dispatchPlanningClient';
-import { detailRowKey } from './DispatchPlanCellValues';
+import {
+  classificationHint,
+  classificationOptionsForRow,
+  KEP_FORTY_OPTION_BLOCK_TEXT,
+  detailRowKey,
+  rowHasProvenFortyFootContainer,
+} from './DispatchPlanCellValues';
+import { DispatchTaskTagEditor } from './DispatchTaskTagEditor';
 import { billBookingReference } from '../../../lib/business-reference';
 
 const OWN_VALUE = 'OWN';
@@ -26,6 +35,13 @@ export interface QuickAssignCarrierPayload {
   /** SIL-1158 — EXTERNAL only — free-text driver contact, null = untouched. */
   externalDriverName: string | null;
   externalDriverPhone: string | null;
+  /** SIL-1528 — optional Phân loại picked in this dialog; null = leave each
+   *  row's stored classification untouched (the plan PATCH omit law). */
+  classification: DispatchClassification | null;
+  /** SIL-1528 — optional composed task note (tags + manual text, the same
+   *  DispatchTaskTagEditor composition the Sửa điều phối dialog stores);
+   *  null = leave each row's stored note untouched. */
+  operationalNotes: string | null;
 }
 
 /**
@@ -60,6 +76,9 @@ export function QuickAssignCarrierModal({
   const [driverValue, setDriverValue] = useState('');
   const [externalDriverName, setExternalDriverName] = useState('');
   const [externalDriverPhone, setExternalDriverPhone] = useState('');
+  // SIL-1528 — optional Phân loại + Ghi chú tác vụ ('' / null = giữ nguyên).
+  const [classificationValue, setClassificationValue] = useState('');
+  const [taskNotes, setTaskNotes] = useState<string | null>(null);
   const [carrierOptions, setCarrierOptions] = useState<Array<{ value: string; label: string }>>([
     { value: OWN_VALUE, label: 'SilverSea (Xe nhà)' },
   ]);
@@ -71,6 +90,29 @@ export function QuickAssignCarrierModal({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // SIL-1528 — the quick-assign Phân loại options mirror the Sửa điều phối
+  // dialog exactly (the same DispatchPlanCellValues sources; no new option):
+  // the cargo-mode-bound list, with the 40ft Kẹp gate applied when ANY picked
+  // row is a proven 40ft box (the plan PATCH hard-refuses DOUBLE there). A
+  // selection mixing cont and LCL rows cannot take one legal classification —
+  // the select explains itself and stays disabled instead of offering picks
+  // the backend would refuse per row.
+  const classificationPick = useMemo(() => {
+    // Mixed cont + LCL pick: one classification cannot be legal on both.
+    const firstMode = rows[0]?.cargoMode;
+    if (firstMode != null && rows.some((row) => row.cargoMode !== firstMode)) {
+      return { mixed: true as const, options: classificationOptionsForRow('FCL'), cargoMode: null };
+    }
+    const cargoMode = firstMode ?? 'FCL';
+    const options = classificationOptionsForRow(cargoMode);
+    const gated = rows.some(rowHasProvenFortyFootContainer)
+      ? options.map((option) => option.value === 'DOUBLE'
+        ? { ...option, disabled: true, supportingText: KEP_FORTY_OPTION_BLOCK_TEXT }
+        : option)
+      : options;
+    return { mixed: false as const, options: gated, cargoMode };
+  }, [rows]);
+
   useEffect(() => {
     if (!open) return;
     setCarrierValue('');
@@ -79,6 +121,8 @@ export function QuickAssignCarrierModal({
     setDriverValue('');
     setExternalDriverName('');
     setExternalDriverPhone('');
+    setClassificationValue('');
+    setTaskNotes(null);
     setTruckLoaded(false);
     setDriverLoaded(false);
     setError(null);
@@ -179,6 +223,11 @@ export function QuickAssignCarrierModal({
       driverId: isOwn && driverValue ? Number(driverValue) : null,
       externalDriverName: !isOwn && externalDriverName.trim() ? externalDriverName.trim() : null,
       externalDriverPhone: !isOwn && externalDriverPhone.trim() ? externalDriverPhone.trim() : null,
+      // SIL-1528 — optional Phân loại + Ghi chú tác vụ; null = giữ nguyên
+      // (runQuickAssign forwards only non-null keys to the plan PATCH, whose
+      // omitted-key law leaves the stored values untouched).
+      classification: classificationValue ? (classificationValue as DispatchClassification) : null,
+      operationalNotes: taskNotes && taskNotes.trim() ? taskNotes : null,
     });
   }
 
@@ -295,6 +344,23 @@ export function QuickAssignCarrierModal({
             </div>
           </>
         )}
+        {/* SIL-1528 — Phân loại + Ghi chú tác vụ chọn ngay tại hộp gán nhanh:
+            hết 2 bước "gán xong mới vào Sửa điều phối". Cả hai TÙY CHỌN — bỏ
+            trống là giữ nguyên giá trị đã lưu của từng dòng. Options + cổng
+            40ft Kẹp tái dùng đúng nguồn của dialog Sửa điều phối. */}
+        <UuiSelectField
+          label="Phân loại (tùy chọn)"
+          value={classificationValue}
+          options={classificationPick.options}
+          onChange={(event) => { setClassificationValue(event.target.value); setError(null); }}
+          disabled={saving || classificationPick.mixed}
+          placeholder="Để trống nếu giữ phân loại hiện tại"
+          hint={classificationPick.mixed
+            ? 'Các dòng chọn gồm cả cont và hàng lẻ — Phân loại chỉ gán chung được cho cùng một loại lô; bỏ trống để giữ nguyên.'
+            : classificationHint(classificationPick.cargoMode, classificationValue as DispatchClassification)}
+          size="sm"
+        />
+        <DispatchTaskTagEditor value={taskNotes} onChange={setTaskNotes} disabled={saving} />
         {catalogError && <p style={{ color: 'var(--warning, var(--fg-muted))', margin: 0, fontSize: 'var(--text-caption-size)' }}>{catalogError}</p>}
         {error && <p role="alert" style={{ color: 'var(--danger)', margin: 0, fontSize: 'var(--text-caption-size)' }}>{error}</p>}
       </div>

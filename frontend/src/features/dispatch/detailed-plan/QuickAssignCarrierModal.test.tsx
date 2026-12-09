@@ -13,6 +13,15 @@ vi.mock('../../../api/dispatchPlanningClient', () => ({
   listDispatchFleetResources: vi.fn(),
 }));
 
+// SIL-1528 — the task-note chips come from the shared tag-pool hook; the
+// composer is pinned through the same hook-level mock the page suite uses
+// (no React Query provider in this suite). The list is per-test mutable.
+const taskTags = vi.hoisted(() => ({ list: [] as Array<{ id: number; label: string }> }));
+vi.mock('./useDispatchTaskTags', () => ({
+  useDispatchTaskTags: () => ({ tags: taskTags.list, isLoading: false, error: null }),
+  useCreateDispatchTaskTag: () => ({ createTag: vi.fn(), invalidateTags: vi.fn(), isCreating: false }),
+}));
+
 const fleetResources = vi.mocked(listDispatchFleetResources);
 
 /** A minimal CursorPaginatedResponse body — the client's catalog contract. */
@@ -35,6 +44,7 @@ async function pickCarrier(name: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  taskTags.list = [];
   // The catalog union is strict; the modal only reads items' id/name/plate —
   // a loose stub cast to the client's signature is the honest mock here.
   fleetResources.mockImplementation(((resource: string) => {
@@ -79,6 +89,9 @@ describe('QuickAssignCarrierModal — HOT-04 modal contract', () => {
       driverId: null,
       externalDriverName: null,
       externalDriverPhone: null,
+      // SIL-1528 — the optional pair rides untouched-null when left empty.
+      classification: null,
+      operationalNotes: null,
     });
   });
 
@@ -95,6 +108,9 @@ describe('QuickAssignCarrierModal — HOT-04 modal contract', () => {
       driverId: null,
       externalDriverName: null,
       externalDriverPhone: null,
+      // SIL-1528 — the optional pair rides untouched-null when left empty.
+      classification: null,
+      operationalNotes: null,
     });
   });
 
@@ -188,5 +204,82 @@ describe('QuickAssignCarrierModal — HOT-04 modal contract', () => {
     expect(await screen.findByText(/Không tải được đội xe công ty/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Đang tải đội xe…' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Không có xe để chọn' })).toBeTruthy();
+  });
+});
+
+// SIL-1528 (issue 2138) — the quick-assign dialog grows the Sửa điều phối
+// pair (Phân loại + Ghi chú tác vụ) so điều xe is ONE step. Both TÙY CHỌN:
+// an empty pair rides the payload as nulls (untouched — the old 4-field flow
+// byte-for-byte), a pick rides the same values the plan PATCH stores, and the
+// options + 40ft Kẹp gate come from the same DispatchPlanCellValues sources
+// the governed dialog uses — no new option, no new gate.
+describe('QuickAssignCarrierModal — SIL-1528 Phân loại + Ghi chú tác vụ', () => {
+  it('renders both optional fields below the vehicle fields in BOTH carrier branches', async () => {
+    taskTags.list = [{ id: 1, label: 'HẾT HẠN' }];
+    renderModal();
+    expect(await screen.findByText('Ghi chú tác vụ')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Phân loại/ })).toBeTruthy();
+    await pickCarrier('KHÁCH TỰ VC');
+    // The EXTERNAL branch (plate + driver contact) keeps both fields too.
+    expect(screen.getByText('Ghi chú tác vụ')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Phân loại/ })).toBeTruthy();
+    // The chip pool renders — chips only, nothing pre-picked.
+    expect(screen.getByRole('button', { name: 'HẾT HẠN' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('leaving both new fields empty keeps the payload untouched-null (old 4-field flow intact)', async () => {
+    taskTags.list = [{ id: 1, label: 'HẾT HẠN' }];
+    const { onConfirm } = renderModal();
+    await pickCarrier('SilverSea (Xe nhà)');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    expect(onConfirm.mock.calls[0]![0]).toMatchObject({
+      carrierType: 'OWN',
+      externalCarrierId: null,
+      truckId: null,
+      classification: null,
+      operationalNotes: null,
+    });
+  });
+
+  it('a Phân loại pick and a task chip ride the payload', async () => {
+    taskTags.list = [{ id: 1, label: 'HẾT HẠN' }];
+    const { onConfirm } = renderModal();
+    await pickCarrier('SilverSea (Xe nhà)');
+    fireEvent.click(screen.getByRole('button', { name: /Phân loại/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Đơn' }));
+    fireEvent.click(screen.getByRole('button', { name: 'HẾT HẠN' }));
+    expect(screen.getByRole('button', { name: 'HẾT HẠN' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    expect(onConfirm.mock.calls[0]![0]).toMatchObject({ classification: 'SINGLE', operationalNotes: 'HẾT HẠN' });
+  });
+
+  it('a proven 40ft row disables Kẹp with its reason — the Sửa điều phối gate', async () => {
+    const rows = [{ cargoMode: 'FCL', pricing: { containerTypeCode: '40HC' } }] as DispatchDetailPlanRow[];
+    render(<QuickAssignCarrierModal open rows={rows} saving={false} onClose={vi.fn()} onConfirm={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Phân loại/ }));
+    const kepOption = screen.getByRole('option', { name: 'Kẹp' });
+    expect(kepOption).toHaveAttribute('aria-disabled', 'true');
+    expect(kepOption.textContent).toContain('Không thể ghép Kẹp cho container 40 feet');
+  });
+
+  it('a mixed cont + LCL pick locks Phân loại with the explanation instead of per-row refusals', async () => {
+    const rows = [{ cargoMode: 'FCL' }, { cargoMode: 'LCL' }] as DispatchDetailPlanRow[];
+    render(<QuickAssignCarrierModal open rows={rows} saving={false} onClose={vi.fn()} onConfirm={vi.fn()} />);
+    const trigger = screen.getByRole('button', { name: /Phân loại/ });
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('option', { name: 'Đơn' })).toBeNull();
+    expect(screen.getByText(/gồm cả cont và hàng lẻ/)).toBeTruthy();
+  });
+
+  it('an LCL-only pick offers the cargo-mode pair — never the cont models', async () => {
+    const rows = [{ cargoMode: 'LCL' }] as DispatchDetailPlanRow[];
+    render(<QuickAssignCarrierModal open rows={rows} saving={false} onClose={vi.fn()} onConfirm={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Phân loại/ }));
+    expect(screen.getByRole('option', { name: 'Lẻ' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Lấy Lẻ' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Đơn' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Kẹp' })).toBeNull();
   });
 });
