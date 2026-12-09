@@ -1841,6 +1841,24 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
       plannedExternalCarrierVehicleId: vehicle.plannedExternalCarrierVehicleId,
       plannedVehiclePlateNumber: vehicle.plannedVehiclePlateNumber,
     } : {}),
+    // Plate-less reset (the Hủy phân xe family): a save that leaves the row
+    // WITHOUT a plate drops the plate-scoped trailer override — SIL-1241's
+    // 'Moóc cho chuyến' binds to a tractor, and with no tractor it is
+    // meaningless (defer / carrier switch / full unassign all qualify). A
+    // save that releases the whole CARRIER assignment (carrierType null, the
+    // unassignPlannedRow body) or switches carriers without carrying a fresh
+    // contact also drops the external driver contact: the read falls back to
+    // the stored contact on a plate-less row, so a stale name reopened
+    // 'Chỉnh sửa điều phối' with the released assignment's old tài xế. An
+    // explicit override/contact in the same payload still wins (the
+    // touch-gated spreads below run after this block).
+    ...(vehicle != null && (vehicle.plannedVehiclePlateNumber == null || vehicle.plannedVehiclePlateNumber.trim() === '')
+      ? { plannedTrailerId: null }
+      : {}),
+    ...((input.carrierType === null
+      || (carrierSwitched && input.externalDriverName === undefined && input.externalDriverPhone === undefined))
+      ? { plannedExternalDriverName: null, plannedExternalDriverPhone: null }
+      : {}),
     plannedRevenue: input.plannedRevenue == null ? null : String(input.plannedRevenue),
     plannedCarrierCost: input.plannedCarrierCost == null ? null : String(input.plannedCarrierCost),
     // Giờ trả hàng: a save that omits the field leaves the stored value untouched.

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/UI';
+import { useConfirm } from '../components/confirm-dialog';
+import { detectSaveSoftConfirm, type SoftSaveConfirmFlag } from '../features/dispatch/detailed-plan/dispatchSoftConfirm';
 import { Pagination } from '../design-system';
 import { DetailedPlanGrid } from '../features/dispatch/detailed-plan/DetailedPlanGrid';
 import { PairTripsDialog } from '../features/dispatch/detailed-plan/PairTripsDialog';
@@ -96,6 +98,14 @@ export default function DispatchDetailPlanPage() {
   const [quickAssignSelectedMap, setQuickAssignSelectedMap] = useState<Map<string, DispatchDetailPlanRow>>(() => new Map());
   const [quickAssignModalOpen, setQuickAssignModalOpen] = useState(false);
   const [quickAssignSaving, setQuickAssignSaving] = useState(false);
+  // The batch's own soft-409 confirm ('Vẫn lưu?'): savePlan's warn tiers
+  // (RIG_OVERLAP_COMPLETED, KEP weight, pair split) used to surface here as a
+  // dead-end error toast — the hook's pendingWeightWarning dialog is not
+  // rendered on this page, so the batch could never answer the question the
+  // backend asked ('1 xe chạy 2 kế hoạch bị chặn trùng lịch'). Same contract
+  // as the editor's attemptSave: ask once per row per soft check, confirmed
+  // retry carries the flag, a repeated flag is a terminal error.
+  const { confirm: confirmQuickAssignWarning, dialog: quickAssignConfirmDialog } = useConfirm();
   const selectedQuickAssignKeys = useMemo(() => new Set(quickAssignSelectedMap.keys()), [quickAssignSelectedMap]);
   const selectedQuickAssignRows = useMemo(() => [...quickAssignSelectedMap.values()], [quickAssignSelectedMap]);
   const exitQuickAssignMode = () => {
@@ -154,6 +164,7 @@ export default function DispatchDetailPlanPage() {
     if (selectedQuickAssignRows.length === 0) return;
     setQuickAssignSaving(true);
     let okCount = 0;
+    let declinedCount = 0;
     const succeededKeys: string[] = [];
     const errors: string[] = [];
     try {
@@ -178,26 +189,56 @@ export default function DispatchDetailPlanPage() {
               targetRow = ensured;
             }
           }
-          await detailPlan.savePlan(targetRow, {
-            carrierType: payload.carrierType,
-            externalCarrierId: payload.externalCarrierId,
-            ...(payload.truckId ? { truckId: payload.truckId } : {}),
-            ...(payload.plateNumber ? { plateNumber: payload.plateNumber } : {}),
-            // SIL-1158 — xe ngoài: the typed contact rides the same payload
-            // (SIL-1138 touch-gated plan keys — omitted when untouched).
-            ...(payload.externalDriverName ? { externalDriverName: payload.externalDriverName } : {}),
-            ...(payload.externalDriverPhone ? { externalDriverPhone: payload.externalDriverPhone } : {}),
-            // SIL-1528 — Phân loại + Ghi chú tác vụ picked in the quick-assign
-            // dialog. Omitted keys ride the plan PATCH's own law (undefined =
-            // stored value untouched), so an empty pair preserves the 4-field
-            // quick-assign flow byte-for-byte.
-            ...(payload.classification ? { classification: payload.classification } : {}),
-            ...(payload.operationalNotes ? { operationalNotes: payload.operationalNotes } : {}),
-            plannedRevenue: targetRow.estimates.plannedRevenue != null ? Number(targetRow.estimates.plannedRevenue) : null,
-            plannedCarrierCost: targetRow.estimates.plannedCarrierCost != null ? Number(targetRow.estimates.plannedCarrierCost) : null,
-          });
-          okCount += 1;
-          succeededKeys.push(key);
+          // The soft-409 confirm loop — the same accumulation law as the
+          // editor's attemptSave: each soft check asks ONCE per row, the
+          // confirmed retry carries its flag, and the same flag returning
+          // again is terminal. Declining skips just this row.
+          let confirmedFlags: Partial<Record<SoftSaveConfirmFlag, boolean>> = {};
+          let saved = false;
+          let declined = false;
+          while (!saved && !declined) {
+            try {
+              await detailPlan.savePlan(targetRow, {
+                carrierType: payload.carrierType,
+                externalCarrierId: payload.externalCarrierId,
+                ...(payload.truckId ? { truckId: payload.truckId } : {}),
+                ...(payload.plateNumber ? { plateNumber: payload.plateNumber } : {}),
+                // SIL-1158 — xe ngoài: the typed contact rides the same payload
+                // (SIL-1138 touch-gated plan keys — omitted when untouched).
+                ...(payload.externalDriverName ? { externalDriverName: payload.externalDriverName } : {}),
+                ...(payload.externalDriverPhone ? { externalDriverPhone: payload.externalDriverPhone } : {}),
+                // SIL-1528 — Phân loại + Ghi chú tác vụ picked in the quick-assign
+                // dialog. Omitted keys ride the plan PATCH's own law (undefined =
+                // stored value untouched), so an empty pair preserves the 4-field
+                // quick-assign flow byte-for-byte.
+                ...(payload.classification ? { classification: payload.classification } : {}),
+                ...(payload.operationalNotes ? { operationalNotes: payload.operationalNotes } : {}),
+                plannedRevenue: targetRow.estimates.plannedRevenue != null ? Number(targetRow.estimates.plannedRevenue) : null,
+                plannedCarrierCost: targetRow.estimates.plannedCarrierCost != null ? Number(targetRow.estimates.plannedCarrierCost) : null,
+                ...confirmedFlags,
+              });
+              saved = true;
+            } catch (saveError) {
+              const soft = detectSaveSoftConfirm(saveError);
+              if (soft == null || confirmedFlags[soft.flag] === true) throw saveError;
+              const proceed = await confirmQuickAssignWarning(soft.confirmPrompt, { variant: 'warning' });
+              if (!proceed) {
+                declined = true;
+                // savePlan armed the hook's assignmentError banner + pending
+                // warning for this warn tier; the batch owns the interaction
+                // now, so drop the stale 'Vẫn lưu?' banner behind the modal.
+                detailPlan.clearAssignmentError();
+              } else {
+                confirmedFlags = { ...confirmedFlags, [soft.flag]: true };
+              }
+            }
+          }
+          if (saved) {
+            okCount += 1;
+            succeededKeys.push(key);
+          } else {
+            declinedCount += 1;
+          }
         } catch (err) {
           const ref = billBookingReference(picked.docs.billNumber);
           errors.push(`${ref}: ${err instanceof Error ? err.message : 'Lưu thất bại'}`);
@@ -205,7 +246,9 @@ export default function DispatchDetailPlanPage() {
       }
       await detailPlan.refresh();
       if (okCount > 0) {
-        toast({ kind: 'success', message: `Đã gán nhà xe cho ${okCount}/${selectedQuickAssignRows.length} dòng.` });
+        toast({ kind: 'success', message: `Đã gán nhà xe cho ${okCount}/${selectedQuickAssignRows.length} dòng.${declinedCount > 0 ? ` ${declinedCount} dòng đã bỏ qua (không đồng ý cảnh báo).` : ''}` });
+      } else if (declinedCount > 0) {
+        toast({ kind: 'info', message: `Đã bỏ qua ${declinedCount} dòng (không đồng ý cảnh báo) — chưa lưu thay đổi nào.` });
       }
       if (errors.length > 0) {
         toast({ kind: 'error', message: errors.slice(0, 2).join(' · ') });
@@ -992,6 +1035,11 @@ export default function DispatchDetailPlanPage() {
         }}
         onConfirm={runQuickAssign}
       />
+
+      {/* The batch's soft-409 'Vẫn lưu?' dialog — the confirmable overlap /
+          weight / pair-split warns the quick-assign saves can raise. Portal
+          overlay stacks above the open quick-assign modal. */}
+      {quickAssignConfirmDialog}
 
       <ConfirmDialog
         isOpen={cancelDispatchRow != null}

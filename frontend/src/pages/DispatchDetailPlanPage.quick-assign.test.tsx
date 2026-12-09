@@ -40,6 +40,7 @@ vi.mock('../features/dispatch/detailed-plan/useDispatchDetailPlan', async (impor
       loading: false,
       error: null,
       assignmentError: null,
+      clearAssignmentError: vi.fn(),
       lotBanner: null,
       clearLotBanner: vi.fn(),
       presence: null,
@@ -449,5 +450,55 @@ describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens qu
     const [, bodyWithoutPicks] = plan.savePlan.mock.calls[1] as unknown as [DispatchDetailPlanRow, Record<string, unknown>];
     expect(bodyWithoutPicks).not.toHaveProperty('classification');
     expect(bodyWithoutPicks).not.toHaveProperty('operationalNotes');
+  });
+
+  // The batch's own soft-409 confirm (QA 02/12 — 'điều 1 xe 2 kế hoạch là bị
+  // trùng lịch'): the confirmable RIG_OVERLAP_COMPLETED warn the backend asks
+  // with 'Vẫn lưu?' must render its dialog in the batch flow and proceed on
+  // the confirmed retry — never die in an error toast with no way to answer.
+  it('an overlap warn asks Vẫn lưu? in a dialog and the confirmed retry carries the flag', async () => {
+    plan.savePlan.mockImplementationOnce(() => Promise.reject(Object.assign(
+      new Error('Đầu xe 15E-018.83 đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp: Lô HANGM1466400 - LOG COM - 09:00 02/12 → 11:00 02/12. Vẫn lưu?'),
+      { status: 409, raw: { code: 'RIG_OVERLAP_COMPLETED' } },
+    )));
+    renderPage();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
+    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+
+    const warningDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
+    expect(warningDialog.textContent).toContain('Vẫn lưu?');
+    fireEvent.click(within(warningDialog).getByRole('button', { name: 'Xác nhận' }));
+
+    await waitFor(() => expect(plan.savePlan).toHaveBeenCalledTimes(2));
+    const [, retryBody] = plan.savePlan.mock.calls[1] as unknown as [DispatchDetailPlanRow, Record<string, unknown>];
+    expect(retryBody.rigOverlapCompletedConfirmed).toBe(true);
+    expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
+    expect(toastMock).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'error' }));
+  });
+
+  it('declining the warn skips the row: no retry, a skip notice, no terminal error', async () => {
+    plan.savePlan.mockImplementation(() => Promise.reject(Object.assign(
+      new Error('Đầu xe 15E-018.83 đã được gán cho lô/tác vụ khác trong khung giờ trùng lặp. Vẫn lưu?'),
+      { status: 409, raw: { code: 'RIG_OVERLAP_COMPLETED' } },
+    )));
+    renderPage();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
+    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
+
+    const warningDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
+    fireEvent.click(within(warningDialog).getByRole('button', { name: 'Hủy' }));
+
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ kind: 'info' })));
+    // No confirmed retry and no dead-end error toast for a declined warn.
+    expect(plan.savePlan).toHaveBeenCalledTimes(1);
+    expect(toastMock).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'error' }));
   });
 });

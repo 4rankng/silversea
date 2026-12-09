@@ -51,8 +51,24 @@ describe('SIL-753 r4 — the cancel clears the carrier assignment atomically', (
     assert.ok(clear.includes('plannedExternalCarrierId: null'), 'the external carrier id is cleared');
     assert.ok(clear.includes('plannedExternalCarrierVehicleId: null'), 'the external vehicle is cleared');
     assert.ok(clear.includes('plannedVehiclePlateNumber: null'), 'the placeholder plate (Bổ sung sau) is cleared');
+    assert.ok(clear.includes('plannedExternalDriverName: null'), 'the external driver contact is cleared with the arrangement');
+    assert.ok(clear.includes('plannedExternalDriverPhone: null'), 'the external driver phone is cleared with the arrangement');
+    assert.ok(clear.includes('plannedTrailerId: null'), 'the plate-scoped trailer override is cleared with the arrangement');
     assert.ok(clear.includes('version: sql`${s.shipmentFulfillments.version} + 1`'),
       'the assignment write bumps the row version like every plan write');
+  });
+
+  it('the plan-save unassign path releases the same arrangement fields (no stale reopen)', () => {
+    const planService = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/services/dispatch-planning-detail-plan.service.ts'),
+      'utf8',
+    );
+    assert.ok(planService.includes('Plate-less reset (the Hủy phân xe family)'),
+      'the plan save carries the plate-less reset block');
+    assert.ok(planService.includes('? { plannedTrailerId: null }'),
+      'a plate-less save drops the trailer override');
+    assert.ok(planService.includes("input.carrierType === null\n      || (carrierSwitched && input.externalDriverName === undefined && input.externalDriverPhone === undefined)"),
+      'a full unassign (or carrier switch without a fresh contact) drops the external contact');
   });
 
   it('the clear runs in the cancel transaction, before the SIL-751 rewind', () => {

@@ -684,6 +684,14 @@ export async function transitionTripStatus(
           plannedExternalCarrierId: null,
           plannedExternalCarrierVehicleId: null,
           plannedVehiclePlateNumber: null,
+          // The release drops the whole arrangement, not just the plate: the
+          // external driver contact and the plate-scoped trailer override
+          // must not survive it — the read falls back to the stored contact
+          // on a plate-less row, so a stale name reopened 'Chỉnh sửa điều
+          // phối' with the cancelled assignment's old tài xế.
+          plannedExternalDriverName: null,
+          plannedExternalDriverPhone: null,
+          plannedTrailerId: null,
           version: sql`${s.shipmentFulfillments.version} + 1`,
           updatedAt: new Date(),
         }).where(eq(s.shipmentFulfillments.id, trip.fulfillmentId));
