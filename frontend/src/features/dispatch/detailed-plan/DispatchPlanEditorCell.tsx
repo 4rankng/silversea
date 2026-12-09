@@ -147,12 +147,11 @@ interface DispatchPlanEditorCellProps {
   openRequest?: { key: string; nonce: number; focusVehicle?: boolean } | null;
   /** Clears the grid's pending open-request once consumed. */
   onOpenRequestConsumed?: () => void;
-  /** FB-152 (SIL-1525, KB Ch.3 §3.7.4) — the unassigned carrier placeholder
-   *  becomes click-to-assign: the click raises to the page, which opens the
-   *  SAME quick-assign modal the [Gán xe] selection flow uses, preloaded
-   *  with this one row (nhà xe + xe: biển số + tài xế). Unwired mounts
-   *  (hidden card editor, unwired pages) keep the quiet placeholder. */
-  onQuickAssign?: () => void;
+  /** SIL-1529 (QA 09/12) — the unassigned carrier placeholder is click-to-assign
+   *  through the SAME full 'Chỉnh sửa điều phối' editor assigned rows use: the
+   *  click runs the cell's own openEditor (decompose included), so one dialog
+   *  carries nhà xe → xe/biển số → tài xế → phân loại → cước/phí for both
+   *  shapes. The quick-assign modal stays the BATCH [Gán xe] flow only. */
   disabled?: boolean;
 }
 
@@ -271,7 +270,7 @@ function vehicleBody(value: string): VehicleBody | null {
  * hợp flag is CUS-owned and has no control here — the checkbox was removed as
  * redundant with the Kết hợp classification.
  */
-export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTrip, onIssueOrder, onEnsureFulfillment, autoOpenFulfillmentId, onAutoOpenConsumed, onChangeGroupTruck, openRequest, onOpenRequestConsumed, onQuickAssign, disabled = false }: DispatchPlanEditorCellProps) {
+export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTrip, onIssueOrder, onEnsureFulfillment, autoOpenFulfillmentId, onAutoOpenConsumed, onChangeGroupTruck, openRequest, onOpenRequestConsumed, disabled = false }: DispatchPlanEditorCellProps) {
   const [open, setOpen] = useState(false);
   // SIL-1244 round 2 — the race arm is the dialog-OPEN snapshot of
   // driverAccepted: a grid refetch mid-edit (the driver's acceptance lands
@@ -1171,41 +1170,34 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
 
   return (
     <div className="dispatch-assignment-cell" data-cell-label="Điều phối">
-      {/* K4.14 (SIL-953, QA 24/11): an unassigned row's Điều phối cell is
-          QUIET — one muted placeholder label, no button chrome. The assign
-          affordance stays one click away in the ⋯ row menu ('Sửa điều phối',
-          the menu's most common verb on unassigned rows); SIL-500's
-          click-to-edit carrier line remains for ASSIGNED rows only.
-          FB-152 (SIL-1525, KB Ch.3 §3.7.4) supersedes the quiet law where the
-          page wires `onQuickAssign`: the placeholder itself becomes the
-          assign trigger, opening the quick-assign dialog (nhà xe + xe: biển
-          số + tài xế) without the [Gán xe] selection detour. Unwired mounts
-          stay quiet. */}
-      {carrierEditable && !unassigned ? (
+      {/* K4.14 (SIL-953, QA 24/11): the Điều phối cell's carrier line is
+          click-to-edit — the assigned verb opens this cell's own editor (the
+          same verb the row ⋯ menu fires via openRequest). SIL-1529 (QA
+          09/12) extends the verb to UNASSIGNED rows: the placeholder opens
+          the SAME full 'Chỉnh sửa điều phối' dialog (nhà xe, xe/biển số +
+          tài xế, phân loại, cước/phí) instead of the old quick-assign modal,
+          so a fresh assignment fills every field in one place. Completed
+          rows are frozen history (the backend rejects plan saves) — no
+          clickable carrier there: no dead triggers. A live issued trip
+          routes through openEditor to the governed reassignment flow. */}
+      {carrierEditable ? (
         <button
           type="button"
           className={`dispatch-assignment-cell__carrier dispatch-assignment-cell__carrier--action${unassigned ? ' is-placeholder' : ''}`}
           onClick={() => void openEditor()}
           aria-haspopup="dialog"
-          aria-label={tripAccepted
-            ? `Đổi xe/biển số · ${carrierLabel} · ${identity}`
-            : `Sửa điều phối · ${carrierLabel} · ${identity}`}
-          title={tripAccepted
-            ? 'Lái xe đã nhận lệnh — chỉ đổi được xe/biển số'
-            : canReassign
-              ? 'Chuyến đã phát lệnh — sửa điều phối sẽ cập nhật luôn lệnh đang chạy'
-              : `Bấm để phân nhà xe / sửa điều phối · ${identity}`}
-        >
-          {carrierLabel}
-        </button>
-      ) : unassigned && carrierEditable && onQuickAssign ? (
-        <button
-          type="button"
-          className="dispatch-assignment-cell__carrier dispatch-assignment-cell__carrier--action is-placeholder"
-          onClick={onQuickAssign}
-          aria-haspopup="dialog"
-          aria-label={`Gán nhà xe / xe · ${identity}`}
-          title={`Bấm để gán nhà xe và xe (biển số, tài xế) · ${identity}`}
+          aria-label={unassigned
+            ? `Phân nhà xe · ${identity}`
+            : tripAccepted
+              ? `Đổi xe/biển số · ${carrierLabel} · ${identity}`
+              : `Sửa điều phối · ${carrierLabel} · ${identity}`}
+          title={unassigned
+            ? `Bấm để phân nhà xe và điều phối (xe/biển số, tài xế, phân loại…) · ${identity}`
+            : tripAccepted
+              ? 'Lái xe đã nhận lệnh — chỉ đổi được xe/biển số'
+              : canReassign
+                ? 'Chuyến đã phát lệnh — sửa điều phối sẽ cập nhật luôn lệnh đang chạy'
+                : `Bấm để phân nhà xe / sửa điều phối · ${identity}`}
         >
           {carrierLabel}
         </button>

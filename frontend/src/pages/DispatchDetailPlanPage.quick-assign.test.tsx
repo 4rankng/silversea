@@ -358,49 +358,39 @@ describe('DispatchDetailPlanPage — DSP-02 container rows select independently'
   });
 });
 
-// SIL-1525 (FB-152, KB Ch.3 §3.7.4) — clicking the 'Chưa phân nhà xe'
-// placeholder in the Điều phối cell (tab Chưa gán xe) opens the SAME
-// quick-assign modal the [Gán xe] selection flow uses, preloaded with just
-// that row: nhà xe LẪN xe (biển số + tài xế) chọn ngay tại ô. The save rides
-// the per-row savePlan path into shipment_fulfillments and the refetch —
-// the shared read model the master plan's 3-mức counters render — so the
-// Kế hoạch Tổng quát counts move in lockstep (no separate sync path).
-describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens quick assign', () => {
-  it('the unassigned cell renders the Gán nhà xe / xe trigger and opens the modal with ONLY that row', async () => {
+// SIL-1529 (QA 09/12) — the unassigned cell click opens the row's FULL
+// 'Chỉnh sửa điều phối' editor (the same dialog assigned rows open) instead
+// of the single-row quick-assign session (the old SIL-1525 wire is gone).
+// The quick-assign modal is the BATCH flow only: Gộp hàng → tick →
+// [Gán xe nhanh] — the entry the following save/confirm pins share.
+describe('DispatchDetailPlanPage — SIL-1529 the unassigned cell click opens the full plan editor', () => {
+  async function openBatchQuickAssign(keys: number[]) {
+    const firstTick = screen.queryByRole('checkbox', { name: `Chọn lô BL-QA-${keys[0]} · cont TGHU${keys[0]}` });
+    if (firstTick == null) {
+      fireEvent.click(screen.getByRole('button', { name: 'Gộp hàng' }));
+    }
+    for (const key of keys) {
+      fireEvent.click(await screen.findByRole('checkbox', { name: `Chọn lô BL-QA-${key} · cont TGHU${key}` }));
+    }
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Gán xe nhanh' }));
+    await screen.findByText(`Gán nhà xe nhanh (${keys.length} dòng)`);
+  }
+
+  it('the unassigned cell opens Chỉnh sửa điều phối for that row, never the quick-assign modal', async () => {
     renderPage();
     await screen.findByRole('table');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
-
-    expect(await screen.findByText('Gán nhà xe nhanh (1 dòng)')).toBeTruthy();
-    const scope = screen.getByTestId('quick-assign-scope');
-    expect(scope.textContent).toContain('TGHU1');
-    expect(scope.textContent).not.toContain('TGHU2');
-    // No floating selection bar — the cell session owns one row, mode stays OFF.
-    expect(screen.queryByText(/Đang chọn .* dòng để gán nhà xe/)).toBeNull();
-  });
-
-  it('closing the cell session without saving leaves no stale pick behind', async () => {
-    renderPage();
-    await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
-    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
-    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
-
+    fireEvent.click(screen.getByRole('button', { name: 'Phân nhà xe · TGHU1' }));
+    expect(await screen.findByText('Chỉnh sửa điều phối · TGHU1')).toBeTruthy();
     expect(screen.queryByText('Gán nhà xe nhanh (1 dòng)')).toBeNull();
-    // Reopening the SAME row preloads exactly one row again (the map reset).
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU2' }));
-    expect(await screen.findByText('Gán nhà xe nhanh (1 dòng)')).toBeTruthy();
-    expect(screen.getByTestId('quick-assign-scope').textContent).toContain('TGHU2');
-    expect(screen.getByTestId('quick-assign-scope').textContent).not.toContain('TGHU1');
+    // No floating selection bar — no batch session behind a single click.
+    expect(screen.queryByText(/Đang chọn .* dòng để gán nhà xe/)).toBeNull();
   });
 
   it('a full pick saves through the per-row savePlan path and refetches (master-plan counts stay in sync)', async () => {
     renderPage();
     await screen.findByRole('table');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
-    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    await openBatchQuickAssign([1]);
     fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
@@ -425,8 +415,7 @@ describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens qu
     await screen.findByRole('table');
 
     // With picks: classification + operationalNotes ride the row save.
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
-    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    await openBatchQuickAssign([1]);
     fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
     fireEvent.click(screen.getByRole('button', { name: /Phân loại/ }));
@@ -440,8 +429,7 @@ describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens qu
     await waitFor(() => expect(plan.refresh).toHaveBeenCalled());
 
     // Without picks: BOTH keys absent from the wire body.
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU2' }));
-    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    await openBatchQuickAssign([2]);
     fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
@@ -463,8 +451,7 @@ describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens qu
     )));
     renderPage();
     await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
-    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    await openBatchQuickAssign([1]);
     fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));
@@ -487,8 +474,7 @@ describe('DispatchDetailPlanPage — SIL-1525 the unassigned cell click opens qu
     )));
     renderPage();
     await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: 'Gán nhà xe / xe · TGHU1' }));
-    await screen.findByText('Gán nhà xe nhanh (1 dòng)');
+    await openBatchQuickAssign([1]);
     fireEvent.click(await screen.findByRole('button', { name: 'Chọn SilverSea hoặc nhà thầu ngoài' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SilverSea (Xe nhà)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu gán xe' }));

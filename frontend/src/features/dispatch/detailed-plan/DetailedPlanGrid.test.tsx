@@ -555,9 +555,11 @@ describe('DetailedPlanGrid', () => {
     const { container } = renderGrid([item]);
     const cell = container.querySelector<HTMLElement>('td[data-label="Điều phối"]');
     if (!cell) throw new Error('Missing actual assignment cell');
-    // K4.14 (SIL-953): the unassigned cell is QUIET — one muted placeholder
-    // label, no button chrome; the assign verb lives in the ⋯ row menu.
-    expect(cell.querySelectorAll('button')).toHaveLength(0);
+    // SIL-1529 (QA 09/12): the placeholder label IS the assign trigger —
+    // one muted button that opens the row's full editor (K4.14's no-button
+    // law superseded; the ⋯ row menu keeps 'Sửa điều phối' too).
+    expect(within(cell).getAllByRole('button')).toHaveLength(1);
+    expect(within(cell).getByRole('button', { name: 'Phân nhà xe · MSCU1234567' }).className).toContain('is-placeholder');
     // K3.98 (SIL-932) + FB-151 (SIL-1524, KB Ch.3 §3.7.4): the unassigned row
     // shape is OWN with NO carrier name — the cell reads 'Chưa phân nhà xe'
     // exactly once and invents no carrier ('Chưa phân xe' is the master
