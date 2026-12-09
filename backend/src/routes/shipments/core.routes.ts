@@ -363,6 +363,7 @@ coreRoutes.get('/', asyncHandler(async (req: Request, res: Response) => {
     carrierKeys: uniqueCarrierKeys.length > 0 ? uniqueCarrierKeys : undefined,
     cargoMode,
     includeDispatchSummary: req.query.includeDispatchSummary === 'true',
+    dispatchPlanOrder: req.query.dispatchPlanOrder === 'true',
     actor: getUser(req),
   });
   res.json(result);

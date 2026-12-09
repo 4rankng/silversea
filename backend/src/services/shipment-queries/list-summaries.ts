@@ -715,6 +715,12 @@ export interface ListShipmentsOptions {
    *  the same fact the dispatch summary counts and the row projection
    *  `hasActiveLclShipment` carries. */
   cargoMode?: 'FCL' | 'LCL';
+  /** SIL-1533 — the dispatch master plan's default display order: cont-20
+   *  lots first, then lots involving a 40', hàng lẻ last; within a rank by
+   *  expected delivery date ascending (nulls last — PG ASC default), then
+   *  newest-created. Opt-in so the shared list endpoint's default
+   *  (createdAt desc) never moves for the other screens. */
+  dispatchPlanOrder?: boolean;
   /** When true, also return dispatchSummary computed over the complete filtered
    *  set in the same snapshot as rows+count. */
   includeDispatchSummary?: boolean;
@@ -744,12 +750,30 @@ export function shipmentStatusCondition(status: ShipmentStatus | ShipmentStatus[
 
 /** listShipmentsPaginated result extended with the full-filtered-set summary. */
 
+/** SIL-1533 — the master plan's rank: hàng lẻ (an active LCL_SHIPMENT
+ *  fulfillment — the same predicate hasActiveLclShipment projects) ranks
+ *  last, a lot involving a 40' ranks middle, pure cont-20 (or container-less)
+ *  first. Correlated EXISTS so no join fan-out can disturb page rows/count. */
+const DISPATCH_PLAN_RANK_SQL = sql`case
+  when exists (select 1 from ${s.shipmentFulfillments} sf
+    where sf.shipment_id = ${s.shipments.id} and sf.canceled_at is null and sf.fulfillment_type = 'LCL_SHIPMENT') then 2
+  when exists (select 1 from ${s.shipmentContainers} sc
+    join ${s.containerTypes} ct on ct.id = sc.container_type_id
+    where sc.shipment_id = ${s.shipments.id} and ct.code like '40%') then 1
+  else 0 end`;
+
 export async function listShipmentsPaginated(options: ListShipmentsOptions & { page?: number }) {
   const limit = Math.max(1, Math.min(options.limit ?? 50, 200));
   const page = Math.max(1, options.page ?? 1);
   const offset = (page - 1) * limit;
 
   const conditions = [isNull(s.shipments.deletedAt)];
+  // SIL-1533 — cont 20 → cont 40 → hàng lẻ, then delivery date ascending
+  // (nulls last), newest-created as the final tie-break; the endpoint's
+  // callers without the opt-in keep createdAt desc.
+  const pageOrder = options.dispatchPlanOrder
+    ? sql`${DISPATCH_PLAN_RANK_SQL} asc, ${s.shipments.expectedDeliveryDate} asc, ${s.shipments.createdAt} desc`
+    : desc(s.shipments.createdAt);
   if (options.customerIds?.length) {
     conditions.push(inArray(s.shipments.customerId, options.customerIds));
   } else if (options.customerId != null) {
@@ -836,7 +860,7 @@ export async function listShipmentsPaginated(options: ListShipmentsOptions & { p
       .from(s.shipments)
       .leftJoin(s.customers, and(eq(s.shipments.customerId, s.customers.id), isNull(s.customers.deletedAt)))
       .where(and(...conditions))
-      .orderBy(desc(s.shipments.createdAt));
+      .orderBy(pageOrder);
     const aggregatesById = await loadShipmentDispatchAggregates(idRows.map((row) => row.id));
     const matching = idRows.filter((row) => {
       const aggregates = aggregatesById.get(row.id);
@@ -900,7 +924,7 @@ export async function listShipmentsPaginated(options: ListShipmentsOptions & { p
     .leftJoin(pickupWarehouseSite, eq(s.shipments.pickupWarehouseSiteId, pickupWarehouseSite.id))
     .leftJoin(s.routes, eq(s.shipments.routeId, s.routes.id))
     .where(and(...conditions))
-    .orderBy(desc(s.shipments.createdAt));
+    .orderBy(pageOrder);
 
   // When the caller wants the filtered-set summary, run rows+count+summary in
   // one read-only REPEATABLE READ transaction so all three see the same
@@ -933,7 +957,7 @@ export async function listShipmentsPaginated(options: ListShipmentsOptions & { p
         .leftJoin(pickupWarehouseSite, eq(s.shipments.pickupWarehouseSiteId, pickupWarehouseSite.id))
         .leftJoin(s.routes, eq(s.shipments.routeId, s.routes.id))
         .where(and(...conditions))
-        .orderBy(desc(s.shipments.createdAt));
+        .orderBy(pageOrder);
       const [pageRows, totalRows, filteredIdRows] = await Promise.all([
         paginatedByIds ? pageQuery : pageQuery.limit(limit).offset(offset),
         tx.select({ value: count() }).from(s.shipments)

@@ -1185,6 +1185,9 @@ export async function listShipments(params?: {
   cargoMode?: 'FCL' | 'LCL';
   /** Include the full-filtered-set cargo summary in the response. */
   includeDispatchSummary?: boolean;
+  /** SIL-1533 — master-plan default order: cont 20 → cont 40 → hàng lẻ,
+   *  then delivery date ascending. */
+  dispatchPlanOrder?: boolean;
 }): Promise<ShipmentListResponse> {
   const query = new URLSearchParams();
   if (params?.page != null) query.set('page', String(params.page));
@@ -1206,6 +1209,7 @@ export async function listShipments(params?: {
   params?.carrierKeys?.forEach((key) => query.append('carrierKeys', key));
   if (params?.cargoMode) query.set('cargoMode', params.cargoMode);
   if (params?.includeDispatchSummary) query.set('includeDispatchSummary', 'true');
+  if (params?.dispatchPlanOrder) query.set('dispatchPlanOrder', 'true');
   const suffix = query.size > 0 ? `?${query.toString()}` : '';
   return api.get<ShipmentListResponse>(`/shipments${suffix}`);
 }

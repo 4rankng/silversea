@@ -83,6 +83,10 @@ export function masterPlanListParams(
     ...(filters.carrierKeys.length > 0 ? { carrierKeys: filters.carrierKeys } : {}),
     ...(filters.cargoMode ? { cargoMode: filters.cargoMode } : {}),
     ...(includeDispatchSummary ? { includeDispatchSummary: true } : {}),
+    // SIL-1533 — the overview's default display order: cont 20 → cont 40 →
+    // hàng lẻ, then by day. Unconditional so the export's page walk (which
+    // omits the summary) slices the SAME ordered set as the board.
+    dispatchPlanOrder: true,
   };
 }
 
