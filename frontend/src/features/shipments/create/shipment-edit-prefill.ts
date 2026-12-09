@@ -5,6 +5,7 @@
 // so the workspace keeps its structure-guard shape and the mapping is
 // unit-testable without React.
 import { formatVietnamDateTimeInput } from '../../../lib/shipment-operations';
+import { randomId } from "../../../lib/random-id";
 import { stripDecimalTrailingZeros } from '../../../lib/format';
 import type { ShipmentDetail, ShipmentPricingProjection } from '../../../api/shipmentClient';
 import {
@@ -111,7 +112,7 @@ function containerDraftFromRow(row: ShipmentEditDetail['containers'][number]): S
     // re-read of the lot RECONCILES the rows instead of remounting them — the
     // inline editor (and its draft) of another container survives the refresh
     // that follows a save. A row with no id is a new draft: a random key.
-    key: row.id != null ? `c-${row.id}` : crypto.randomUUID(),
+    key: row.id != null ? `c-${row.id}` : randomId(),
     id: row.id,
     containerNumber: row.containerNumber ?? '',
     containerTypeId: idString(row.containerTypeId),

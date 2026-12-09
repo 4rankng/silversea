@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { expenseVoucherSchema, treasuryFundLabel, type ExpenseAccountingEntry, type ExpenseVoucher, type TreasuryFundCode } from '@tingting/shared';
 import { Drawer } from '../../components/UI';
 import { DateField, NumberField, TextField, UuiSelectField } from '../../design-system';
@@ -39,7 +40,7 @@ export function ExpenseVoucherDrawer({ entries, direction, accounts, onClose, on
       note: note.trim() || undefined, entries: entries.map(entry => ({ ...sourceRef(entry), amount: amounts[expenseKey(entry)] })) });
     if (!parsed.success || !filteredAccounts.some(item => String(item.id) === account)) { setError('Chọn quỹ, tài khoản hợp lệ, ngày và mã tham chiếu thu / chi.'); return; }
     const fingerprint = JSON.stringify(parsed.data);
-    if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, key: crypto.randomUUID() };
+    if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, key: randomId() };
     operation.current = true; setError(null);
     try { const result = await voucher.mutateAsync({ body: parsed.data, key: request.current.key }); onSaved(result); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa rõ kết quả. Giữ nguyên nội dung và thử lại để tra đúng phiếu.'); }

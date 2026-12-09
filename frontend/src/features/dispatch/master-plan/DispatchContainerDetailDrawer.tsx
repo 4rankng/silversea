@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { Loader2, Plus } from 'lucide-react';
 import { Role } from '@tingting/shared';
 import type {
@@ -413,7 +414,7 @@ function AddContainerLineForm({ shipmentId, expectedVersion, onAdded, onResync }
     void addCusShipmentContainerRow(shipmentId, {
       expectedShipmentVersion: expectedVersion,
       containerNumber: number,
-    }, crypto.randomUUID())
+    }, randomId())
       .then(async () => {
         await onAdded();
         setSaving(false);
@@ -774,7 +775,7 @@ export function DispatchContainerDetailDrawer({
       expectedShipmentVersion: line.shipmentVersion,
       ...(field === 'containerNumber' ? { containerNumber: next || null } : { declarationNumber: next || null }),
     };
-    const result = await updateCusShipmentContainerLine(shipment.id, line.id, payload, crypto.randomUUID());
+    const result = await updateCusShipmentContainerLine(shipment.id, line.id, payload, randomId());
     await refreshDetail(shipment.id);
     onSaved?.();
     return result;
@@ -789,7 +790,7 @@ export function DispatchContainerDetailDrawer({
     await updateCusShipmentContainerLine(shipment.id, line.id, {
       expectedShipmentVersion: line.shipmentVersion,
       customerAppointmentAt: next,
-    }, crypto.randomUUID());
+    }, randomId());
     await refreshDetail(shipment.id);
     onSaved?.();
   }, [shipment, refreshDetail, onSaved]);
@@ -813,7 +814,7 @@ export function DispatchContainerDetailDrawer({
     try {
       await removeCusShipmentContainerRow(shipment.id, line.id, {
         expectedShipmentVersion: line.shipmentVersion,
-      }, crypto.randomUUID());
+      }, randomId());
       toastCtx?.toast({ kind: 'success', message: `Đã xóa container ${removeTargetName(line)}.` });
       setPendingRemoveId(null);
       await refreshDetail(shipment.id);

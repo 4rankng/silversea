@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useQueryClient } from '@tanstack/react-query';
 import { Role } from '@tingting/shared';
 import { useAuth } from '../../hooks/useAuth';
@@ -62,7 +63,7 @@ function DraftActions({ request, voidOnly = false }: { request: AdvanceDraft; vo
     const body = { expectedVersion: request.version, resolutionReason: resolutionReason.trim(),
       ...(action === 'record' ? { amount, reason: reason.trim() } : {}) };
     const fingerprint = JSON.stringify({ action, body });
-    if (command.current.fingerprint !== fingerprint) command.current = { fingerprint, key: crypto.randomUUID() };
+    if (command.current.fingerprint !== fingerprint) command.current = { fingerprint, key: randomId() };
     try {
       await api.post(`${owner ? '/forwarder/me' : ''}/advance-requests/${request.id}/${action}`, body, { idempotencyKey: command.current.key });
       setAction(null);

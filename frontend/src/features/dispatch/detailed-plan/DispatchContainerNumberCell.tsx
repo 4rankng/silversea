@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { useAuth } from '../../../hooks/useAuth';
 import { Role } from '@tingting/shared';
 import { useToastOptional } from '../../../components/shared/Toast';
@@ -97,7 +98,7 @@ export function DispatchContainerNumberCell({ row, onSaved }: {
       row.shipmentId,
       row.shipmentContainerId as number,
       { expectedShipmentVersion: row.shipmentVersion, containerNumber: next || null },
-      crypto.randomUUID(),
+      randomId(),
     )
       .then(() => {
         setSaving(false);

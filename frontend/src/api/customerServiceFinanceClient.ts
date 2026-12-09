@@ -1,4 +1,5 @@
 import { api } from '../lib/api';
+import { randomId } from "../lib/random-id";
 import type { ProfitabilityDimension, ProfitabilityReport, TreasuryFundCode, TreasuryAccountSetupInput, TreasuryAccountFundInput } from '@tingting/shared';
 import type {
   AccountingTransportOwnership,
@@ -155,6 +156,6 @@ export const customerServiceFinanceClient = {
     { expectedVersion: event.version, kind: 'ACKNOWLEDGED' },
     // keepalive: a click followed by a quick reload must not abort the ack
     // mid-flight — the confirmation has to land even as the page unloads.
-    { headers: { 'Idempotency-Key': crypto.randomUUID() }, keepalive: true },
+    { headers: { 'Idempotency-Key': randomId() }, keepalive: true },
   ),
 };

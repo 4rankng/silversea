@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { treasuryFundLabel, type ExpenseReconciliation } from '@tingting/shared';
 import { Drawer } from '../../components/UI';
@@ -37,7 +38,7 @@ export function ExpenseCashDrawer({ catalog, reconciliation, recovery, onClose }
     const body = { amount: Number(amount), reason: reason.trim(), treasuryAccountId: Number(account), valueDate: date, physicalReference: reference.trim() };
     const input = reconciliation ? body : { ...body, opsUserId: Number(person), ...(requestId ? { advanceRequestId: Number(requestId) } : {}) };
     const payload = JSON.stringify(input);
-    if (command.current?.payload !== payload) command.current = { payload, key: crypto.randomUUID() };
+    if (command.current?.payload !== payload) command.current = { payload, key: randomId() };
     if (recovery) return expenseAccountingClient.advanceRecovery({ opsUserId: recovery.opsUserId, ...body }, command.current.key);
     return reconciliation ? expenseAccountingClient.refundReconciliation(reconciliation.id, body, command.current.key)
       : expenseAccountingClient.fundAdvance({ ...body, opsUserId: Number(person), ...(requestId ? { advanceRequestId: Number(requestId) } : {}) }, command.current.key);

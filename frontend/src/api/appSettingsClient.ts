@@ -1,5 +1,6 @@
 /** Typed API client for the admin-owned application feature switches. */
 import { api } from '../lib/api';
+import { randomId } from "../lib/random-id";
 import {
   EMAIL_SETTINGS_PATHS,
   type AppSettings,
@@ -45,6 +46,6 @@ export const appSettingsClient = {
   getEpodConfig: () => api.get<EpodConfig & { updatedAt: string | null }>('/epod-config'),
   saveEpodConfig: (settings: EpodConfig) =>
     api.put<EpodConfig & { updatedAt: string | null }>('/epod-config', settings, {
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'Idempotency-Key': randomId() },
     }),
 };

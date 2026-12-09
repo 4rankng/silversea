@@ -3,6 +3,7 @@
 // runs the existing cost-lock channel; Chọn Debit reuses the settlement-round
 // flow the chot-debit board runs (same dialog, same createSettlementRound).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DebitMergeItem } from '@tingting/shared';
 import { listDebitMergeBoard, debitMergeKeys, lockShipmentCost, unlockShipmentCost } from '../../api/shipmentDebit';
@@ -225,7 +226,7 @@ export function DebitMergePage() {
   const lockMutation = useMutation({
     mutationFn: async (shipmentIds: number[]) => {
       for (const shipmentId of shipmentIds) {
-        await lockShipmentCost(shipmentId, crypto.randomUUID());
+        await lockShipmentCost(shipmentId, randomId());
       }
       return shipmentIds;
     },
@@ -251,7 +252,7 @@ export function DebitMergePage() {
   const unlockMutation = useMutation({
     mutationFn: async ({ shipmentIds, reason }: { shipmentIds: number[]; reason: string }) => {
       for (const shipmentId of shipmentIds) {
-        await unlockShipmentCost(shipmentId, { reason }, crypto.randomUUID());
+        await unlockShipmentCost(shipmentId, { reason }, randomId());
       }
       return shipmentIds;
     },
@@ -381,7 +382,7 @@ export function DebitMergePage() {
    *  [Khóa lô] button runs), then the preview opens. */
   const lockSelectedForExport = async () => {
     for (const row of unlockedSelectedRows) {
-      await lockShipmentCost(row.shipmentId, crypto.randomUUID());
+      await lockShipmentCost(row.shipmentId, randomId());
     }
   };
   /** The SAVE act (SIL-855 contract) — the ONE shared implementation

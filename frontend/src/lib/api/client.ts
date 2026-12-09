@@ -1,4 +1,5 @@
 import { MUTATION_METHODS, hasIdempotencyKey, ensureMutationTransactionKey } from './mutation-identity';
+import { randomId } from "../random-id";
 import { ApiError } from './errors';
 import { notifySessionExpired } from './session';
 import { getToken, setToken as storeToken, clearToken as storeClearToken, clearTokenIfCurrent, isCurrentToken, invalidateTokenCache } from '../token';
@@ -221,7 +222,7 @@ class ApiClient {
       return { fingerprint, key: existing.key };
     }
 
-    const key = crypto.randomUUID();
+    const key = randomId();
     this.retryableCommandKeys.set(fingerprint, {
       activeRequests: 1,
       key,

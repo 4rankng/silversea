@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ExpenseVoucher, ExpenseReconciliation, ExpenseAccountingEntry } from '@tingting/shared';
 import { Drawer } from '../../components/UI';
@@ -25,7 +26,7 @@ function ReverseVoucherDrawer({ voucher, onClose }: { voucher: ExpenseVoucher; o
     event.preventDefault(); if (lock.current || !reason.trim() || !reference.trim()) return;
     const body = { expectedVersion: voucher.version, reason: reason.trim(), valueDate: date, physicalReference: reference.trim() };
     const payload = JSON.stringify(body);
-    if (request.current?.payload !== payload) request.current = { payload, key: crypto.randomUUID() };
+    if (request.current?.payload !== payload) request.current = { payload, key: randomId() };
     lock.current = true;
     try { await reverse.mutateAsync({ id: voucher.id, body, key: request.current.key }); onClose(); }
     catch { /* Mutation error remains visible with the original draft and key. */ }
@@ -44,7 +45,7 @@ function ReverseVoucherDrawer({ voucher, onClose }: { voucher: ExpenseVoucher; o
 export function ExpenseHistory({ catalog, onVoucher }: { catalog: ExpenseAccountingCatalog; onVoucher: (entries: ExpenseAccountingEntry[], direction: 'IN' | 'OUT') => void }) {
   const cache = useQueryClient();
   const allocationKeys = useRef(new Map<string, string>());
-  const allocate = useMutation({ mutationFn: (voucher: ExpenseVoucher) => { const identity = `${voucher.id}:${voucher.version}`; let key = allocationKeys.current.get(identity); if (!key) { key = crypto.randomUUID(); allocationKeys.current.set(identity, key); } return expenseAccountingClient.allocateVoucher(voucher.id, voucher.version, key); }, onSuccess: () => cache.invalidateQueries({ queryKey: qk.expenseAccounting.all }) });
+  const allocate = useMutation({ mutationFn: (voucher: ExpenseVoucher) => { const identity = `${voucher.id}:${voucher.version}`; let key = allocationKeys.current.get(identity); if (!key) { key = randomId(); allocationKeys.current.set(identity, key); } return expenseAccountingClient.allocateVoucher(voucher.id, voucher.version, key); }, onSuccess: () => cache.invalidateQueries({ queryKey: qk.expenseAccounting.all }) });
   const [refunding, setRefunding] = useState<ExpenseReconciliation | null>(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState('');

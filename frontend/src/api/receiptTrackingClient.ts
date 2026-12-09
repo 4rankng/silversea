@@ -6,6 +6,7 @@
 
 import { api } from '../lib/api';
 
+import { randomId } from "../lib/random-id";
 /** Which write lane a tracked row came from — mirrors the entries sourceKind. */
 export type ReceiptTrackingSourceKind = 'OPS' | 'TRIP' | 'EXPENSE' | 'DRIVER';
 
@@ -71,7 +72,7 @@ export interface ReceiptTrackingConvertInput {
   note: string | null;
 }
 
-export async function convertReceiptTracking(body: ReceiptTrackingConvertInput, idempotencyKey: string = crypto.randomUUID()): Promise<ReceiptTrackingRow> {
+export async function convertReceiptTracking(body: ReceiptTrackingConvertInput, idempotencyKey: string = randomId()): Promise<ReceiptTrackingRow> {
   return api.put<ReceiptTrackingRow>('/accounting/receipt-tracking/convert', body, {
     headers: { 'Idempotency-Key': idempotencyKey },
   });

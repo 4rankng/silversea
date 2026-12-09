@@ -1,4 +1,5 @@
 import { api } from '../lib/api';
+import { randomId } from "../lib/random-id";
 import { SHIPMENTS } from '@tingting/shared';
 import type { CursorPaginatedResponse, PaginatedResponse, DispatchClassification, TruckSuggestion } from '@tingting/shared';
 
@@ -163,7 +164,7 @@ export function listCarrierFleetVehicles(carrierId: number) {
 
 export function createCarrierFleetVehicle(body: { carrierId: number; licensePlate: string }) {
   return api.post<DispatchCarrierVehicle>('/shipments/carrier-fleet-vehicles', body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
 
@@ -177,7 +178,7 @@ export function createInternalTruck(body: { licensePlate: string }) {
 
 export function updateCarrierFleetVehicle(vehicleId: number, body: { isActive: boolean }) {
   return api.patch<DispatchCarrierVehicle>(`/shipments/carrier-fleet-vehicles/${vehicleId}`, body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
 
@@ -185,7 +186,7 @@ export function resolveDispatchHandoff(item: DispatchHandoffItem, resolution: 'S
   return api.post<{ handoff: { id: number; status: string; version: number }; fulfillments?: DispatchQueueItem[]; replayed?: boolean }>(
     `/shipments/${item.shipmentId}/dispatch-handoffs/${item.handoffId}/resolve`,
     { resolution, expectedVersion: item.version },
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': randomId() } },
   );
 }
 
@@ -198,7 +199,7 @@ export function issueDispatchOrder(item: DispatchQueueItem, body: {
   return api.post<{ fulfillmentId: number; version: number; trip: { id: number; tripCode: string; status: 'CREATED' }; notification: { deliveredInApp: true; pushAttempted: boolean }; replayed: boolean }>(
     `/shipments/${item.shipmentId}/dispatch`,
     { fulfillmentId: item.fulfillmentId, expectedVersion: item.fulfillmentVersion, ...body },
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': randomId() } },
   );
 }
 
@@ -621,7 +622,7 @@ export function assignDispatchDetailPlate(fulfillmentId: number, body: {
     assignedDriverPhone: string | null;
     driverHint: string | null;
   }>(`/shipments/dispatch-detail-plan-rows/${fulfillmentId}/plate`, body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
 
@@ -643,7 +644,7 @@ export function assignDispatchDetailCarrier(fulfillmentId: number, body: {
     assignedPlate: null;
     lotFullyPlated: boolean;
   }>(`/shipments/dispatch-detail-plan-rows/${fulfillmentId}/carrier`, body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
 
@@ -658,7 +659,7 @@ export function updateDispatchDetailEstimates(fulfillmentId: number, body: {
     plannedRevenue: string | null;
     plannedCarrierCost: string | null;
   }>(`/shipments/dispatch-detail-plan-rows/${fulfillmentId}/estimates`, body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
 
@@ -726,7 +727,7 @@ export function updateDispatchDetailPlan(fulfillmentId: number, body: {
     driverHint: string | null;
     replayed: boolean;
   }>(`/shipments/dispatch-detail-plan-rows/${fulfillmentId}/plan`, body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
 
@@ -749,7 +750,7 @@ export function completeDispatchExternalTrip(tripId: number) {
      *  rides the response instead of vanishing. null = it resolves. */
     paymentTermWarning: string | null;
   }>(`/trips/${tripId}/complete-external`, {}, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }
 

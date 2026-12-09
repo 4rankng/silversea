@@ -19,6 +19,7 @@
 // confirm runs (ShipmentCreateModals); destructive actions last, reason
 // required, never auto-armed.
 import { useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { Trash2 } from 'lucide-react';
 import { Modal } from '../../../components/UI';
 import { useToast } from '../../../components/shared/Toast';
@@ -80,7 +81,7 @@ export function DeleteLotAction({ shipmentId, lotRef, disabledReason, onDeleted 
       // The version read at openConfirm time is the optimistic lock the BE
       // requires; a stale version answers 409 and the reason lands verbatim.
       const detail = await getShipmentDetail(shipmentId);
-      await deleteCusShipment(shipmentId, detail.shipment.version, reason.trim(), crypto.randomUUID());
+      await deleteCusShipment(shipmentId, detail.shipment.version, reason.trim(), randomId());
       setConfirmOpen(false);
       toast({ kind: 'success', message: 'Đã xóa lô hàng.' });
       onDeleted();

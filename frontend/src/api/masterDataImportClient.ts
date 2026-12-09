@@ -1,5 +1,6 @@
 import { api } from '../lib/api';
 
+import { randomId } from "../lib/random-id";
 export type MasterImportClassification = 'ACCEPTED' | 'BLOCKED' | 'TEMPLATE' | 'EXAMPLE';
 
 export interface MasterImportRow {
@@ -36,7 +37,7 @@ export async function analyzeMasterData(files: { file?: File; dataForm?: File; u
   return api.postForm<{ batch: MasterImportBatch; replayed: boolean }>(
     '/config/master-data-imports/analyze',
     form,
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': randomId() } },
   );
 }
 
@@ -44,7 +45,7 @@ export function applyMasterData(batch: MasterImportBatch) {
   return api.post<{ batch: MasterImportBatch; appliedCounts: Record<string, number>; replayed: boolean }>(
     `/config/master-data-imports/${batch.id}/apply`,
     { expectedVersion: batch.version },
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': randomId() } },
   );
 }
 
@@ -52,6 +53,6 @@ export function rejectMasterData(batch: MasterImportBatch, reason: string) {
   return api.post<{ batch: MasterImportBatch; replayed: boolean }>(
     `/config/master-data-imports/${batch.id}/reject`,
     { expectedVersion: batch.version, reason },
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    { headers: { 'Idempotency-Key': randomId() } },
   );
 }

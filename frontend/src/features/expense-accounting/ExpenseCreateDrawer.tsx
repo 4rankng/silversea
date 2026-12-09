@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { sumExcludingNegative, DRIVER_INCIDENTAL_COST_LABELS, EXPENSE_COST_GROUP_LABELS, expenseAccountingCreateSchema, type ExpenseAccountingCreate, type ExpenseCostGroup, type ExpenseWorkRow } from '@tingting/shared';
 import { Drawer } from '../../components/UI';
@@ -444,7 +445,7 @@ export function ExpenseCreateDrawer({ work, catalog, initialGroup = 'DRIVER_SHIP
       items.push({ ...parsed.data, isReceipt: draft.isReceipt, receiptNumber: draft.isReceipt ? draft.receipt.trim() || null : null });
     }
     const payload = JSON.stringify([work.shipmentId, work.tripId, drafts]);
-    if (request.current?.payload !== payload) request.current = { payload, key: crypto.randomUUID() };
+    if (request.current?.payload !== payload) request.current = { payload, key: randomId() };
     lock.current = true; setError(''); setErrorField(null);
     try {
       await createBatch.mutateAsync({ body: { items }, key: request.current.key });

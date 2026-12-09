@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { MessageSquareText, Plus, RotateCcw, Send } from 'lucide-react';
 import { Modal } from '../UI';
 import { ApiError } from '../../lib/api';
@@ -25,7 +26,7 @@ export function ShipmentCoordinationPanel({ shipmentId, canWrite }: { shipmentId
     setSaving(true); setError(null);
     try {
       await customerServiceFinanceClient.createShipmentEvent(shipmentId, {
-        eventKey: `cus-${shipmentId}-${crypto.randomUUID()}`, eventType: form.eventType,
+        eventKey: `cus-${shipmentId}-${randomId()}`, eventType: form.eventType,
         title: form.title.trim(), message: form.message.trim(), occurredAt: new Date().toISOString(),
       });
       setOpen(false); setForm({ eventType: 'DELIVERY_PLAN', title: '', message: '' }); await load();

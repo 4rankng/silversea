@@ -16,6 +16,7 @@
 //   - a lot click opens the Chốt giá bán side drawer (the L2 workspace,
 //     manage-only), the same drawer the flat board hosted.
 import { useMemo, useState } from 'react';
+import { randomId } from "../lib/random-id";
 import { Role } from '@tingting/shared';
 import { useAuth } from '../hooks/useAuth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -260,7 +261,7 @@ export function ShipmentDebitPage() {
   const lockMutation = useMutation({
     mutationFn: async (shipmentIds: number[]) => {
       for (const shipmentId of shipmentIds) {
-        await lockShipmentCost(shipmentId, crypto.randomUUID());
+        await lockShipmentCost(shipmentId, randomId());
       }
       return shipmentIds;
     },
@@ -287,7 +288,7 @@ export function ShipmentDebitPage() {
   const unlockMutation = useMutation({
     mutationFn: async ({ shipmentIds, reason }: { shipmentIds: number[]; reason: string }) => {
       for (const shipmentId of shipmentIds) {
-        await unlockShipmentCost(shipmentId, { reason }, crypto.randomUUID());
+        await unlockShipmentCost(shipmentId, { reason }, randomId());
       }
       return shipmentIds;
     },
@@ -375,7 +376,7 @@ export function ShipmentDebitPage() {
    *  [Khóa lô] button runs), then the preview opens. */
   const lockSelectedForExport = async () => {
     for (const row of unlockedSelectedRows) {
-      await lockShipmentCost(row.shipmentId, crypto.randomUUID());
+      await lockShipmentCost(row.shipmentId, randomId());
     }
   };
   /** The SAVE act — the ONE shared implementation (debit-note-export);

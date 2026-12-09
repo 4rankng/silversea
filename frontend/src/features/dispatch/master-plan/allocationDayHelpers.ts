@@ -1,5 +1,6 @@
 import { parseContainerSummaryDemand } from './allocation-demand-format';
 
+import { randomId } from "../../../lib/random-id";
 import { localDateInBusinessZone } from '@tingting/shared';
 import type { ShipmentCusWorkspaceContainerLine } from '@tingting/shared';
 import type { ShipmentListItem } from '../../../api/shipmentClient';
@@ -51,7 +52,7 @@ export interface OverallValidationResult {
 }
 
 export function toEmptyRow(carrierKey = OWN_CARRIER_KEY): AllocationRow {
-  return { key: crypto.randomUUID(), carrierKey, count20: '', count40: '' };
+  return { key: randomId(), carrierKey, count20: '', count40: '' };
 }
 
 export function formatLocalDateVi(dateStr: string | null | undefined): string {
@@ -158,7 +159,7 @@ export function buildInitialDayGroups(shipment: ShipmentListItem): AllocationDay
       // If we only have 1 group and there are existing summary allocations, prefill them
       if (groups.length === 1 && shipment.carrierAllocationSummary.length > 0) {
         groups[0]!.rows = shipment.carrierAllocationSummary.map((entry) => ({
-          key: crypto.randomUUID(),
+          key: randomId(),
           carrierKey: carrierOptionKey(entry.carrierType, entry.externalCarrierId),
           count20: entry.count20 > 0 ? String(entry.count20) : '',
           count40: entry.count40 > 0 ? String(entry.count40) : '',
@@ -171,7 +172,7 @@ export function buildInitialDayGroups(shipment: ShipmentListItem): AllocationDay
   // Fallback: single day group for the whole lot
   const rows: AllocationRow[] = shipment.carrierAllocationSummary.length > 0
     ? shipment.carrierAllocationSummary.map((entry) => ({
-        key: crypto.randomUUID(),
+        key: randomId(),
         carrierKey: carrierOptionKey(entry.carrierType, entry.externalCarrierId),
         count20: entry.count20 > 0 ? String(entry.count20) : '',
         count40: entry.count40 > 0 ? String(entry.count40) : '',
@@ -244,7 +245,7 @@ export function syncDayGroupsWithContainers(
     const rows: AllocationRow[] = [];
     for (const [carrierKey, counts] of dayEntry.assignments) {
       rows.push({
-        key: crypto.randomUUID(),
+        key: randomId(),
         carrierKey,
         count20: counts.count20 > 0 ? String(counts.count20) : '',
         count40: counts.count40 > 0 ? String(counts.count40) : '',

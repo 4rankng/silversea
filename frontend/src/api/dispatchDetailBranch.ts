@@ -1,5 +1,6 @@
 import { api } from '../lib/api';
 
+import { randomId } from "../lib/random-id";
 /** Decompose a fulfillment-less branch row (READY_FOR_DISPATCH containers the
  *  grid surfaces without fulfillments) and hand back the fresh fulfillment
  *  identity so the plan editor can target it. Extracted from
@@ -16,6 +17,6 @@ export function decomposeDispatchDetailBranch(body: {
     shipmentId: number;
     shipmentVersion: number;
   }>('/shipments/dispatch-detail-plan-rows/decompose', body, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
   });
 }

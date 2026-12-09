@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { qk } from '../../api/keys';
 import { useQuery } from '@tanstack/react-query';
 import { containerDepositSchema, shipmentInvoiceRecordSchema, type ContainerDepositRecord, type ShipmentInvoiceRecord } from '@tingting/shared';
@@ -63,7 +64,7 @@ export function ShipmentFinanceForm({ editor, shipmentId, principalLocked = fals
         refundReceivedDate: refundDate || null, recoveredAmount: recovered });
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Kiểm tra thông tin nhập.'); return; }
     const fingerprint = JSON.stringify({ id, kind: editor.kind, data: parsed.data });
-    if (command.current?.payload !== fingerprint) command.current = { payload: fingerprint, key: crypto.randomUUID() };
+    if (command.current?.payload !== fingerprint) command.current = { payload: fingerprint, key: randomId() };
     submitting.current = true; setBusy(true); setError('');
     try {
       if ('invoiceNumber' in parsed.data) await shipmentFinanceClient.saveInvoice(id, parsed.data, command.current.key);

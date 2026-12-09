@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { expenseReconciliationSchema, type ExpenseAccountingEntry } from '@tingting/shared';
 import type { ExpenseAccountingCatalog } from '../../api/expenseAccountingClient';
 import { Drawer } from '../../components/UI';
@@ -33,7 +34,7 @@ export function ExpenseReconciliationDrawer({ entries, catalog, onClose, onSaved
     const parsed = expenseReconciliationSchema.safeParse({ opsUserId: userId, from, to, entries: entries.map(sourceRef), advances: selected.map(advance => ({ advanceRequestId: advance.id, amount: allocations[advance.id] })), note });
     if (!parsed.success) { setError('Kiểm tra khoảng ngày và số tiền phân bổ.'); return; }
     const payload = JSON.stringify(parsed.data);
-    if (request.current?.payload !== payload) request.current = { payload, key: crypto.randomUUID() };
+    if (request.current?.payload !== payload) request.current = { payload, key: randomId() };
     operation.current = true; setError('');
     try { await reconcile.mutateAsync({ body: parsed.data, key: request.current.key }); onSaved(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa rõ kết quả đối chiếu. Thử lại cùng nội dung.'); }

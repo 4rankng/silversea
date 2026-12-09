@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'; // useEffect remains for the form modal's reset-on-open
 import { useNavigate } from 'react-router-dom';
+import { randomId } from "../lib/random-id";
 import { useQuery } from '@tanstack/react-query';
 import {
   Plus, Download,
@@ -542,7 +543,7 @@ export default function CustomersPage() {
     setBulkStatusBusy(true);
     try {
       const r = await api.post('/customers/bulk-status', { customerIds: [...selected], status }, {
-        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        headers: { 'Idempotency-Key': randomId() },
       });
       const body = r as { updated?: number; skipped?: number };
       // Lead condition on the dropped-confirm acceptance: the toast must
@@ -565,7 +566,7 @@ export default function CustomersPage() {
     try {
       const ids = [...selected];
       const r = await api.post('/customers/bulk-notify', { customerIds: ids, title: notifyTitle.trim(), message: notifyMessage.trim() }, {
-        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        headers: { 'Idempotency-Key': randomId() },
       });
       const body = r as { notified?: number; matchedCustomers?: number };
       toast({ kind: 'success', message: `Đã gửi thông báo đến ${body?.notified ?? 0}/${body?.matchedCustomers ?? ids.length} người dùng liên quan` });

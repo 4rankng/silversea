@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Copy } from 'lucide-react';
@@ -1062,7 +1063,7 @@ export function ShipmentCreateWorkspace({ editTarget, viewTarget, hostExits, act
     setDeleteLotSubmitting(true);
     setDeleteLotError(null);
     try {
-      await deleteCusShipment(viewTarget.shipmentId, editSeed.version, deleteReason.trim(), crypto.randomUUID());
+      await deleteCusShipment(viewTarget.shipmentId, editSeed.version, deleteReason.trim(), randomId());
       setDeleteLotOpen(false);
       toast({ kind: 'success', message: 'Đã xóa lô hàng.' });
       navigate('/shipments');

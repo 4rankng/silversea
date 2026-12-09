@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { useToastOptional } from '../../../components/shared/Toast';
 import { FloatingCellEditor } from '../../../components/FloatingCellEditor';
 import { updateCusShipmentContainerLine } from '../../../api/shipmentClient';
@@ -151,7 +152,7 @@ export function DeclarationInlineCell({
       shipmentId,
       containerId,
       { expectedShipmentVersion, declarationNumber: next || null },
-      crypto.randomUUID(),
+      randomId(),
     )
       .then((result) => {
         // saving clears on BOTH exits — the cell instance survives the refetch

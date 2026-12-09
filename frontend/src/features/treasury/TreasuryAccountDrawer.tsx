@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { treasuryAccountFundSchema, treasuryAccountSetupSchema, treasuryFundLabel } from '@tingting/shared';
 import { Drawer } from '../../components/UI';
 import { Alert } from '../../components/shared/Alert';
@@ -32,7 +33,7 @@ export function TreasuryAccountDrawer({ account, onClose, onSaved }: { account?:
     const parsed = account ? edit : create;
     if (!parsed.success) { setError('Chọn nguồn quỹ và điền đầy đủ thông tin hợp lệ. Số dư phải là số nguyên ₫.'); return; }
     const payload = JSON.stringify(parsed.data);
-    if (command.current?.payload !== payload) command.current = { payload, key: crypto.randomUUID() };
+    if (command.current?.payload !== payload) command.current = { payload, key: randomId() };
     lock.current = true; setBusy(true); setError('');
     try {
       if (account && edit.success) await customerServiceFinanceClient.updateTreasuryAccountFund(account.accountId, edit.data, command.current.key);

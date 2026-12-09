@@ -1,4 +1,5 @@
 import { api } from '../lib/api';
+import { randomId } from "../lib/random-id";
 import { QUOTATION_PATHS, type QuotationCreateInput, type QuotationUpdateInput, type QuotationView } from '@tingting/shared';
 
 export interface QuotationVersionRow {
@@ -49,7 +50,7 @@ export interface QuotationFrame {
 }
 
 function withIdempotencyKey(): { headers: Record<string, string> } {
-  return { headers: { 'Idempotency-Key': crypto.randomUUID() } };
+  return { headers: { 'Idempotency-Key': randomId() } };
 }
 
 export const quotationClient = {

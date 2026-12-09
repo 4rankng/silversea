@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { Trash2 } from 'lucide-react';
 import { ShipmentCreateSection } from './ShipmentCreateSections';
 import { updateCusShipmentContainerLine } from '../../../api/shipmentClient';
@@ -68,7 +69,7 @@ export function ShipmentDeclarationReviewBand({
         shipmentId,
         containerId,
         { expectedShipmentVersion: version, declarationNumber: null },
-        crypto.randomUUID(),
+        randomId(),
       );
       onSaved();
     } catch (cause) {

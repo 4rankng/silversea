@@ -1,3 +1,4 @@
+import { randomId } from "../random-id";
 export const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function fileCommandFingerprint(file: File): string {
@@ -27,6 +28,6 @@ export function ensureMutationTransactionKey(
 ): void {
   if (!method || !MUTATION_METHODS.has(method.toUpperCase())) return;
   if (!hasIdempotencyKey(headers)) {
-    headers['Idempotency-Key'] = generatedKey ?? crypto.randomUUID();
+    headers['Idempotency-Key'] = generatedKey ?? randomId();
   }
 }

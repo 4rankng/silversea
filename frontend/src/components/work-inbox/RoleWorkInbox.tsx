@@ -1,4 +1,5 @@
 import { qk } from '../../api/keys';
+import { randomId } from "../../lib/random-id";
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -330,7 +331,7 @@ const sortable = (label: string, key: 'title' | 'state' | 'freshness') => (
     const keyName = `${item.deliveryEventId}:${item.deliveryEventVersion}:${decision}:${reason ?? ""}`;
     let idempotencyKey = responseKeys.current.get(keyName);
     if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
+      idempotencyKey = randomId();
       responseKeys.current.set(keyName, idempotencyKey);
     }
     setRespondingItemId(item.id);

@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react';
+import { randomId } from "../lib/random-id";
 import { useQueryClient } from '@tanstack/react-query';
 import { FuelMode, TripStatus, tripContainerBatchSchema } from '@tingting/shared';
 import type { TripDetail } from '@tingting/shared';
@@ -528,7 +529,7 @@ const handleSubmit = useCallback(
         createPayload.creditException = options.creditException;
       }
       const postCreate = () => {
-        createIdempotencyKeyRef.current ??= crypto.randomUUID();
+        createIdempotencyKeyRef.current ??= randomId();
         return api.post<{ id: number }>("/trips", createPayload, {
           headers: { 'Idempotency-Key': createIdempotencyKeyRef.current },
         }).catch(async (err: unknown) => {
@@ -540,7 +541,7 @@ const handleSubmit = useCallback(
             ?? 'Đầu xe đã được gán cho tác vụ khác trong khung giờ trùng lặp. Vẫn lưu?');
           if (!proceed) throw err;
           createIdempotencyKeyRef.current = null;
-          createIdempotencyKeyRef.current ??= crypto.randomUUID();
+          createIdempotencyKeyRef.current ??= randomId();
           return api.post<{ id: number }>("/trips", { ...createPayload, confirmOverlap: true }, {
             headers: { 'Idempotency-Key': createIdempotencyKeyRef.current },
           });

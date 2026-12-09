@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { randomId } from "../lib/random-id";
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -223,7 +224,7 @@ function DriverTripDetailContent() {
     // differs and runIdempotent answers 409 "Khóa giao dịch trùng" instead of
     // recording the acceptance. A per-press UUID never hits a stored key; a
     // genuine double-accept lands on the BE milestone-sequence 409 instead.
-    const idempotencyKey = crypto.randomUUID();
+    const idempotencyKey = randomId();
     setAccepting(true);
     try {
       await driverClient.recordProgress(validFulfillmentId, {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   adjustShipmentCost,
@@ -75,7 +76,7 @@ export function ShipmentDebitWorkspace({ shipmentId, locked, lotCode, onSaved }:
     setDraft((current) => ({ ...current, feeSells: { ...current.feeSells, [feeId]: value } }));
   };
   const addFee = (tripId: number) => {
-    setDraft((current) => ({ ...current, addedFees: [...current.addedFees, { key: `new-${crypto.randomUUID()}`, tripId, name: '', amount: '', sell: '' }] }));
+    setDraft((current) => ({ ...current, addedFees: [...current.addedFees, { key: `new-${randomId()}`, tripId, name: '', amount: '', sell: '' }] }));
   };
   const removeFee = (feeId: number) => {
     setDraft((current) => ({ ...current, removedFeeIds: [...current.removedFeeIds, feeId], feeSells: Object.fromEntries(Object.entries(current.feeSells).filter(([id]) => Number(id) !== feeId)) }));
@@ -113,7 +114,7 @@ export function ShipmentDebitWorkspace({ shipmentId, locked, lotCode, onSaved }:
     // A missing response may follow a committed write. Replaying an unchanged
     // command must reuse its key, especially when it adds new expense rows.
     if (saveAttempt.current?.signature !== signature) {
-      saveAttempt.current = { signature, key: crypto.randomUUID() };
+      saveAttempt.current = { signature, key: randomId() };
     }
     saveInFlight.current = true;
     save.mutate({ body: outgoing, key: saveAttempt.current.key });
@@ -127,7 +128,7 @@ export function ShipmentDebitWorkspace({ shipmentId, locked, lotCode, onSaved }:
   const settled = locked || justLocked;
 
   const lockCost = useMutation({
-    mutationFn: () => lockShipmentCost(shipmentId, crypto.randomUUID()),
+    mutationFn: () => lockShipmentCost(shipmentId, randomId()),
     onSuccess: async () => {
       setJustLocked(true);
       await queryClient.invalidateQueries({ queryKey: qk.shipmentDebit.detail(shipmentId) });
@@ -144,7 +145,7 @@ export function ShipmentDebitWorkspace({ shipmentId, locked, lotCode, onSaved }:
   // including the one this screen just took.
   const { toast } = useToast();
   const unlockCost = useMutation({
-    mutationFn: (reason: string) => unlockShipmentCost(shipmentId, { reason }, crypto.randomUUID()),
+    mutationFn: (reason: string) => unlockShipmentCost(shipmentId, { reason }, randomId()),
     onSuccess: async () => {
       setJustLocked(false);
       await queryClient.invalidateQueries({ queryKey: qk.shipmentDebit.detail(shipmentId) });
@@ -163,7 +164,7 @@ export function ShipmentDebitWorkspace({ shipmentId, locked, lotCode, onSaved }:
 
 
   const adjust = useMutation({
-    mutationFn: (reason: string) => adjustShipmentCost(shipmentId, { reason, changes: detail.data ? buildDelta(detail.data, draft) : {} }, crypto.randomUUID()),
+    mutationFn: (reason: string) => adjustShipmentCost(shipmentId, { reason, changes: detail.data ? buildDelta(detail.data, draft) : {} }, randomId()),
     onSuccess: async () => {
       setAdjustOpen(false);
       setAdjustReason('');

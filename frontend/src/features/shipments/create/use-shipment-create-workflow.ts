@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../lib/api';
 import { actionErrorMessage, NETWORK_FAILURE_SAVE_MESSAGE } from '../../../lib/api/action-error';
@@ -186,8 +187,8 @@ export function useShipmentCreateWorkflow({
       // unreachable for a seeded attempt (shipmentId/version are set).
       const attempt = attemptRef.current ?? (editSeed
         ? {
-            createKey: crypto.randomUUID(),
-            submitKey: crypto.randomUUID(),
+            createKey: randomId(),
+            submitKey: randomId(),
             shipmentId: editSeed.shipmentId,
             version: editSeed.version,
             // undefined ≠ any payload signature → the root PUT fires on the
@@ -195,7 +196,7 @@ export function useShipmentCreateWorkflow({
             rootSignature: undefined,
             ...(editSeed.fclContainers ? { containerSignature: EDIT_CONTAINER_SENTINEL } : {}),
           }
-        : { createKey: crypto.randomUUID(), submitKey: crypto.randomUUID() });
+        : { createKey: randomId(), submitKey: randomId() });
       attemptRef.current = attempt;
       const customerNotesValue = customerNotes?.trim() || null;
       const createPayload = {
@@ -326,7 +327,7 @@ export function useShipmentCreateWorkflow({
           operationalNote: form.operationalNotes || null,
         };
         const submitSignature = signature(submitPayload);
-        if (attempt.submitSignature != null && attempt.submitSignature !== submitSignature) attempt.submitKey = crypto.randomUUID();
+        if (attempt.submitSignature != null && attempt.submitSignature !== submitSignature) attempt.submitKey = randomId();
         attempt.submitSignature = submitSignature;
         await submitShipmentForDispatch(shipmentId, submitPayload, attempt.submitKey);
       }

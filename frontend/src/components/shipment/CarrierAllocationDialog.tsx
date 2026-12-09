@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { randomId } from "../../lib/random-id";
 import { Plus, Trash2 } from 'lucide-react';
 import { SearchableSelect, TextField } from '../../design-system';
 import { Drawer, Modal, useConfirm } from '../UI';
@@ -32,7 +33,7 @@ interface CarrierAllocationDialogProps {
 
 function newDraftRow(): CarrierAllocationDraftRow {
   return {
-    key: crypto.randomUUID(),
+    key: randomId(),
     carrierKey: '',
     count20: '',
     count40: '',
@@ -42,7 +43,7 @@ function newDraftRow(): CarrierAllocationDraftRow {
 function toDraftRows(value: CarrierAllocationValue[]): CarrierAllocationDraftRow[] {
   if (value.length === 0) return [newDraftRow()];
   return value.map((row) => ({
-    key: crypto.randomUUID(),
+    key: randomId(),
     carrierKey: carrierOptionKey(row.carrierType, row.externalCarrierId),
     count20: row.count20 > 0 ? String(row.count20) : '',
     count40: row.count40 > 0 ? String(row.count40) : '',

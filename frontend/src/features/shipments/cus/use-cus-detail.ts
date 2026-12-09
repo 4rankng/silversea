@@ -8,6 +8,7 @@
 // surfacing a 409.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { randomId } from "../../../lib/random-id";
 import type {
   ShipmentCusContainerFlatResponse,
   ShipmentCusContainerFlatRow,
@@ -216,7 +217,7 @@ export function useCusDetail(params: CusDetailListParams) {
   const saveRoute = useCallback(async (line: ShipmentCusWorkspaceContainerLine, draft: ShipmentRouteDraft) => {
     if (!activeEdit) throw new Error('Phiên chỉnh sửa không còn hiệu lực.');
     const signature = JSON.stringify(['route', activeEdit.detail.summary.id, line.id, line.shipmentVersion, draft]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     editIdempotencyKeys.current[signature] = key;
     try {
       await updateCusShipmentContainerLine(activeEdit.detail.summary.id, line.id, {
@@ -243,7 +244,7 @@ export function useCusDetail(params: CusDetailListParams) {
       throw new Error(line.fieldAccess.operationalSiteId?.reason || 'Không thể chỉnh nhà máy của container này.');
     }
     const signature = JSON.stringify(['identity', row.shipmentId, line.id, line.shipmentVersion, draft.operationalSiteId]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     if (isFcl) editIdempotencyKeys.current[signature] = key;
     try {
       if (isFcl) {
@@ -307,7 +308,7 @@ export function useCusDetail(params: CusDetailListParams) {
     // so it can never diverge from the persisted state.
     let syncOutcome: ShipmentDocumentsSaveOutcome | undefined;
     const signature = JSON.stringify(['documents', row.shipmentId, activeEdit.line.id, activeEdit.detail.summary.version, draft]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     // SIL-659: the number and the số cont ride ONE container-line command
     // when both changed — one transaction, one idempotency key, and the
     // server's own resolve/duplicate/identity laws apply to both together.
@@ -378,7 +379,7 @@ export function useCusDetail(params: CusDetailListParams) {
   const saveContainer = useCallback(async (line: ShipmentCusWorkspaceContainerLine, draft: ShipmentContainerDraft) => {
     if (!activeEdit) throw new Error('Phiên chỉnh sửa không còn hiệu lực.');
     const signature = JSON.stringify(['container', activeEdit.detail.summary.id, line.id, line.shipmentVersion, draft]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     editIdempotencyKeys.current[signature] = key;
     try {
       await updateCusShipmentContainerLine(activeEdit.detail.summary.id, line.id, {
@@ -418,7 +419,7 @@ export function useCusDetail(params: CusDetailListParams) {
       ? draft.externalDriverPhone
       : undefined;
     const signature = JSON.stringify(['vehicle', activeEdit.detail.summary.id, line.id, line.shipmentVersion, draft]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     editIdempotencyKeys.current[signature] = key;
     try {
       await updateCusShipmentContainerLine(activeEdit.detail.summary.id, line.id, {
@@ -458,7 +459,7 @@ export function useCusDetail(params: CusDetailListParams) {
     // like a two-group change and rewrite the appointment with its own value.
     const appointmentChanged = (draft.customerAppointmentAt || null) !== (currentAppointmentInput || null);
     const signature = JSON.stringify(['schedule', activeEdit.detail.summary.id, line.id, line.shipmentVersion, draft.transportDate, appointmentAt]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     editIdempotencyKeys.current[signature] = key;
     try {
       // Two version authorities, one Save: commit the lot date first, then the
@@ -508,7 +509,7 @@ export function useCusDetail(params: CusDetailListParams) {
    *  number — the row set is the WHOLE lot, never just the loaded page. */
   const copyAppointment = useCallback(async (row: ShipmentCusContainerFlatRow): Promise<number> => {
     const signature = JSON.stringify(['appointment-copy', row.shipmentId, row.id, row.shipmentVersion]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     editIdempotencyKeys.current[signature] = key;
     let written = 0;
     try {
@@ -535,7 +536,7 @@ export function useCusDetail(params: CusDetailListParams) {
    *  is the WHOLE lot, never just the loaded page. */
   const copyDeclaration = useCallback(async (row: ShipmentCusContainerFlatRow): Promise<number> => {
     const signature = JSON.stringify(['declaration-copy', row.shipmentId, row.id, row.shipmentVersion]);
-    const key = editIdempotencyKeys.current[signature] ?? crypto.randomUUID();
+    const key = editIdempotencyKeys.current[signature] ?? randomId();
     editIdempotencyKeys.current[signature] = key;
     let written = 0;
     try {

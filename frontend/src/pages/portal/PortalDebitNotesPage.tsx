@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { CheckCircle2, FileSpreadsheet, Printer, TriangleAlert } from 'lucide-react';
 import type { BillingDocument } from '@tingting/shared';
 import { DEBIT_NOTE_STATUS_LABELS } from '@tingting/shared';
@@ -88,7 +89,7 @@ export default function PortalDebitNotesPage() {
         action === 'confirm'
           ? { expectedVersion: doc.version }
           : { expectedVersion: doc.version, reason: disputeReason.trim(), evidenceRefs: [] },
-        { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+        { headers: { 'Idempotency-Key': randomId() } },
       );
       setItems((current) => current.map((item) => item.id === doc.id ? updated : item));
       setNotice({

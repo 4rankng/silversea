@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ExpenseReconciliation } from '@tingting/shared';
 import { Drawer } from '../../components/UI';
@@ -15,7 +16,7 @@ export function ReleaseReconciliationDrawer({ item, onClose }: { item: ExpenseRe
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (lock.current || !reason.trim()) return;
-    if (request.current?.reason !== reason.trim()) request.current = { reason: reason.trim(), key: crypto.randomUUID() };
+    if (request.current?.reason !== reason.trim()) request.current = { reason: reason.trim(), key: randomId() };
     lock.current = true;
     try { await mutation.mutateAsync(request.current); onClose(); }
     catch { /* Keep the draft and idempotency key for a deliberate retry. */ }

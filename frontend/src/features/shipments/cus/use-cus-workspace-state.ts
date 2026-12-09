@@ -16,6 +16,7 @@
 // page's characterization tests — migrating them buys no observable behavior.
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { randomId } from "../../../lib/random-id";
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type {
   ShipmentCusBucket,
@@ -147,7 +148,7 @@ export function useCusWorkspaceState(params: CusWorkspaceListParams, activeDetai
   const getIdempotencyKey = useCallback((signature: string) => {
     const existing = idempotencyKeysRef.current[signature];
     if (existing) return existing;
-    const next = crypto.randomUUID();
+    const next = randomId();
     idempotencyKeysRef.current[signature] = next;
     return next;
   }, []);

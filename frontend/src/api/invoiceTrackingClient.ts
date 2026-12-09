@@ -5,6 +5,7 @@
 // header — the backend routes require it (runIdempotent, per-endpoint keys).
 
 import { api } from '../lib/api';
+import { randomId } from "../lib/random-id";
 import {
   type InvoiceTrackingCreateInput,
   type InvoiceTrackingPatchInput,
@@ -33,13 +34,13 @@ export async function listInvoiceTracking(from: string, to: string, opts: { incl
   return api.get<InvoiceTrackingListResponse>(`/accounting/invoice-tracking?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${hidden}`);
 }
 
-export async function createInvoiceTracking(body: InvoiceTrackingCreateInput, idempotencyKey: string = crypto.randomUUID()): Promise<InvoiceTrackingRow> {
+export async function createInvoiceTracking(body: InvoiceTrackingCreateInput, idempotencyKey: string = randomId()): Promise<InvoiceTrackingRow> {
   return api.post<InvoiceTrackingRow>('/accounting/invoice-tracking', body, {
     headers: { 'Idempotency-Key': idempotencyKey },
   });
 }
 
-export async function updateInvoiceTracking(id: number, body: InvoiceTrackingPatchInput, idempotencyKey: string = crypto.randomUUID()): Promise<InvoiceTrackingRow> {
+export async function updateInvoiceTracking(id: number, body: InvoiceTrackingPatchInput, idempotencyKey: string = randomId()): Promise<InvoiceTrackingRow> {
   return api.patch<InvoiceTrackingRow>(`/accounting/invoice-tracking/${id}`, body, {
     headers: { 'Idempotency-Key': idempotencyKey },
   });
@@ -47,7 +48,7 @@ export async function updateInvoiceTracking(id: number, body: InvoiceTrackingPat
 
 export async function deleteInvoiceTracking(id: number, reason: string): Promise<void> {
   await api.delete(`/accounting/invoice-tracking/${id}`, {
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': randomId() },
     body: JSON.stringify({ reason }),
   });
 }

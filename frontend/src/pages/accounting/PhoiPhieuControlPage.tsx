@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { randomId } from "../../lib/random-id";
 import { LedgerRecordList, type LedgerRecord } from '../../components/shared/LedgerRecordList';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { SkeletonTable } from '../../components/shared';
@@ -108,7 +109,7 @@ function PhoiPhieuAccountantNoteCell({ row, canEdit, onActionError }: {
     if (next === (row.accountantNote ?? '').trim()) return;
     setSaving(true);
     try {
-      await updatePhoiPhieuAccountantNote(row.tripId, { note: next === '' ? null : next }, crypto.randomUUID());
+      await updatePhoiPhieuAccountantNote(row.tripId, { note: next === '' ? null : next }, randomId());
       await queryClient.invalidateQueries({ queryKey: qk.phoiPhieu.rowsAll });
     } catch (saveError) {
       onActionError(saveError instanceof Error && saveError.message

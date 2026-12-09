@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { DriverIncidentalCostType } from '@tingting/shared';
 import { driverClient, type DriverIncidentalCostItem, type DriverIncidentalCostView } from '../../api/driverClient';
 import { actionErrorMessage, backgroundErrorMessage } from '../../lib/api/action-error';
@@ -150,7 +151,7 @@ export function useDriverExpenseEntry(tripId: number, readOnly: boolean) {
       // still rejected — 0 is an empty row, not a signed one. (SIL-1042: the
       // driver screen no longer accepts the ÂM half; Ops keeps it.)
       if (row.amount === '' || !Number.isSafeInteger(row.amount) || row.amount === 0 || Math.abs(row.amount) > 999_999_999_999) {
-        setError(`Dòng ${index + 1}: Nhập số tiền nguyên, tối đa 999.999.999.999.999 ₫ (0 không dùng được).`); return;
+        setError(`Dòng ${index + 1}: Nhập số tiền nguyên, tối đa 999.999.999.999 ₫ (0 không dùng được).`); return;
       }
       const option = DRIVER_EXPENSE_OPTIONS.find(item => item.code === row.option);
       if (!option) { setError(`Dòng ${index + 1}: Loại chi phí không còn trong danh mục. Chọn lại trước khi lưu.`); return; }
@@ -173,7 +174,7 @@ export function useDriverExpenseEntry(tripId: number, readOnly: boolean) {
     // Idempotency discipline unchanged: the key is regenerated the moment the
     // CONTENT changes, and reused verbatim for a same-content retry (Q23).
     const fingerprint = JSON.stringify([tripId, drafts]);
-    if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, key: crypto.randomUUID() };
+    if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, key: randomId() };
     operation.current = true; setBusy(true); setError(null);
     try {
       await driverClient.createIncidentalCosts(tripId, items, request.current.key);

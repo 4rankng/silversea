@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { assignPhoiPhieuTruckAccountant, assignPhoiPhieuTruckAccountantsBatch, listPhoiPhieuTruckAssignments } from '../../api/phoiPhieuClient';
 import { qk } from '../../api/keys';
@@ -68,7 +69,7 @@ export function PhoiPhieuTruckAssignments() {
       // SIL-1043 — submit is gated on a chosen accountant below, so the batch
       // never posts the null that would unassign every picked truck.
       { accountantId: Number(batchAccountant), truckIds: [...picked] },
-      crypto.randomUUID(),
+      randomId(),
     ),
     onSuccess: () => {
       setPicked(new Set());

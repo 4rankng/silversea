@@ -1,4 +1,5 @@
 import { localDateTimeToIso } from '../../../lib/shipment-operations';
+import { randomId } from "../../../lib/random-id";
 import { ShipmentStatus, shipmentVolumeCbm } from '@tingting/shared';
 
 export type CargoMode = 'FCL' | 'LCL';
@@ -198,7 +199,7 @@ export function formatVnMoney(raw: string): string {
 
 export function createEmptyContainer(): ShipmentContainerDraft {
   return {
-    key: crypto.randomUUID(),
+    key: randomId(),
     containerNumber: '',
     containerTypeId: '',
     declarationNumber: '',
@@ -239,7 +240,7 @@ export function createContainerFromPrevious(
 
   return {
     ...previous,
-    key: crypto.randomUUID(),
+    key: randomId(),
     containerNumber: '',
     containerTypeId: '',
     // SIL-171: a cloned row is a NEW container — never inherit the source
@@ -264,7 +265,7 @@ export function duplicateContainerRow(
 ): ShipmentContainerDraft {
   return {
     ...previous,
-    key: crypto.randomUUID(),
+    key: randomId(),
     id: undefined,
   };
 }

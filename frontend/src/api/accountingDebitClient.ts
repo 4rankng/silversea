@@ -3,6 +3,7 @@
 // Chưa xác định, never a fabricated 0).
 import { api } from '../lib/api';
 
+import { randomId } from "../lib/random-id";
 export interface AccountingDebitBoardThu {
   cuocThu: string | null;
   lachHuyen: string | null;
@@ -425,7 +426,7 @@ export interface ReconcileDebitRoundResult {
  *  server-side on the zero-variance refusal or the recorded response). */
 export async function reconcileDebitRound(roundId: number, reason: string): Promise<ReconcileDebitRoundResult> {
   return api.post(`/accounting/debit-board/settlement-rounds/${roundId}/reconcile`, { reason }, {
-    headers: { 'Idempotency-Key': `round-reconcile-${roundId}-${crypto.randomUUID()}` },
+    headers: { 'Idempotency-Key': `round-reconcile-${roundId}-${randomId()}` },
   });
 }
 

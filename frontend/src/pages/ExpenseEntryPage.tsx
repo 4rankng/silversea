@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { randomId } from "../lib/random-id";
 import { useNavigate, useParams } from 'react-router-dom';
 import { Loader2, X, Plus, Check } from 'lucide-react';
 import { api } from '../lib/api';
@@ -107,7 +108,7 @@ export default function ExpenseEntryPage() {
     try {
       await api.delete(`${FINANCIAL.EXPENSE(Number(id))}`, {
         headers: {
-          'Idempotency-Key': crypto.randomUUID(),
+          'Idempotency-Key': randomId(),
           'If-Unmodified-Since': new Date(existingExpense.updatedAt).toUTCString(),
         },
         body: JSON.stringify({ reason }),

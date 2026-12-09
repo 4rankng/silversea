@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { randomId } from "../../lib/random-id";
 import { INVOICE_TRACKING_PROGRESS, INVOICE_TRACKING_PROGRESS_LABELS, type InvoiceTrackingProgress, type InvoiceTrackingRow } from '@tingting/shared';
 import { Btn, Modal } from '../../components/UI';
 import { Input } from '../../components/untitled-ui/base/input/input';
@@ -168,7 +169,7 @@ export default function InvoiceTrackingFormModal({ mode, row, onClose, onSaved }
     // invoice field — a blank string would fail the schema's min(1).
     const payload = trimmedInvoiceNumber ? { ...base, invoiceNumber: trimmedInvoiceNumber } : base;
     const fingerprint = JSON.stringify({ mode, id: row?.id, shipmentId: pickedLot?.id, tripId, ...payload });
-    if (command.current?.payload !== fingerprint) command.current = { payload: fingerprint, key: crypto.randomUUID() };
+    if (command.current?.payload !== fingerprint) command.current = { payload: fingerprint, key: randomId() };
     savingRef.current = true;
     setSaving(true);
     try {
