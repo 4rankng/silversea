@@ -1856,7 +1856,16 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
       ? { plannedTrailerId: null }
       : {}),
     ...((input.carrierType === null
-      || (carrierSwitched && input.externalDriverName === undefined && input.externalDriverPhone === undefined))
+      || (carrierSwitched && input.externalDriverName === undefined && input.externalDriverPhone === undefined)
+      // Audit 09/12: carrierSwitched keys on plannedCarrierType, so swapping
+      // between two EXTERNAL carriers (A → B, type unchanged) kept carrier A's
+      // driver contact under carrier B — the same stale reopen the arms above
+      // fix. The contact is carrier-scoped: a changed external carrier id
+      // without a fresh contact drops it.
+      || (input.carrierType === 'EXTERNAL'
+        && input.externalCarrierId != null
+        && input.externalCarrierId !== fulfillment.plannedExternalCarrierId
+        && input.externalDriverName === undefined && input.externalDriverPhone === undefined))
       ? { plannedExternalDriverName: null, plannedExternalDriverPhone: null }
       : {}),
     plannedRevenue: input.plannedRevenue == null ? null : String(input.plannedRevenue),

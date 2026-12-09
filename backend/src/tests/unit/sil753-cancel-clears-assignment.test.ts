@@ -69,6 +69,8 @@ describe('SIL-753 r4 — the cancel clears the carrier assignment atomically', (
       'a plate-less save drops the trailer override');
     assert.ok(planService.includes("input.carrierType === null\n      || (carrierSwitched && input.externalDriverName === undefined && input.externalDriverPhone === undefined)"),
       'a full unassign (or carrier switch without a fresh contact) drops the external contact');
+    assert.ok(planService.includes('input.externalCarrierId !== fulfillment.plannedExternalCarrierId'),
+      'an EXTERNAL→EXTERNAL carrier swap (type unchanged) without a fresh contact also drops the old carrier contact');
   });
 
   it('the clear runs in the cancel transaction, before the SIL-751 rewind', () => {
