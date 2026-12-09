@@ -132,6 +132,93 @@ export function tripHolderVisibilitySql(): SQL[] {
 }
 
 /**
+ * SIL-1534 — the LCL plate double-book guard. The issue gate above keys its
+ * conflict scan on truck/trailer/driver; an EXTERNAL issue carries NONE of
+ * them (its rig identity is the free-text plate on trip_carrier_info), so a
+ * same-plate second issue into another Hàng lẻ lot sailed through and two
+ * active LCL trips rode one vehicle at the same time — the reported
+ * "trùng xe/chuyến trong lô hàng lẻ". This guard gives the PLATE the same
+ * active-overlap treatment on LCL-vs-LCL only:
+ *
+ *  - Holders: ACTIVE trips (CREATED/IN_TRANSIT — COMPLETED/CANCELED released
+ *    the vehicle, re-dispatching after a finished run stays legal) on
+ *    LCL_SHIPMENT fulfillments whose claim window overlaps the issue window
+ *    (the issue gate's own law: staged end, else one 8-hour shift).
+ *  - Identity: the holder's plate matches through EITHER arm — an OWN trip's
+ *    trucks.license_plate (via truck_id) or an EXTERNAL trip's
+ *    trip_carrier_info.external_plate_number — one physical vehicle.
+ *  - Carves (the deliberate arrangements, never duplicates):
+ *      · the issuing lot's own trip (reissue/reassign updates it),
+ *      · the issuing lot itself (same-lot rows are the lot's own rotation),
+ *      · same costGroupId holders — the SIL-591 ghép-trả-ĐV group runs ONE
+ *        physical trip on one plate on purpose, and the EXTERNAL cascade
+ *        issues every sibling onto the same plate in the same transaction.
+ *  - Scope: the ISSUING fulfillment must be LCL_SHIPMENT. FCL/cont issues
+ *    keep exactly today's behavior (the ticket is the hàng-lẻ lane).
+ *
+ * Runs AFTER assertResourceAvailability, so any conflict it raises was
+ * provably invisible to the truck/driver scan (EXTERNAL holders) — no
+ * double-refusal over one conflict with two different messages.
+ */
+export const LCL_PLATE_DOUBLE_BOOK_MESSAGE_PREFIX = 'Biển số';
+
+export async function assertLclPlateNotDoubleBooked(tx: Tx, args: {
+  /** The resolved claim plate: OWN → the truck's license plate, EXTERNAL →
+   *  externalPlateNumber. Null/blank = no plate claimed, nothing to guard. */
+  plate: string | null;
+  /** The live trip being reissued (excluded from its own scan). */
+  tripId: number | null;
+  shipmentId: number;
+  /** The issuing lot's ghép-trả-ĐV group; null = ungrouped, nothing carved. */
+  costGroupId: string | null;
+  plannedStartAt: Date;
+  plannedEndAt: Date | null;
+}): Promise<void> {
+  const plate = args.plate?.trim() ?? '';
+  if (plate === '' || args.plannedEndAt == null) return;
+  const [holder] = await tx.select({
+    id: s.trips.id,
+    blNumber: s.shipments.blNumber,
+    bookingRef: s.shipments.bookingRef,
+    shipmentCode: s.shipments.shipmentCode,
+  }).from(s.trips)
+    .innerJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+    .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .leftJoin(s.tripCarrierInfo, eq(s.tripCarrierInfo.tripId, s.trips.id))
+    .leftJoin(s.trucks, eq(s.trucks.id, s.trips.truckId))
+    .where(and(
+      eq(s.shipmentFulfillments.fulfillmentType, 'LCL_SHIPMENT'),
+      inArray(s.trips.status, [TripStatus.CREATED, TripStatus.IN_TRANSIT]),
+      isNull(s.trips.deletedAt),
+      args.tripId != null ? ne(s.trips.id, args.tripId) : undefined,
+      ne(s.shipments.id, args.shipmentId),
+      // The group's own shared-plate run is the arrangement, not a duplicate.
+      args.costGroupId != null
+        ? or(isNull(s.shipments.costGroupId), ne(s.shipments.costGroupId, args.costGroupId))
+        : undefined,
+      or(
+        eq(s.trucks.licensePlate, plate),
+        eq(s.tripCarrierInfo.externalPlateNumber, plate),
+      ),
+      // The issue gate's overlap law: staged end, else one 8-hour shift
+      // (card 081026230530). plannedStartAt is not null on every issued trip.
+      isNotNull(s.trips.plannedStartAt),
+      lt(s.trips.plannedStartAt, args.plannedEndAt),
+      sql`coalesce(${s.trips.plannedEndAt}, ${s.trips.plannedStartAt} + interval '8 hours') > ${args.plannedStartAt.toISOString()}::timestamptz`,
+      ...tripHolderVisibilitySql(),
+    ))
+    .orderBy(asc(s.trips.plannedStartAt), asc(s.trips.id))
+    .limit(1);
+  if (holder == null) return;
+  // Display law §8: the lot is named by its Bill, else its Booking; the
+  // internal code is the last-resort fallback so the message never names
+  // nothing.
+  const lotRef = holder.blNumber?.trim() || holder.bookingRef?.trim() || holder.shipmentCode || 'không xác định';
+  throw new ApiError(409,
+    `${LCL_PLATE_DOUBLE_BOOK_MESSAGE_PREFIX} ${plate} đã được điều vào lô hàng lẻ ${lotRef} — không thể điều trùng.`);
+}
+
+/**
  * COMPLETED trips with NO staged start whose departure day overlaps the saving
  * window, on the given rig predicates. Timestamped holders stay with each
  * guard's own (stronger-evidence) scans. Live trips are deliberately NOT swept

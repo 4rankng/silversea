@@ -3,7 +3,7 @@
  * Extracted from dispatch-planning.service.ts (structure-only split, no behavior change).
  * Layering: utils <- queries <- detail; utils <- commands <- detail (keep acyclic).
  */
-import { assertKepIssuingContainerClass, assertResourceAvailability, ensureKepPairAtIssue } from './dispatch-resource-availability.service';
+import { assertKepIssuingContainerClass, assertLclPlateNotDoubleBooked, assertResourceAvailability, ensureKepPairAtIssue } from './dispatch-resource-availability.service';
 export { assertResourceAvailability } from './dispatch-resource-availability.service';
 import { LiveTripRow, assertExpectedVersion } from './dispatch-planning-utils.service';
 import { getTripCompositeInTx, splitTripPatch, upsertTripCarrierInfo } from './trip-composite.service';
@@ -440,6 +440,10 @@ export async function issueOrderCreateOrUpdate(
   let truckId: number | null = null;
   let trailerId: number | null = null;
   let driverId: number | null = null;
+  // SIL-1534 — the issued OWN rig's plate, hoisted so the LCL plate guard can
+  // claim by plate identity (an EXTERNAL holder with the same plate is
+  // invisible to the truck-id scan).
+  let truckPlate: string | null = null;
   let externalCarrierId: number | null = null;
   let externalPlateNumber: string | null = null;
   let externalDriverName: string | null = null;
@@ -460,6 +464,7 @@ export async function issueOrderCreateOrUpdate(
     }
     const [truck] = await tx.select({
       id: s.trucks.id,
+      licensePlate: s.trucks.licensePlate,
       currentTrailerId: s.trucks.currentTrailerId,
       status: s.trucks.status,
       trailerType: s.trucks.trailerType,
@@ -592,6 +597,7 @@ export async function issueOrderCreateOrUpdate(
       throw new ApiError(409, 'Trọng lượng hàng vượt quá tải trọng xe.');
     }
     truckId = truck.id;
+    truckPlate = truck.licensePlate;
     trailerId = trailer.id;
     driverId = driver.id;
     // SIL-1403 — when the DSP-01 fallback identified the person's LINKED
@@ -775,6 +781,22 @@ export async function issueOrderCreateOrUpdate(
     // refuse (see sameCostGroupSiblings in the availability gate).
     costGroupId: shipment.costGroupId,
   });
+
+  // SIL-1534 — the plate-only residual: the gate above scans truck/trailer/
+  // driver, and an EXTERNAL issue carries none of them, so a same-plate
+  // second dispatch into another Hàng lẻ lot created two active LCL trips on
+  // one vehicle ("trùng xe/chuyến trong lô hàng lẻ"). Guard LCL-vs-LCL only;
+  // FCL/cont issues keep exactly today's behavior.
+  if (fulfillment.fulfillmentType === 'LCL_SHIPMENT') {
+    await assertLclPlateNotDoubleBooked(tx, {
+      plate: input.carrierType === 'OWN' ? truckPlate : externalPlateNumber,
+      tripId: liveTrip?.id ?? null,
+      shipmentId: shipment.id,
+      costGroupId: shipment.costGroupId,
+      plannedStartAt,
+      plannedEndAt,
+    });
+  }
 
   let trip = liveTrip;
   let notificationPersisted = false;
