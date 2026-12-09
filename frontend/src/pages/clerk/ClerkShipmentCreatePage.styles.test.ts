@@ -657,12 +657,14 @@ describe('SIL-604 mode band density (QA retest 30/10)', () => {
   });
 });
 
-describe('cargo table edge-to-edge breakout (SIL-612, owner 30/10)', () => {
-  it('breaks the scroll container out by exactly the card padding it escapes', () => {
-    // 14px card padding out ⇒ -14px mirror, +28px width.
+describe('cargo table edge-to-edge breakout (SIL-612, owner 30/10; target = editor card per SIL-1530)', () => {
+  it('breaks the card out by exactly the card padding it escapes', () => {
+    // 14px card padding out ⇒ -14px mirror, +28px width. SIL-1530 moved the
+    // frame to .csc-container-editor (the toolbar rides inside it), so the
+    // breakout follows the frame.
     expect(css).toMatch(/\.csc-section \{ padding: 12px 14px !important;/);
     expect(css).toMatch(
-      /@container \(min-width: 621px\) \{\s*\.csc-container-table-scroll \{ margin-inline: -14px; width: calc\(100% \+ 28px\); \}\s*\}/,
+      /@container \(min-width: 621px\) \{\s*(?:\/\*[\s\S]*?\*\/\s*)?\.csc-container-editor \{ margin-inline: -14px; width: calc\(100% \+ 28px\); \}\s*\}/,
     );
   });
 
@@ -677,5 +679,30 @@ describe('cargo table edge-to-edge breakout (SIL-612, owner 30/10)', () => {
     expect(gate).toBeGreaterThanOrEqual(0);
     expect(breakout).toBeGreaterThan(gate);
     expect(phoneBand).toBeGreaterThan(breakout);
+  });
+});
+
+// SIL-1530 (QA 09/12 — "no white space, no horizontal line"): the editor IS
+// the cargo sheet's card. The SL + Thêm container toolbar rides inside it as
+// the first row, flush against the header — no stray band, no divider line
+// under the toolbar; the card frame (editor) is the only border.
+describe('container sheet card (SIL-1530)', () => {
+  it('the editor carries the frame; the scroll lane is frameless inside it', () => {
+    expect(css).toMatch(
+      /\.csc-container-editor \{ display: grid; container-type: inline-size; width: 100%; min-width: 0; gap: 0; background: var\(--surface\); border: 1px solid var\(--line-2\); border-radius: 10px; \}/,
+    );
+    expect(css).toMatch(
+      /\.csc-container-table-scroll \{ width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 14px; border: 0; border-radius: 0; background: transparent;/,
+    );
+  });
+
+  it('the toolbar row is flush with the header (own padding, no divider, no gap)', () => {
+    expect(css).toMatch(
+      /\.csc-container-actions \{ display: flex; width: 100%; align-items: center; justify-content: flex-end; padding: 5px 14px; border-bottom: 0; \}/,
+    );
+  });
+
+  it('the breakout gate resolves against the section container (the editor is styled by it)', () => {
+    expect(css).toMatch(/#shipment-section-cargo \{ container-type: inline-size; \}/);
   });
 });

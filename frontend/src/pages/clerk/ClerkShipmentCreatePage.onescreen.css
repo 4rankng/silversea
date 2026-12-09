@@ -163,63 +163,12 @@
   .csc-identity-grid--choices .csc-flag-checkbox { padding-inline: 9px; }
   #shipment-section-identity .csc-field-warning { grid-column: 1 / -1; }
 
-  /* ── AstraQA2 28/11: identity fields read label-BESIDE-control ─────────
-     The band rows were 54px label-over-control towers (18px label + 6px
-     gap + 30px compact control) stacked twice above the cargo sheet; the
-     audit names "single-column stacks → tighter rows" as the lever toward
-     one complete editable container row above the sticky footer. Each band
-     row becomes ONE 30px control line (−24px per band, −48px on the
-     identity card). Scoped to the identity section only — the dialogs,
-     drawers and other field hosts keep the tower. Validation/info lanes
-     (hint, error, warning) wrap to their own full-width line below the
-     control so they can never squeeze it mid-interaction. */
-  #shipment-section-identity :is(.csc-searchable-field, .csc-uui-field, .csc-text-field-with-warning, .ds-uui-select) {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    /* shorthand beats the kit's `gap-1.5`/`gap: 6px` utilities at this specificity */
-    gap: 2px 10px;
-  }
-  #shipment-section-identity .csc-searchable-field > .react-aria-ComboBox,
-  #shipment-section-identity .csc-text-field-with-warning > .csc-uui-field,
-  #shipment-section-identity .ds-uui-select__control {
-    /* SIL-1255 (id 1532, reopen): definite basis — `flex: 1 1 auto` let the
-       ComboBox chain's under-reporting intrinsic width (the house "65px
-       sliver" class) set the lane and crush the input to its padding box
-       (54px Hãng tàu / 67px Khách hàng, name cut). Basis 0: the control
-       takes the lane's WHOLE remainder whatever the intrinsic reports.
-       Reopen: the searchable chain's flex child is react-aria's OWN wrapper
-       — DOM: .csc-searchable-field > .react-aria-ComboBox > .csc-uui-field
-       — so the first arm must target that wrapper; the r1 arm
-       `> .csc-uui-field` never matched (the wrapper sits between), the
-       lane stayed at the 87px label sliver and the label-beside row
-       crushed the trigger to 2px → 54px input @1440 (live-measured). */
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  #shipment-section-identity :is(.csc-searchable-field, .csc-uui-field, .csc-text-field-with-warning, .ds-uui-select) > label,
-  #shipment-section-identity .csc-searchable-field > span:first-child,
-  #shipment-section-identity .ds-uui-select__control > label {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-  /* SIL-1255: the :not() also excludes the validation/info lanes — without
-     the exclusion this higher-specificity rule out-spec'd their
-     `flex: 1 1 100%` (below) and a hint/error joined the control line,
-     stealing width from the input mid-interaction. */
-  #shipment-section-identity .csc-uui-field > :not(label, [slot='description'], [slot='errorMessage'], .ds-uui-select__hint, .ds-uui-select__error, .csc-field-warning),
-  #shipment-section-identity .ds-uui-select__control > :not(label, [slot='description'], [slot='errorMessage'], .ds-uui-select__hint, .ds-uui-select__error, .csc-field-warning) {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  #shipment-section-identity :is([slot='description'], [slot='errorMessage'], .ds-uui-select__hint, .ds-uui-select__error, .csc-field-warning) {
-    flex: 1 1 100%;
-  }
-  /* SIL-681 trailing actions ride the control line — with the label beside
-     the control the input sits at the cell top, so the 24px label-line
-     offset (SIL-678) is superseded by 0. */
-  #shipment-section-identity .csc-trailing-action { top: 0; }
+  /* ── SIL-1530 (QA 09/12, owner ruling "label một hàng, input một hàng") ──
+     The AstraQA2 28/11 label-BESIDE-control law is REVERTED: the mixed
+     inline coverage across field shapes left the two identity columns
+     ragged (Khách hàng/Bill/Hãng tàu inline, Hình thức XNK stacked). The
+     fields return to the kit's stacked label-over-control layout so every
+     band row aligns tower-for-tower across the 50/50 grid. */
 
   /* SIL-611 (id 714, owner 30/10): the "Lịch & ghi chú" band is DELETED —
      and SIL-642 (id 746) retired the FCL bulk datetime that rode the mode
@@ -232,10 +181,11 @@
 
   /* Container sheet: SPEC row 48px, slimmer head, tighter scroll lane.
      SIL-626 (id 730): the factory quick-add header button is retired (the
-     add affordance lives inside the factory dropdown), so only the
-     add-container cluster rides the heading band now. */
-  #shipment-section-cargo { position: relative; }
-  #shipment-section-cargo .csc-container-actions { position: absolute; top: 2px; right: 14px; width: auto; }
+     add affordance lives inside the factory dropdown). SIL-1530 (QA
+     09/12 — "no white space, no horizontal line"): the SL + Thêm container
+     cluster sits IN FLOW as the sheet card's first row (flush against the
+     header) — the absolute heading-band float that left a stray white
+     band + the card's top border under the cluster is retired. */
   #shipment-section-cargo .csc-container-add-control input { min-height: 28px; padding: 4px 8px; }
   #shipment-section-cargo .csc-add-container { min-height: 28px; padding: 4px 10px; }
   .csc-container-table thead th { padding: 5px 6px; }

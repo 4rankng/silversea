@@ -32,6 +32,42 @@ export function ShipmentContainerEditor({ rows, saving, onAdd, viewMode = false,
 
   return (
     <div className="csc-container-editor">
+      {/* SIL-1530 (QA 09/12 — "no white space, no horizontal line"): the
+          SL + Thêm container cluster sits IN FLOW as the card's first row,
+          flush against the table header below — the onescreen absolute
+          float left a stray white band + the card's top border between
+          cluster and header. */}
+      {!viewMode && (
+        <div className="csc-container-actions">
+          <div className="csc-container-add-control" title="Số dòng container thêm cùng lúc">
+            <label htmlFor="container-add-count" className="csc-container-add-label">SL</label>
+            <NumberField
+              id="container-add-count"
+              min={1}
+              max={MAX_ADD_COUNT}
+              step={1}
+              value={addCount}
+              aria-label="Số container cần thêm"
+              aria-invalid={!addCountIsValid}
+              aria-describedby="container-add-count-hint"
+              onChange={setAddCount}
+              disabled={saving}
+            />
+            <span id="container-add-count-hint" className="sr-only">
+              Nhập từ 1 đến {MAX_ADD_COUNT} container.
+            </span>
+            <button
+              type="button"
+              className="csc-add-container"
+              onClick={() => { if (addCountIsValid && typeof addCount === 'number') onAdd(addCount); }}
+              disabled={saving || !addCountIsValid}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>Thêm container</span>
+            </button>
+          </div>
+        </div>
+      )}
       <div className="csc-container-table-scroll">
         <table className="csc-container-table">
           <caption className="sr-only">Danh sách container</caption>
@@ -66,37 +102,6 @@ export function ShipmentContainerEditor({ rows, saving, onAdd, viewMode = false,
           <tbody>{rows}</tbody>
         </table>
       </div>
-      {!viewMode && (
-        <div className="csc-container-actions">
-          <div className="csc-container-add-control" title="Số dòng container thêm cùng lúc">
-            <label htmlFor="container-add-count" className="csc-container-add-label">SL</label>
-            <NumberField
-              id="container-add-count"
-              min={1}
-              max={MAX_ADD_COUNT}
-              step={1}
-              value={addCount}
-              aria-label="Số container cần thêm"
-              aria-invalid={!addCountIsValid}
-              aria-describedby="container-add-count-hint"
-              onChange={setAddCount}
-              disabled={saving}
-            />
-            <span id="container-add-count-hint" className="sr-only">
-              Nhập từ 1 đến {MAX_ADD_COUNT} container.
-            </span>
-            <button
-              type="button"
-              className="csc-add-container"
-              onClick={() => { if (addCountIsValid && typeof addCount === 'number') onAdd(addCount); }}
-              disabled={saving || !addCountIsValid}
-            >
-              <Plus size={16} aria-hidden="true" />
-              <span>Thêm container</span>
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

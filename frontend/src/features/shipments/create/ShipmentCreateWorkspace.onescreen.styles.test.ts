@@ -21,6 +21,10 @@ const CSS = readFileSync(
   join(__dirname, '../../../pages/clerk/ClerkShipmentCreatePage.onescreen.css'),
   'utf8',
 );
+const BASE_CSS = readFileSync(
+  join(__dirname, '../../../pages/clerk/ClerkShipmentCreatePage.css'),
+  'utf8',
+);
 const IDENTITY = readFileSync(
   join(__dirname, 'ShipmentCreateIdentitySection.tsx'),
   'utf8',
@@ -113,51 +117,19 @@ describe('SIL-499 onescreen wide band', () => {
     expect(CSS).toMatch(/\.csc-topline \{ margin-bottom: 8px; \}/);
   });
 
-  it('AstraQA2: identity fields read label-BESIDE-control (one 30px line per band row)', () => {
-    // The 54px label-over-control towers (18px label + 6px gap + 30px
-    // control) stacked twice above the cargo sheet; the audit lever
-    // "single-column stacks → tighter rows" lays the label beside the
-    // control. Validation/info lanes wrap to their own full-width line so
-    // they never squeeze the control mid-interaction.
-    expect(CSS).toMatch(
-      /#shipment-section-identity :is\(\.csc-searchable-field, \.csc-uui-field, \.csc-text-field-with-warning, \.ds-uui-select\) \{[^}]*display: flex;[^}]*flex-direction: row;[^}]*flex-wrap: wrap;[^}]*\}/,
-    );
-    // Labels never shrink or wrap; controls take the remaining width (the
-    // definite-basis contract lives in the SIL-1255 pin below).
-    expect(CSS).toMatch(/#shipment-section-identity [^{]*> label,?\s*\{[^}]*flex: 0 0 auto;[^}]*white-space: nowrap;/);
-    // Hint / error / warning wrap BELOW the row (full-width basis).
-    expect(CSS).toMatch(
-      /#shipment-section-identity :is\(\[slot='description'\], \[slot='errorMessage'\], \.ds-uui-select__hint, \.ds-uui-select__error, \.csc-field-warning\) \{[^}]*flex: 1 1 100%;\s*\}/,
-    );
-    // SIL-681 trailing actions ride the control line: the 24px label-line
-    // offset (SIL-678) is superseded by 0 once the label sits beside.
-    expect(CSS).toMatch(/#shipment-section-identity \.csc-trailing-action \{ top: 0; \}/);
-    // Scope guard: no BARE (unprefixed) `.csc-uui-field > :not(label)`
-    // selector — every occurrence must carry the identity-section prefix.
-    expect(CSS).not.toMatch(/^\s*\.csc-uui-field > :not\(label\)/m);
-  });
-
-  it('SIL-1255: identity controls take the lane\'s full remaining width — validation lanes never share the control line', () => {
-    // QA build 61999831: the 'Khách hàng' input crushed to 67px (the name
-    // read 'Lo…') and 'Hãng tàu' to 54px — a `flex: 1 1 auto` basis over the
-    // ComboBox's under-reporting w-full chain (the house's "65px sliver"
-    // precedent) let the intrinsic sliver set the line, and the hint/error
-    // lanes (out-spec'd by `> :not(label)`) could join the row and steal
-    // more width. Definite `flex: 1 1 0` gives the control the lane's whole
-    // remainder; the :not() exclusion keeps validation lanes on their own
-    // full-width line (flex: 1 1 100%).
-    // Owner reopen: r1's first arm `.csc-searchable-field > .csc-uui-field`
-    // never matched — react-aria wraps the field group in its own
-    // .react-aria-ComboBox between the two (the DOM-chain pin in
-    // ShipmentCreateIdentitySection.test.tsx holds CSS and DOM together),
-    // so the lane stayed at the 87px label sliver and the input measured
-    // 54px again @1440. The arm targets the real flex child now.
-    expect(CSS).toMatch(
-      /#shipment-section-identity \.csc-searchable-field > \.react-aria-ComboBox,\s*\n\s*#shipment-section-identity \.csc-text-field-with-warning > \.csc-uui-field,\s*\n\s*#shipment-section-identity \.ds-uui-select__control \{[^}]*flex: 1 1 0;/,
-    );
-    expect(CSS).toMatch(
-      /#shipment-section-identity \.csc-uui-field > :not\(label, \[slot='description'\], \[slot='errorMessage'\], \.ds-uui-select__hint, \.ds-uui-select__error, \.csc-field-warning\),[^{]*\{[^}]*flex: 1 1 0;/,
-    );
+  it('SIL-1530: identity fields read label-over-control — no inline-row override survives (owner "label một hàng, input một hàng")', () => {
+    // QA 09/12: the label-BESIDE law's uneven coverage across field shapes
+    // (inline Khách hàng/Bill/Hãng tàu vs stacked Hình thức XNK) left the
+    // two identity columns ragged. The fields return to the kit's stacked
+    // label-over-control towers so both columns align row-for-row; the
+    // 28/11 inline flex machinery is gone entirely.
+    expect(CSS).not.toMatch(/#shipment-section-identity [^{]*flex-direction:\s*row/);
+    expect(CSS).not.toMatch(/#shipment-section-identity [^{]*> label,?\s*\{[^}]*white-space:\s*nowrap/);
+    expect(CSS).not.toMatch(/#shipment-section-identity \.csc-trailing-action \{ top: 0; \}/);
+    // The trailing action keeps the base tower anchor (house 18px label
+    // line + 6px gap = 24px, SIL-678) so the +/✎ buttons sit on the
+    // control line, not the label line.
+    expect(BASE_CSS).toMatch(/\.csc-trailing-action \{[^}]*top: 24px;/);
   });
 
   it('never shrinks typography (SPEC: font giữ nguyên)', () => {

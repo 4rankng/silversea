@@ -97,6 +97,11 @@
 /* SIL-427 chip reverted (see ShipmentCreateWorkspace) — golden SIL-587 law
    restored: no delivery chip on the LCL create row. The row keeps the
    SIL-639 inline-label geometry only. */
+/* SIL-1530 (QA 09/12): the phone record keeps its borderless stacked look —
+   the editor card frame (toolbar row + table) strips with the scroll lane. */
+@media (max-width: 640px) {
+  .csc-container-editor { border: 0; border-radius: 0; background: transparent; }
+}
 @media (max-width: 640px) {
   .csc-lcl-delivery .split-datetime__label { font-size: var(--control-compact-touch-font-size); line-height: var(--control-compact-touch-line-height); }
   .csc-lcl-delivery { align-items: center; }
@@ -428,7 +433,13 @@
    createOption footer (the house 20260920_26 pattern the Tuyến/Cảng fields
    already run). The `.csc-fcl-factory-action` block and its onescreen
    placement pin are retired with it. */
-.csc-container-editor { display: grid; container-type: inline-size; width: 100%; min-width: 0; gap: 8px; }
+/* SIL-1530 (QA 09/12): the editor IS the cargo sheet's card — the SL +
+   Thêm container toolbar rides inside it as the first row, flush against
+   the header (no stray band, no divider line under the toolbar). The
+   @container gates for the editor's own edge-to-edge breakout resolve
+   against the section, so the section carries the inline-size container. */
+#shipment-section-cargo { container-type: inline-size; }
+.csc-container-editor { display: grid; container-type: inline-size; width: 100%; min-width: 0; gap: 0; background: var(--surface); border: 1px solid var(--line-2); border-radius: 10px; }
 /* The box scrolls HORIZONTALLY only. Two traps, both hit on this page:
    1. `overflow-x: auto` alone forces `overflow-y: auto`, so the table gained a
       second (vertical) scrollbar — `overflow-y: hidden` is its pair.
@@ -436,7 +447,7 @@
       height from the content area, so the last row was clipped by ~4px. The
       bottom padding reserves that lane (overlay-scrollbar platforms just show
       a small inset). */
-.csc-container-table-scroll { width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); scrollbar-color: color-mix(in srgb, var(--accent-2) 28%, transparent) transparent; scrollbar-width: thin; }
+.csc-container-table-scroll { width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 14px; border: 0; border-radius: 0; background: transparent; scrollbar-color: color-mix(in srgb, var(--accent-2) 28%, transparent) transparent; scrollbar-width: thin; }
 /* SIL-612 (owner doctrine 30/10): the cargo data table renders EDGE-TO-EDGE —
    the scroll container breaks out of the section card's 12px 14px padding to
    the full page width. The page itself is already full-bleed; the 8px
@@ -451,7 +462,10 @@
    ≤620px phone record is stacked cards, not a comparison table (same second
    opinion: keep the card boundary between records). */
 @container (min-width: 621px) {
-  .csc-container-table-scroll { margin-inline: -14px; width: calc(100% + 28px); }
+  /* SIL-1530: the CARD (editor) breaks out now — the toolbar rides inside
+     it, so the whole sheet spans edge-to-edge together. The scroll lane
+     fills the card (no own margin). */
+  .csc-container-editor { margin-inline: -14px; width: calc(100% + 28px); }
 }
 .csc-container-table { width: 100%; min-width: 1018px; border-collapse: collapse; table-layout: fixed; background: var(--surface); }
 .csc-container-col__index { width: 40px; }
@@ -519,7 +533,10 @@
 .csc-flag-checkbox:has(input:disabled) { cursor: not-allowed; opacity: .65; }
 .csc-container-editor__allocation { display: flex; width: 100%; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .csc-allocation-summary { display: grid; gap: 8px; min-width: 0; flex: 1 1 320px; }
-.csc-container-actions { display: flex; width: 100%; align-items: center; justify-content: flex-end; }
+/* SIL-1530: the toolbar is the card's first row — flush against the table
+   header below (no gap band, no divider line); the card frame (editor) is
+   the only border. */
+.csc-container-actions { display: flex; width: 100%; align-items: center; justify-content: flex-end; padding: 5px 14px; border-bottom: 0; }
 .csc-container-add-control { display: inline-flex; align-items: center; gap: 6px; }
 .csc-container-add-control input { width: 68px; min-height: 38px; padding: 7px 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--fg-1); font: inherit; font-size: var(--control-field-font-size); text-align: center; }
 .csc-container-add-control input:focus-visible { border-color: var(--accent-2); outline: 3px solid color-mix(in srgb, var(--accent-2) 18%, transparent); outline-offset: 1px; }
