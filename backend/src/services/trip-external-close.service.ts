@@ -16,6 +16,7 @@ import { invalidateReportCaches } from '../lib/report-cache';
 import { transitionTripStatus } from './trip-status-machine.service';
 import { upsertTripCarrierInfo } from './trip-composite.service';
 import { resolveTripCarrierPaymentTermWarning } from './carrier-payment-term.service';
+import { assertLclPlateNotDoubleBooked } from './dispatch-resource-availability.service';
 
 export interface ExternalTripCompletionResult {
   tripId: number;
@@ -203,6 +204,9 @@ export async function updateExternalTripPlateInTx(tx: Tx, args: {
   tripId: number;
   externalPlateNumber: string;
   expectedVersion: number;
+  /** R3 (C2) — the plate law's warn-once retry: when true, the operator has
+   *  seen the colliding lô named and chose to proceed. */
+  rigOverlapCompletedConfirmed?: boolean;
 }): Promise<ExternalTripPlateContext> {
   const [trip] = await tx.select({
     id: s.tripsComposite.id,
@@ -224,6 +228,35 @@ export async function updateExternalTripPlateInTx(tx: Tx, args: {
     externalPlateNumber: trip.externalPlateNumber,
   };
   assertExternalPlateUpdateAllowed(context, args.expectedVersion);
+
+  // R3 (C2) — the plate law rides the patch. The plate identity changes hands
+  // here exactly like at issue, so a same-plate overlap with an active
+  // LCL/LCL_PICKUP holder warns once (409 RIG_OVERLAP_COMPLETED 'Vẫn lưu?')
+  // and the confirmed retry saves; a COMPLETED/CANCELED holder already
+  // released the vehicle and never answers the scan. The overlap window is
+  // the trip's own claim window (null → nothing to overlap, guard skips);
+  // a trip without a lot (BULK) carries no lot to name — also skipped.
+  const [guardCtx] = await tx.select({
+    shipmentId: s.shipmentFulfillments.shipmentId,
+    costGroupId: s.shipments.costGroupId,
+    plannedStartAt: s.trips.plannedStartAt,
+    plannedEndAt: s.trips.plannedEndAt,
+  }).from(s.trips)
+    .leftJoin(s.shipmentFulfillments, eq(s.shipmentFulfillments.id, s.trips.fulfillmentId))
+    .leftJoin(s.shipments, eq(s.shipments.id, s.shipmentFulfillments.shipmentId))
+    .where(eq(s.trips.id, args.tripId))
+    .limit(1);
+  if (guardCtx?.shipmentId != null && guardCtx.plannedStartAt != null) {
+    await assertLclPlateNotDoubleBooked(tx, {
+      plate: args.externalPlateNumber,
+      tripId: args.tripId,
+      shipmentId: guardCtx.shipmentId,
+      costGroupId: guardCtx.costGroupId,
+      plannedStartAt: guardCtx.plannedStartAt,
+      plannedEndAt: guardCtx.plannedEndAt,
+      confirmed: args.rigOverlapCompletedConfirmed === true,
+    });
+  }
 
   const [bumped] = await tx.update(s.trips).set({
     version: args.expectedVersion + 1,

@@ -12,7 +12,8 @@
  */
 import { useEffect, useState } from 'react';
 import { Loader2, Save, X } from 'lucide-react';
-import { Modal } from '../UI';
+import { Modal, useConfirm } from '../UI';
+import { detectSaveSoftConfirm } from '../../features/dispatch/detailed-plan/dispatchSoftConfirm';
 import {
   getExternalTripPlateContext,
   updateExternalTripPlate,
@@ -37,6 +38,12 @@ export function TripExternalPlateDialog({ tripId, carrierName, onClose, onSaved 
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  // SIL-1534 R3 (C2) — the plate law's warn-once contract rides this surface:
+  // a duplicate plate answers 409 RIG_OVERLAP_COMPLETED ('Vẫn lưu?') and the
+  // operator's confirmed retry saves. Same accumulation law as the plan save:
+  // each soft check asks ONCE per attempt, the confirmed retry carries its
+  // flag, and the same flag returning again is terminal.
+  const { confirm, dialog: plateConfirmDialog } = useConfirm();
 
   useEffect(() => {
     if (tripId == null) return;
@@ -68,12 +75,33 @@ export function TripExternalPlateDialog({ tripId, carrierName, onClose, onSaved 
     setSaving(true);
     setSaveError('');
     try {
-      const fresh = await updateExternalTripPlate(context.tripId, {
-        externalPlateNumber: plate.trim(),
-        expectedVersion: context.version,
-      });
-      onSaved(fresh);
-      onClose();
+      let saved = false;
+      let declined = false;
+      let confirmed = false;
+      while (!saved && !declined) {
+        try {
+          const fresh = await updateExternalTripPlate(context.tripId, {
+            externalPlateNumber: plate.trim(),
+            expectedVersion: context.version,
+            ...(confirmed ? { rigOverlapCompletedConfirmed: true } : {}),
+          });
+          onSaved(fresh);
+          onClose();
+          saved = true;
+        } catch (saveErr: unknown) {
+          const soft = detectSaveSoftConfirm(saveErr);
+          if (soft == null || confirmed) throw saveErr;
+          const proceed = await confirm(soft.confirmPrompt, { variant: 'warning' });
+          if (!proceed) {
+            declined = true;
+            // The operator answered the question — surface why nothing saved,
+            // same as the plan save's declined banner.
+            setSaveError(soft.message);
+          } else {
+            confirmed = true;
+          }
+        }
+      }
     } catch (err: unknown) {
       setSaveError((err as Error).message || 'Lỗi khi cập nhật biển số.');
     } finally {
@@ -82,7 +110,9 @@ export function TripExternalPlateDialog({ tripId, carrierName, onClose, onSaved 
   };
 
   return (
-    <Modal
+    <>
+      {plateConfirmDialog}
+      <Modal
       isOpen={tripId != null}
       title="Cập nhật biển số xe ngoài"
       onClose={onClose}
@@ -140,6 +170,7 @@ export function TripExternalPlateDialog({ tripId, carrierName, onClose, onSaved 
           </div>
         </>
       )}
-    </Modal>
+      </Modal>
+    </>
   );
 }

@@ -557,6 +557,10 @@ const externalTripPlateSchema = z.object({
   externalPlateNumber: z.string().trim().min(1, 'Biển số xe là bắt buộc').max(20, 'Biển số xe tối đa 20 ký tự')
     .transform((value) => value.toUpperCase()),
   expectedVersion: z.number().int().positive('Phiên bản chuyến đi không hợp lệ'),
+  // R3 (C2) — the plate law's warn-once retry: the first attempt into a
+  // same-plate overlap refuses with RIG_OVERLAP_COMPLETED ('Vẫn lưu?') and
+  // the confirmed retry carries this flag to proceed.
+  rigOverlapCompletedConfirmed: z.boolean().optional(),
 });
 
 dispatchPlanningRoutes.get(
@@ -584,12 +588,18 @@ dispatchPlanningRoutes.patch(
     const { result } = await runShipmentWrite(
       req,
       IDEMPOTENCY_ENDPOINTS.TRIP_EXTERNAL_PLATE_UPDATE,
-      { tripId, externalPlateNumber: parsed.data.externalPlateNumber, expectedVersion: parsed.data.expectedVersion },
+      {
+        tripId,
+        externalPlateNumber: parsed.data.externalPlateNumber,
+        expectedVersion: parsed.data.expectedVersion,
+        rigOverlapCompletedConfirmed: parsed.data.rigOverlapCompletedConfirmed === true,
+      },
       async (tx) => ({
         body: await updateExternalTripPlateInTx(tx, {
           tripId,
           externalPlateNumber: parsed.data.externalPlateNumber,
           expectedVersion: parsed.data.expectedVersion,
+          rigOverlapCompletedConfirmed: parsed.data.rigOverlapCompletedConfirmed === true,
         }),
         status: 200 as const,
         auditEntityId: tripId,

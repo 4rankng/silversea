@@ -1305,7 +1305,7 @@ export async function getExternalTripPlateContext(tripId: number): Promise<Exter
 
 export async function updateExternalTripPlate(
   tripId: number,
-  body: { externalPlateNumber: string; expectedVersion: number },
+  body: { externalPlateNumber: string; expectedVersion: number; /** SIL-1534 R3 (C2) — the plate law's warn-once retry flag. */ rigOverlapCompletedConfirmed?: boolean },
 ): Promise<ExternalTripPlateContext> {
   // One key per attempt: an in-flight retry replays safely, a corrected
   // resubmit is a new logical submission (house law — see the adjustment
