@@ -166,17 +166,17 @@ function issueButton(): HTMLButtonElement {
 }
 
 describe('DispatchPlanEditorCell disabled reasons (card 20261008_1 sweep)', () => {
-  it('a completed row is frozen history — even a stray open signal never opens the editor', async () => {
+  it('SIL-2142 — a completed row opens the editor: its save is the freight/transport correction surface', async () => {
     mockFleetResources();
     renderCell(row({
       taskStatus: 'COMPLETED',
       dispatch: { carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '15H-052.82', tripId: 77, tripStatus: 'COMPLETED' },
     } as Partial<DispatchDetailPlanRow>));
 
-    // Owner redesign 23/10: no inline trigger exists to lock; the row ⋯ menu
-    // does not render for completed rows, and openEditor itself refuses.
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(screen.getByText('Đã hoàn thành')).toBeTruthy());
+    // The open signal opens the governed dialog on completed rows too —
+    // cước đầu vào–đầu ra + vận chuyển correct there under the acceptance
+    // laws (the backend bounds the save).
+    expect(await screen.findByRole('dialog', { name: 'Chỉnh sửa điều phối · MSCU1234567' })).toBeTruthy();
   });
 
   it('an editable row opens the editor through the menu signal', async () => {

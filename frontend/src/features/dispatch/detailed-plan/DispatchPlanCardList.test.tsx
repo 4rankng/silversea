@@ -215,16 +215,19 @@ describe('DispatchPlanCardList — dynamic action slot (C3L-02)', () => {
     expect(onCompleteExternalTrip).toHaveBeenCalledTimes(1);
   });
 
-  it('HOÀN THÀNH: không nút action nào, info là text tĩnh (history đóng băng) + modifier dim', () => {
+  it('SIL-2142 (HOÀN THÀNH): menu ⋯ giữ lại đúng Sửa điều phối, không nút phát lệnh + modifier dim', () => {
     renderCards([row({ taskStatus: 'COMPLETED' })]);
     const card = document.querySelector('li.dpcard') as HTMLElement;
     expect(card.classList.contains('dpcard--completed')).toBe(true);
-    expect(card.querySelector('.dpcard__action')).toBeNull();
-    expect(card.querySelector('.dpcard__info')?.tagName).toBe('DIV');
-    expect(card.querySelector('.dpcard__info--static')).not.toBeNull();
-    // No ⋯ trigger and no portalled menu anywhere for a completed card.
-    expect(document.querySelector('.dpcard .dispatch-row-menu__trigger')).toBeNull();
-    expect(screen.queryByRole('menu')).toBeNull();
+    // The action slot keeps only the ⋯ menu — the send button is gone.
+    expect(card.querySelector('.dpcard__action')).not.toBeNull();
+    expect(card.querySelector('[aria-label*="Phát lệnh"]')).toBeNull();
+    // The info block is the tap surface that opens the row menu.
+    expect(card.querySelector('.dpcard__info')?.tagName).toBe('BUTTON');
+    fireEvent.click(document.querySelector('.dpcard .dispatch-row-menu__trigger') as HTMLElement);
+    const menu = screen.getByRole('menu', { name: 'Thao tác dòng · MSCU1234567' });
+    const items = [...menu.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent);
+    expect(items).toEqual(['Sửa điều phối']);
   });
 
   it('controls trong card giữ behavior riêng: note mở dialog, không dính menu', () => {
@@ -235,10 +238,14 @@ describe('DispatchPlanCardList — dynamic action slot (C3L-02)', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('menu đóng băng với completed rows kể cả khi signal tap đến (không trigger chết)', () => {
+  it('SIL-2142 — completed card: the info block opens the menu carrying Sửa điều phối', () => {
     renderCards([row({ taskStatus: 'COMPLETED' })]);
-    // The completed card's info block is not a button — no tap surface to open.
-    expect(document.querySelector('.dpcard__info')?.tagName).toBe('DIV');
-    expect(screen.queryByRole('menu')).toBeNull();
+    // The completed card's info block is a button — the same tap surface a
+    // live card uses — and its menu carries exactly the correction verb.
+    expect(document.querySelector('.dpcard__info')?.tagName).toBe('BUTTON');
+    fireEvent.click(document.querySelector('.dpcard__info') as HTMLElement);
+    const menu = screen.getByRole('menu', { name: 'Thao tác dòng · MSCU1234567' });
+    const items = [...menu.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent);
+    expect(items).toEqual(['Sửa điều phối']);
   });
 });

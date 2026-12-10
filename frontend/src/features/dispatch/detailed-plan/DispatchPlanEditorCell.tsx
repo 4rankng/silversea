@@ -275,8 +275,11 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
   // SIL-1244 round 2 — the race arm is the dialog-OPEN snapshot of
   // driverAccepted: a grid refetch mid-edit (the driver's acceptance lands
   // on the wire and flips the row) must not re-read the row at save time and
-  // silently disarm the backend's 'lái xe vừa nhận lệnh' probe.
-  const [driverAcceptedAtOpen, setDriverAcceptedAtOpen] = useState(false);
+  // silently disarm the backend's 'lái xe vừa nhận lệnh' probe. Three-state
+  // (SIL-2142): true = accepted at open (the save declares the snapshot so a
+  // COMPLETED row's acceptance is history, not a race), false = unaccepted
+  // at open (arms the probe), null = no live trip to snapshot.
+  const [openDriverAccepted, setOpenDriverAccepted] = useState<boolean | null>(null);
   const [draft, setDraft] = useState<PlanEditorDraft>(() => draftForRow(row));
   // DIS-10 / K4.19 (SIL-955) — the row ⋯ menu's 'Đổi nhà xe/BKS' opens the
   // same governed editor but names the vehicle intent: the caret lands on the
@@ -572,7 +575,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
   useEffect(() => {
     if (open || autoOpenFulfillmentId == null || row.fulfillmentId !== autoOpenFulfillmentId) return;
     setDraft(draftForRow(row));
-    setDriverAcceptedAtOpen(row.dispatch.driverAccepted === false);
+    setOpenDriverAccepted(row.dispatch.driverAccepted === true ? true : row.dispatch.driverAccepted === false ? false : null);
     setOpen(true);
     onAutoOpenConsumed?.(autoOpenFulfillmentId);
   }, [autoOpenFulfillmentId, row, open, onAutoOpenConsumed]);
@@ -820,10 +823,11 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
     // and the backend syncs the live trip; once the driver HAS acknowledged,
     // the dialog locks the carrier dimension (the select disables below) and
     // the backend refuses anything beyond the vehicle dimension with the
-    // reason + the allowed path. Completed rows stay frozen history — the
-    // editor never opens there. The row ⋯ menu keeps its separate 'Hủy phân
-    // xe' verb (SIL-708) for the release flow.
-    if (row.taskStatus === 'COMPLETED') return;
+    // reason + the allowed path. SIL-2142: a COMPLETED row opens too — its
+    // save corrects cước đầu vào–đầu ra + vận chuyển under the same
+    // acceptance laws, and the open-time snapshot below tells the backend
+    // the acceptance predates the edit. The row ⋯ menu keeps its separate
+    // 'Hủy phân xe' verb (SIL-708) for the release flow.
     // Fulfillment-less branch row: the editor needs a fulfillment identity,
     // so decompose the container first and reopen on the fresh row (the
     // parent patches items, making props.row the created fulfillment).
@@ -844,7 +848,7 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
     setError(null);
     // SIL-1244 round 2 — the snapshot rides the open, not the save (see the
     // state's comment at the top of the component).
-    setDriverAcceptedAtOpen(row.dispatch.driverAccepted === false);
+    setOpenDriverAccepted(row.dispatch.driverAccepted === true ? true : row.dispatch.driverAccepted === false ? false : null);
     // DIS-10 / K4.19 (SIL-955): the menu's vehicle verb asks for the caret on
     // the Xe / biển số picker once the dialog is up.
     focusVehicleRef.current = options.focusVehicle === true;
@@ -1050,9 +1054,16 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
       // mid-edit reception race on the backend: opened before the driver's
       // ORDER_RECEIVED, saved after → refused with 'lái xe vừa nhận lệnh',
       // content kept here for đối chiếu. Round 2: the snapshot is the
-      // OPEN-time capture (driverAcceptedAtOpen) — a mid-edit refetch that
-      // flips row.dispatch.driverAccepted no longer disarms the probe.
-      ...(driverAcceptedAtOpen ? { expectedDriverAccepted: false } : {}),
+      // OPEN-time capture — a mid-edit refetch that flips
+      // row.dispatch.driverAccepted no longer disarms the probe.
+      // SIL-2142 round 3: the positive arm — a COMPLETED row opened with the
+      // driver already acknowledged declares `true`, so its acceptance is
+      // history, not a race, and the freight/transport correction saves.
+      ...(openDriverAccepted === false
+        ? { expectedDriverAccepted: false }
+        : openDriverAccepted === true
+          ? { expectedDriverAccepted: true }
+          : {}),
       operationalNotes: draft.operationalNotes,
     };
     const attemptSave = async (extra: { rigOverlapCompletedConfirmed?: boolean; kepWeightWarningConfirmed?: boolean; kepPairSplitConfirmed?: boolean }) => {
@@ -1109,12 +1120,11 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
   const currentPlate = row.dispatch.assignedPlate;
   // SIL-500 (KHĐ 26/10): the cell facts are click-to-edit again — the carrier
   // line opens this cell's own editor (the same verb the row ⋯ menu fires via
-  // openRequest), the affordance the 23/10 grid redesign dropped. Completed
-  // rows are frozen history (the backend rejects plan saves) — the row menu
-  // does not render for them at all, so no clickable carrier either: no dead
-  // triggers. A live issued trip routes through openEditor to the governed
-  // reassignment flow.
-  const carrierEditable = row.taskStatus !== 'COMPLETED';
+  // openRequest), the affordance the 23/10 grid redesign dropped. SIL-2142:
+  // completed rows are no longer frozen — the editor is their freight/
+  // transport correction surface, so the carrier line is clickable there too
+  // (the backend bounds what the save may touch). A live issued trip routes
+  // through openEditor to the governed reassignment flow.
   const canReassign = canReassignIssuedTrip(row);
   // SIL-1236 — the driver's ORDER_RECEIVED milestone locks the CARRIER
   // dimension of the dialog: nhà vận tải and tài xế stay as accepted, only
@@ -1176,34 +1186,30 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
           09/12) extends the verb to UNASSIGNED rows: the placeholder opens
           the SAME full 'Chỉnh sửa điều phối' dialog (nhà xe, xe/biển số +
           tài xế, phân loại, cước/phí) instead of the old quick-assign modal,
-          so a fresh assignment fills every field in one place. Completed
-          rows are frozen history (the backend rejects plan saves) — no
-          clickable carrier there: no dead triggers. A live issued trip
-          routes through openEditor to the governed reassignment flow. */}
-      {carrierEditable ? (
-        <button
-          type="button"
-          className={`dispatch-assignment-cell__carrier dispatch-assignment-cell__carrier--action${unassigned ? ' is-placeholder' : ''}`}
-          onClick={() => void openEditor()}
-          aria-haspopup="dialog"
-          aria-label={unassigned
-            ? `Phân nhà xe · ${identity}`
-            : tripAccepted
-              ? `Đổi xe/biển số · ${carrierLabel} · ${identity}`
-              : `Sửa điều phối · ${carrierLabel} · ${identity}`}
-          title={unassigned
-            ? `Bấm để phân nhà xe và điều phối (xe/biển số, tài xế, phân loại…) · ${identity}`
-            : tripAccepted
-              ? 'Lái xe đã nhận lệnh — chỉ đổi được xe/biển số'
-              : canReassign
-                ? 'Chuyến đã phát lệnh — sửa điều phối sẽ cập nhật luôn lệnh đang chạy'
-                : `Bấm để phân nhà xe / sửa điều phối · ${identity}`}
-        >
-          {carrierLabel}
-        </button>
-      ) : (
-        <span className={`dispatch-assignment-cell__carrier${unassigned ? ' is-placeholder' : ''}`}>{carrierLabel}</span>
-      )}
+          so a fresh assignment fills every field in one place. SIL-2142:
+          completed rows click through too — no dead static text. A live
+          issued trip routes through openEditor to the governed reassignment
+          flow. */}
+      <button
+        type="button"
+        className={`dispatch-assignment-cell__carrier dispatch-assignment-cell__carrier--action${unassigned ? ' is-placeholder' : ''}`}
+        onClick={() => void openEditor()}
+        aria-haspopup="dialog"
+        aria-label={unassigned
+          ? `Phân nhà xe · ${identity}`
+          : tripAccepted
+            ? `Đổi xe/biển số · ${carrierLabel} · ${identity}`
+            : `Sửa điều phối · ${carrierLabel} · ${identity}`}
+        title={unassigned
+          ? `Bấm để phân nhà xe và điều phối (xe/biển số, tài xế, phân loại…) · ${identity}`
+          : tripAccepted
+            ? 'Lái xe đã nhận lệnh — chỉ đổi được xe/biển số'
+            : canReassign
+              ? 'Chuyến đã phát lệnh — sửa điều phối sẽ cập nhật luôn lệnh đang chạy'
+              : `Bấm để phân nhà xe / sửa điều phối · ${identity}`}
+      >
+        {carrierLabel}
+      </button>
       <div className="dispatch-assignment-cell__vehicle-group">
         {/* SIL-518 (owner 26/10): a row without a plate renders NO placeholder
             line — the "CUS sẽ bổ sung" italic filler is noise (the owner: the

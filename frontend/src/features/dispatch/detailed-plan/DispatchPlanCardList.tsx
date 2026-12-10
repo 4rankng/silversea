@@ -445,11 +445,11 @@ export function DispatchPlanCardList({
                   the ⋯ trigger (desktop rail parity): the paper-plane arms
                   when issuable, and a row that can't issue keeps the button
                   LOCKED with its state reason so the stack never collapses.
-                  Completed cards stay bare — frozen history, exactly like the
-                  desktop row (the menu itself renders nothing for COMPLETED
-                  rows). */}
-              {!completed && (
-                <div className="dpcard__action">
+                  SIL-2142: completed cards drop only the send button — the ⋯
+                  menu stays, carrying 'Sửa điều phối' as their correction
+                  surface. */}
+              <div className="dpcard__action">
+                {!completed && (
                   <QuickIssueOrderButton
                     row={row}
                     onIssueOrder={onIssueOrder}
@@ -461,50 +461,48 @@ export function DispatchPlanCardList({
                       else sendTriggers.current.delete(rowKey);
                     }}
                   />
-                  <DispatchRowActionsMenu
-                    row={row}
-                    onEditPlan={onEditPlan}
-                    onChangeVehicle={onChangeVehicle}
-                    onChangeGroupTruckInline={onChangeGroupTruckInline}
-                    onAddLotsToGroup={onAddLotsToGroup}
-                    onCancelDispatch={onCancelDispatch}
-                    onUpdateExternalPlate={onUpdateExternalPlate}
-                    onOpenPair={onOpenPair}
-                    onUnmergeLclGroup={onUnmergeLclGroup}
-                    onDeleteLot={onDeleteLot}
-                    onStartLclMerge={onStartLclMerge}
-                    cardVerbs={{
-                      onQuickIssue: () => { sendTriggers.current.get(rowKey)?.click(); },
-                      quickIssueLockedReason,
-                      completeGranted: onCompleteExternalTrip != null,
-                      onComplete: canCompleteExternal && onCompleteExternalTrip != null
-                        ? () => onCompleteExternalTrip(row)
-                        : null,
-                      completeLockedReason,
-                    }}
-                    openRequest={menuRequest?.key === rowKey ? menuRequest : null}
-                    onOpenRequestConsumed={() => setMenuRequest(null)}
-                  />
-                </div>
-              )}
+                )}
+                <DispatchRowActionsMenu
+                  row={row}
+                  onEditPlan={onEditPlan}
+                  onChangeVehicle={onChangeVehicle}
+                  onChangeGroupTruckInline={onChangeGroupTruckInline}
+                  onAddLotsToGroup={onAddLotsToGroup}
+                  onCancelDispatch={onCancelDispatch}
+                  onUpdateExternalPlate={onUpdateExternalPlate}
+                  onOpenPair={onOpenPair}
+                  onUnmergeLclGroup={onUnmergeLclGroup}
+                  onDeleteLot={onDeleteLot}
+                  onStartLclMerge={onStartLclMerge}
+                  cardVerbs={{
+                    onQuickIssue: () => { sendTriggers.current.get(rowKey)?.click(); },
+                    quickIssueLockedReason,
+                    completeGranted: onCompleteExternalTrip != null,
+                    onComplete: canCompleteExternal && onCompleteExternalTrip != null
+                      ? () => onCompleteExternalTrip(row)
+                      : null,
+                    completeLockedReason,
+                  }}
+                  openRequest={menuRequest?.key === rowKey ? menuRequest : null}
+                  onOpenRequestConsumed={() => setMenuRequest(null)}
+                />
+              </div>
             </div>
-            {completed ? (
-              <div className="dpcard__info dpcard__info--static">{infoBlock}</div>
-            ) : (
-              <button
-                type="button"
-                className="dpcard__info"
-                aria-label={`Mở thao tác dòng · ${identity}`}
-                aria-haspopup="menu"
-                title="Mở thao tác dòng (Sửa điều phối · Ghép · Xóa lô…)"
-                onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  openMenuFromCard({ top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom });
-                }}
-              >
-                {infoBlock}
-              </button>
-            )}
+            {/* SIL-2142 — the info block opens the row menu on completed
+                cards too: their menu carries 'Sửa điều phối'. */}
+            <button
+              type="button"
+              className="dpcard__info"
+              aria-label={`Mở thao tác dòng · ${identity}`}
+              aria-haspopup="menu"
+              title="Mở thao tác dòng (Sửa điều phối · Ghép · Xóa lô…)"
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                openMenuFromCard({ top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom });
+              }}
+            >
+              {infoBlock}
+            </button>
             <div className="dpcard__body">
               <div className="dpcard__line dpcard__line--strong" title={cargoLine(row)}>{cargoLine(row)}</div>
               {/* SIL-1357 (KB §9.4) — Số tờ khai on its own wrapping line (a

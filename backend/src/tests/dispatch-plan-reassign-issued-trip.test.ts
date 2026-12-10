@@ -6,9 +6,12 @@
 //     reflects the plan, not just the fulfillment snapshot);
 //   * trip accepted → vehicle-only: an EXTERNAL plate change passes and
 //     syncs; a driver-dimension change 409s with the reason + allowed path;
-//   * terminal states keep today's refusals (lot COMPLETED → lot message;
-//     trip COMPLETED → the issued-order message); unassign on a live trip
-//     points at Hủy phân xe.
+//   * SIL-2142 — a COMPLETED lot/trip is no longer frozen: the row's
+//     freight/transport correction saves (and syncs the identity onto the
+//     completed trip); an old-client save that cannot prove the completion
+//     predates the edit still hears the acceptance race (SIL-1244 round 2);
+//     a CANCELED lot keeps the lot message; unassign on a live trip points
+//     at Hủy phân xe.
 // Harness: throwaway schema-only DB behind the REAL dispatch-planning router
 // with a stub auth layer (lcl-cost-group-add-members pattern).
 import { after, before, describe, test } from 'node:test';
@@ -42,9 +45,10 @@ let trip1Id: number;
 // lot S2: issued EXTERNAL trip, IN_TRANSIT, driver accepted
 let ff2Id: number;
 let trip2Id: number;
-// lot S3: COMPLETED lot (terminal lot status must still 409 with the lot message)
+// lot S3: COMPLETED lot — SIL-2142 opens the row's freight/transport correction
 let ff3Id: number;
-// lot S4: DISPATCHED lot whose trip is COMPLETED (terminal trip → issued-order message)
+// lot S4: DISPATCHED lot whose trip is COMPLETED (no ORDER_RECEIVED) — the
+// transport correction passes and syncs onto the completed trip
 let ff4Id: number;
 // lot S5: issued OWN trip, IN_TRANSIT, driver accepted (vehicle-only law, OWN side)
 let ff5Id: number;
@@ -62,6 +66,8 @@ let ff8Id: number;
 // lot S9: non-acceptance lot-version churn (another editor's save) on an
 // unaccepted row — the generic version conflict must stay
 let ff9Id: number;
+// lot S10: CANCELED lot — the one terminal lot status that still refuses
+let ff10Id: number;
 
 let idemSeq = 0;
 function patchPlan(fulfillmentId: number, body: Record<string, unknown>, expectedVersions: { fulfillment: number; shipment: number }) {
@@ -154,12 +160,13 @@ before(async () => {
     values (${trip2.id}, 'EXTERNAL', ${externalCarrierId}, 'CUSTOMER', '58X-1236.1', 'Tài Xế Ngoài', '0900000001')`;
   await sql`insert into driver_progress_events (trip_id, driver_id, event_type, occurred_at) values (${trip2.id}, ${driverD1Id}, 'ORDER_RECEIVED', now())`;
 
-  // S3 — lot COMPLETED: the terminal lot gate dominates (live trip present).
+  // S3 — lot COMPLETED: SIL-2142 opens the row's freight/transport surface
+  // (no live trip here — the save lands on the fulfillment row alone).
   const s3 = await lot('S1236-C', 'COMPLETED');
   ff3Id = s3.ffId;
 
-  // S4 — lot DISPATCHED but its trip COMPLETED: frozen history keeps the
-  // issued-order refusal.
+  // S4 — lot DISPATCHED but its trip COMPLETED: the transport correction
+  // passes and syncs onto the completed trip (no acceptance to race about).
   const s4 = await lot('S1236-D', 'DISPATCHED');
   ff4Id = s4.ffId;
   await sql`update shipment_fulfillments set planned_carrier_type = 'OWN', planned_vehicle_plate_number = '29A-123.01' where id = ${ff4Id}`;
@@ -229,6 +236,10 @@ before(async () => {
     returning id`;
   await sql`insert into trip_carrier_info (trip_id, carrier_type) values (${trip9.id}, 'OWN')`;
   await sql`update shipments set version = version + 1 where id = ${s9.lotId}`;
+
+  // S10 — a CANCELED lot: the one terminal lot status that still refuses.
+  const s10 = await lot('S1236-K', 'CANCELED');
+  ff10Id = s10.ffId;
 
   // Dynamic import is REQUIRED here: the router transitively imports db,
   // whose drizzle client binds DATABASE_URL at module init.
@@ -404,18 +415,57 @@ describe('SIL-1236 — plan save on an issued row (KB §2.3.5)', () => {
     assert.equal(trip.version, 1, 'the refusal saves nothing');
   });
 
-  test('a COMPLETED lot still refuses with the lot message', async () => {
-    const res = await patchPlan(ff3Id, { carrierType: 'OWN', truckId: truckAId }, { fulfillment: 1, shipment: 1 });
+  test('SIL-2142 — a COMPLETED lot\'s plan row saves its freight/transport correction', async () => {
+    const res = await patchPlan(ff3Id, {
+      carrierType: 'OWN', truckId: truckAId,
+      plannedRevenue: 3800000, plannedCarrierCost: 3200000,
+    }, { fulfillment: 1, shipment: 1 });
+    assert.equal(res.status, 200);
+    const [ff] = await sql`select planned_carrier_type, planned_vehicle_plate_number, planned_revenue, planned_carrier_cost, version from shipment_fulfillments where id = ${ff3Id}`;
+    assert.equal(ff.planned_carrier_type, 'OWN');
+    assert.equal(ff.planned_vehicle_plate_number, '29A-123.01');
+    assert.equal(ff.planned_revenue, '3800000');
+    assert.equal(ff.planned_carrier_cost, '3200000');
+    assert.equal(ff.version, 2);
+  });
+
+  test('SIL-2142 — a COMPLETED trip\'s plan save syncs the transport correction (no acceptance to race)', async () => {
+    const res = await patchPlan(ff4Id, { carrierType: 'OWN', truckId: truckBId }, { fulfillment: 1, shipment: 1 });
+    assert.equal(res.status, 200);
+    const [trip] = await sql`select truck_id, driver_id, trailer_id, version, status from trips where fulfillment_id = ${ff4Id} and status = 'COMPLETED'`;
+    assert.equal(trip.status, 'COMPLETED');
+    assert.equal(trip.truck_id, truckBId);
+    assert.equal(trip.driver_id, driverD2Id);
+    assert.equal(trip.trailer_id, trailerBId);
+    assert.equal(trip.version, 2);
+  });
+
+  test('SIL-2142 — completed trip opened with the driver already acknowledged: the snapshot disarms the race and the freight correction saves', async () => {
+    // The current editor declares `expectedDriverAccepted: true` when its
+    // open-time snapshot saw the acceptance: on a COMPLETED row the
+    // acceptance is history, not a mid-edit race, so a freight-only save
+    // passes and the completed trip keeps its stored assignment untouched.
+    const res = await patchPlan(ff7Id, {
+      carrierType: 'OWN',
+      plannedRevenue: 3800000,
+      plannedCarrierCost: 3200000,
+      expectedDriverAccepted: true,
+    }, { fulfillment: 1, shipment: 1 });
+    assert.equal(res.status, 200);
+    const [ff] = await sql`select planned_revenue, planned_carrier_cost from shipment_fulfillments where id = ${ff7Id}`;
+    assert.equal(ff.planned_revenue, '3800000');
+    assert.equal(ff.planned_carrier_cost, '3200000');
+    const [trip] = await sql`select version, truck_id, driver_id from trips where fulfillment_id = ${ff7Id} and status = 'COMPLETED'`;
+    assert.equal(trip.truck_id, truckAId);
+    assert.equal(trip.driver_id, driverD1Id);
+    assert.equal(trip.version, 1, 'a freight-only save does not churn the completed trip');
+  });
+
+  test('a CANCELED lot still refuses with the lot message', async () => {
+    const res = await patchPlan(ff10Id, { carrierType: 'OWN', truckId: truckAId }, { fulfillment: 1, shipment: 1 });
     assert.equal(res.status, 409);
     const body = await res.json() as { error: string };
     assert.equal(body.error, 'Lô hàng đã kết thúc, không thể lưu kế hoạch.');
-  });
-
-  test('a COMPLETED trip still refuses with the issued-order message', async () => {
-    const res = await patchPlan(ff4Id, { carrierType: 'OWN', truckId: truckBId }, { fulfillment: 1, shipment: 1 });
-    assert.equal(res.status, 409);
-    const body = await res.json() as { error: string };
-    assert.equal(body.error, 'Không thể sửa kế hoạch sau khi đã phát hành lệnh điều xe.');
   });
 
   test('SIL-1244 QA repro (IN_TRANSIT acceptance mid-edit): the reception notice wins over the stale lot version the acceptance itself bumped', async () => {

@@ -171,10 +171,12 @@ describe('SIL-1357 — ⋯ menu đủ "Hoàn thành" + "Phát lệnh" theo trạ
     expect([...menu.querySelectorAll('[role="menuitem"]')].some((b) => b.textContent === 'Hoàn thành')).toBe(false);
   });
 
-  it('đã hoàn thành: menu đóng băng — không trigger, không menu (DIS-09)', () => {
+  it('SIL-2142 — đã hoàn thành: menu ⋯ còn lại đúng Sửa điều phối (không verb vòng đời)', () => {
     renderCards([row({ taskStatus: 'COMPLETED' })]);
-    expect(document.querySelector('.dpcard .dispatch-row-menu__trigger')).toBeNull();
-    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(document.querySelector('.dpcard .dispatch-row-menu__trigger') as HTMLElement);
+    const menu = screen.getByRole('menu', { name: /Thao tác dòng/ });
+    const items = [...menu.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent);
+    expect(items).toEqual(['Sửa điều phối']);
   });
 });
 

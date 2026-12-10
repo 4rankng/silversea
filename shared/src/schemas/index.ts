@@ -317,6 +317,11 @@ export const updateTripFiguresSchema = z.preprocess(
   revenue: nonNegNumeric.optional(),
   revenueEmptyReturn: nonNegNumeric.optional(),
   revenueCombine: nonNegNumeric.optional(),
+  /** M2.1 — the revenue-override reason rides the figures payload itself:
+   *  the completed-trip funnel injects the caller's governance reason here
+   *  so an auto-priced (TIER/TABLE) correction saves without a second
+   *  prompt. Absent on untouched-revenue saves. */
+  revenueOverrideReason: z.string().max(1000).optional(),
   customerCommission: nonNegNumeric.optional(),
   tripWageDays: z.number().int().nonnegative().optional(),
   twoPointDeliveryBonus: nonNegNumeric.optional(),

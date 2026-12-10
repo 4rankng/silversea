@@ -221,6 +221,10 @@ router.post('/bulk-figures', declareMaterialWrite('trips.bulk-figures', { method
                   expectedVersion: parsedFigures.data.version,
                   userId: user.userId,
                   userRole: user.role,
+                  // M2.1: the row's correction reason doubles as the
+                  // revenue-override reason when the quick edit moves an
+                  // auto-priced revenue.
+                  revenueOverrideReason: governanceReason ?? parsedFigures.data.revenueOverrideReason,
                 },
                 makerId: user.userId,
                 makerRole: user.role,

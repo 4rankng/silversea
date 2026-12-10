@@ -111,7 +111,7 @@ describe('SIL-1236 — row menu Đổi nhà xe/BKS on issued rows', () => {
     expect(items).toHaveLength(1);
   });
 
-  it('a COMPLETED row renders no menu at all — frozen history', () => {
+  it('SIL-2142 — a COMPLETED row keeps its ⋯ menu with exactly one verb: Sửa điều phối', () => {
     const { container } = render(
       <DispatchRowActionsMenu
         row={makeRow({ taskStatus: 'COMPLETED', dispatch: { tripId: 1, tripStatus: 'COMPLETED' } })}
@@ -119,6 +119,10 @@ describe('SIL-1236 — row menu Đổi nhà xe/BKS on issued rows', () => {
         onChangeGroupTruckInline={vi.fn()}
       />,
     );
-    expect(container.querySelector('.dispatch-row-menu__trigger')).toBeNull();
+    fireEvent.click(container.querySelector('.dispatch-row-menu__trigger') as HTMLElement);
+    expect(screen.getByRole('menuitem', { name: 'Sửa điều phối' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Hủy phân xe' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Đổi nhà xe/BKS' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Xóa lô' })).toBeNull();
   });
 });

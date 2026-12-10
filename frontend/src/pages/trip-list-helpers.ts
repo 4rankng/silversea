@@ -63,7 +63,18 @@ export function figuresPayloadFromDraft(trip: TripDetail, draft: TripQuickEditDr
   const driverSalary = parseDraftNumber(draft.driverSalary);
   const revenue = parseDraftNumber(draft.revenue);
   const fuelLitersChanged = draft.fuelLiters !== original.fuelLiters;
+  const roadAllowanceChanged = draft.roadAllowance !== original.roadAllowance;
+  const driverSalaryChanged = draft.driverSalary !== original.driverSalary;
+  const revenueChanged = draft.revenue !== original.revenue;
 
+  // SIL-2142 — the quick edit sends the DELTA: only the columns the operator
+  // changed, plus the schema-required echoes (legs/version/fuelMode). The
+  // governed completed-trip funnel scope-checks a dispatcher's payload
+  // against the trip's stored row, so the old full-figure echo (built with
+  // null→0 coercions) refused untouched rows wholesale; a delta cannot trip
+  // the guard, and the server keeps every absent key's stored value
+  // (updateTripFigures keep-current law). fuelMode stays an explicit echo:
+  // the schema requires it and an unchanged echo passes the guard unchanged.
   return {
     legs: (trip.legs ?? []).map((leg) => ({
       sequence: leg.sequence,
@@ -73,32 +84,19 @@ export function figuresPayloadFromDraft(trip: TripDetail, draft: TripQuickEditDr
       loadingType: leg.loadingType,
     })),
     version: trip.version,
-    departureDate: trip.departureDate,
-    routeId: trip.routeId,
     fuelMode: fuelLitersChanged ? FuelMode.FLAT_RATE : trip.fuelMode,
-    fuelLitersOverride: fuelLitersChanged ? (fuelLiters ?? null) : (trip.fuelLitersOverride != null ? Number(trip.fuelLitersOverride) : null),
-    fuelSupplementLiters: Number(trip.fuelSupplementLiters ?? 0),
-    fuelSupplementReason: trip.fuelSupplementReason ?? undefined,
-    fuelActualUnitPrice: trip.fuelActualUnitPrice != null ? Number(trip.fuelActualUnitPrice) : null,
-    fuelSupplierId: trip.fuelSupplierId ?? null,
-    tollsDiscount: Number(trip.tollsDiscount ?? 0),
-    tollsAddition: Number(trip.tollsAddition ?? 0),
-    tollsStations: trip.tollsStations ?? 0,
-    hasReturnCargo: trip.hasReturnCargo ?? false,
-    roadAllowanceOverride: roadAllowance ?? null,
-    driverSalary: driverSalary ?? 0,
-    revenue: revenue ?? 0,
-    customerCommission: Number(trip.customerCommission ?? 0),
-    tripWageDays: trip.tripWageDays ?? undefined,
-    twoPointDeliveryBonus: Number(trip.twoPointDeliveryBonus ?? 0),
-    vehicleShiftAllowance: Number(trip.vehicleShiftAllowance ?? 0),
-    notes: trip.notes ?? undefined,
-    carrierType: trip.carrierType,
-    externalCarrierId: trip.externalCarrierId ?? undefined,
-    externalFreightCost: trip.externalFreightCost != null ? Number(trip.externalFreightCost) : undefined,
-    externalPlateNumber: trip.externalPlateNumber ?? undefined,
-    externalDriverName: trip.externalDriverName ?? undefined,
-    externalDriverPhone: trip.externalDriverPhone ?? undefined,
+    ...(fuelLitersChanged
+      ? { fuelLitersOverride: fuelLiters ?? null }
+      : {}),
+    ...(roadAllowanceChanged
+      ? { roadAllowanceOverride: roadAllowance ?? null }
+      : {}),
+    ...(driverSalaryChanged
+      ? { driverSalary: driverSalary ?? 0 }
+      : {}),
+    ...(revenueChanged
+      ? { revenue: revenue ?? 0 }
+      : {}),
   };
 }
 

@@ -175,6 +175,44 @@ export async function updateTripFigures(
       throw new ApiError(409, 'Dữ liệu đã bị thay đổi bởi người khác. Vui lòng tải lại trang.');
     }
 
+    // SIL-2142 — delta-safe echo resolution: an ABSENT figure key means
+    // "untouched — keep the stored value", never "reset to zero/null". The
+    // trips edit form and the bulk quick-edit send only the fields the
+    // operator changed (a completed-trip correction is scope-checked on the
+    // restricted keys it actually carries), so the legacy zero-default
+    // writes below must resolve untouched keys from the locked row instead
+    // of clobbering stored cost data. Explicit values — including explicit
+    // null clears on the override fields — still win.
+    const resolvedFigures = {
+      fuelLitersOverride: data.fuelLitersOverride !== undefined
+        ? data.fuelLitersOverride
+        : (trip.fuelLitersOverride != null ? Number(trip.fuelLitersOverride) : null),
+      fuelSupplementLiters: data.fuelSupplementLiters !== undefined
+        ? data.fuelSupplementLiters
+        : Number(trip.fuelSupplementLiters || 0),
+      fuelSupplementReason: data.fuelSupplementReason !== undefined
+        ? data.fuelSupplementReason
+        : (trip.fuelSupplementReason ?? undefined),
+      fuelActualUnitPrice: data.fuelActualUnitPrice !== undefined
+        ? data.fuelActualUnitPrice
+        : (trip.fuelActualUnitPrice != null ? Number(trip.fuelActualUnitPrice) : null),
+      tollsDiscount: data.tollsDiscount !== undefined
+        ? data.tollsDiscount
+        : Number(trip.tollsDiscount || 0),
+      tollsAddition: data.tollsAddition !== undefined
+        ? data.tollsAddition
+        : Number(trip.tollsAddition || 0),
+      hasReturnCargo: data.hasReturnCargo !== undefined
+        ? data.hasReturnCargo
+        : (trip.hasReturnCargo ?? false),
+      roadAllowanceOverride: data.roadAllowanceOverride !== undefined
+        ? data.roadAllowanceOverride
+        : (trip.roadAllowanceOverride != null ? Number(trip.roadAllowanceOverride) : null),
+      notes: data.notes !== undefined
+        ? data.notes
+        : (trip.notes ?? undefined),
+    };
+
     // Ticket 111026105630 (FB-038 / FB-072 reopen): the edit form claims the
     // rig like every other surface. Only a save that MOVES the claim runs the
     // guard — a truck swap or a departure-date change. Unrelated figure edits
@@ -473,31 +511,31 @@ export async function updateTripFigures(
     const totalsInput = {
       legs: normalizedLegs.map(l => ({ sequence: l.sequence, km: l.km, loadingType: l.loadingType })),
       fuelMode: data.fuelMode,
-      fuelLitersOverride: data.fuelLitersOverride ?? null,
-      fuelSupplementLiters: data.fuelSupplementLiters ?? 0,
+      fuelLitersOverride: resolvedFigures.fuelLitersOverride,
+      fuelSupplementLiters: resolvedFigures.fuelSupplementLiters,
       fuelLoadedNorm: fuelLoadedNormApplied,
       fuelEmptyNorm: fuelEmptyNormApplied,
       fuelPerTripSupplement: fuelSupplementNormApplied,
       fuelUnitPrice: fuelPriceApplied,
-      fuelActualUnitPrice: data.fuelActualUnitPrice ?? null,
+      fuelActualUnitPrice: resolvedFigures.fuelActualUnitPrice,
       isMountainRoute: route ? !!route.isMountain : false,
       mountainFixedAllowance: fuelFixedAllowanceApplied > 0 ? fuelFixedAllowanceApplied : null,
       roadAllowanceBase: roadAllowanceBaseApplied,
-      tollsDiscount: data.tollsDiscount ?? 0,
-      tollsAddition: data.tollsAddition ?? 0,
+      tollsDiscount: resolvedFigures.tollsDiscount,
+      tollsAddition: resolvedFigures.tollsAddition,
       tollsStations: data.tollsStations ?? Number(trip.tollsStations ?? 0),
       // Preserve system-managed backhaul dedup across recalc; pair flow is the writer.
       tollDeduction: data.tollDeduction ?? Number(trip.tollDeduction ?? 0),
       tollPerStation: tollPerStationApplied,
       reconciledTollCost: trip.reconciledTollCost == null ? null : Number(trip.reconciledTollCost),
       reconciledExtraCost: Number(trip.reconciledExtraCost ?? 0),
-      hasReturnCargo: data.hasReturnCargo ?? false,
+      hasReturnCargo: resolvedFigures.hasReturnCargo,
       returnCargoBonus: returnCargoBonusApplied,
       revenue,
       driverSalary,
       twoPointDeliveryBonus,
       vehicleShiftAllowance,
-      roadAllowanceOverride: data.roadAllowanceOverride ?? null,
+      roadAllowanceOverride: resolvedFigures.roadAllowanceOverride,
       vatRate: tripVatRate,
       carrierType: (data.carrierType !== undefined ? data.carrierType : trip.carrierType) as 'OWN' | 'EXTERNAL',
       externalFreightCost: Number(data.externalFreightCost !== undefined ? (data.externalFreightCost ?? 0) : (trip.externalFreightCost ?? 0)),
@@ -567,18 +605,18 @@ export async function updateTripFigures(
       fuelFixedAllowanceApplied: String(fuelFixedAllowanceApplied),
       roadAllowanceBaseApplied: String(roadAllowanceBaseApplied),
       fuelMode: data.fuelMode,
-      fuelLitersOverride: data.fuelLitersOverride != null ? String(data.fuelLitersOverride) : null,
-      fuelSupplementLiters: String(data.fuelSupplementLiters || 0),
-      fuelSupplementReason: data.fuelSupplementReason ?? null,
-      fuelActualUnitPrice: data.fuelActualUnitPrice != null ? String(data.fuelActualUnitPrice) : null,
+      fuelLitersOverride: resolvedFigures.fuelLitersOverride != null ? String(resolvedFigures.fuelLitersOverride) : null,
+      fuelSupplementLiters: String(resolvedFigures.fuelSupplementLiters || 0),
+      fuelSupplementReason: resolvedFigures.fuelSupplementReason ?? null,
+      fuelActualUnitPrice: resolvedFigures.fuelActualUnitPrice != null ? String(resolvedFigures.fuelActualUnitPrice) : null,
       fuelSupplierId: data.fuelSupplierId !== undefined ? data.fuelSupplierId : trip.fuelSupplierId,
-      tollsDiscount: String(data.tollsDiscount || 0),
-      tollsAddition: String(data.tollsAddition || 0),
+      tollsDiscount: String(resolvedFigures.tollsDiscount || 0),
+      tollsAddition: String(resolvedFigures.tollsAddition || 0),
       tollsStations: data.tollsStations ?? trip.tollsStations ?? 0,
       tollDeduction: String(data.tollDeduction ?? Number(trip.tollDeduction ?? 0)),
-      hasReturnCargo: data.hasReturnCargo ?? false,
+      hasReturnCargo: resolvedFigures.hasReturnCargo,
       driverSalary: String(driverSalary),
-      roadAllowanceOverride: data.roadAllowanceOverride != null ? String(data.roadAllowanceOverride) : null,
+      roadAllowanceOverride: resolvedFigures.roadAllowanceOverride != null ? String(resolvedFigures.roadAllowanceOverride) : null,
       fuelLiters: String(totals.totalFuelLiters),
       totalFuelCost: String(totals.totalFuelCost),
       fuelSurchargeAmount: String(fuelSurcharge.amount),
@@ -600,7 +638,7 @@ export async function updateTripFigures(
       revenueOverriddenBy,
       revenueOverriddenAt,
       revenueOverrideReason,
-      notes: data.notes ?? null,
+      notes: resolvedFigures.notes ?? null,
       carrierType: data.carrierType !== undefined ? data.carrierType : trip.carrierType,
       externalEntityId: data.externalCarrierId !== undefined ? data.externalCarrierId : trip.externalEntityId,
       externalEntityType: data.externalCarrierId !== undefined ? (data.externalCarrierId != null ? 'CUSTOMER' : null) : trip.externalEntityType,

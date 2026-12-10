@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FuelMode, TripStatus, tripContainerBatchSchema } from '@tingting/shared';
 import type { TripDetail } from '@tingting/shared';
 import { api, ApiError } from '../lib/api';
-import { stripDecimalTrailingZeros } from '../lib/format';
+import { businessDateISO, stripDecimalTrailingZeros } from '../lib/format';
 import { tripClient } from '../api/tripClient';
 import { qk } from '../api/keys';
 import { useToast } from '../components/shared/Toast';
@@ -345,27 +345,86 @@ const handleSubmit = useCallback(
 
       if (isEditMode && existingTrip) {
         const original = editBaselineRef.current.trip ?? existingTrip;
+        // SIL-2142 — a COMPLETED-trip correction rides the governed funnel,
+        // whose dispatcher scope-check compares every RESTRICTED key the
+        // payload carries against the trip's stored row. The form therefore
+        // sends the DELTA: a restricted figure the operator did not touch
+        // drops out entirely (the server keeps the stored value), so an
+        // untouched echo can never trip the guard through null↔0/'' drift,
+        // and the scope refusal fires only when the operator truly changes a
+        // cost-side figure (nhiên liệu, cầu đường, lương, hoa hồng) — with
+        // the correct-law message. Seeds mirror useTripFormState's
+        // initializers field for field; non-completed trips keep the full
+        // payload (carry() is always true there).
+        const completedDelta = existingTrip.status === TripStatus.COMPLETED;
+        const carry = (changed: boolean) => (completedDelta ? changed : true);
+        const seedCustomerId = String(original.customerId);
+        const seedRouteId = String(original.routeId);
+        const seedDepartureDate = original.departureDate;
+        const seedCompletedAt = original.completedAt ? businessDateISO(new Date(original.completedAt)) : '';
+        const seedFuelLitersOverride = original.fuelLitersOverride ? stripDecimalTrailingZeros(original.fuelLitersOverride) : '';
+        const seedFuelSupplementLiters = original.fuelSupplementLiters ? stripDecimalTrailingZeros(original.fuelSupplementLiters) : '';
+        const seedFuelSupplementReason = original.fuelSupplementReason ? original.fuelSupplementReason : '';
+        const seedFuelActualUnitPrice = original.fuelActualUnitPrice != null ? stripDecimalTrailingZeros(original.fuelActualUnitPrice) : '';
+        const seedFuelSupplierId = original.fuelSupplierId;
+        const seedTollsDiscount = original.tollsDiscount ? stripDecimalTrailingZeros(original.tollsDiscount) : '';
+        const seedTollsAddition = original.tollsAddition ? stripDecimalTrailingZeros(original.tollsAddition) : '';
+        const seedTollsStations = original.tollsStations != null ? String(original.tollsStations) : '';
+        const seedHasReturnCargo = !!original.hasReturnCargo;
+        const seedRoadAllowanceOverride = original.roadAllowanceOverride != null ? stripDecimalTrailingZeros(original.roadAllowanceOverride) : '';
+        const seedDriverSalary = original.driverSalary ? stripDecimalTrailingZeros(original.driverSalary) : '';
+        const seedCustomerCommission = original.customerCommission ? stripDecimalTrailingZeros(original.customerCommission) : '0';
+        const seedTripWageDays = original.tripWageDays ? String(original.tripWageDays) : '';
+        const seedTwoPointDeliveryBonus = original.twoPointDeliveryBonus && Number(original.twoPointDeliveryBonus) > 0 ? stripDecimalTrailingZeros(original.twoPointDeliveryBonus) : '';
+        const seedVehicleShiftAllowance = original.vehicleShiftAllowance && Number(original.vehicleShiftAllowance) > 0 ? stripDecimalTrailingZeros(original.vehicleShiftAllowance) : '';
         const payload = {
-          customerId: Number(s.customerId),
-          routeId: s.routeId ? Number(s.routeId) : undefined,
-          departureDate: s.departureDate || undefined,
-          completedAt: s.completedAt || undefined,
+          ...(carry(s.customerId !== seedCustomerId) ? { customerId: Number(s.customerId) } : {}),
+          ...(carry(s.routeId !== seedRouteId && s.routeId !== '') ? { routeId: Number(s.routeId) } : {}),
+          ...(carry(s.departureDate !== seedDepartureDate && s.departureDate !== '') ? { departureDate: s.departureDate } : {}),
+          ...(carry(s.completedAt !== seedCompletedAt && s.completedAt !== '') ? { completedAt: s.completedAt } : {}),
           // Untouched blank suggestions drop out — no invented empty endpoints.
           legs: legs
             .filter(l => l.origin.trim() || l.destination.trim() || String(l.km).trim())
             .map(l => ({ sequence: l.sequence, origin: l.origin.trim(), destination: l.destination.trim(), km: Number(l.km), loadingType: l.loadingType })),
           version: original.version,
           fuelMode: s.fuelMode,
-          fuelLitersOverride: s.fuelMode === FuelMode.FLAT_RATE ? (s.fuelLitersOverride ? Number(s.fuelLitersOverride) : 0) : undefined,
-          fuelSupplementLiters: s.fuelSupplementLiters ? Number(s.fuelSupplementLiters) : 0,
-          fuelSupplementReason: s.fuelSupplementReason.trim() || undefined,
-          tollsDiscount: moneyOrZero(s.tollsDiscount),
-          tollsAddition: moneyOrZero(s.tollsAddition),
-          tollsStations: s.tollsStations ? Number(s.tollsStations) : 0,
-          hasReturnCargo: s.hasReturnCargo,
-          driverSalary: moneyOrUndefined(s.driverSalary),
-          twoPointDeliveryBonus: moneyOrZero(s.twoPointDeliveryBonus),
-          vehicleShiftAllowance: moneyOrZero(s.vehicleShiftAllowance),
+          ...(carry(s.fuelLitersOverride !== seedFuelLitersOverride)
+            ? { fuelLitersOverride: s.fuelMode === FuelMode.FLAT_RATE ? (s.fuelLitersOverride ? Number(s.fuelLitersOverride) : 0) : undefined }
+            : {}),
+          ...(carry(s.fuelSupplementLiters !== seedFuelSupplementLiters)
+            ? { fuelSupplementLiters: s.fuelSupplementLiters ? Number(s.fuelSupplementLiters) : 0 }
+            : {}),
+          ...(carry(s.fuelSupplementReason !== seedFuelSupplementReason)
+            ? { fuelSupplementReason: s.fuelSupplementReason.trim() || undefined }
+            : {}),
+          ...(carry(s.fuelActualUnitPrice !== seedFuelActualUnitPrice)
+            ? { fuelActualUnitPrice: moneyOrNull(s.fuelActualUnitPrice) }
+            : {}),
+          ...(carry(s.fuelSupplierId !== seedFuelSupplierId)
+            ? { fuelSupplierId: s.fuelSupplierId !== null ? s.fuelSupplierId : null }
+            : {}),
+          ...(carry(s.tollsDiscount !== seedTollsDiscount) ? { tollsDiscount: moneyOrZero(s.tollsDiscount) } : {}),
+          ...(carry(s.tollsAddition !== seedTollsAddition) ? { tollsAddition: moneyOrZero(s.tollsAddition) } : {}),
+          ...(carry(s.tollsStations !== seedTollsStations)
+            ? { tollsStations: s.tollsStations ? Number(s.tollsStations) : 0 }
+            : {}),
+          ...(carry(s.hasReturnCargo !== seedHasReturnCargo) ? { hasReturnCargo: s.hasReturnCargo } : {}),
+          ...(carry(s.roadAllowanceOverride !== seedRoadAllowanceOverride)
+            ? { roadAllowanceOverride: moneyOrNull(s.roadAllowanceOverride) }
+            : {}),
+          ...(carry(s.driverSalary !== seedDriverSalary) ? { driverSalary: moneyOrUndefined(s.driverSalary) } : {}),
+          ...(carry(s.customerCommission !== seedCustomerCommission)
+            ? { customerCommission: moneyOrZero(s.customerCommission) }
+            : {}),
+          ...(carry(s.tripWageDays !== seedTripWageDays)
+            ? { tripWageDays: s.tripWageDays ? Number(s.tripWageDays) : undefined }
+            : {}),
+          ...(carry(s.twoPointDeliveryBonus !== seedTwoPointDeliveryBonus)
+            ? { twoPointDeliveryBonus: moneyOrZero(s.twoPointDeliveryBonus) }
+            : {}),
+          ...(carry(s.vehicleShiftAllowance !== seedVehicleShiftAllowance)
+            ? { vehicleShiftAllowance: moneyOrZero(s.vehicleShiftAllowance) }
+            : {}),
           // Revenue is split-based; `revenue` is derived and recomputed
           // server-side from the splits. Send splits as `undefined` when
           // untouched (NOT 0) so resolveRevenue preserves stored revenue, and
@@ -374,11 +433,6 @@ const handleSubmit = useCallback(
           revenueEmptyReturn: moneyOrUndefined(s.revenueEmptyReturn),
           revenueCombine: moneyOrUndefined(s.revenueCombine),
           notes: s.notes.trim(),
-          roadAllowanceOverride: moneyOrNull(s.roadAllowanceOverride),
-          fuelActualUnitPrice: moneyOrNull(s.fuelActualUnitPrice),
-          fuelSupplierId: s.fuelSupplierId !== null ? s.fuelSupplierId : null,
-          customerCommission: moneyOrZero(s.customerCommission),
-          tripWageDays: s.tripWageDays ? Number(s.tripWageDays) : undefined,
           carrierType: s.carrierType,
           externalCarrierId: externalCarrierEditValue(original, s.carrierType, s.externalCarrierId ?? null),
           externalFreightCost: s.carrierType === 'EXTERNAL' ? moneyOrNull(s.externalFreightCost) : null,

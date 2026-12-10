@@ -1440,17 +1440,22 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
   // Union of the strongest guards from every legacy single-field endpoint.
   await assertActorCanAccessShipment(tx, shipment.id, input.actor, { write: true });
   await assertShipmentAccountingUnlocked(tx, shipment.id);
-  // Per-container planning: only terminal lot statuses block plan saves. A
-  // partially-dispatched lot keeps its remaining READY rows editable — the
-  // lot status flips to DISPATCHED as soon as the first container's order is
-  // issued, and the old READY_FOR_DISPATCH-only guard stranded the 2nd
-  // container's planning entirely (2026-09-09 bug: the dispatcher could not
-  // save the driver-note tags on the remaining container, and the UI mapped
-  // the 409 to a misleading "reload" banner). Mirrors the 2026-09-05
-  // issuance-side fix in dispatch-planning-commands.service.ts; the per-row
-  // live-trip guard below is what keeps issued rows un-editable.
+  // Per-container planning: only a CANCELED lot blocks plan saves now
+  // (SIL-2142 — a COMPLETED lot's plan row is the dispatcher's lawful edit
+  // surface for cước đầu vào–đầu ra + vận chuyển: the same freight/transport
+  // scope the trip-figure guard grants on completed trips; the trip-side
+  // acceptance and driver laws below still bound what a save may touch, and
+  // accounting-locked lots refuse above). A partially-dispatched lot keeps
+  // its remaining READY rows editable — the lot status flips to DISPATCHED
+  // as soon as the first container's order is issued, and the old
+  // READY_FOR_DISPATCH-only guard stranded the 2nd container's planning
+  // entirely (2026-09-09 bug: the dispatcher could not save the driver-note
+  // tags on the remaining container, and the UI mapped the 409 to a
+  // misleading "reload" banner). Mirrors the 2026-09-05 issuance-side fix in
+  // dispatch-planning-commands.service.ts; the per-row live-trip guard below
+  // is what keeps issued rows un-editable.
   const planSaveStatus = canonicalShipmentStatus(shipment.status);
-  if (planSaveStatus === 'COMPLETED' || planSaveStatus === 'CANCELED') {
+  if (planSaveStatus === 'CANCELED') {
     throw new ApiError(409, 'Lô hàng đã kết thúc, không thể lưu kế hoạch.');
   }
   // SIL-1244 (KB §2.3.5) — mid-edit reception race: the editor's snapshot
@@ -1468,8 +1473,20 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
   // and names the driver/plate; a save without the snapshot (old client) still
   // answers the acceptance once the trip reached its terminal state.
   const liveTrip = await loadLiveTripForFulfillment(tx, input.fulfillmentId);
+  // SIL-1244 round 3 (SIL-2142) — completed-trip rows are no longer frozen:
+  // the editor may save freight/transport corrections on them. The probe's
+  // blanket completed-trip arm had to narrow accordingly. Three-state
+  // contract: `false` = the editor's open-time snapshot saw the driver
+  // unacknowledged (any mid-edit reception refuses); `true` = the snapshot
+  // saw the driver already acknowledged (a completed row opened by the
+  // current client — its acceptance is history, not a race, so the save
+  // proceeds under the acceptance laws below); `undefined` = old client
+  // with no snapshot — on a COMPLETED trip the save cannot prove the
+  // completion predates the edit, so the probe still arms (the SIL-1244
+  // round-2 law: the editor hears the reception, never the generic
+  // refusal). Live trips keep the snapshot arm unchanged.
   const raceProbeArmed = input.expectedDriverAccepted === false
-    || liveTrip?.status === TripStatus.COMPLETED;
+    || (liveTrip?.status === TripStatus.COMPLETED && input.expectedDriverAccepted === undefined);
   if (raceProbeArmed) {
     const acceptance = await loadFulfillmentAcceptance(tx, input.fulfillmentId);
     if (acceptance != null) {
@@ -1516,9 +1533,13 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
   // already answered above — ahead of the generic version guards, so an
   // acceptance that landed inside the edit window always names the driver.
   if (liveTrip != null) {
-    if (liveTrip.status === TripStatus.COMPLETED) {
-      throw new ApiError(409, 'Không thể sửa kế hoạch sau khi đã phát hành lệnh điều xe.');
-    }
+    // SIL-2142 — the COMPLETED-trip blanket refusal is gone: a completed
+    // row's save flows through the same acceptance-scoped laws below (driver
+    // protected after ORDER_RECEIVED, vehicle-only moves, driver kept), the
+    // trip-sync writes the corrected identity onto the completed trip the
+    // same way the trip-figure surface allows dispatcher corrections on
+    // completed trips, and the race probe above refuses the unproven
+    // old-client save.
     if (input.carrierType == null) {
       throw new ApiError(409, 'Chuyến đã phát lệnh — bỏ gán nhà xe phải qua Hủy phân xe.');
     }

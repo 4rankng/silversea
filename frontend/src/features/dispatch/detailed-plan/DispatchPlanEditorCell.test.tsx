@@ -359,13 +359,15 @@ describe('SIL-500 — carrier click-to-edit (KHĐ 26/10)', () => {
     expect(screen.getByLabelText('Nhà xe')).not.toBeDisabled();
   });
 
-  it('a COMPLETED row keeps the carrier as plain text — frozen history has no dead trigger', () => {
+  it('SIL-2142 — a COMPLETED row keeps the carrier click-to-edit (the correction surface)', () => {
     mockFleetResources();
     const done = row({ taskStatus: 'COMPLETED' as DispatchDetailPlanRow['taskStatus'] });
     const { container } = renderCell(done, {}, { open: false });
     const cell = container.querySelector('.dispatch-assignment-cell') as HTMLElement;
-    expect(cell.querySelectorAll('button')).toHaveLength(0);
-    expect(within(cell).getByText('SilverSea').tagName).toBe('SPAN');
+    // No longer plain text: the carrier line opens the governed editor whose
+    // save corrects cước đầu vào–đầu ra + vận chuyển on completed rows.
+    const carrierButton = within(cell).getByRole('button', { name: 'Sửa điều phối · SilverSea · MSCU1234567' });
+    expect(carrierButton.getAttribute('aria-haspopup')).toBe('dialog');
   });
 });
 
@@ -390,14 +392,15 @@ describe('SIL-1529 — the unassigned carrier placeholder opens the full plan ed
     await waitFor(() => expect(listResourcesMock).toHaveBeenCalledWith('EXTERNAL_CARRIER', expect.objectContaining({ limit: expect.any(Number) })));
   });
 
-  it('a COMPLETED row never gains the trigger — frozen history stays frozen', () => {
+  it('SIL-2142 — the completed unassigned row gains the placeholder trigger too', async () => {
     mockFleetResources();
     const done = row({ taskStatus: 'COMPLETED' as DispatchDetailPlanRow['taskStatus'] });
     done.dispatch = { ...done.dispatch, carrierName: null, assignedPlate: null };
-    const { container } = renderCell(done, {}, { open: false });
-    const cell = container.querySelector('.dispatch-assignment-cell') as HTMLElement;
-    expect(cell.querySelectorAll('button')).toHaveLength(0);
-    expect(within(cell).getByText('Chưa phân nhà xe').tagName).toBe('SPAN');
+    renderCell(done, {}, { open: false });
+    const trigger = screen.getByRole('button', { name: 'Phân nhà xe · MSCU1234567' });
+    expect(trigger.className).toContain('is-placeholder');
+    fireEvent.click(trigger);
+    await openDialog();
   });
 });
 
@@ -813,7 +816,7 @@ describe('DispatchPlanEditorCell — phát lệnh issue section', () => {
     expect(body.externalDriverName).toBeFalsy();
   });
 
-  it('flips the row chip to Đã hoàn thành and locks the editor once the trip completes', () => {
+  it('SIL-2142 — flips the row chip to Đã hoàn thành; the editor opens as the correction surface with no issue verbs', async () => {
     renderCell(row({
       taskStatus: 'COMPLETED',
       dispatch: { carrierType: 'EXTERNAL', carrierName: 'Carrier QA', externalCarrierId: 9, externalCarrierVehicleId: null, assignedPlate: 'E2E-QA1', tripId: 77, tripStatus: 'COMPLETED' },
@@ -821,10 +824,9 @@ describe('DispatchPlanEditorCell — phát lệnh issue section', () => {
     expect(screen.getByText('Đã hoàn thành')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Hoàn thành chuyến xe ngoài/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Phát lệnh nhanh/ })).toBeNull();
-    // The plan is frozen history — the row menu does not render for
-    // completed rows, and even a stray open signal never opens the editor
-    // (its save would only 409 at the live-trip guard).
-    expect(screen.queryByText(/Chỉnh sửa điều phối/)).toBeNull();
+    // The completed row's editor IS its freight/transport correction surface
+    // (the backend bounds the save) — the dialog opens for it.
+    expect(await screen.findByText(/Chỉnh sửa điều phối/)).toBeTruthy();
   });
 
   it('renders no date/time inputs — the customer ruling removed the picker', async () => {
@@ -982,7 +984,7 @@ describe('DispatchPlanEditorCell — phát lệnh issue section', () => {
     expect(screen.getByText(/Chỉnh sửa điều phối/)).toBeTruthy();
   });
 
-  it('SIL-1244: the save carries the dialog-load acceptance snapshot — unaccepted row arms the reception race, accepted row omits it', async () => {
+  it('SIL-1244 + 2142: the save carries the dialog-load acceptance snapshot — unaccepted row arms the reception race, accepted row declares the snapshot', async () => {
     const result = {
       fulfillmentVersion: 4, shipmentVersion: 6, classification: 'SINGLE', isCombined: false,
       operationalNotes: null,
@@ -1004,7 +1006,9 @@ describe('DispatchPlanEditorCell — phát lệnh issue section', () => {
     await openDialog();
     fireEvent.click(saveButton());
     await waitFor(() => expect(accepted).toHaveBeenCalledTimes(1));
-    expect(accepted.mock.calls[0]![1]).not.toHaveProperty('expectedDriverAccepted');
+    // SIL-2142 round 3: the positive declaration tells the backend a
+    // COMPLETED row's acceptance predates the edit — history, not a race.
+    expect(accepted.mock.calls[0]![1]).toMatchObject({ expectedDriverAccepted: true });
   });
 
   it('SIL-1244 round 2: the race arm is the OPEN-time snapshot — a mid-edit refetch that flips driverAccepted must not disarm the save payload', async () => {

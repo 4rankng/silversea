@@ -288,9 +288,12 @@ describe('DIS-09 — row menu Đổi nhà xe/BKS (card 211026130015)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Đổi nhà xe/BKS' })).toBeNull();
   });
 
-  it('a completed assigned row renders no row menu (frozen history)', () => {
+  it('SIL-2142 — a completed assigned row keeps the ⋯ menu with Sửa điều phối only', () => {
     renderGrid(makeRow({ taskStatus: 'COMPLETED', dispatch: { tripId: 9003, tripStatus: 'COMPLETED' } }));
-    expect(screen.queryByRole('button', { name: /Thao tác dòng/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Thao tác dòng/ }));
+    expect(screen.getByRole('menuitem', { name: 'Sửa điều phối' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Đổi nhà xe/BKS' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Xóa lô' })).toBeNull();
   });
 
   it('owner redesign 23/10 — the menu carries Ghép chuyến, Tách nhóm and the LAST-position danger Xóa lô', () => {

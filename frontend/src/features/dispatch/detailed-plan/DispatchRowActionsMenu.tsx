@@ -222,7 +222,12 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
   // SIL-1357 — the card verb pair shares the "Hoàn thành" slot with the
   // desktop item: exactly one of the two renders there.
   const cardCompleteShows = cardVerbs != null && cardVerbs.completeGranted;
-  const itemCount = 1 + (canChangeVehicle ? 1 : 0) + (canUnassignPlanned ? 1 : 0) + ((canCompleteExternal || cardCompleteShows) ? 1 : 0) + (canUpdateExternalPlate ? 1 : 0) + (lclGroup ? 1 : 0) + (canPair ? 1 : 0) + (canUnpair ? 1 : 0) + (canStartLclMerge ? 1 : 0) + (canUnmergeGroup ? 1 : 0) + (cardVerbs ? 1 : 0);
+  // SIL-2142 — a COMPLETED row keeps exactly one verb: 'Sửa điều phối', the
+  // cước đầu vào–đầu ra + vận chuyển correction surface (the backend bounds
+  // the save). Its other verbs — Hủy phân xe, Hoàn thành, Ghép, Xóa lô… —
+  // are lifecycle actions on history and stay out of the completed menu.
+  const completedRow = row.taskStatus === 'COMPLETED';
+  const itemCount = completedRow ? 1 : 1 + (canChangeVehicle ? 1 : 0) + (canUnassignPlanned ? 1 : 0) + ((canCompleteExternal || cardCompleteShows) ? 1 : 0) + (canUpdateExternalPlate ? 1 : 0) + (lclGroup ? 1 : 0) + (canPair ? 1 : 0) + (canUnpair ? 1 : 0) + (canStartLclMerge ? 1 : 0) + (canUnmergeGroup ? 1 : 0) + (cardVerbs ? 1 : 0);
   const menuHeight = itemCount * MENU_ITEM_H + (onDeleteLot ? MENU_DANGER_BLOCK_H : 0) + 12;
 
   const placeAt = (anchor: { top: number; left: number; right: number; bottom: number } | null | undefined) => {
@@ -260,11 +265,6 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
     placeAt(openRequest.anchorRect ?? triggerRef.current?.getBoundingClientRect());
   }, [openRequest, row, onOpenRequestConsumed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Completed rows are frozen history — no menu, no dead triggers.
-  if (row.taskStatus === 'COMPLETED') {
-    return null;
-  }
-
   const menu = open && placement && (
     <div
       className="dispatch-row-menu__list"
@@ -273,6 +273,20 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
       data-dropdown-root=""
       style={{ position: 'fixed', top: placement.top, right: placement.right, minWidth: MENU_MIN_WIDTH, maxWidth: MENU_MAX_WIDTH }}
     >
+      {completedRow ? (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setOpen(false);
+            onEditPlan(row);
+          }}
+        >
+          <PencilLine size={14} aria-hidden="true" />
+          Sửa điều phối
+        </button>
+      ) : (
+        <>
       {canReassignIssued ? (
         <button
           type="button"
@@ -514,6 +528,8 @@ export function DispatchRowActionsMenu({ row, onEditPlan, onChangeGroupTruckInli
           <Trash2 size={14} aria-hidden="true" />
           Xóa lô
         </button>
+      )}
+        </>
       )}
     </div>
   );

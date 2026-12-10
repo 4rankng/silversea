@@ -52,6 +52,9 @@ router.put('/:id/pre-departure', declareMaterialWrite('trips.pre-departure', { m
               expectedVersion: data.version,
               userId: user.userId,
               userRole: user.role,
+              // M2.1: a typed correction reason doubles as the revenue-override
+              // reason when this save moves an auto-priced revenue.
+              revenueOverrideReason: governanceReason ?? data.revenueOverrideReason,
             },
             makerId: user.userId,
             makerRole: user.role,
@@ -118,6 +121,9 @@ router.put('/:id/actuals', declareMaterialWrite('trips.actuals', { method: 'PUT'
               expectedVersion: data.version,
               userId: user.userId,
               userRole: user.role,
+              // M2.1: a typed correction reason doubles as the revenue-override
+              // reason when this save moves an auto-priced revenue.
+              revenueOverrideReason: governanceReason ?? data.revenueOverrideReason,
             },
             makerId: user.userId,
             makerRole: user.role,
