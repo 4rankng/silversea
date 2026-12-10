@@ -4,6 +4,7 @@ import { AlertTriangle, HelpCircle } from 'lucide-react';
 import { animate, spring, utils } from 'animejs';
 import { useAnimatedOverlay, type EntranceFn, type ExitFn } from '../hooks/useAnimatedOverlay';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { REASON_MAX_LENGTH } from './reason-prompt';
 
 const entrance: EntranceFn = (overlay, content, prefersReduced) => {
   if (prefersReduced) {
@@ -22,21 +23,43 @@ const exit: ExitFn = (overlay, content, onDone) => {
   animate(content, { opacity: [1, 0], scale: [1, 0.92], duration: 200, ease: 'in(3)', onComplete: onDone });
 };
 
+/** SIL-2142 (Đường 2): an optional required-reason field inside the confirm
+ *  flow (completed-trip price override). The dialog owns the draft — it seeds
+ *  from `value` on open and mirrors every keystroke back through
+ *  `onValueChange` — because the confirm options are a snapshot taken at
+ *  open time and would otherwise freeze a controlled input. The confirm
+ *  button stays disabled while the trimmed draft is empty. */
+export interface ConfirmTextarea {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  placeholder?: string;
+}
+
 interface ConfirmDialogProps {
   isOpen: boolean;
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: 'danger' | 'primary' | 'warning';
+  textarea?: ConfirmTextarea;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ isOpen, message, confirmLabel = 'Xác nhận', cancelLabel = 'Hủy', variant = 'primary', onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ isOpen, message, confirmLabel = 'Xác nhận', cancelLabel = 'Hủy', variant = 'primary', textarea, onConfirm, onCancel }: ConfirmDialogProps) {
   const portalTarget = typeof document === 'undefined' ? null : document.body;
   const messageId = useId();
+  const textareaId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const [reasonDraft, setReasonDraft] = useState('');
+  // Seed from the parent's live value each open; while open the draft and the
+  // parent state mirror each other (onValueChange), so a later re-seed is a
+  // no-op on the same text.
+  useEffect(() => {
+    if (isOpen) setReasonDraft(textarea?.value ?? '');
+  }, [isOpen, textarea?.value]);
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -60,9 +83,34 @@ export function ConfirmDialog({ isOpen, message, confirmLabel = 'Xác nhận', c
           <div className={`confirm-icon ${iconBg}`}><Icon size={22} color={iconColor} /></div>
           <p id={messageId} className="confirm-message">{message}</p>
         </div>
+        {textarea && (
+          <div className="confirm-textarea">
+            <label className="confirm-textarea__label" htmlFor={textareaId}>
+              {textarea.label} <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span>
+            </label>
+            <textarea
+              id={textareaId}
+              className="confirm-textarea__input"
+              aria-label={textarea.label}
+              rows={3}
+              maxLength={REASON_MAX_LENGTH}
+              placeholder={textarea.placeholder}
+              value={reasonDraft}
+              onChange={(event) => {
+                setReasonDraft(event.target.value);
+                textarea.onValueChange(event.target.value);
+              }}
+            />
+          </div>
+        )}
         <div className="confirm-actions">
           <button className="btn btn--secondary btn--sm" onClick={onCancel}>{cancelLabel}</button>
-          <button className={`btn btn--${variant === 'danger' ? 'danger' : 'primary'} btn--sm`} onClick={onConfirm} autoFocus>{confirmLabel}</button>
+          <button
+            className={`btn btn--${variant === 'danger' ? 'danger' : 'primary'} btn--sm`}
+            onClick={onConfirm}
+            autoFocus
+            disabled={textarea != null && !reasonDraft.trim()}
+          >{confirmLabel}</button>
         </div>
       </div>
     </div>
@@ -73,6 +121,10 @@ interface ConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: 'danger' | 'primary' | 'warning';
+  /** SIL-2142 (Đường 2): when present, the dialog additionally collects a
+   *  required typed reason and the confirm button is disabled until one is
+   *  entered — an empty reason can never confirm. */
+  textarea?: ConfirmTextarea;
 }
 
 interface ConfirmState extends ConfirmOptions {
@@ -91,6 +143,6 @@ export function useConfirm() {
   };
   // Let the shared overlay finish closing and restore its trigger's focus.
   // Retain the message/options so they do not disappear during the exit.
-  const dialog = state ? <ConfirmDialog isOpen={state.isOpen} message={state.message} confirmLabel={state.confirmLabel} cancelLabel={state.cancelLabel} variant={state.variant} onConfirm={() => settle(true)} onCancel={() => settle(false)} /> : null;
+  const dialog = state ? <ConfirmDialog isOpen={state.isOpen} message={state.message} confirmLabel={state.confirmLabel} cancelLabel={state.cancelLabel} variant={state.variant} textarea={state.textarea} onConfirm={() => settle(true)} onCancel={() => settle(false)} /> : null;
   return { confirm, dialog };
 }

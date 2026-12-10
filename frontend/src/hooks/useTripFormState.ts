@@ -144,6 +144,11 @@ export interface UseTripFormStateReturn {
   setRevenueEmptyReturn: (v: string | ((prev: string) => string)) => void;
   revenueCombine: string;
   setRevenueCombine: (v: string) => void;
+  /** SIL-2142 (Đường 2): the typed price-override reason for a COMPLETED trip
+   *  whose auto-computed (TABLE/TIER) revenue the operator changed. User
+   *  input only — never hydrated from the trip. */
+  revenueOverrideReason: string;
+  setRevenueOverrideReason: (v: string) => void;
 
   // Notes & photos (state only; upload logic stays in useTripFormPhotos)
   notes: string;
@@ -267,6 +272,9 @@ export function useTripFormState(params: TripFormStateParams): UseTripFormStateR
     }
     return "";
   });
+  // SIL-2142 (Đường 2): starts empty every session; the completed-trip save
+  // carries it as `governanceReason` — the server's revenue-override reason.
+  const [revenueOverrideReason, setRevenueOverrideReason] = useState("");
   const [customerCommission, setCustomerCommission] = useState(isEditMode && existingTrip?.customerCommission ? stripDecimalTrailingZeros(existingTrip.customerCommission) : "0");
   const [tripWageDays, setTripWageDays] = useState(isEditMode && existingTrip?.tripWageDays ? String(existingTrip.tripWageDays) : "");
   // Seed from stored revenue so the derived field shows the persisted value
@@ -344,6 +352,7 @@ export function useTripFormState(params: TripFormStateParams): UseTripFormStateR
     revenue, setRevenue,
     revenueEmptyReturn, setRevenueEmptyReturn,
     revenueCombine, setRevenueCombine,
+    revenueOverrideReason, setRevenueOverrideReason,
     notes, setNotes,
     contactName, setContactName,
     contactPhone, setContactPhone,

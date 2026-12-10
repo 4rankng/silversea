@@ -90,3 +90,34 @@
   justify-content: flex-end;
   gap: 10px;
 }
+/* SIL-2142 Đường 2 — the required reason field inside the confirm flow
+   (completed-trip price override). Same field-block geometry as
+   ReasonPrompt's .confirm-prompt so the two dialogs feel identical. */
+.confirm-textarea {
+  display: grid;
+  gap: 6px;
+}
+.confirm-textarea__label {
+  font-size: var(--text-label-size);
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.confirm-textarea__input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 84px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-body-size);
+  font-family: inherit;
+  resize: vertical;
+}
+.confirm-textarea__input:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 1px;
+}

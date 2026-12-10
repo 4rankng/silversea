@@ -89,3 +89,63 @@ describe('confirmation keyboard actions', () => {
     expect(css).toMatch(/\.confirm-message\s*\{[^}]*white-space:\s*pre-line;/);
   });
 });
+
+// SIL-2142 (Đường 2): the completed-trip confirm collects a REQUIRED
+// price-override reason — an empty reason can never confirm.
+describe('SIL-2142: required reason textarea in the confirm flow', () => {
+  function ReasonHarness({ onResult, onReason, value }: { onResult: (value: boolean) => void; onReason: (value: string) => void; value: string }) {
+    const { confirm, dialog } = useConfirm();
+    return (
+      <>
+        <button onClick={async () => onResult(await confirm(
+          'Chuyến đã hoàn thành — cập nhật sẽ được áp dụng ngay. Lưu?',
+          {
+            confirmLabel: 'Áp dụng',
+            variant: 'warning',
+            textarea: { label: 'Lý do ghi đè giá', value, onValueChange: onReason, placeholder: 'Nêu căn cứ điều chỉnh doanh thu' },
+          },
+        ))}>Mở xác nhận</button>
+        {dialog}
+      </>
+    );
+  }
+
+  it('keeps Áp dụng disabled until a reason is typed and mirrors each keystroke back', async () => {
+    const onResult = vi.fn();
+    const onReason = vi.fn();
+    render(<ReasonHarness onResult={onResult} onReason={onReason} value="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở xác nhận' }));
+    const dialog = await screen.findByRole('dialog');
+    const apply = screen.getByRole('button', { name: 'Áp dụng' });
+    expect(apply).toBeDisabled();
+
+    const field = screen.getByLabelText('Lý do ghi đè giá');
+    fireEvent.change(field, { target: { value: 'QA đối soát' } });
+    expect(onReason).toHaveBeenCalledWith('QA đối soát');
+    expect(screen.getByRole('button', { name: 'Áp dụng' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    expect(dialog).toBeTruthy();
+  });
+
+  it('seeds the field from the reason already typed in the form', async () => {
+    const onResult = vi.fn();
+    const onReason = vi.fn();
+    render(<ReasonHarness onResult={onResult} onReason={onReason} value="Đã nhập sẵn trên form" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở xác nhận' }));
+    await screen.findByRole('dialog');
+    expect(screen.getByLabelText('Lý do ghi đè giá')).toHaveValue('Đã nhập sẵn trên form');
+    expect(screen.getByRole('button', { name: 'Áp dụng' })).toBeEnabled();
+  });
+
+  it('cancels cleanly with the textarea present — never resolves true', async () => {
+    const onResult = vi.fn();
+    const onReason = vi.fn();
+    render(<ReasonHarness onResult={onResult} onReason={onReason} value="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở xác nhận' }));
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+  });
+});

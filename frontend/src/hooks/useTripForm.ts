@@ -20,7 +20,6 @@ export interface UseTripFormParams {
   options: TripOptions;
   mode?: 'create' | 'edit';
   existingTrip?: TripDetail;
-  governanceReason?: string;
   onCreditLimitBlocked?: (details: { message: string; customerId: number; proposedAmount: number }) => void;
   /** Ticket 111026105630 (FB-038 family): the confirm behind the
    *  rig-overlap warn-once refusal. The page's own useConfirm dialog backs
@@ -110,6 +109,12 @@ export interface UseTripFormReturn {
   setRevenueEmptyReturn: (v: string | ((prev: string) => string)) => void;
   revenueCombine: string;
   setRevenueCombine: (v: string) => void;
+  /** SIL-2142 (Đường 2): the typed price-override reason; rendered by the
+   *  edit form and the completed-trip confirm dialog when
+   *  `revenueOverrideRequired`. */
+  revenueOverrideReason: string;
+  setRevenueOverrideReason: (v: string) => void;
+  revenueOverrideRequired: boolean;
 
   notes: string;
   setNotes: (v: string) => void;
@@ -169,7 +174,7 @@ function isParamsObject(arg: TripOptions | UseTripFormParams): arg is UseTripFor
 
 export function useTripForm(arg: TripOptions | UseTripFormParams): UseTripFormReturn {
   const params = isParamsObject(arg) ? arg : { options: arg, mode: 'create' as const };
-  const { options, mode = 'create', existingTrip, governanceReason, onCreditLimitBlocked, confirmRigOverlap } = params;
+  const { options, mode = 'create', existingTrip, onCreditLimitBlocked, confirmRigOverlap } = params;
   const isEditMode = mode === 'edit';
 
   const s = useTripFormState({ isEditMode, existingTrip });
@@ -178,7 +183,6 @@ export function useTripForm(arg: TripOptions | UseTripFormParams): UseTripFormRe
     options,
     isEditMode,
     existingTrip,
-    governanceReason,
     onCreditLimitBlocked,
     // Ticket 111026105630: the page's own confirm dialog backs the
     // rig-overlap warn — the form return stays plain data (useDirtyGuard
@@ -225,6 +229,8 @@ export function useTripForm(arg: TripOptions | UseTripFormParams): UseTripFormRe
     revenue: s.revenue, setRevenue: s.setRevenue,
     revenueEmptyReturn: s.revenueEmptyReturn, setRevenueEmptyReturn: s.setRevenueEmptyReturn,
     revenueCombine: s.revenueCombine, setRevenueCombine: s.setRevenueCombine,
+    revenueOverrideReason: s.revenueOverrideReason, setRevenueOverrideReason: s.setRevenueOverrideReason,
+    revenueOverrideRequired: d.revenueOverrideRequired,
     notes: s.notes, setNotes: s.setNotes,
     contactName: s.contactName, setContactName: s.setContactName,
     contactPhone: s.contactPhone, setContactPhone: s.setContactPhone,

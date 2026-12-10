@@ -14,6 +14,7 @@ import { resolveContainerCount } from './tripFormDispatchUtils';
 import type { PhotoUploadedHandler } from './useTripFormPhotos';
 import {
   FIELD_LABELS,
+  completedRevenueMoveNeedsOverrideReason,
   externalCarrierEditValue,
   moneyOrNull,
   moneyOrUndefined,
@@ -53,6 +54,13 @@ if (existingTrip && (editBaselineRef.current.trip?.id !== existingTrip.id || edi
   editBaselineRef.current = { trip: existingTrip, reset: s.resetToggle };
 }
 const conflictRef = useRef<{ latest: TripDetail; merged: Record<string, unknown>; fields: string[] } | null>(null);
+// SIL-2142: the page re-renders while the completed-trip confirm dialog
+// collects the price-override reason, but the submit closure the page captured
+// when it opened the dialog is the one that eventually runs. Read the reason
+// through this ref — never the param — so the payload carries what the user
+// actually typed, not what was current when the closure was created.
+const governanceReasonRef = useRef(governanceReason);
+governanceReasonRef.current = governanceReason;
 const handleSubmit = useCallback(
   async (e?: React.FormEvent, options?: SubmitOptions): Promise<number | undefined> => {
     e?.preventDefault();
@@ -159,6 +167,28 @@ const handleSubmit = useCallback(
         s.setError(msg);
         showToast({ kind: 'error', message: msg });
         focusAndScroll("fuelSupplementReason");
+        return;
+      }
+      // SIL-2142 (Đường 2): FE mirror of the server's M2.1 law — a COMPLETED,
+      // auto-priced (TABLE/TIER) trip whose revenue split actually moves needs
+      // a typed price-override reason. Blocking here (the same client-side
+      // refusal the /trips quick edit uses) keeps it to 0 API calls. Untouched
+      // splits stay reason-free — the owner ruling 07/10 above still holds.
+      if (
+        existingTrip?.status === TripStatus.COMPLETED
+        && completedRevenueMoveNeedsOverrideReason({
+          tripStatus: existingTrip.status,
+          formRevenueEmptyReturn: s.revenueEmptyReturn,
+          formRevenueCombine: s.revenueCombine,
+          storedRevenueEmptyReturn: existingTrip.revenueEmptyReturn,
+          storedRevenueCombine: existingTrip.revenueCombine,
+        })
+        && !governanceReasonRef.current?.trim()
+      ) {
+        const msg = 'Vui lòng nhập lý do cho các chuyến đã hoàn thành.';
+        s.setError(msg);
+        showToast({ kind: 'error', message: msg });
+        focusAndScroll("revenueOverrideReason");
         return;
       }
     }
@@ -444,9 +474,11 @@ const handleSubmit = useCallback(
           trailerType: s.carrierType === 'OWN' ? (s.trailerType || null) : null,
           // Optional since 07/10: a completed-trip edit sends a trimmed reason
           // when the user gave one, and null when they did not. The non-null
-          // assertion is gone with the gate that required it.
+          // assertion is gone with the gate that required it. Read through the
+          // ref (SIL-2142): the reason may have been typed inside the confirm
+          // dialog after this closure was created.
           governanceReason: existingTrip.status === TripStatus.COMPLETED
-            ? (governanceReason?.trim() || null)
+            ? (governanceReasonRef.current?.trim() || null)
             : undefined,
         };
 

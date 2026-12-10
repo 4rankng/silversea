@@ -3,6 +3,7 @@ import { computeRoadAllowance, computeTripDriverSalary } from "@tingting/shared"
 import { useTripFormContext } from "../../hooks/useTripFormContext";
 import { CheckboxCard } from "./CheckboxCard";
 import { InputWithPrefix } from "./InputWithPrefix";
+import { REASON_MAX_LENGTH } from "../reason-prompt";
 import "./AllowanceSection.css";
 import { formatMoney } from '../../lib/format';
 
@@ -19,6 +20,8 @@ export function AllowanceSection() {
     twoPointDeliveryDefault, vehicleShiftDefault,
     revenueEmptyReturn, setRevenueEmptyReturn,
     revenueCombine, setRevenueCombine,
+    revenueOverrideReason, setRevenueOverrideReason,
+    revenueOverrideRequired,
     customerCommission, setCustomerCommission,
     tripWageDays, setTripWageDays,
     driverBaseSalary,
@@ -230,6 +233,30 @@ export function AllowanceSection() {
           />
         </div>
       </div>
+
+      {/* SIL-2142 (Đường 2): editing revenue on a completed, auto-priced trip
+          requires a typed price-override reason — the save refuses without one. */}
+      {revenueOverrideRequired && (
+        <div className="as-row">
+          <div className="field">
+            <label htmlFor="revenueOverrideReason" style={{ display: "block", fontSize: 'var(--text-label-size)', fontWeight: 600, color: "var(--fg-2)", marginBottom: 6 }}>
+              Lý do ghi đè giá <span style={{ color: "var(--danger)" }}>*</span>
+            </label>
+            <textarea
+              id="revenueOverrideReason"
+              aria-label="Lý do ghi đè giá"
+              className="input"
+              rows={2}
+              maxLength={REASON_MAX_LENGTH}
+              value={revenueOverrideReason}
+              onChange={(event) => setRevenueOverrideReason(event.target.value)}
+              placeholder="Nêu căn cứ điều chỉnh doanh thu (đối soát, quyết toán…)"
+              style={{ width: "100%", boxSizing: "border-box" }}
+            />
+            <div className="as-helper">Bắt buộc khi sửa doanh thu trên chuyến đã hoàn thành.</div>
+          </div>
+        </div>
+      )}
 
       <div className="as-row">
         <div className="field">

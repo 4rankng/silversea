@@ -29,6 +29,7 @@ import type { UseTripFormStateReturn, CompletionStatus } from './useTripFormStat
 import {
   resolveContainerCount,
 } from './tripFormDispatchUtils';
+import { completedRevenueMoveNeedsOverrideReason } from './tripSubmitReconcile';
 import { usePersistedContainerType } from './usePersistedContainerType';
 import { useTripFormSubmit } from './use-trip-form-submit';
 import type { SubmitOptions } from './use-trip-form-submit';
@@ -53,7 +54,6 @@ export interface UseTripFormDispatchParams {
   options: TripOptions;
   isEditMode: boolean;
   existingTrip: TripDetail | undefined;
-  governanceReason?: string;
   onCreditLimitBlocked?: (details: { message: string; customerId: number; proposedAmount: number }) => void;
   /** Ticket 111026105630 (FB-038 family): the confirm behind the
    *  rig-overlap warn-once refusal. The page's own useConfirm dialog backs
@@ -82,6 +82,10 @@ export interface UseTripFormDispatchReturn {
   requiredFieldsFilled: number;
   totalRequiredFields: number;
   legsValid: boolean;
+  /** SIL-2142 (Đường 2): a COMPLETED, auto-priced trip whose revenue split
+   *  actually moved — drives the edit form's "Lý do ghi đè giá" field and the
+   *  confirm dialog's required reason textarea. */
+  revenueOverrideRequired: boolean;
   uploading: UploadingState;
   ocrResult: OcrSignal | null;
   handleSubmit: (e?: React.FormEvent, options?: SubmitOptions) => Promise<number | undefined>;
@@ -95,7 +99,7 @@ export interface UseTripFormDispatchReturn {
 }
 
 export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripFormDispatchReturn {
-  const { state: s, options, isEditMode, existingTrip, governanceReason, onCreditLimitBlocked, confirmRigOverlap } = params;
+  const { state: s, options, isEditMode, existingTrip, onCreditLimitBlocked, confirmRigOverlap } = params;
   const { data: fuelConfig } = useFuelConfig();
   const lastPopulatedTripId = useRef<number | undefined>(undefined);
 
@@ -468,6 +472,19 @@ export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripF
     return 0;
   }, [s.revenue, suggestedPrice, s.containerCount]);
 
+  // SIL-2142 (Đường 2): drives the edit form's "Lý do ghi đè giá" field and
+  // the completed-trip confirm textarea; the submit hook re-checks the same
+  // predicate as the hard 0-API-call gate.
+  const revenueOverrideRequired = useMemo(() => (
+    isEditMode && !!existingTrip && completedRevenueMoveNeedsOverrideReason({
+      tripStatus: existingTrip.status,
+      formRevenueEmptyReturn: s.revenueEmptyReturn,
+      formRevenueCombine: s.revenueCombine,
+      storedRevenueEmptyReturn: existingTrip.revenueEmptyReturn,
+      storedRevenueCombine: existingTrip.revenueCombine,
+    })
+  ), [isEditMode, existingTrip, s.revenueEmptyReturn, s.revenueCombine]);
+
   const handleSubmit = useTripFormSubmit({
     state: s,
     isEditMode,
@@ -478,7 +495,7 @@ export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripF
     photoUrls,
     flushPendingPhotos,
     flushPendingContainerPhotos,
-    governanceReason,
+    governanceReason: s.revenueOverrideReason,
     onCreditLimitBlocked: onCreditLimitBlocked
       ? ({ message, customerId }) =>
           onCreditLimitBlocked({
@@ -493,6 +510,7 @@ export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripF
   return {
     legs, addLeg, removeLeg, updateLeg,
     legsValid,
+    revenueOverrideRequired,
     photoUrls, uploading, uploadPhotos, removePhoto,
     uploadContainerPhoto, revokeRowPhotos, revokeContainerPhoto,
     ocrResult,

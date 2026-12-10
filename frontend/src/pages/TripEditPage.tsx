@@ -23,6 +23,7 @@ import { InputWithPrefix } from '../components/trip/InputWithPrefix';
 import { ContainerInstancesCard } from '../components/trip/ContainerInstancesCard';
 import { AncillaryFeesCard } from '../components/trip/AncillaryFeesCard';
 import { TripInstructionsCard } from '../components/trip/TripInstructionsCard';
+import { REASON_MAX_LENGTH } from '../components/reason-prompt';
 import { usePageAnimations } from '../hooks/animations';
 import { useBackShortcut } from '../hooks/useBackShortcut';
 import { useFixedActionClearance } from '../hooks/useFixedActionClearance';
@@ -121,7 +122,20 @@ export default function TripEditPage() {
     if (trip?.status === TripStatus.COMPLETED) {
       const ok = await confirm(
         `Chuyến đã hoàn thành — cập nhật sẽ được áp dụng ngay. Doanh thu: ${formatCurrency(Number(trip.revenue ?? 0))} → ${formatCurrency(Number(form.revenue ?? 0))}. Lưu?`,
-        { variant: 'warning', confirmLabel: 'Áp dụng' },
+        {
+          variant: 'warning',
+          confirmLabel: 'Áp dụng',
+          // SIL-2142 (Đường 2): when the save moves an auto-priced revenue,
+          // the dialog collects its mandatory price-override reason — the
+          // disabled Áp dụng button keeps an empty reason from confirming
+          // (0 API calls, the same refusal the /trips quick edit shows).
+          textarea: form.revenueOverrideRequired ? {
+            label: 'Lý do ghi đè giá',
+            value: form.revenueOverrideReason,
+            onValueChange: form.setRevenueOverrideReason,
+            placeholder: 'Nêu căn cứ điều chỉnh doanh thu (đối soát, quyết toán…)',
+          } : undefined,
+        },
       );
       if (!ok) return;
     }
@@ -428,6 +442,27 @@ export default function TripEditPage() {
                         />
                       </div>
                     </div>
+                    {/* SIL-2142 (Đường 2): editing revenue on a completed,
+                        auto-priced trip requires a typed price-override
+                        reason — the save refuses without one. */}
+                    {form.revenueOverrideRequired && (
+                      <div className="tc-field-row">
+                        <div className="tc-field">
+                          <label className="tc-field-label" htmlFor="revenueOverrideReason">Lý do ghi đè giá <span style={{ color: 'var(--danger)', marginLeft: 3 }}>*</span></label>
+                          <textarea
+                            id="revenueOverrideReason"
+                            aria-label="Lý do ghi đè giá"
+                            className="input tc-textarea"
+                            rows={2}
+                            maxLength={REASON_MAX_LENGTH}
+                            value={form.revenueOverrideReason}
+                            onChange={(e) => form.setRevenueOverrideReason(e.target.value)}
+                            placeholder="Nêu căn cứ điều chỉnh doanh thu (đối soát, quyết toán…)"
+                          />
+                          <div className="tc-field-hint">Bắt buộc khi sửa doanh thu trên chuyến đã hoàn thành.</div>
+                        </div>
+                      </div>
+                    )}
                   </CardSection>
                 </>
               ) : (

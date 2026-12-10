@@ -1,4 +1,5 @@
 import type { TripDetail } from '@tingting/shared';
+import { TripStatus } from '@tingting/shared';
 import type { FormLeg } from './useTripFormLegs';
 import { businessDateISO } from '../lib/format';
 import { ApiError } from '../lib/api';
@@ -33,6 +34,33 @@ export class TripEditConflictError extends ApiError {
 export function moneyOrZero(value: string): number { return digitsToNumber(value) ?? 0; }
 export function moneyOrUndefined(value: string): number | undefined { return digitsToNumber(value); }
 export function moneyOrNull(value: string): number | null { return digitsToNumber(value) ?? null; }
+
+/** SIL-2142 (Đường 2): FE gate for the completed-trip price-override reason,
+ *  deliberately WIDER than the server's M2.1 check. The server demands a
+ *  reason only for TABLE/TIER-priced revenue, but the trip detail payload
+ *  does not project `pricingSource`, so the form keys on the part it can
+ *  see — a COMPLETED trip whose revenue split actually moves. Asking for a
+ *  reason on the rare manual-priced move is harmless (the server still
+ *  accepts and audits it); the reverse gap would dead-end on a 400 with no
+ *  field to type into. Untouched splits — the ones this form serializes as
+ *  `undefined` — never count, so an unrelated correction still saves
+ *  reason-free (owner ruling 07/10). Pure, so the submit guard, the form
+ *  field and the confirm modal can never disagree with each other or with
+ *  the server. */
+export function completedRevenueMoveNeedsOverrideReason(input: {
+  tripStatus: TripStatus | undefined;
+  formRevenueEmptyReturn: string;
+  formRevenueCombine: string;
+  storedRevenueEmptyReturn: TripDetail['revenueEmptyReturn'];
+  storedRevenueCombine: TripDetail['revenueCombine'];
+}): boolean {
+  if (input.tripStatus !== TripStatus.COMPLETED) return false;
+  const emptyReturn = moneyOrUndefined(input.formRevenueEmptyReturn);
+  const combine = moneyOrUndefined(input.formRevenueCombine);
+  const emptyReturnChanged = emptyReturn !== undefined && emptyReturn !== Number(input.storedRevenueEmptyReturn || 0);
+  const combineChanged = combine !== undefined && combine !== Number(input.storedRevenueCombine || 0);
+  return emptyReturnChanged || combineChanged;
+}
 
 /** Pre-create leg validation: a leg with any field filled must carry both
  *  endpoints and a non-negative numeric distance. Pure and shared with the

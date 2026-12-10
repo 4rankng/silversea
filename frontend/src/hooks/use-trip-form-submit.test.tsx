@@ -139,6 +139,8 @@ function makeState(overrides: Partial<UseTripFormStateReturn> = {}): UseTripForm
     setRevenueEmptyReturn: vi.fn(),
     revenueCombine: '',
     setRevenueCombine: vi.fn(),
+    revenueOverrideReason: '',
+    setRevenueOverrideReason: vi.fn(),
     notes: '',
     setNotes: vi.fn(),
     contactName: '',
@@ -578,5 +580,97 @@ describe('owner ruling 07/10: a completed-trip edit needs no typed reason', () =
     await act(async () => { await result.current(); });
     expect(result.current).toBeDefined();
     expect(putMock.mock.calls[0][1].notes).toBe('Updated note');
+  });
+});
+
+// SIL-2142 (Đường 2): the /trips/:id/edit form gates the price-override
+// reason client-side — a COMPLETED trip whose revenue split actually moves
+// needs a typed reason, and the refusal must cost 0 API calls. The gate is
+// deliberately wider than the server's TABLE/TIER-only M2.1 check because the
+// trip detail payload does not project pricingSource (see the predicate).
+describe('SIL-2142: completed-trip revenue override reason', () => {
+  beforeEach(() => { vi.clearAllMocks(); upsertTripInstructionsMock.mockResolvedValue(undefined); });
+
+  const completedTrip = (overrides: Partial<TripDetail> = {}) => makeExistingTrip({
+    status: TripStatus.COMPLETED,
+    revenue: '3800000',
+    revenueEmptyReturn: '3800000',
+    revenueCombine: null,
+    ...overrides,
+  });
+
+  function renderOverrideEdit(trip: TripDetail, state = makeState(), governanceReason?: string) {
+    return renderHook(
+      ({ reason }: { reason?: string }) => useTripFormSubmit({
+        state, isEditMode: true, existingTrip: trip,
+        legs: [], requiredFieldsFilled: 99, hasOptionalData: true,
+        photoUrls: [], flushPendingPhotos: vi.fn(async () => []),
+        flushPendingContainerPhotos: vi.fn(async () => new Map()),
+        governanceReason: reason,
+      }),
+      { initialProps: { reason: governanceReason }, wrapper: createWrapper() },
+    );
+  }
+
+  it('blocks the save with 0 API calls when the moved revenue has no reason', async () => {
+    putMock.mockResolvedValue(completedTrip({ version: 4 }));
+    const state = makeState({ revenueEmptyReturn: '4200000' });
+    const { result } = renderOverrideEdit(completedTrip(), state);
+    await act(async () => { await result.current(); });
+    expect(putMock).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
+    expect(state.setError).toHaveBeenCalledWith('Vui lòng nhập lý do cho các chuyến đã hoàn thành.');
+    expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'error',
+      message: 'Vui lòng nhập lý do cho các chuyến đã hoàn thành.',
+    }));
+  });
+
+  it('blocks a sum-preserving split swap too — the server fires on any split delta', async () => {
+    // 3.800.000 = 3.000.000 + 800.000: the derived revenue is unchanged but
+    // both splits moved, so the server's shouldMarkRevenueOverride fires —
+    // the client gate must fire with it, never dead-end on the 400.
+    putMock.mockResolvedValue(completedTrip({ version: 4 }));
+    const { result } = renderOverrideEdit(
+      completedTrip({ revenueEmptyReturn: '3000000' }),
+      makeState({ revenueEmptyReturn: '3000000', revenueCombine: '800000' }),
+    );
+    await act(async () => { await result.current(); });
+    expect(putMock).not.toHaveBeenCalled();
+  });
+
+  it('sends the trimmed reason when the operator typed one', async () => {
+    putMock.mockResolvedValue(completedTrip({ version: 4 }));
+    const { result } = renderOverrideEdit(completedTrip(), makeState({ revenueEmptyReturn: '4200000' }), '  QA đối soát  ');
+    await act(async () => { await result.current(); });
+    expect(putMock).toHaveBeenCalled();
+    expect((putMock.mock.calls[0][1] as Record<string, unknown>).governanceReason).toBe('QA đối soát');
+  });
+
+  it('picks up a reason typed after the submit closure was created', async () => {
+    // The page's submit closure predates the confirm dialog where the reason
+    // is typed — the ref, not the construction-time param, must win.
+    putMock.mockResolvedValue(completedTrip({ version: 4 }));
+    const { result, rerender } = renderOverrideEdit(completedTrip(), makeState({ revenueEmptyReturn: '4200000' }));
+    rerender({ reason: 'QA đối soát sau khi mở modal' });
+    await act(async () => { await result.current(); });
+    expect(putMock).toHaveBeenCalled();
+    expect((putMock.mock.calls[0][1] as Record<string, unknown>).governanceReason).toBe('QA đối soát sau khi mở modal');
+  });
+
+  it('does not demand a reason when the split equals the stored value', async () => {
+    putMock.mockResolvedValue(completedTrip({ version: 4 }));
+    const { result } = renderOverrideEdit(completedTrip(), makeState({ revenueEmptyReturn: '3800000' }));
+    await act(async () => { await result.current(); });
+    expect(putMock).toHaveBeenCalled();
+    expect((putMock.mock.calls[0][1] as Record<string, unknown>).governanceReason).toBeNull();
+  });
+
+  it('does not demand a reason on a not-yet-completed trip', async () => {
+    putMock.mockResolvedValue(makeExistingTrip({ version: 4 }));
+    const { result } = renderOverrideEdit(makeExistingTrip(), makeState({ revenueEmptyReturn: '4200000' }));
+    await act(async () => { await result.current(); });
+    expect(putMock).toHaveBeenCalled();
+    expect((putMock.mock.calls[0][1] as Record<string, unknown>).governanceReason).toBeUndefined();
   });
 });
