@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { ShipmentStatus } from '@tingting/shared';
-import { useDispatchMasterPlan } from './useDispatchMasterPlan';
+import { EMPTY_MASTER_PLAN_FILTERS, masterPlanListParams, useDispatchMasterPlan } from './useDispatchMasterPlan';
 
 vi.mock('../../../api/shipmentClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/shipmentClient')>();
@@ -179,6 +179,14 @@ describe('useDispatchMasterPlan zone truck presence', () => {
         ],
       }),
     );
+  });
+
+  it('pins SIL-1533 — masterPlanListParams always requests the dispatch-plan order', () => {
+    // The board and masterPlanExport's all-pages walk build their request
+    // here, so dispatchPlanOrder must be unconditional: the export slices
+    // the SAME ordered set the screen shows (hook comment SIL-1533).
+    const params = masterPlanListParams(EMPTY_MASTER_PLAN_FILTERS, 1, 20);
+    expect(params?.dispatchPlanOrder).toBe(true);
   });
 
   it('fetches zone presence from the first active zone for today', async () => {
