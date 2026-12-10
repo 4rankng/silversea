@@ -629,10 +629,13 @@ describe('documents column split + cell click-to-edit (FB-109/113 v2, SIL-477)',
     // SIL-503: a lot row with writable documents authority opens the SAME
     // documents trigger (its save rides the shipment-declaration API); only
     // a LOCKED lot stays triggerless, byte-for-byte parity with locked FCL.
+    // Owner ruling 10/12/2026: that trigger lives on the Số tờ khai cell
+    // alone — the other documents columns are display-only.
     const lotRow = baseRow({ id: -7, isLotLevel: true, containerNumber: null, classification: 'LCL' });
     renderIdleLedger([lotRow]);
     const lotTriggers = screen.getAllByRole('button', { name: /^Chỉnh sửa ô chứng từ và hãng tàu/ });
-    expect(lotTriggers.length).toBe(4);
+    expect(lotTriggers.length).toBe(1);
+    expect(lotTriggers[0]!.closest('td')?.getAttribute('data-label')).toBe('Số tờ khai');
     expect(screen.queryByRole('button', { name: /Sửa tờ khai/ })).toBeNull();
   });
 });
@@ -1140,9 +1143,9 @@ describe('ShipmentContainerLedger lot-level rows (card 365)', () => {
     expect(screen.getByText('Lô hàng lẻ')).toBeTruthy();
     expect(screen.getByText('Chưa chọn loại xe tính cước')).toBeTruthy();
     expect(screen.queryByText('Không có container')).toBeNull();
-    // Documents: the four headed columns share the ONE trigger name (only
-    // Số tờ khai mounts the editor).
-    expect(screen.getAllByRole('button', { name: /^Chỉnh sửa ô chứng từ và hãng tàu/ }).length).toBe(4);
+    // Documents: the ONE trigger lives on the Số tờ khai cell (owner ruling
+    // 10/12/2026 — Bill/Booking, Nhập/Xuất, Hãng tàu are display-only).
+    expect(screen.getAllByRole('button', { name: /^Chỉnh sửa ô chứng từ và hãng tàu/ }).length).toBe(1);
     // Every other edit family stays closed for the lot row.
     expect(screen.queryByRole('button', { name: /Chỉnh sửa khách hàng và lộ trình/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Chỉnh sửa lịch trình/ })).toBeNull();

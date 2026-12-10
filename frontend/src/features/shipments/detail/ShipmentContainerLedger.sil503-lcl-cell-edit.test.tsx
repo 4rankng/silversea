@@ -223,11 +223,12 @@ describe('SIL-503 — lot row SỐ TỜ KHAI cell click-to-edit (documents sessi
     expect(screen.queryByRole('button', { name: /Chỉnh sửa lịch trình/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Chỉnh sửa ghi chú/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Chỉnh sửa phân xe/ })).toBeNull();
-    // Exactly ONE edit trigger family exists on the row: the documents cells
-    // (4 headed columns share the documents mode; only Số tờ khai mounts the
-    // editor).
+    // Exactly ONE edit trigger family exists on the row: the documents
+    // trigger on the Số tờ khai cell (owner ruling 10/12/2026 — the other
+    // documents columns are display-only).
     const editTriggers = screen.getAllByRole('button', { name: /^Chỉnh sửa/ });
-    expect(editTriggers.length).toBe(4);
+    expect(editTriggers.length).toBe(1);
+    expect(editTriggers[0]!.closest('td')?.getAttribute('data-label')).toBe('Số tờ khai');
   });
 });
 

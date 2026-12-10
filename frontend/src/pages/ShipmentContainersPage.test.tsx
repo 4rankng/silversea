@@ -201,22 +201,22 @@ describe('ShipmentContainersPage — DOCX container workboard', () => {
     const unassignedScheduleCell = unassignedRow?.querySelector('td[data-label="Lịch trình"]');
     expect(unassignedScheduleCell?.querySelector('.shipment-container-ledger__container-classification')?.textContent).toBe('Kẹp');
     expect(screen.getByText('TK-001')).toBeTruthy();
-    // FB-113 v2: four documents cells per row, all triggers onto the ONE
-    // documents editor (SIL-477 removed the extra Sửa button — the cell
-    // click is the single trigger).
+    // Owner ruling 10/12/2026: the documents group keeps ONE trigger — the
+    // Số tờ khai cell (SIL-477's cell-click law). Bill/Booking, Nhập/Xuất
+    // and Hãng tàu render display-only; the editor behind Số tờ khai already
+    // carries those fields.
     const documentsTriggers = screen.getAllByRole('button', { name: /^Chỉnh sửa ô chứng từ và hãng tàu CONT-001/ });
-    expect(documentsTriggers).toHaveLength(4);
+    expect(documentsTriggers).toHaveLength(1);
     expect(documentsTriggers.every((trigger) => trigger.querySelector('[data-icon]') === null)).toBe(true);
-    const billTableCell = documentsTriggers[0]!.closest('td');
-    expect(billTableCell?.getAttribute('data-label')).toBe('Bill/Booking');
-    expect(billTableCell?.classList.contains('shipment-container-ledger__editable-cell')).toBe(true);
-    expect(billTableCell?.textContent).toContain('BILL-12345');
-    expect(within(billTableCell!).getAllByRole('button')).toEqual([documentsTriggers[0]]);
-    const declarationTableCell = documentsTriggers[1]!.closest('td');
+    const declarationTableCell = documentsTriggers[0]!.closest('td');
     expect(declarationTableCell?.getAttribute('data-label')).toBe('Số tờ khai');
     expect(declarationTableCell?.textContent).toContain('TK-001');
-    expect(within(declarationTableCell!).getAllByRole('button')).toEqual([documentsTriggers[1]]);
+    expect(within(declarationTableCell!).getAllByRole('button')).toEqual([documentsTriggers[0]]);
     const cont001Row = screen.getByText('CONT-001').closest('tr');
+    const billTableCell = cont001Row?.querySelector<HTMLElement>('td[data-label="Bill/Booking"]');
+    expect(billTableCell?.classList.contains('shipment-container-ledger__editable-cell')).toBe(false);
+    expect(billTableCell?.textContent).toContain('BILL-12345');
+    expect(within(billTableCell!).queryByRole('button', { name: /^Chỉnh sửa/ })).toBeNull();
     expect(cont001Row?.querySelector('td[data-label="Nhập/Xuất"]')?.textContent).toContain('Nhập');
     expect(cont001Row?.querySelector('td[data-label="Hãng tàu"]')?.textContent).toContain('MSC');
     expect(screen.getByText('Đóng kết hợp')).toBeTruthy();
@@ -578,11 +578,10 @@ describe('ShipmentContainersPage — DOCX container workboard', () => {
     ];
 
     for (const name of editableControls) {
-      // FB-113 v2: the documents pattern matches FOUR headed cells (one
-      // editor); every other mode owns exactly one cell.
-      const expected = name.source.includes('chứng từ') ? 4 : 1;
+      // Owner ruling 10/12/2026: the documents group's single trigger lives
+      // on the Số tờ khai cell — every mode owns exactly one trigger.
       const triggers = screen.getAllByRole('button', { name });
-      expect(triggers).toHaveLength(expected);
+      expect(triggers).toHaveLength(1);
       for (const trigger of triggers) {
         const cell = trigger.closest<HTMLElement>('th, td');
         expect(cell?.classList.contains('shipment-container-ledger__editable-cell')).toBe(true);
@@ -886,8 +885,9 @@ describe('ShipmentContainersPage — DOCX container workboard', () => {
     fireEvent.keyDown(factoryName, { key: 'Enter', code: 'Enter' });
     await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/shipments/2', expect.objectContaining({ expectedVersion: 7, factoryName: 'Nhà máy mới' })));
 
-    // FB-113 v2: four documents triggers share the one editor — open it from
-    // the first (Số Bill/Booking).
+    // The documents editor opens from the Số tờ khai trigger — the group's
+    // single trigger (owner ruling 10/12/2026; Bill/Booking and the rest of
+    // the documents columns are display-only).
     fireEvent.click((await screen.findAllByRole('button', { name: /^Chỉnh sửa ô chứng từ và hãng tàu CONT-002/ }))[0]!);
     const documentEditor = (await screen.findByLabelText('Số Booking')).closest<HTMLElement>('.shipment-container-ledger__inline-editor')!;
     fireEvent.click(within(documentEditor).getByRole('button', { name: /Nhập \/ Xuất/ }));

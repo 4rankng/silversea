@@ -1539,18 +1539,11 @@ export function ShipmentContainerLedger({
     enabled: boolean,
     children: ReactNode,
     options: {
-      /** FB-113 v2: the documents group renders as four headed columns that
-       *  all open the ONE documents editor — only the anchor (Số tờ khai)
-       *  mounts it, so a single expansion can never render four copies. */
-      rendersEditor?: boolean;
-      /** Disambiguates the trigger id when one mode owns several cells
-       *  (duplicate DOM ids are invalid and break the focus restore). */
-      triggerKey?: string;
       /** Mobile card label override — the physical column's own header. */
       cellLabel?: string;
     } = {},
   ) => {
-    const { rendersEditor = true, triggerKey, cellLabel } = options;
+    const { cellLabel } = options;
     // SIL-503: lot-level rows (card 365 — container-less LCL lots) stop being
     // blanket display-only. The SỐ TỜ KHAI cell opens the SHARED documents
     // editor — its save path (use-cus-detail) branches to the shipment-level
@@ -1559,7 +1552,7 @@ export function ShipmentContainerLedger({
     // keeps its in-cell quick editors (FB-093a Ảo + SIL-503 BKS thực), and
     // the remaining shipment-level edits live on Tổng quan lô hàng.
     const canEdit = enabled && (row.isLotLevel !== true || mode === 'documents');
-    const triggerId = `shipment-detail-edit-${mode}${triggerKey ? `-${triggerKey}` : ''}-${row.id}`;
+    const triggerId = `shipment-detail-edit-${mode}-${row.id}`;
     const editorId = `${triggerId}-editor`;
     const busy = editLoadingRowId === row.id;
     const expanded = activeEdit?.row.id === row.id && activeEdit.mode === mode;
@@ -1576,14 +1569,14 @@ export function ShipmentContainerLedger({
           onPress={() => onStartEdit(row, mode, triggerId)}
           isDisabled={busy || activeEdit != null}
           aria-busy={busy || undefined}
-          aria-controls={expanded && rendersEditor ? editorId : undefined}
+          aria-controls={expanded ? editorId : undefined}
           aria-expanded={expanded}
           data-cell-label={cellLabel ?? modeLabelForTrigger(mode)}
         >
           <span className="shipment-container-ledger__edit-purpose">Chỉnh sửa {mode === 'identity' || mode === 'documents' || mode === 'container' ? 'ô ' : ''}{modeLabelForTrigger(mode)} {rowSubjectFor(row)}: </span>
           {children}
         </AriaButton>
-        {expanded && activeEdit && rendersEditor && renderInlineEditor(activeEdit, editorId)}
+        {expanded && activeEdit && renderInlineEditor(activeEdit, editorId)}
       </div>
     );
   };
@@ -1841,16 +1834,16 @@ export function ShipmentContainerLedger({
                     </button>
                   </th>
                   {/* FB-113 v2: the documents group, one headed column per
-                      field in the QA order. All four open the ONE documents
-                      editor; only the Số tờ khai cell mounts it (SIL-477
-                      removed the extra Sửa button — the cell click is the
-                      single trigger). */}
-                  <td data-label="Bill/Booking" className={cellClassName(documentsEditable, 'documents')}>
-                    {editableCell(row, 'documents', documentsEditable,
+                      field in the QA order. Owner ruling 10/12/2026: only the
+                      Số tờ khai cell opens the documents editor (SIL-477 —
+                      the cell click is the single trigger); Bill/Booking,
+                      Nhập/Xuất and Hãng tàu render display-only — the editor
+                      behind Số tờ khai already carries those fields. */}
+                  <td data-label="Bill/Booking">
+                    {editableCell(row, 'documents', false,
                       <div className="shipment-container-ledger__multiline">
                         <strong className="shipment-container-ledger__code" title={row.billOrBookNumber || undefined}>{fallback(row.billOrBookNumber, 'Chưa có Bill/Booking')}</strong>
-                      </div>,
-                      { rendersEditor: false, triggerKey: 'bill', cellLabel: 'Bill/Booking' })}
+                      </div>)}
                   </td>
                   <td data-label="Số tờ khai" className={cellClassName(documentsEditable, 'documents')}>
                     {editableCell(row, 'documents', documentsEditable,
@@ -1859,26 +1852,24 @@ export function ShipmentContainerLedger({
                       </div>,
                       { cellLabel: 'Số tờ khai' })}
                   </td>
-                  <td data-label="Nhập/Xuất" className={cellClassName(documentsEditable, 'documents')}>
-                    {editableCell(row, 'documents', documentsEditable,
+                  <td data-label="Nhập/Xuất">
+                    {editableCell(row, 'documents', false,
                       <div className="shipment-container-ledger__multiline">
                         <b className={`shipment-container-ledger__direction shipment-container-ledger__direction--${row.direction?.toLowerCase() ?? 'unknown'}`}>{directionLabel(row.direction, isLclRow)}</b>
-                      </div>,
-                      { rendersEditor: false, triggerKey: 'direction', cellLabel: 'Nhập/Xuất' })}
+                      </div>)}
                   </td>
-                  <td data-label="Hãng tàu" className={cellClassName(documentsEditable, 'documents')}>
-                    {editableCell(row, 'documents', documentsEditable,
+                  <td data-label="Hãng tàu">
+                    {editableCell(row, 'documents', false,
                       <div className="shipment-container-ledger__multiline">
                         {/* SIL-824: at the 96px floor a rare over-line name
                             ("HK/HPG202610017:"-class) takes the house emergency
                             break — the title keeps the full value reachable
-                            (wrap-not-truncate doctrine). SIL-1373 (CUS-12):
-                            display-only for LCL rows — the editor dialog gates
-                            the field to FCL, so this cell can show preserved
-                            data but never edit it on hàng lẻ. */}
+                            (wrap-not-truncate doctrine). Owner ruling
+                            10/12/2026: display-only on every row — the carrier
+                            edits only inside the documents editor (which gates
+                            the field to FCL, SIL-1373). */}
                         <span title={row.shippingLineName || undefined}>{fallback(row.shippingLineName, 'Chưa có hãng tàu')}</span>
-                      </div>,
-                      { rendersEditor: false, triggerKey: 'shipping-line', cellLabel: 'Hãng tàu' })}
+                      </div>)}
                   </td>
                   <td data-label="Thông số container" className={cellClassName(containerEditable, 'container')}>
                     {editableCell(row, 'container', containerEditable, <div className="shipment-container-ledger__multiline">
