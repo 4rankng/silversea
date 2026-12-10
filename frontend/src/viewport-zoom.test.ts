@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
 const viewport = html.match(/<meta name="viewport" content="([^"]*)"\s*\/>/)?.[1] ?? '';
 
-describe('viewport meta — WCAG 1.4.4 zoom availability (SIL-557)', () => {
-  it('renders without zoom-lock attributes so pinch/browser zoom stays available', () => {
+describe('viewport meta — zoom law (SIL-557 superseded by acbe14eb, 2026-12-10)', () => {
+  it('blocks iOS zoom-on-focus via maximum-scale=1 while keeping pinch zoom (no user-scalable)', () => {
     expect(viewport).not.toBe('');
-    expect(viewport).not.toContain('maximum-scale');
+    expect(viewport).toContain('maximum-scale=1');
     expect(viewport).not.toContain('user-scalable');
   });
 

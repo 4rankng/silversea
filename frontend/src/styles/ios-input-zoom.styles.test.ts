@@ -10,6 +10,12 @@ import { describe, expect, it } from 'vitest';
  * token now computes the DENSE 12px control size — field text follows the
  * operational scale and iOS focus-zoom is accepted. These pins keep every
  * shared field face on that one token.
+ *
+ * 2026-12-10 viewport ruling (acbe14eb, owner): zoom-on-focus is blocked at
+ * the meta level (`maximum-scale=1`) while pinch zoom stays available (no
+ * `user-scalable=no` — deliberate, iOS Safari keeps pinch, Lighthouse-clean).
+ * SIL-557's lock-free viewport is superseded; the dense 12px token remains
+ * the one shared field face.
  */
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -72,9 +78,10 @@ describe('iOS input focus-zoom floor (SIL-558, superseded by the 2026-11-29 dens
     );
   });
 
-  it('stays necessary only while the viewport zoom lock is absent (SIL-557)', () => {
+  it('viewport zoom lock is present — dense 12px token stands under it (acbe14eb, 2026-12-10)', () => {
     const html = read('index.html');
     expect(html).toMatch(/name="viewport"/);
-    expect(html).not.toMatch(/maximum-scale|user-scalable/);
+    expect(html).toMatch(/maximum-scale=1/);
+    expect(html).not.toMatch(/user-scalable/);
   });
 });
