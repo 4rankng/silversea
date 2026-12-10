@@ -45,10 +45,19 @@ import type { Tx } from './dispatch-planning-utils.service';
  * only `departureDate` (in the mirrored data ~94% of COMPLETED trips): a
  * same-day same-tractor assignment against any of them saved with no warning.
  * A day claim is weak evidence, so it can only ever WARN (never hard-block).
+ *
+ * Owner ruling 10/12/2026 — a COMPLETED trip's claim ends at its ACTUAL run:
+ * `least(plannedEndAt, completedAt)`. Finishing EARLY releases the remainder
+ * of the staged window, so the next lot may issue the moment the truck really
+ * came back (prod 10/12: lot 281322488 completed 13:52 on its 13:30–15:30
+ * slot yet still hard-blocked a 14:00–16:00 issue on the same tractor).
+ * Finishing LATE never extends the claim past the planned end — no new
+ * refusals. LEAST ignores NULLs: live trips and legacy rows keep the old
+ * window law byte-for-byte.
  */
 export const tripDayStartSql = sql`((${s.trips.departureDate})::timestamp at time zone 'Asia/Ho_Chi_Minh')`;
 export const tripClaimStartSql = sql`coalesce(${s.trips.plannedStartAt}, ${tripDayStartSql})`;
-export const tripClaimEndSql = sql`coalesce(${s.trips.plannedEndAt}, ${s.trips.plannedStartAt} + interval '8 hours', ${tripDayStartSql} + interval '1 day')`;
+export const tripClaimEndSql = sql`coalesce(least(${s.trips.plannedEndAt}, ${s.trips.completedAt}), ${s.trips.plannedStartAt} + interval '8 hours', ${tripDayStartSql} + interval '1 day')`;
 
 /**
  * SIL-1351 (KB Ch.3 §3.3.4) — the holder trip's identity facts for the
@@ -942,7 +951,10 @@ export async function assertResourceAvailability(tx: Tx, args: {
   // staged-window case: a COMPLETED trip still occupies its staged rig slot,
   // and assigning another lot onto that slot is a real double-booking — the
   // refusal is the HARD RIG_OVERLAP_FINISHED_TRIP tier, offered to no confirm
-  // and cleared by no retry. The gate used to answer this shape with the
+  // and cleared by no retry. Owner ruling 10/12/2026 caps that slot at the
+  // holder's ACTUAL run (least(plannedEnd, completedAt)): early completion
+  // frees the remainder of the staged window; late completion never widens
+  // it. The gate used to answer this shape with the
   // family's warn-once payload (RIG_OVERLAP_COMPLETED + '. Vẫn lưu?') whose
   // confirmed retry was supposed to proceed; QA's second-lot dispatch onto a
   // finished trip's slot instead met the same 409 on every confirm, so the
@@ -981,7 +993,10 @@ export async function assertResourceAvailability(tx: Tx, args: {
         eq(s.trips.status, TripStatus.COMPLETED),
         isNotNull(s.trips.plannedStartAt),
         lt(s.trips.plannedStartAt, args.plannedEndAt),
-        sql`coalesce(${s.trips.plannedEndAt}, ${s.trips.plannedStartAt} + interval '8 hours') > ${args.plannedStartAt.toISOString()}::timestamptz`,
+        // Owner ruling 10/12/2026 — same actual-run cap as tripClaimEndSql:
+        // an early-completed holder stops blocking at completedAt, so the
+        // remainder of its staged window is issuable again.
+        sql`coalesce(least(${s.trips.plannedEndAt}, ${s.trips.completedAt}), ${s.trips.plannedStartAt} + interval '8 hours') > ${args.plannedStartAt.toISOString()}::timestamptz`,
       ));
     const rigSlotRows = completedConflicts.filter((row) =>
       (args.truckId != null && row.truckId === args.truckId)

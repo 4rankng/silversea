@@ -868,7 +868,10 @@ async function assertPlanRowRigAvailable(
 // family's line law (DSP-03 — no record-less copy).
 const holderDaySql = sql`((${s.trips.departureDate})::timestamp at time zone 'Asia/Ho_Chi_Minh')`;
 const holderStartSql = sql`coalesce(${s.trips.plannedStartAt}, ${holderDaySql})`;
-const holderEndSql = sql`coalesce(${s.trips.plannedEndAt}, ${s.trips.plannedStartAt} + interval '8 hours', ${holderDaySql} + interval '1 day')`;
+// Owner ruling 10/12/2026 — actual-run cap (least(plannedEnd, completedAt)):
+// early completion frees the remainder of the staged window; late completion
+// never extends the claim. Live/legacy holders (completedAt NULL) unchanged.
+const holderEndSql = sql`coalesce(least(${s.trips.plannedEndAt}, ${s.trips.completedAt}), ${s.trips.plannedStartAt} + interval '8 hours', ${holderDaySql} + interval '1 day')`;
 const completedTripConflicts = await tx.select({
   id: s.trips.id,
   code: s.trips.tripCode,

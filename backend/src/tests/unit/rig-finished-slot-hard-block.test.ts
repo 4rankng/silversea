@@ -9,9 +9,12 @@
  * (RIG_OVERLAP_COMPLETED + '. Vẫn lưu?'), which the soft overlap suites
  * (SIL-1032 / SIL-1048) already pin.
  *
- * BE unit-only ruling: the DB-bound gates are pinned by source-scan (same
- * idiom as sil1032-same-day-soft-overlap) plus the shared message helper
- * directly — the gate bodies run on the integration path.
+ * Owner ruling 10/12/2026 caps the finished slot at the holder's ACTUAL run —
+ * `least(planned_end_at, completed_at)`: finishing early releases the
+ * remainder of the staged window (the next lot may start the moment the truck
+ * really came back), finishing late never extends the claim. Pinned here by
+ * source-scan (same idiom as sil1032-same-day-soft-overlap) plus the shared
+ * message helper directly — the gate bodies run on the integration path.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -112,6 +115,28 @@ describe('Rig-slot law — a finished trip staged slot is a hard, non-overridabl
       /const rigSlotRows = completedConflicts\.filter\(\(row\) =>\s*\n\s*\(args\.truckId != null && row\.truckId === args\.truckId\)/,
       'the hard tier keys on the truck/trailer identity, never on a driver-only match',
     );
+  });
+
+  it('every finished-slot scan caps the holder claim at its actual run (owner ruling 10/12/2026)', () => {
+    // least(planned_end_at, completed_at): an early-completed holder stops
+    // blocking at completedAt — the remainder of its staged window is
+    // issuable again; a late completion never widens the claim; live/legacy
+    // holders (completed_at NULL) keep the old window law (LEAST ignores
+    // NULLs).
+    const cap = 'least(${s.trips.plannedEndAt}, ${s.trips.completedAt})';
+    const availability = serviceSource('dispatch-resource-availability.service.ts');
+    // The shared claim export AND the gate's own inline completed scan.
+    assert.ok(availability.split(cap).length - 1 >= 2,
+      'availability must cap both the shared tripClaimEndSql and its inline completed scan');
+    assert.match(availability,
+      /tripClaimEndSql = sql`coalesce\(least\(/,
+      'the shared claim export carries the actual-run cap');
+    assert.match(serviceSource('dispatch-planning-detail-plan.service.ts'),
+      new RegExp(`holderEndSql = sql\`coalesce\\(${cap.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+      'the plan-row guard caps its completed holder end');
+    const conflictScan = serviceSource('dispatch-plan-conflict-scan.service.ts');
+    assert.ok(conflictScan.includes('tripClaimEndSql'),
+      'the plate guard rides the shared capped tripClaimEndSql for its completed scan');
   });
 
   it('the hard slot tier answers BEFORE any RIG_OVERLAP_COMPLETED invite (DSP-03 — no override that dead-ends)', () => {

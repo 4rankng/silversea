@@ -938,7 +938,9 @@ export function busyRigWarnMessage(
 /**
  * Rig-slot law (QA 26/11): a COMPLETED trip still occupies its staged rig
  * slot — assigning another lot onto that slot is a real double-booking, so
- * the refusal is a HARD error. This code is deliberately OUTSIDE the FE
+ * the refusal is a HARD error. Owner ruling 10/12/2026 caps the slot at the
+ * holder's actual run (least(plannedEnd, completedAt)): finishing early
+ * frees the remainder of the staged window. This code is deliberately OUTSIDE the FE
  * soft-confirm family (dispatchSoftConfirm.ts): no surface may offer the
  * confirmable 'Vẫn lưu?' retry for it, because no retry can clear it. The
  * date-only day claims and driver-only finished overlaps keep the family's

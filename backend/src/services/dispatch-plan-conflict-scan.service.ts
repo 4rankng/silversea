@@ -569,6 +569,8 @@ export async function assertTripRigAvailable(
 
   // Rig-slot law (QA 26/11): the completed scan splits on the holder's staged
   // start. A finished trip WITH a staged start still occupies its rig slot —
+  // capped at its actual run (owner ruling 10/12/2026, shared tripClaimEndSql:
+  // least(plannedEnd, completedAt) — early completion frees the remainder) —
   // that overlap is a real double-booking, refused by the HARD
   // RIG_OVERLAP_FINISHED_TRIP tier outside the confirm guard (no retry can
   // clear it; the old '. Vẫn lưu?' invitation promised an override that never
