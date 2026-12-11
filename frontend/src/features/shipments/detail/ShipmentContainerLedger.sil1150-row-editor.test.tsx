@@ -8,13 +8,18 @@
  * cell law) and never bubble into the row handler; a board without the
  * wiring (Ghép bộ Debit) keeps inert rows.
  *
+ * View-only documents cells (customer request 12/12): Bill/Booking · Nhập/Xuất ·
+ * Hãng tàu only ever show their value for copy — a click there, and the click
+ * that ends a text drag begun there, open nothing; the documents editor
+ * behind Số tờ khai remains the way to edit them.
+ *
  * CHK35 evidence 27/11 (KB Ch.3 §3.7.4 + §3.6.2): a merged hàng-lẻ row's
  * PHÂN LOẠI tag carries the group — `Lẻ · Ghép (k/N)` with k = the row's
  * 1-based order and N = the group's live member count (cost side leads, rev
  * side follows — the same precedence as the dispatch chip's lclLotFlag); an
  * ungrouped row stays bare 'Lẻ'.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { shipmentCusContainerFlatRowSchema, type ShipmentCusContainerFlatRow } from '@tingting/shared';
@@ -124,13 +129,20 @@ const baseProps = {
   onSaveContainer: vi.fn(async () => {}),
 } as const;
 
-function renderLedger(rows: ShipmentCusContainerFlatRow[], props: { onOpenLotEditor?: (row: ShipmentCusContainerFlatRow) => void } = {}) {
+function renderLedger(
+  rows: ShipmentCusContainerFlatRow[],
+  props: {
+    onOpenLotEditor?: (row: ShipmentCusContainerFlatRow) => void;
+    onStartEdit?: Parameters<typeof ShipmentContainerLedger>[0]['onStartEdit'];
+  } = {},
+) {
   return render(
     <MemoryRouter>
       <ToastProvider>
         <ShipmentContainerLedger
           rows={rows}
           {...baseProps}
+          onStartEdit={props.onStartEdit ?? baseProps.onStartEdit}
           onOpenLotEditor={props.onOpenLotEditor}
         />
       </ToastProvider>
@@ -158,6 +170,47 @@ describe('SIL-1150 — row click opens the shared lot editor', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /^Chỉnh sửa ô chứng từ và hãng tàu/ })[0]);
     expect(onOpenLotEditor).not.toHaveBeenCalled();
     expect(baseProps.onStartEdit).toHaveBeenCalled();
+  });
+
+  it('Bill/Booking, Nhập/Xuất and Hãng tàu are view-only — a click there opens neither editor, while Số tờ khai still opens the documents one', () => {
+    const onOpenLotEditor = vi.fn();
+    const onStartEdit = vi.fn();
+    const row = lotRow({ shippingLineName: 'Evergreen', declarationNumber: 'TK-EDIT-001' });
+    renderLedger([row], { onOpenLotEditor, onStartEdit });
+
+    const tr = document.getElementById(`shipment-row-details-${row.id}`) as HTMLElement;
+    for (const label of ['Bill/Booking', 'Nhập/Xuất', 'Hãng tàu']) {
+      const cell = tr.querySelector(`td[data-label="${label}"]`) as HTMLElement;
+      expect(within(cell).queryByRole('button')).toBeNull();
+      fireEvent.click(cell.querySelector('strong, b, span') as HTMLElement);
+      fireEvent.click(cell);
+    }
+    expect(onOpenLotEditor).not.toHaveBeenCalled();
+    expect(onStartEdit).not.toHaveBeenCalled();
+
+    fireEvent.click(within(tr.querySelector('td[data-label="Số tờ khai"]') as HTMLElement).getByRole('button'));
+    expect(onOpenLotEditor).not.toHaveBeenCalled();
+    expect(onStartEdit).toHaveBeenCalledTimes(1);
+    expect(onStartEdit).toHaveBeenCalledWith(row, 'documents', `shipment-detail-edit-documents-${row.id}`);
+  });
+
+  it('a press that begins in a view-only cell opens nothing, even when it ends in another cell', () => {
+    const onOpenLotEditor = vi.fn();
+    const row = lotRow();
+    renderLedger([row], { onOpenLotEditor });
+    const tr = document.getElementById(`shipment-row-details-${row.id}`) as HTMLElement;
+
+    // The press ran from the Bill/Booking value into the next cell: browsers
+    // dispatch the closing click on the endpoints' common ancestor — the row.
+    fireEvent.mouseDown(tr.querySelector('td[data-label="Bill/Booking"] strong')!);
+    fireEvent.click(tr);
+    expect(onOpenLotEditor).not.toHaveBeenCalled();
+
+    // The one-shot guard is spent: a press that begins anywhere else on the
+    // row still opens the lot editor, closing click on the row included.
+    fireEvent.mouseDown(tr.querySelector('th[scope="row"]')!);
+    fireEvent.click(tr);
+    expect(onOpenLotEditor).toHaveBeenCalledTimes(1);
   });
 
   it('rows without the wiring stay inert (Ghép bộ Debit board)', () => {

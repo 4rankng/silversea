@@ -188,6 +188,12 @@ function rowSubjectFor(row: ShipmentCusContainerFlatRow): string {
   return `container số ${row.ordinal}`;
 }
 
+/** Bill/Booking · Nhập/Xuất · Hãng tàu are view-only and copyable: the
+ *  documents editor behind Số tờ khai already edits them. The class is the
+ *  one marker both halves read — the row's lot-editor click guard here and
+ *  the text cursor + selection law in ShipmentContainersPage.css. */
+const COPYABLE_CELL_SELECTOR = '.shipment-container-ledger__cell--copyable';
+
 /**
  * SIL-631 (owner 28/10, GLOBAL) — the floating host for the ledger's in-cell
  * quick editors (BKS Ảo/Thực, cước thu khách). The trigger stays mounted
@@ -1260,6 +1266,12 @@ export function ShipmentContainerLedger({
   // table past the canvas and phantom-scrolls at every width.
   const ledShareScale = (LEDGER_SPEC_TEN_SUM / tableMinWidth).toFixed(5);
 
+  // A press that began in a copyable cell must never reach the lot editor:
+  // browsers dispatch the click that ends such a press on the endpoints'
+  // common ancestor — the row, once the pointer leaves the cell — so the
+  // click target alone cannot tell where the press started.
+  const pressBeganInCopyableCellRef = useRef(false);
+
   // ── Card 161026232339 + SIL-503 — the lot rows' plate quick edits. ────────
   // A lot-level row owns no container line, so no edit mode can carry these
   // writes: the ledger calls the same endpoint the settlement strip uses
@@ -1771,11 +1783,20 @@ export function ShipmentContainerLedger({
                     edit ? 'shipment-container-ledger__row--editing' : '',
                     onOpenLotEditor ? 'shipment-container-ledger__row--open-editor' : '',
                   ].filter(Boolean).join(' ') || undefined}
+                  onMouseDown={onOpenLotEditor ? (event) => {
+                    pressBeganInCopyableCellRef.current = Boolean((event.target as HTMLElement).closest(COPYABLE_CELL_SELECTOR));
+                  } : undefined}
                   onClick={onOpenLotEditor ? (event) => {
                     // SIL-1150 (KB §3.1.7): the row opens the shared lot
                     // editor; the per-cell triggers keep their own actions
                     // (SIL-503's cell law) and never bubble into this.
+                    const beganInCopyableCell = pressBeganInCopyableCellRef.current;
+                    pressBeganInCopyableCellRef.current = false;
                     if ((event.target as HTMLElement).closest('button, a, input, select, textarea, label, [role="button"]')) return;
+                    // The copyable documents cells are view-only: a press that
+                    // begins there opens nothing, so its value can be selected
+                    // and copied in peace.
+                    if (beganInCopyableCell || (event.target as HTMLElement).closest(COPYABLE_CELL_SELECTOR)) return;
                     onOpenLotEditor(row);
                   } : undefined}
                 >
@@ -1838,8 +1859,11 @@ export function ShipmentContainerLedger({
                       Số tờ khai cell opens the documents editor (SIL-477 —
                       the cell click is the single trigger); Bill/Booking,
                       Nhập/Xuất and Hãng tàu render display-only — the editor
-                      behind Số tờ khai already carries those fields. */}
-                  <td data-label="Bill/Booking">
+                      behind Số tờ khai already carries those fields. Those
+                      three are COPYABLE: a click opens nothing there, not
+                      even the row's lot editor, so their values can be
+                      selected and copied. */}
+                  <td data-label="Bill/Booking" className="shipment-container-ledger__cell--copyable">
                     {editableCell(row, 'documents', false,
                       <div className="shipment-container-ledger__multiline">
                         <strong className="shipment-container-ledger__code" title={row.billOrBookNumber || undefined}>{fallback(row.billOrBookNumber, 'Chưa có Bill/Booking')}</strong>
@@ -1852,13 +1876,13 @@ export function ShipmentContainerLedger({
                       </div>,
                       { cellLabel: 'Số tờ khai' })}
                   </td>
-                  <td data-label="Nhập/Xuất">
+                  <td data-label="Nhập/Xuất" className="shipment-container-ledger__cell--copyable">
                     {editableCell(row, 'documents', false,
                       <div className="shipment-container-ledger__multiline">
                         <b className={`shipment-container-ledger__direction shipment-container-ledger__direction--${row.direction?.toLowerCase() ?? 'unknown'}`}>{directionLabel(row.direction, isLclRow)}</b>
                       </div>)}
                   </td>
-                  <td data-label="Hãng tàu">
+                  <td data-label="Hãng tàu" className="shipment-container-ledger__cell--copyable">
                     {editableCell(row, 'documents', false,
                       <div className="shipment-container-ledger__multiline">
                         {/* SIL-824: at the 96px floor a rare over-line name

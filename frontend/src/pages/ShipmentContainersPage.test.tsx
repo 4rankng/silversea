@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ShipmentCusContainerFlatResponse, ShipmentCusWorkspaceDetail } from '@tingting/shared';
 import { formatVietnamDateInput } from '../lib/shipment-operations';
@@ -1348,5 +1348,44 @@ describe('SIL-434 — first-pick date edits are never reset to the scope default
     fireEvent.change(screen.getByLabelText('Năm — Từ ngày'), { target: { value: '' } });
     await waitFor(() => expect(apiGet).toHaveBeenLastCalledWith(`/shipments/cus-workspace/containers?page=1&limit=20&transportDateFrom=${today}&transportDateTo=${plus3}`));
     expectDisplayed('Từ ngày', today);
+  });
+});
+
+describe('view-only documents cells on the workboard (Bill/Booking · Nhập/Xuất · Hãng tàu)', () => {
+  it('a click on those cells neither routes to the lot editor nor opens a popup; Số tờ khai still opens the documents editor with every field', async () => {
+    const fclDetail = { ...detail, summary: { ...detail.summary, cargoMode: 'FCL' } };
+    apiGet.mockImplementation((url: string) =>
+      String(url).includes('/containers?') ? Promise.resolve(response) : Promise.resolve(fclDetail),
+    );
+    render(
+      <MemoryRouter initialEntries={['/shipments-detail']}>
+        <Routes>
+          <Route path="/shipments-detail" element={<ShipmentContainersPage />} />
+          <Route path="/shipments/:id/edit" element={<div data-testid="lot-edit-page">Sửa lô</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const row = (await screen.findByText('CONT-002')).closest('tr')!;
+    for (const label of ['Bill/Booking', 'Nhập/Xuất', 'Hãng tàu'] as const) {
+      const td = row.querySelector<HTMLElement>(`td[data-label="${label}"]`)!;
+      expect(within(td).queryByRole('button')).toBeNull();
+      fireEvent.click(td.querySelector<HTMLElement>('strong, b, span')!);
+      fireEvent.click(td);
+    }
+
+    // Still on the workboard: no route to the lot editor, no popup.
+    expect(screen.queryByTestId('lot-edit-page')).toBeNull();
+    expect(document.querySelector('.shipment-container-ledger__inline-editor')).toBeNull();
+
+    // Số tờ khai stays the one way in: its editor carries every documents field.
+    const declCell = row.querySelector<HTMLElement>('td[data-label="Số tờ khai"]')!;
+    fireEvent.click(within(declCell).getByRole('button', { name: /^Chỉnh sửa ô chứng từ và hãng tàu CONT-002/ }));
+    const editor = (await screen.findByLabelText('Số Booking')).closest<HTMLElement>('.shipment-container-ledger__inline-editor')!;
+    expect(within(editor).getByLabelText('Số tờ khai')).toBeTruthy();
+    expect(within(editor).getByRole('button', { name: /Nhập \/ Xuất/ })).toBeTruthy();
+    expect(within(editor).getByLabelText('Hãng tàu')).toBeTruthy();
+    expect(within(editor).getByLabelText('Số cont')).toBeTruthy();
+    expect(screen.queryByTestId('lot-edit-page')).toBeNull();
   });
 });

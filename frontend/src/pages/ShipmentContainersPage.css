@@ -1258,3 +1258,10 @@
 /* SIL-1150 (KB Ch.3 §3.1.7) — a row wired to the shared lot editor reads as
    clickable; the per-cell triggers keep their own affordances on top. */
 .shipment-container-ledger tbody > tr.shipment-container-ledger__row--open-editor { cursor: pointer; }
+
+/* Bill/Booking · Nhập/Xuất · Hãng tàu are view-only and copyable: the row's
+   clickable hand gives way to the text cursor over the whole cell and the
+   value stays selectable — the documents editor behind Số tờ khai owns
+   every edit (the row's click guard reads the same class). */
+.shipment-container-ledger tbody > tr > td.shipment-container-ledger__cell--copyable,
+.shipment-container-ledger tbody > tr > td.shipment-container-ledger__cell--copyable .shipment-container-ledger__cell-trigger--read-only { cursor: text; user-select: text; -webkit-user-select: text; }
