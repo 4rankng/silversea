@@ -3,7 +3,8 @@ import { installStandaloneViewportHeight } from './ios-standalone-viewport';
 
 // Unit coverage for the --app-height publisher (consult Gemini+DeepSeek
 // 23/10): standalone-only, >4px divergence required, keyboard shrink ignored,
-// re-measures on resize/pageshow, cleans up after itself.
+// re-measures on resize/pageshow/visibilitychange (SIL-1537 app-resume),
+// cleans up after itself.
 
 interface FakeVV {
   height: number;
@@ -25,6 +26,7 @@ function makeFakeWin(options: { standalone: boolean; innerHeight: number; vvHeig
   const { standalone, innerHeight, vvHeight } = options;
   const vvListeners: Array<[string, () => void]> = [];
   const winListeners: Array<[string, () => void]> = [];
+  const docListeners: Array<[string, () => void]> = [];
   const style = makeStyleStub();
   const vv: FakeVV | null = vvHeight === null
     ? null
@@ -46,7 +48,14 @@ function makeFakeWin(options: { standalone: boolean; innerHeight: number; vvHeig
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }),
-    document: { documentElement: { style } },
+    document: {
+      documentElement: { style },
+      addEventListener: vi.fn((type: string, cb: () => void) => { docListeners.push([type, cb]); }),
+      removeEventListener: vi.fn((type: string, cb: () => void) => {
+        const index = docListeners.findIndex(([t, l]) => t === type && l === cb);
+        if (index >= 0) docListeners.splice(index, 1);
+      }),
+    },
     addEventListener: vi.fn((type: string, cb: () => void) => { winListeners.push([type, cb]); }),
     removeEventListener: vi.fn((type: string, cb: () => void) => {
       const index = winListeners.findIndex(([t, l]) => t === type && l === cb);
@@ -57,7 +66,8 @@ function makeFakeWin(options: { standalone: boolean; innerHeight: number; vvHeig
   };
   const fireVv = (type: string) => vvListeners.filter(([t]) => t === type).forEach(([, cb]) => cb());
   const fireWin = (type: string) => winListeners.filter(([t]) => t === type).forEach(([, cb]) => cb());
-  return { win: win as unknown as Window, style, vv: vv as FakeVV, fireVv, fireWin };
+  const fireDoc = (type: string) => docListeners.filter(([t]) => t === type).forEach(([, cb]) => cb());
+  return { win: win as unknown as Window, style, vv: vv as FakeVV, fireVv, fireWin, fireDoc };
 }
 
 beforeEach(() => {
@@ -114,6 +124,18 @@ describe('installStandaloneViewportHeight (--app-height publisher)', () => {
     expect(style.stored.get('--app-height')).toBe('840px');
   });
 
+  it('re-measures on visibilitychange (app-switch resume)', () => {
+    // SIL-1537 recipe step 4: WebKit can come back from another app with a
+    // stale viewport measurement — the resume re-check must republish.
+    const { win, style, vv, fireDoc } = makeFakeWin({ standalone: true, innerHeight: 874, vvHeight: 812 });
+    installStandaloneViewportHeight(win);
+    expect(style.stored.get('--app-height')).toBe('812px');
+
+    vv.height = 840;
+    fireDoc('visibilitychange');
+    expect(style.stored.get('--app-height')).toBe('840px');
+  });
+
   it('retries until the iOS standalone flag populates after launch', () => {
     const { win, style } = makeFakeWin({ standalone: false, innerHeight: 874, vvHeight: 812 });
     installStandaloneViewportHeight(win);
@@ -125,7 +147,7 @@ describe('installStandaloneViewportHeight (--app-height publisher)', () => {
   });
 
   it('cleanup clears the variable and detaches every listener', () => {
-    const { win, style, fireVv, fireWin } = makeFakeWin({ standalone: true, innerHeight: 874, vvHeight: 812 });
+    const { win, style, fireVv, fireWin, fireDoc } = makeFakeWin({ standalone: true, innerHeight: 874, vvHeight: 812 });
     const stop = installStandaloneViewportHeight(win);
     expect(style.stored.get('--app-height')).toBe('812px');
 
@@ -135,6 +157,7 @@ describe('installStandaloneViewportHeight (--app-height publisher)', () => {
     // Detached listeners must be inert after cleanup.
     fireVv('resize');
     fireWin('pageshow');
+    fireDoc('visibilitychange');
     expect(style.getPropertyValue('--app-height')).toBe('');
   });
 });

@@ -21,9 +21,11 @@
  *   dismiss, covering WebKit's stuck-viewport values).
  *
  * Re-measures on visualViewport resize, `pageshow` (bfcache/resume — the
- * stuck-viewport case) and window `focus` (forced re-measure after blur),
- * plus brief retries after install because `navigator.standalone` populates
- * late on iOS (same ladder as lib/pwa-standalone.ts).
+ * stuck-viewport case), window `focus` (forced re-measure after blur) and
+ * document `visibilitychange` (app-switch resume — WebKit re-measures wrong
+ * after returning from another app, SIL-1537 recipe step 4), plus brief
+ * retries after install because `navigator.standalone` populates late on iOS
+ * (same ladder as lib/pwa-standalone.ts).
  */
 
 import { isPwaStandalone } from './pwa-standalone';
@@ -65,12 +67,16 @@ export function installStandaloneViewportHeight(win: Window = window): () => voi
   win.visualViewport?.addEventListener('resize', update);
   win.addEventListener('pageshow', update);
   win.addEventListener('focus', update);
+  // App-switch resume: WebKit can come back from another app with a stale
+  // viewport measurement — visibilitychange re-checks at exactly that moment.
+  win.document?.addEventListener('visibilitychange', update);
 
   return () => {
     retries.forEach((id) => win.clearTimeout(id));
     win.visualViewport?.removeEventListener('resize', update);
     win.removeEventListener('pageshow', update);
     win.removeEventListener('focus', update);
+    win.document?.removeEventListener('visibilitychange', update);
     clear();
   };
 }

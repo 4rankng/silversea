@@ -57,9 +57,14 @@ describe('mobile viewport-fill contract (card 20261004_327)', () => {
     expect(base).not.toMatch(/body:has\(\.app\)\s*#root/);
   });
 
-  it('the dvh shell reaches the dynamic viewport bottom and paints the page tone', () => {
+  it('the shell reaches the viewport bottom through the height chain and paints the page tone', () => {
     expect(shell).toMatch(/grid-template-rows: 100vh;\s*grid-template-rows: 100dvh;/);
-    expect(shell).toMatch(/height: 100%;\s*height: 100dvh;/);
+    // SIL-1537 supersedes the bare dvh sizing: the shell height is the
+    // min-height fallback chain 100vh → 100dvh → 100lvh → --app-height with
+    // lvh LAST — 100dvh alone stops at the Safari safe-area reserve (~34px,
+    // the driver bottom-gap band). 100% of the html/body/#root stack plus the
+    // chain's first rung keeps the card-20261004_327 no-fixed-root guarantee.
+    expect(shell).toMatch(/min-height: 100vh;\s*min-height: 100dvh;\s*min-height: 100lvh;\s*min-height: var\(--app-height, 100lvh\);/);
     expect(shell).toMatch(/\.app\s*\{[\s\S]*?background:\s*var\(--bg\);/);
     expect(shell).toMatch(/\.app-body,[\s\S]*?background:\s*var\(--bg\);/);
     // The root canvas paint stays as defense in depth for genuine overscroll —

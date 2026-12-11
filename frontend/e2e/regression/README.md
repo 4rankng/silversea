@@ -1,4 +1,4 @@
-# Regression Pack — 12 Playwright spec cho bề mặt từng flappy R14–R29
+# Regression Pack — 13 Playwright spec cho bề mặt từng flappy R14–R29
 
 Mỗi spec pin một ticket đã fail lặp lại qua các round QA, phát hiện regression
 **trước khi QA thấy**. Mục tiêu: zero QA rejection / zero customer complaint.
@@ -20,7 +20,7 @@ pnpm reg:local    # từ repo root — typecheck e2e + chạy cả pack
 - Evidence screenshot/DB proof ghi vào `qa/<date>-regpack/` ở repo root.
 - Báo cáo lần chạy gần nhất: `pnpm --dir frontend reg:local:report`.
 
-## Phạm vi (12 ticket)
+## Phạm vi (13 ticket)
 
 | Spec | Ticket | Bề mặt pin |
 |---|---|---|
@@ -36,6 +36,7 @@ pnpm reg:local    # từ repo root — typecheck e2e + chạy cả pack
 | `fb096-bill-lookup.spec.ts` | FB-096 | Thêm cược: tra cứu Bill theo 4 số cuối → autofill → Lưu dòng persist |
 | `fb111-add-container-copy.spec.ts` | A.1/FB-111 | "Thêm container" @Tổng quan copy Tuyến/Nhà xe/Nâng/Hạ từ dòng cont |
 | `fb113-document-order.spec.ts` | FB-113 | `/shipments/:id` header: Bill/Booking → Số tờ khai → Nhập/Xuất → Hãng tàu |
+| `sil1537-shell-height.spec.ts` | SIL-1537 | Shell lấp kín 390×844 + thanh điều hướng lái xe chạm đáy + canvas chain cùng tone (Safari iPhone bottom-gap) |
 
 Chưa wire vào `ship.sh` gates (chờ duyệt runtime) — đây là script standalone.
 

@@ -1,5 +1,5 @@
 /**
- * Playwright config — REGRESSION PACK (12 spec, local stack only).
+ * Playwright config — REGRESSION PACK (13 spec, local stack only).
  *
  * Chạy: `pnpm reg:local` (từ repo root) hoặc `pnpm --dir frontend reg:local`.
  * Stack: frontend :7175 · api :3002 (`make dev`). KHÔNG trỏ config này vào
