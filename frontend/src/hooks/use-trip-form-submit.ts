@@ -31,9 +31,14 @@ export { findInvalidLeg };
  *  copy that ends in 'Vẫn lưu?' — the form answers it with a confirm dialog,
  *  never a dead-end error. */
 function isRigOverlapWarn(err: unknown): err is ApiError {
+  const code = err instanceof ApiError
+    ? (err.raw as { code?: string } | undefined)?.code
+    : undefined;
+  // SIL-1539 — a finished trip's staged slot rides the same warn-once
+  // confirm contract under its own distinct code.
   return err instanceof ApiError
     && err.status === 409
-    && (err.raw as { code?: string } | undefined)?.code === 'RIG_OVERLAP_COMPLETED';
+    && (code === 'RIG_OVERLAP_COMPLETED' || code === 'RIG_OVERLAP_FINISHED_TRIP');
 }
 
 

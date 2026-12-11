@@ -316,13 +316,14 @@ describe('bulkIssueTargets — the pick outlives the search window (SIL-898, BUG
 
 describe('bulkIssueRows — the batch warn confirm (SIL-898, QA 24/11 12:37)', () => {
   // The QA repro warn shapes, pinned to their exact server contracts:
-  // R3M-KQ1 — a finished trip's staged rig slot: the HARD refusal
-  //           (409 RIG_OVERLAP_FINISHED_TRIP) — terminal, never confirmable.
+  // R3M-KQ1 — a finished trip's staged rig slot: the warn-once refusal
+  //           (409 RIG_OVERLAP_FINISHED_TRIP) — SIL-1539 rejoined the family,
+  //           confirmable, the flagged retry rides rigOverlapCompletedConfirmed.
   // R15-DRV-KEP — Kẹp weight warn-once (409 KEP_WEIGHT_WARNING): confirmable.
   // The cross-lot named-lot overlap (409 RIG_OVERLAP_COMPLETED) stays the
   // confirmable soft tier the different-lot flow rides today.
   const finishedSlot409 = Object.assign(
-    new Error('Đầu xe 15H-104.03 có 1 chuyến đã hoàn thành trùng khung giờ phân công này — trùng lịch thực với khung giờ chuyến đã hoàn thành, không thể ghi đè. Vui lòng chọn khung giờ phân công khác.'),
+    new Error('Đầu xe 15H-104.03 có 1 chuyến đã hoàn thành trùng khung giờ phân công này — trùng lịch thực với khung giờ chuyến đã hoàn thành. Vẫn lưu?'),
     { status: 409, raw: { code: 'RIG_OVERLAP_FINISHED_TRIP' } },
   );
   const softOverlap409 = Object.assign(
@@ -344,27 +345,31 @@ describe('bulkIssueRows — the batch warn confirm (SIL-898, QA 24/11 12:37)', (
     container: { containerNumber: 'RTAU4012151', containerTypeLabel: '20DC', cargoWeightKg: '5000.00' },
   });
 
-  it('a finished trip staged slot refusal is terminal — the batch confirm round never opens for it', async () => {
-    // Rig-slot law: the hard RIG_OVERLAP_FINISHED_TRIP tier sits outside the
-    // soft-confirm family, so the row lands straight in the summary with the
-    // explainable copy — no confirmWarnings round, no flagged retry.
+  it('a finished trip staged slot warn joins the batch confirm round — the flagged retry issues (SIL-1539)', async () => {
+    // SIL-1539: the RIG_OVERLAP_FINISHED_TRIP warn rides the same
+    // soft-confirm family — the confirm round opens with the finished warn's
+    // own copy and the confirmed retry carries the family's flag.
     listFleetMock.mockResolvedValue({ items: [truck()] });
-    const onIssueOrder = vi.fn().mockRejectedValue(finishedSlot409);
+    const onIssueOrder = vi.fn()
+      .mockRejectedValueOnce(finishedSlot409)
+      .mockResolvedValueOnce(ok);
     const confirmWarnings = vi.fn().mockResolvedValue(true);
 
     const outcome = await bulkIssueRows([r3mRow()], onIssueOrder, { confirmWarnings });
 
-    expect(confirmWarnings).not.toHaveBeenCalled();
-    expect(onIssueOrder).toHaveBeenCalledTimes(1);
-    expect(outcome.issued).toBe(0);
-    expect(outcome.failures).toEqual([
+    expect(confirmWarnings).toHaveBeenCalledTimes(1);
+    expect(confirmWarnings.mock.calls[0][0]).toEqual([
       expect.objectContaining({
         fulfillmentId: 301,
         identity: 'RTAU4000119 · R3M-KQ1',
-        message: expect.stringContaining('không thể ghi đè'),
+        code: 'RIG_OVERLAP_FINISHED_TRIP',
+        message: expect.stringContaining('Vẫn lưu?'),
       }),
     ]);
-    expect(outcome.failures[0]!.message).not.toContain('Vẫn lưu');
+    expect(onIssueOrder).toHaveBeenCalledTimes(2);
+    expect(onIssueOrder.mock.calls[1][1]).toMatchObject({ rigOverlapCompletedConfirmed: true });
+    expect(outcome.issued).toBe(1);
+    expect(outcome.failures).toEqual([]);
   });
 
   it('a soft warn row pauses the batch; confirming re-releases it with the row confirm flag and it issues', async () => {

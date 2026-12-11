@@ -938,27 +938,35 @@ export function busyRigWarnMessage(
 /**
  * Rig-slot law (QA 26/11): a COMPLETED trip still occupies its staged rig
  * slot — assigning another lot onto that slot is a real double-booking, so
- * the refusal is a HARD error. Owner ruling 10/12/2026 caps the slot at the
- * holder's actual run (least(plannedEnd, completedAt)): finishing early
- * frees the remainder of the staged window. This code is deliberately OUTSIDE the FE
- * soft-confirm family (dispatchSoftConfirm.ts): no surface may offer the
- * confirmable 'Vẫn lưu?' retry for it, because no retry can clear it. The
+ * the first attempt into it refuses. Owner ruling 10/12/2026 caps the slot at
+ * the holder's actual run (least(plannedEnd, completedAt)): finishing early
+ * frees the remainder of the staged window. SIL-1539 (KB Ch.4 §4.1.6, owner
+ * 11/12/2026): the refusal is the warn-once contract like the rest of the
+ * family — the copy explains the collision and ends in 'Vẫn lưu?', the FE
+ * confirm dialog answers it, and the confirmed retry carries the family's
+ * confirm flag (`rigOverlapCompletedConfirmed` / `confirmOverlap`) and
+ * proceeds. The code stays DISTINCT from RIG_OVERLAP_COMPLETED so QA and the
+ * logs can tell an actual-history (lịch thực) overlap from a planned-window
+ * one; every FE soft-confirm surface maps it onto the same flag. The
  * date-only day claims and driver-only finished overlaps keep the family's
  * warn-once contract (RIG_OVERLAP_COMPLETED + confirm).
  */
 export const RIG_OVERLAP_FINISHED_TRIP_CODE = 'RIG_OVERLAP_FINISHED_TRIP';
 
-/** The hard slot refusal's copy — explains the real double-booking, never
- *  invites a confirm. Names the rig when the caller knows its plate, and the
- *  blocking completed trips through the family's line law (DSP-03 — no
- *  record-less refusals either). */
-export function finishedTripSlotBlockedMessage(
+/** The finished-slot warn's copy — explains the real double-booking, then
+ *  invites the confirm ('Vẫn lưu?') exactly once. Names the rig when the
+ *  caller knows its plate, and the blocking completed trips through the
+ *  family's line law (DSP-03 — no record-less refusals either). The old
+ *  tail ("không thể ghi đè. Vui lòng chọn khung giờ phân công khác.") is
+ *  gone with the hard tier: the save CAN be overridden by confirming, and
+ *  the unactionable advice the owner reported never returns. */
+export function finishedTripSlotWarnMessage(
   conflictCount: number,
   plate: string | null,
   trips: readonly RigConflictTripRef[] = [],
 ): string {
   const head = plate ? `Đầu xe ${plate} có ${conflictCount}` : `Có ${conflictCount}`;
-  return `${head} chuyến đã hoàn thành trùng khung giờ phân công này${rigConflictRefsClause([], trips)} — trùng lịch thực với khung giờ chuyến đã hoàn thành, không thể ghi đè. Vui lòng chọn khung giờ phân công khác.`;
+  return `${head} chuyến đã hoàn thành trùng khung giờ phân công này${rigConflictRefsClause([], trips)} — trùng lịch thực với khung giờ chuyến đã hoàn thành. Vẫn lưu?`;
 }
 
 /**

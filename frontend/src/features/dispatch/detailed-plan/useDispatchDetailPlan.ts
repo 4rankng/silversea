@@ -401,10 +401,13 @@ export function useDispatchDetailPlan() {
       plannedCarrierCost: number | null;
       plannedEndAt?: string | null;
       /** SIL-473 (DIS-05 theo SIL-80) — Giờ điều vận: the row's container
-       *  appointment, edited in the plan dialog. NEVER part of the plan PATCH
-       *  body (that schema is strict): when present, savePlan sequences a
+       *  appointment, edited in the plan dialog. savePlan sequences a
        *  separate cus-workspace container-line write AFTER the plan save, on
-       *  the shipmentVersion the plan save returned. null = clear. */
+       *  the shipmentVersion the plan save returned. null = clear.
+       *  SIL-1539: the value ALSO rides the plan PATCH body (the schema
+       *  accepts it now) so the save's rig-overlap gates judge the declared
+       *  hour instead of the DB's stale one; the line write stays the
+       *  persistence authority. */
       customerAppointmentAt?: string | null;
       /** SIL-644 (id 749) wave 2 — Trọng lượng (kg) of the row's container,
        *  edited in the plan dialog. Same sequencing law as the appointment:
@@ -433,9 +436,12 @@ export function useDispatchDetailPlan() {
     setPendingWeightWarning(null);
     try {
       // SIL-473 + SIL-644 — the appointment and the container weight ride the
-      // callback contract, not the plan write: the atomic plan schema is
-      // strict and would 400 on either extra key, and these writes have their
-      // own version authorities.
+      // callback contract, and these writes have their own version
+      // authorities. SIL-1539: the appointment ALSO rides the plan PATCH —
+      // the save's rig-overlap gates must judge the hour the dialog declared
+      // (the line write that persists it runs after the save, so the DB hour
+      // was always stale within the save). The weight never rides the plan
+      // PATCH — no gate consumes it.
       const { customerAppointmentAt, containerCargoWeightKg, planBody } = (() => {
         const { customerAppointmentAt: appointment, containerCargoWeightKg: weight, ...rest } = body;
         return { customerAppointmentAt: appointment, containerCargoWeightKg: weight, planBody: rest };
@@ -444,6 +450,7 @@ export function useDispatchDetailPlan() {
         expectedFulfillmentVersion: row.version,
         expectedShipmentVersion: row.shipmentVersion,
         ...planBody,
+        customerAppointmentAt,
       } as Parameters<typeof updateDispatchDetailPlan>[1]);
       setPendingWeightWarning(null);
       const assignmentStatus = filtersRef.current.assignmentStatus;

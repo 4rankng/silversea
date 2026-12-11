@@ -515,6 +515,7 @@ dispatchPlanningRoutes.patch(
       externalDriverPhone: parsed.data.externalDriverPhone,
       plannedTrailerId: parsed.data.plannedTrailerId,
       plannedEndAt: parsed.data.plannedEndAt,
+      customerAppointmentAt: parsed.data.customerAppointmentAt,
       classification: parsed.data.classification,
       isCombined: parsed.data.isCombined,
       rigOverlapCompletedConfirmed: parsed.data.rigOverlapCompletedConfirmed === true,

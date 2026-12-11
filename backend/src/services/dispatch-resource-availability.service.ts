@@ -10,7 +10,7 @@ import {
   classificationMismatchShareBlockMessage,
   containerFootClass,
   declaredKepShareMode,
-  finishedTripSlotBlockedMessage,
+  finishedTripSlotWarnMessage,
   isDeclaredKepSharePartner,
   isKepFormingPrecursor,
   isMixedDeclarationKepCandidate,
@@ -947,28 +947,28 @@ export async function assertResourceAvailability(tx: Tx, args: {
   if (blocking.some((row) => args.driverId != null && row.driverId === args.driverId)) {
     throw new ApiError(409, 'Tài xế đã bị trùng lịch kế hoạch.');
   }
-  // Rig-slot law (QA 26/11), superseding the FB-038 warn-once tier for the
-  // staged-window case: a COMPLETED trip still occupies its staged rig slot,
-  // and assigning another lot onto that slot is a real double-booking — the
-  // refusal is the HARD RIG_OVERLAP_FINISHED_TRIP tier, offered to no confirm
-  // and cleared by no retry. Owner ruling 10/12/2026 caps that slot at the
-  // holder's ACTUAL run (least(plannedEnd, completedAt)): early completion
-  // frees the remainder of the staged window; late completion never widens
-  // it. The gate used to answer this shape with the
-  // family's warn-once payload (RIG_OVERLAP_COMPLETED + '. Vẫn lưu?') whose
-  // confirmed retry was supposed to proceed; QA's second-lot dispatch onto a
-  // finished trip's slot instead met the same 409 on every confirm, so the
-  // invitation lied — the slot is now simply refused, with copy that explains
-  // the collision instead of promising an override. DSP-03 retest 29/11 —
-  // the scan runs BEFORE every 'Vẫn lưu?' invite below (the mixed set of a
-  // warn-tier holder AND a staged finished trip used to invite first and
-  // dead-end here): the law "không mời «Vẫn lưu?» bao giờ" holds for the
-  // mixed set too, and every override the dialog does invite lands and
-  // survives reload. The refusal names its blockers through the family's
-  // line law (DSP-03 — no record-less copy). A finished overlap that
-  // matches by DRIVER only (different truck, same driver, provable window)
-  // keeps the confirmable warn-once contract — the rig-slot law owns the
-  // truck/trailer identity, not the driver's multi-trip day.
+  // Rig-slot law (QA 26/11): a COMPLETED trip still occupies its staged rig
+  // slot, and assigning another lot onto that slot is a real double-booking —
+  // the first attempt refuses with the RIG_OVERLAP_FINISHED_TRIP warn.
+  // Owner ruling 10/12/2026 caps that slot at the holder's ACTUAL run
+  // (least(plannedEnd, completedAt)): early completion frees the remainder of
+  // the staged window; late completion never widens it. SIL-1539 (KB Ch.4
+  // §4.1.6, owner 11/12/2026): the refusal rides the family's warn-once
+  // contract again — the copy explains the collision and ends in 'Vẫn lưu?',
+  // and the confirmed retry (rigOverlapCompletedConfirmed, the arm every
+  // caller of this gate already speaks) proceeds. The historical note: the
+  // first warn-once cut of this tier dead-ended because the gate ignored the
+  // confirm flag on the retry, so it was hardened into a block; SIL-1539
+  // rules the block wrong (the dispatcher must be able to override an
+  // ESTIMATE-derived collision) and the flag is honored now. DSP-03 retest
+  // 29/11 — the scan still runs BEFORE every 'Vẫn lưu?' invite below (a
+  // mixed warn-tier holder AND a staged finished trip answers with this
+  // tier's single invite first; the confirmed retry passes it AND the other
+  // confirmable gates and lands). The warn names its blockers through the
+  // family's line law (DSP-03 — no record-less copy). A finished overlap
+  // that matches by DRIVER only (different truck, same driver, provable
+  // window) keeps the confirmable warn-once contract — the rig-slot law owns
+  // the truck/trailer identity, not the driver's multi-trip day.
   {
     const completedConflicts = await tx.select({
       id: s.trips.id,
@@ -1001,9 +1001,9 @@ export async function assertResourceAvailability(tx: Tx, args: {
     const rigSlotRows = completedConflicts.filter((row) =>
       (args.truckId != null && row.truckId === args.truckId)
       || (args.trailerId != null && row.trailerId === args.trailerId));
-    if (rigSlotRows.length > 0) {
+    if (rigSlotRows.length > 0 && args.rigOverlapCompletedConfirmed !== true) {
       throw new ApiError(409,
-        finishedTripSlotBlockedMessage(rigSlotRows.length, null, tripConflictRefs(rigSlotRows)),
+        finishedTripSlotWarnMessage(rigSlotRows.length, null, tripConflictRefs(rigSlotRows)),
         undefined,
         { code: RIG_OVERLAP_FINISHED_TRIP_CODE });
     }

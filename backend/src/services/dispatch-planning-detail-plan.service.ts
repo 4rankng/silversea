@@ -38,7 +38,7 @@ import { lclTruckInternalFleetRefusal } from './dispatch-lcl-sourcing';
 import * as s from '../db/schema';
 import { loadPlannedDrivers } from './dispatch-planning-detail-plan-read.service';
 import { assertKepClassificationContainerClass, assertKepIssuingContainerClass, countDateOnlyTripClaims } from './dispatch-resource-availability.service';
-import { busyDayClaimOverlaps, busyRigWarnMessage, CLASSIFICATION_MISMATCH_SHARE_BLOCK_MESSAGE, classificationMismatchShareBlockMessage, finishedTripSlotBlockedMessage, KEP_PAIR_SPLIT_WARNING_CODE, KEP_PAIR_SPLIT_WARNING_MESSAGE, MIXED_DECLARATION_KEP_WARN_MESSAGE, RIG_OVERLAP_FINISHED_TRIP_CODE, rigConflictBusyMessage, rigConflictRefsClause, sameDayRigOverlapWarnMessage, sameLotRigConflictWarnMessage, tripConflictRefs } from './trip-pair-rules.service';
+import { busyDayClaimOverlaps, busyRigWarnMessage, CLASSIFICATION_MISMATCH_SHARE_BLOCK_MESSAGE, classificationMismatchShareBlockMessage, finishedTripSlotWarnMessage, KEP_PAIR_SPLIT_WARNING_CODE, KEP_PAIR_SPLIT_WARNING_MESSAGE, MIXED_DECLARATION_KEP_WARN_MESSAGE, RIG_OVERLAP_FINISHED_TRIP_CODE, rigConflictBusyMessage, rigConflictRefsClause, sameDayRigOverlapWarnMessage, sameLotRigConflictWarnMessage, tripConflictRefs } from './trip-pair-rules.service';
 import { findActiveKepPairPartnerByFulfillment, propagateKepPairRigToPartner } from './trip-pair-rig-sync.service';
 import { isStorablePlanClassification, LCL_ROW_CLASSIFICATION_REFUSAL_MESSAGE } from './dispatch-plan-classification';
 export {
@@ -102,6 +102,17 @@ export interface UpdateDispatchDetailPlanInput {
    *  instant only — parseIsoWithZone 400s on a naive local string. The FE
    *  owns the 'Giờ trả hàng phải sau giờ chạy' cross-field rule. */
   plannedEndAt?: string | null;
+  /** SIL-1539 — 'Giờ điều vận' as edited in the plan dialog (the container's
+   *  customer appointment). The rig-overlap gates consume the declared hour
+   *  for the save's claimed window BEFORE the sequenced cus-workspace line
+   *  write persists it: the appointment write runs after the plan save on
+   *  the returned shipmentVersion, so the old gate judged the DB's stale
+   *  hour and a corrected hour still answered 409. Undefined = untouched
+   *  (the stored appointment stays the claim); null/'' = the dialog cleared
+   *  the field. Zone-qualified instant only — parseIsoWithZone 400s on a
+   *  naive local string. Persistence and its own guards (issued trip,
+   *  terminal lot, accounting lock) stay with the line write. */
+  customerAppointmentAt?: string | null;
   idempotencyKey: string;
   actor: DispatchActor;
 }
@@ -847,25 +858,25 @@ async function assertPlanRowRigAvailable(
     // for a date-only "Ngày giao" slot (case 2026-10-11-R14-04) — the window
     // object owns the row's default span.
     : args.window.end;
-// Rig-slot law (QA 26/11), superseding the FB-038 warn-once tier for the
-// staged-window case: a COMPLETED trip still occupies its staged rig slot,
-// and stacking another row onto that slot is a real double-booking — the
-// save is refused with the HARD RIG_OVERLAP_FINISHED_TRIP tier, offered to
-// no confirm and cleared by no retry (the old '. Vẫn lưu?' invitation met
-// the same 409 on every confirm, so it promised an override that never
-// existed). DSP-03 retest 29/11 — the scan runs BEFORE every 'Vẫn lưu?'
-// invite below: in a mixed conflict set (a warn-tier holder AND a staged
-// finished trip on the same window) the invite answered first and the
-// confirmed retry then died on this hard tier — the dispatcher confirmed
-// an override that never landed and reload showed nothing kept. The law
-// "không mời «Vẫn lưu?» bao giờ" now holds for the mixed set too: this
-// refusal answers first, and every override the dialog does invite lands
-// and survives reload. Same overlap rule and 8-hour default as the
-// active-trip scan below. Card 171026121100's date-only completed trip
-// (departure day displayed on the rig, no staged start) stays weak
-// evidence: it claims its displayed day and keeps the confirmable
-// warn-once contract below. The refusal names its blockers through the
-// family's line law (DSP-03 — no record-less copy).
+// Rig-slot law (QA 26/11): a COMPLETED trip still occupies its staged rig
+// slot, and stacking another row onto that slot is a real double-booking —
+// the first save into it refuses with the RIG_OVERLAP_FINISHED_TRIP warn.
+// SIL-1539 (KB Ch.4 §4.1.6, owner 11/12/2026): the tier rejoined the
+// family's warn-once contract — the copy explains the collision and ends in
+// 'Vẫn lưu?', and the confirmed retry (the same rigOverlapCompletedConfirmed
+// flag every other tier speaks) proceeds. The old hard block answered the
+// owner's own repro (TRP-202612-0266 finished 14:00–16:00 vs a second lot on
+// 15H-119.87) with a dead end and an unactionable advice; the confirmed save
+// now lands and survives reload. DSP-03 retest 29/11 — the scan still runs
+// BEFORE every 'Vẫn lưu?' invite below: in a mixed conflict set (a
+// warn-tier holder AND a staged finished trip on the same window) this
+// tier's invite answers first, and the confirmed retry passes it AND the
+// other confirmable gates (one flag owns the family) and lands. Same
+// overlap rule and 8-hour default as the active-trip scan below. Card
+// 171026121100's date-only completed trip (departure day displayed on the
+// rig, no staged start) stays weak evidence: it claims its displayed day
+// and keeps the confirmable warn-once contract below. The warn names its
+// blockers through the family's line law (DSP-03 — no record-less copy).
 const holderDaySql = sql`((${s.trips.departureDate})::timestamp at time zone 'Asia/Ho_Chi_Minh')`;
 const holderStartSql = sql`coalesce(${s.trips.plannedStartAt}, ${holderDaySql})`;
 // Owner ruling 10/12/2026 — actual-run cap (least(plannedEnd, completedAt)):
@@ -897,9 +908,9 @@ const completedTripConflicts = await tx.select({
     sql`${holderEndSql} > ${windowStart.toISOString()}::timestamptz`,
   ));
 const stagedFinishedConflicts = completedTripConflicts.filter((row) => row.plannedStartAt != null);
-if (stagedFinishedConflicts.length > 0) {
+if (stagedFinishedConflicts.length > 0 && !args.confirmOverlap) {
   throw new ApiError(409,
-    finishedTripSlotBlockedMessage(
+    finishedTripSlotWarnMessage(
       stagedFinishedConflicts.length,
       plate,
       tripConflictRefs(stagedFinishedConflicts)),
@@ -1408,10 +1419,12 @@ export async function updateDispatchDetailPlan(input: UpdateDispatchDetailPlanIn
       plannedCarrierCost: input.plannedCarrierCost,
       classification: input.classification ?? null as unknown as DispatchClassification,
       isCombined: input.isCombined,
-      // Note and Giờ trả hàng are part of the dedup payload: two saves
-      // differing only in these must not collide as the same idempotent request.
+      // Note, Giờ trả hàng and Giờ điều vận are part of the dedup payload:
+      // two saves differing only in these must not collide as the same
+      // idempotent request.
       operationalNotes: input.operationalNotes ?? null,
       plannedEndAt: input.plannedEndAt ?? null,
+      customerAppointmentAt: input.customerAppointmentAt ?? null,
     },
     createdBy: input.actor.userId,
     entityType: 'shipment_fulfillments',
@@ -1554,6 +1567,18 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
     ? (input.plannedEndAt == null || input.plannedEndAt === '' ? null : parseIsoWithZone(input.plannedEndAt, 'Giờ trả hàng'))
     : null;
 
+  // SIL-1539 — Giờ điều vận staging: undefined = untouched (the stored
+  // appointment stays the rig-claim hour); null/'' = the dialog cleared the
+  // field (the appointment leaves the window coalesce); otherwise a
+  // zone-qualified instant — validated before any write, all-or-nothing like
+  // the carrier resolution. The value feeds the rig-overlap gates only: the
+  // sequenced cus-workspace line write persists it with its own guards.
+  const appointmentOverride: Date | null | undefined = input.customerAppointmentAt === undefined
+    ? undefined
+    : input.customerAppointmentAt == null || input.customerAppointmentAt === ''
+      ? null
+      : parseIsoWithZone(input.customerAppointmentAt, 'Giờ điều vận');
+
   // Carrier resolution — validated before any write, so an invalid carrier
   // changes nothing (all-or-nothing). carrierType: null explicitly unassigns
   // the planned carrier and clears its vehicle/plate (SIL-708).
@@ -1665,7 +1690,11 @@ export async function updateDispatchDetailPlanInTx(tx: Tx, input: UpdateDispatch
     // the Hàng lẻ dispatch flow run at all; a row whose window cannot be
     // resolved is skipped (the existing "cannot prove overlap" law), never
     // refused with a container error.
-    const window = await resolvePlanRowWindow(tx, fulfillment);
+    // SIL-1539 — the rig gates judge the hour the payload declares: an edited
+    // Giờ điều vận replaces the stored appointment in the window coalesce
+    // (the sequenced line write that persists it runs after this save, so the
+    // DB hour the old gate read was always stale within the dialog save).
+    const window = await resolvePlanRowWindow(tx, fulfillment, { appointmentOverride });
     if (window != null) {
       // SIL-638 (id 742) TC6(1) — the 40ft-Kẹp hard block at assign time
       // (the row's effective classification, matching the rig guard below).

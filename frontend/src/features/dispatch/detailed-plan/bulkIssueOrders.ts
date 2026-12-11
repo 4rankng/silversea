@@ -167,12 +167,15 @@ function rawPayloadCode(cause: unknown): string | undefined {
 
 /** The warn-once 409 family the row's quick-issue answers with 'Vẫn lưu?'
  *  (useIssueOrder / DispatchPlanEditorCell), and the dispatch-body flag each
- *  confirmed retry rides. */
-type BulkIssueConfirmCode = 'RIG_OVERLAP_COMPLETED' | 'PLATE_DEFERRED_CONFIRM' | 'KEP_WEIGHT_WARNING';
+ *  confirmed retry rides. RIG_OVERLAP_FINISHED_TRIP (SIL-1539) joins the
+ *  family: the finished trip's staged-slot warn rides the same
+ *  rigOverlapCompletedConfirmed flag under its own distinct code. */
+type BulkIssueConfirmCode = 'RIG_OVERLAP_COMPLETED' | 'RIG_OVERLAP_FINISHED_TRIP' | 'PLATE_DEFERRED_CONFIRM' | 'KEP_WEIGHT_WARNING';
 
 const BULK_ISSUE_CONFIRM_FLAGS: Record<BulkIssueConfirmCode,
   'rigOverlapCompletedConfirmed' | 'plateDeferredConfirmed' | 'kepWeightWarningConfirmed'> = {
   RIG_OVERLAP_COMPLETED: 'rigOverlapCompletedConfirmed',
+  RIG_OVERLAP_FINISHED_TRIP: 'rigOverlapCompletedConfirmed',
   PLATE_DEFERRED_CONFIRM: 'plateDeferredConfirmed',
   KEP_WEIGHT_WARNING: 'kepWeightWarningConfirmed',
 };
@@ -189,6 +192,7 @@ function bulkIssueConfirmCode(cause: unknown): BulkIssueConfirmCode | null {
   if (status !== 409) return null;
   const rawCode = rawPayloadCode(cause);
   if (rawCode === 'RIG_OVERLAP_COMPLETED') return 'RIG_OVERLAP_COMPLETED';
+  if (rawCode === 'RIG_OVERLAP_FINISHED_TRIP') return 'RIG_OVERLAP_FINISHED_TRIP';
   if (rawCode === 'PLATE_DEFERRED_CONFIRM') return 'PLATE_DEFERRED_CONFIRM';
   const code = typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string'
     ? cause.code

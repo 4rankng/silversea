@@ -94,10 +94,11 @@ interface DispatchPlanEditorCellProps {
       externalDriverName?: string | null;
       externalDriverPhone?: string | null;
       plannedEndAt?: string | null;
-      /** SIL-473 (DIS-05 theo SIL-80) — Giờ điều vận. The hook sequences this
-       *  as the separate cus-workspace appointment write (the strict plan
-       *  schema must never see it). Omit = untouched, null = clear,
-       *  zone-aware ISO = set. */
+      /** SIL-473 (DIS-05 theo SIL-80) — Giờ điều vận. The hook sequences the
+       *  persistence as the separate cus-workspace appointment write;
+       *  SIL-1539: the value also rides the plan PATCH so the save's
+       *  rig-overlap gates judge the declared hour. Omit = untouched, null =
+       *  clear, zone-aware ISO = set. */
       customerAppointmentAt?: string | null;
       /** SIL-644 (id 749) — Trọng lượng (kg) of the row's container. The hook
        *  sequences it through the same cus-workspace container-line write
@@ -994,11 +995,13 @@ export function DispatchPlanEditorCell({ row, onAtomicSave, onCompleteExternalTr
     // override survives every save from here untouched (omit = untouched).
     // SIL-473 (DIS-05 theo SIL-80) — Giờ điều vận completeness law: a
     // half-typed edit must block the save; a completed edit
-    // rides the body ONLY when it actually differs from the row's run time
-    // (the hook owns the separate appointment write; the plan schema never
-    // sees this key). Rows without a container line (LCL lots) have no
-    // per-container appointment authority — the field renders disabled, so a
-    // touched value cannot occur; the write gate double-checks that here.
+    // rides the body ONLY when it actually differs from the row's run time.
+    // SIL-1539: the edited hour ALSO rides the plan PATCH — the save's
+    // rig-overlap gates judge the declared hour (the hook still sequences the
+    // separate appointment write as the persistence authority). Rows without
+    // a container line (LCL lots) have no per-container appointment
+    // authority — the field renders disabled, so a touched value cannot
+    // occur; the write gate double-checks that here.
     if (runCompletenessRef.current === 'incomplete') {
       setError('Giờ điều vận chưa hoàn chỉnh — chọn đủ ngày và giờ.');
       return;

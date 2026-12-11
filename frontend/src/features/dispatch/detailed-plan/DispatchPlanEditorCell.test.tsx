@@ -2097,26 +2097,41 @@ describe('DispatchPlanEditorCell — SIL-1241 trailer override persists through 
   });
 });
 
-describe('DispatchPlanEditorCell — completed-trip rig slot (rig-slot law, QA 26/11)', () => {
-  it('a finished trip staged slot refusal renders the plain hard error — no confirm, no retry', async () => {
-    // The server refuses a completed trip's staged rig slot with the HARD
-    // RIG_OVERLAP_FINISHED_TRIP tier: a real double-booking no confirm can
-    // clear, so the editor must render the explainable error and keep the
-    // dialog open — never the 'Vẫn lưu?' confirm whose retry cannot succeed.
-    const apiError = Object.assign(new Error('Đầu xe 15H-052.82 có 1 chuyến đã hoàn thành trùng khung giờ phân công này — trùng lịch thực với khung giờ chuyến đã hoàn thành, không thể ghi đè. Vui lòng chọn khung giờ phân công khác.'), {
+describe('DispatchPlanEditorCell — completed-trip rig slot (SIL-1539 warn-once)', () => {
+  it('a finished trip staged slot warn offers Vẫn lưu? and the confirmed retry proceeds', async () => {
+    // SIL-1539 (KB Ch.4 §4.1.6): the finished trip's staged rig slot rejoined
+    // the warn-once family — the first save refuses once with the explainable
+    // copy under the distinct RIG_OVERLAP_FINISHED_TRIP code, the confirm
+    // dialog invites 'Vẫn lưu?', and the confirmed retry rides the family's
+    // rigOverlapCompletedConfirmed flag and lands.
+    const apiError = Object.assign(new Error('Đầu xe 15H-052.82 có 1 chuyến đã hoàn thành trùng khung giờ phân công này: Lô QA1211-OVLP-D — trùng lịch thực với khung giờ chuyến đã hoàn thành. Vẫn lưu?'), {
       status: 409,
       raw: { code: 'RIG_OVERLAP_FINISHED_TRIP' },
     });
-    const onAtomicSave = vi.fn().mockRejectedValue(apiError);
+    const onAtomicSave = vi.fn()
+      .mockRejectedValueOnce(apiError)
+      .mockResolvedValue({
+        fulfillmentVersion: 5,
+        shipmentVersion: 7,
+        classification: 'SINGLE',
+        isCombined: false,
+        operationalNotes: null,
+        dispatch: { carrierType: 'OWN', carrierName: 'SilverSea', externalCarrierId: null, externalCarrierVehicleId: null, assignedPlate: '15H-052.82' },
+        estimates: { plannedRevenue: null, plannedCarrierCost: null },
+        lotFullyPlated: false,
+      });
     renderCell(row({ plannedEndAt: '2026-10-05T08:30:00.000Z' }), { onAtomicSave });
     await openDialog();
     fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
-    // The refusal surfaces as the inline error line — the house confirm dialog
-    // never mounts, and the save fires exactly once (no flagged retry).
-    expect(await screen.findByText(/trùng lịch thực với khung giờ chuyến đã hoàn thành/)).toBeTruthy();
-    expect(screen.queryByText('Xác nhận')).toBeNull();
-    expect(onAtomicSave).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Chỉnh sửa điều phối/)).toBeTruthy();
+    const confirmDialog = await screen.findByRole('dialog', { name: 'Xác nhận thao tác' });
+    expect(confirmDialog).toHaveAccessibleDescription(/trùng lịch thực với khung giờ chuyến đã hoàn thành/);
+    expect(confirmDialog).toHaveAccessibleDescription(/Vẫn lưu\?/);
+    expect(confirmDialog).not.toHaveAccessibleDescription(/SHP-|TRP-/);
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(onAtomicSave).toHaveBeenCalledTimes(2));
+    const retryBody = onAtomicSave.mock.calls[1][1] as { rigOverlapCompletedConfirmed?: boolean };
+    expect(retryBody.rigOverlapCompletedConfirmed).toBe(true);
+    await waitFor(() => expect(screen.queryByText(/Chỉnh sửa điều phối/)).toBeNull());
   });
 
   // SIL-1117 — the vehicle verb (Đổi nhà xe/BKS) must land focus on the

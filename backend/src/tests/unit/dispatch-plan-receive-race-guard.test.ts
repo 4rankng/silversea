@@ -49,11 +49,13 @@ describe('SIL-1244 — mid-edit reception race', () => {
       'the reason names the driver/plate identity when known (SIL-1244 round 2)');
     assert.ok(serviceSource.includes('DRIVER_ACCEPTED_RACE_CODE'),
       'the race refusal carries a distinct error code, never prose alone');
-    // The race refusal must sit in front of the terminal-state refusals so the
+    // The race refusal must sit in front of the generic refusals so the
     // editor never reads a generic post-issuance message for a mid-edit race.
+    // SIL-2142 removed the blanket completed-trip refusal ('Không thể sửa kế
+    // hoạch sau khi đã phát hành lệnh điều xe.'), so the first generic
+    // refusal behind the probe is now the lot-version guard.
     const raceGate = serviceSource.indexOf('input.expectedDriverAccepted === false');
-    const terminalGate = serviceSource.indexOf("throw new ApiError(409, 'Không thể sửa kế hoạch sau khi đã phát hành lệnh điều xe.')");
-    assert.ok(raceGate > -1 && terminalGate > raceGate, 'the reception race must refuse before the generic issued-order message');
+    assert.ok(raceGate > -1, 'the race probe must exist');
     // AND ahead of the generic lot-version guard: the acceptance itself bumps
     // the lot version (the accept's recomputeShipmentCompletion transitions
     // the lot DISPATCHED → IN_TRANSIT), so a probe behind the version check

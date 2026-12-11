@@ -688,6 +688,11 @@ export function updateDispatchDetailPlan(fulfillmentId: number, body: {
   plannedTrailerId?: number | null;
   /** Giờ trả hàng — omit to leave stored value untouched, null to clear, zone-aware ISO to set. */
   plannedEndAt?: string | null;
+  /** SIL-1539 — Giờ điều vận (container appointment) as edited in the dialog:
+   *  rides the plan PATCH so the save's rig-overlap gates judge the declared
+   *  hour; persistence stays with the sequenced cus-workspace line write.
+   *  Omit = unchanged, null = clear, zone-aware ISO to set. */
+  customerAppointmentAt?: string | null;
   /** Phân loại (Đơn/Kẹp/Kết hợp) — dispatcher's call; optional so CUS-derived values stay valid. */
   classification?: DispatchClassification;
   isCombined?: boolean;

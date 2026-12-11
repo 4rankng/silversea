@@ -1154,9 +1154,11 @@ describe('SIL-473 — savePlan sequences the Giờ điều vận appointment wri
       });
     });
 
-    // The plan PATCH body must never carry the appointment — its schema is strict.
+    // SIL-1539 — the plan PATCH carries the declared hour so the save's
+    // rig-overlap gates judge it (the line write below stays the
+    // persistence authority on the plan save's returned shipmentVersion).
     const planCall = updateDispatchDetailPlanMock.mock.calls[0]![1] as Record<string, unknown>;
-    expect('customerAppointmentAt' in planCall).toBe(false);
+    expect(planCall.customerAppointmentAt).toBe('2026-10-26T07:00:00.000Z');
     expect(updateCusShipmentContainerLineMock).toHaveBeenCalledTimes(1);
     expect(updateCusShipmentContainerLineMock).toHaveBeenCalledWith(11, 777, {
       expectedShipmentVersion: 6,

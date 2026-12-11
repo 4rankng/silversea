@@ -15,7 +15,7 @@ import type { Tx } from '../db';
 import { ApiError } from '../errors';
 import {
   describeRigConflicts,
-  finishedTripSlotBlockedMessage,
+  finishedTripSlotWarnMessage,
   RIG_OVERLAP_FINISHED_TRIP_CODE,
   rigConflictBusyMessage,
   rigConflictRefsClause,
@@ -144,6 +144,16 @@ export async function shipmentCostGroupId(tx: Tx, shipmentId: number | null | un
 export async function resolvePlanRowWindow(
   tx: Tx,
   fulfillment: { shipmentId: number; shipmentContainerId: number | null },
+  /** SIL-1539 — the dialog's edited Giờ điều vận. An explicit instant WINS
+   *  over the stored appointment: the plan save gates on the hour the
+   *  payload declares, because the appointment's own write is sequenced
+   *  AFTER the plan save and the old gate judged the DB's stale hour (the
+   *  owner's 17:00 repro still answered 409 with the 09:00 window). null =
+   *  the dialog cleared the field — the appointment leaves the coalesce and
+   *  the lot-level slots claim the window per the fallback law. Undefined =
+   *  no edit on the wire, the stored appointment stays the claim. The LCL
+   *  lot branch ignores it (no container, no per-container appointment). */
+  options: { appointmentOverride?: Date | null } = {},
 ): Promise<PlanRowWindow | null> {
   if (fulfillment.shipmentContainerId != null) {
     const [row] = await tx.select({
@@ -156,9 +166,21 @@ export async function resolvePlanRowWindow(
       .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentContainers.shipmentId))
       .where(eq(s.shipmentContainers.id, fulfillment.shipmentContainerId))
       .limit(1);
-    const start = row?.appointment ?? row?.closingAt ?? row?.plannedReturnAt ?? null;
+    const override = options.appointmentOverride;
+    const start = override instanceof Date
+      ? override
+      : override === null
+        ? (row?.closingAt ?? row?.plannedReturnAt ?? null)
+        : (row?.appointment ?? row?.closingAt ?? row?.plannedReturnAt ?? null);
     if (start != null) {
-      return { start, end: new Date(start.getTime() + 8 * 3600_000), strong: row?.appointment != null };
+      // An override instant is the dispatcher's own declared run schedule —
+      // appointment-grade evidence (strong). A cleared appointment falls back
+      // to the lot slots, exactly as weak as the no-appointment FCL law.
+      return {
+        start,
+        end: new Date(start.getTime() + 8 * 3600_000),
+        strong: override instanceof Date ? true : override === null ? false : row?.appointment != null,
+      };
     }
     const dayStart = expectedDeliveryDayStart(row?.expectedDeliveryDate ?? null);
     return dayStart == null
@@ -571,17 +593,17 @@ export async function assertTripRigAvailable(
   // start. A finished trip WITH a staged start still occupies its rig slot —
   // capped at its actual run (owner ruling 10/12/2026, shared tripClaimEndSql:
   // least(plannedEnd, completedAt) — early completion frees the remainder) —
-  // that overlap is a real double-booking, refused by the HARD
-  // RIG_OVERLAP_FINISHED_TRIP tier outside the confirm guard (no retry can
-  // clear it; the old '. Vẫn lưu?' invitation promised an override that never
-  // existed). DSP-03 retest 29/11 — the scan runs BEFORE every 'Vẫn lưu?'
-  // invite below so the mixed set (a warn-tier holder AND a staged finished
-  // trip) can never invite an override that dead-ends on this tier: the law
-  // "không mời «Vẫn lưu?» bao giờ" holds for the mixed set too, and every
-  // override the dialog does invite lands and survives reload. A finished
+  // that overlap is a real double-booking. SIL-1539 (KB Ch.4 §4.1.6, owner
+  // 11/12/2026): the refusal is the family's warn-once contract — the copy
+  // explains the collision and ends in 'Vẫn lưu?', the confirmed retry rides
+  // the same confirm flag the other tiers speak and proceeds. DSP-03 retest
+  // 29/11 — the scan still runs BEFORE every 'Vẫn lưu?' invite below, so a
+  // mixed set (a warn-tier holder AND a staged finished trip) answers with
+  // this tier's single invite first; the confirmed retry passes it AND the
+  // other confirmable gates (one flag owns the family) and lands. A finished
   // trip WITHOUT a staged start claims only its displayed day (card
   // 171026121100, weak evidence) and keeps the confirmable warn-once
-  // contract inside the guard. The refusal names its blockers through the
+  // contract inside the guard. The warn names its blockers through the
   // family's line law (DSP-03 — no record-less copy).
   const completedTripConflicts = await tx.select({
     id: s.trips.id,
@@ -608,9 +630,9 @@ export async function assertTripRigAvailable(
       sql`${tripClaimEndSql} > ${windowStart.toISOString()}::timestamptz`,
     ));
   const stagedFinishedConflicts = completedTripConflicts.filter((row) => row.plannedStartAt != null);
-  if (stagedFinishedConflicts.length > 0) {
+  if (stagedFinishedConflicts.length > 0 && !args.confirmOverlap) {
     throw new ApiError(409,
-      finishedTripSlotBlockedMessage(
+      finishedTripSlotWarnMessage(
         stagedFinishedConflicts.length,
         plate,
         tripConflictRefs(stagedFinishedConflicts)),

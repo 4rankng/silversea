@@ -1392,6 +1392,14 @@ export const atomicDispatchPlanEditSchema = z.object({
    *  null/'' clears it. No after-start rule here — the FE owns the
    *  'Giờ trả hàng phải sau giờ chạy' check (card _15, 2026-09-26). */
   plannedEndAt: z.string().nullish(),
+  /** SIL-1539 — Giờ điều vận (the container's customer appointment) as edited
+   *  in the plan dialog. The plan save's rig-overlap gates consume the
+   *  declared hour for the claimed window BEFORE the sequenced cus-workspace
+   *  line write persists it (that write runs after the plan save, so the old
+   *  gate judged the DB's stale hour and a corrected hour still answered
+   *  409). Undefined = unchanged; null/'' = the dialog cleared the field.
+   *  Zone-qualified instant only — the service 400s on a naive local string. */
+  customerAppointmentAt: z.string().nullish(),
   /** Per-row Phân loại (Đơn/Kẹp/Kết hợp/Lẻ/Lấy Lẻ). The dispatcher's call for
    *  cont rows (Đơn/Kẹp/Kết hợp) since 2026-09-08; CUS sets it at intake. LCL
    *  rows are bound to the cargo-mode pair Lẻ / Lấy Lẻ (Lấy Lẻ = the

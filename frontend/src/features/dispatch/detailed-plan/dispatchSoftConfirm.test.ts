@@ -73,14 +73,20 @@ describe('dispatchSoftConfirm', () => {
       .toBeNull();
   });
 
-  it('the finished-trip slot refusal is a hard error — no surface offers the confirm retry', () => {
-    // Rig-slot law: a completed trip's staged rig slot is a real double-
-    // booking. The server refuses it with RIG_OVERLAP_FINISHED_TRIP, which is
-    // deliberately outside both soft lists so every surface renders the plain
-    // explainable error — never a 'Vẫn lưu?' button whose retry cannot clear.
-    const hard = { status: 409, raw: { code: 'RIG_OVERLAP_FINISHED_TRIP' }, message: '…không thể ghi đè. Vui lòng chọn khung giờ phân công khác.' };
-    expect(detectIssueSoftConfirm(hard)).toBeNull();
-    expect(detectSaveSoftConfirm(hard)).toBeNull();
+  it('the finished-trip slot warn joins the soft-confirm family under its own code (SIL-1539)', () => {
+    // SIL-1539: a completed trip's staged rig slot warns once like the rest
+    // of the family — the distinct RIG_OVERLAP_FINISHED_TRIP code maps onto
+    // the SAME rigOverlapCompletedConfirmed flag in both detectors.
+    const finished = { status: 409, raw: { code: 'RIG_OVERLAP_FINISHED_TRIP' }, message: '…trùng lịch thực với khung giờ chuyến đã hoàn thành. Vẫn lưu?' };
+    expect(detectIssueSoftConfirm(finished)).toMatchObject({
+      code: 'RIG_OVERLAP_FINISHED_TRIP',
+      flag: 'rigOverlapCompletedConfirmed',
+    });
+    expect(detectSaveSoftConfirm(finished)).toMatchObject({
+      code: 'RIG_OVERLAP_FINISHED_TRIP',
+      flag: 'rigOverlapCompletedConfirmed',
+      confirmPrompt: expect.stringContaining('Vẫn lưu?'),
+    });
   });
 
   it('maps every save soft-409 code to its confirm flag and appends Vẫn lưu? when needed', () => {

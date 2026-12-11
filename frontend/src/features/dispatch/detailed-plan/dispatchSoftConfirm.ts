@@ -11,6 +11,7 @@
 
 export type SoftIssueConfirmCode =
   | 'RIG_OVERLAP_COMPLETED'
+  | 'RIG_OVERLAP_FINISHED_TRIP'
   | 'PLATE_DEFERRED_CONFIRM'
   | 'KEP_WEIGHT_WARNING';
 
@@ -21,6 +22,7 @@ export type SoftIssueConfirmFlag =
 
 export type SoftSaveConfirmCode =
   | 'RIG_OVERLAP_COMPLETED'
+  | 'RIG_OVERLAP_FINISHED_TRIP'
   | 'KEP_WEIGHT_WARNING'
   | 'KEP_PAIR_SPLIT_WARNING';
 
@@ -72,9 +74,19 @@ export function detectIssueSoftConfirm(cause: unknown): SoftIssueConfirmMatch | 
       flag: 'rigOverlapCompletedConfirmed',
       // Fallback for a message-less refusal. The confirmable tiers under this
       // code are the lot's own rotation, the weak/date-only overlaps and the
-      // cross-lot named-lot warn — a finished trip's staged rig slot answers
-      // with the hard RIG_OVERLAP_FINISHED_TRIP tier instead.
+      // cross-lot named-lot warn.
       message: message ?? 'Đầu xe đã được gán cho tác vụ khác trong khung giờ trùng lặp. Vẫn lưu?',
+    };
+  }
+  if (rawCode === 'RIG_OVERLAP_FINISHED_TRIP' || directCode === 'RIG_OVERLAP_FINISHED_TRIP') {
+    // SIL-1539 — a finished trip's staged rig slot rejoined the warn-once
+    // family: the BE sends its own copy (ends 'Vẫn lưu?') under this
+    // distinct code, and the confirmed retry rides the SAME flag the
+    // RIG_OVERLAP_COMPLETED family speaks.
+    return {
+      code: 'RIG_OVERLAP_FINISHED_TRIP',
+      flag: 'rigOverlapCompletedConfirmed',
+      message: message ?? 'Đầu xe có chuyến đã hoàn thành trùng khung giờ phân công này. Vẫn lưu?',
     };
   }
   if (rawCode === 'PLATE_DEFERRED_CONFIRM' || directCode === 'PLATE_DEFERRED_CONFIRM') {
@@ -107,10 +119,21 @@ export function detectSaveSoftConfirm(cause: unknown): SoftSaveConfirmMatch | nu
 
   if (rawCode === 'RIG_OVERLAP_COMPLETED' || directCode === 'RIG_OVERLAP_COMPLETED') {
     // Fallback for a message-less refusal — the confirmable rotation/weak/
-    // cross-lot tiers (a finished trip's staged slot rides the hard tier).
+    // cross-lot tiers.
     const resolved = message ?? 'Đầu xe đã được gán cho container khác của lô này trong khung giờ trùng lặp. Vẫn lưu?';
     return {
       code: 'RIG_OVERLAP_COMPLETED',
+      flag: 'rigOverlapCompletedConfirmed',
+      message: resolved,
+      confirmPrompt: resolved,
+    };
+  }
+  if (rawCode === 'RIG_OVERLAP_FINISHED_TRIP' || directCode === 'RIG_OVERLAP_FINISHED_TRIP') {
+    // SIL-1539 — a finished trip's staged rig slot warns once like the rest
+    // of the family, under its own distinct code with the same confirm flag.
+    const resolved = message ?? 'Đầu xe có chuyến đã hoàn thành trùng khung giờ phân công này. Vẫn lưu?';
+    return {
+      code: 'RIG_OVERLAP_FINISHED_TRIP',
       flag: 'rigOverlapCompletedConfirmed',
       message: resolved,
       confirmPrompt: resolved,
