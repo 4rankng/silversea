@@ -32,6 +32,7 @@ import { displayNote } from '../../shipments/cus/cusUtils';
 import { isNoteLong } from '../master-plan/MasterPlanNoteModal';
 import { DispatchDriverNote } from './DispatchDriverNote';
 import { detailRowKey, detailedScheduleLine, detailedDemandLine, lclCargoLine, lclMeasureLine, classificationOptionsForRowWithFortyGate } from './DispatchPlanCellValues';
+import { clusterLclMergeGroups, lclMergeGroupKey, lclMergeGroupRowStyle } from './lclMergeGroupVisual';
 import { ENSURE_FULFILLMENT_FAILED_MESSAGE } from './ensureFulfillment';
 import { resolveLiftDropPoints } from '../../shipments/liftDropPoints';
 import { useDispatchTaskTags } from './useDispatchTaskTags';
@@ -742,6 +743,7 @@ export function DetailedPlanGrid({
   // grid's own wrapper: ≥640px keeps the table (scroll box + pinned actions
   // column), below it the phone card list takes over.
   const [layoutAnchorRef, isCardMode] = useCardLayoutMode();
+  const orderedItems = useMemo(() => clusterLclMergeGroups(items), [items]);
   const toastCtx = useToastOptional();
   // `items` is ONE server page of the plan, so Xem nhóm can only see the
   // on-page members of the group — the menu says how many live elsewhere.
@@ -866,7 +868,7 @@ export function DetailedPlanGrid({
           {isCardMode ? (
             <DispatchPlanCardList
               onStartLclMerge={onStartLclMerge}
-              items={items}
+              items={orderedItems}
               selectedLclRowKeys={selectedLclRowKeys}
               onToggleLclSelection={onToggleLclSelection}
               selectedBulkFulfillmentIds={selectedBulkFulfillmentIds}
@@ -1016,7 +1018,7 @@ export function DetailedPlanGrid({
               </tr>
             </thead>
             <tbody>
-              {items.map((row) => {
+              {orderedItems.map((row) => {
                 // SIL-588 (owner 27/10) — the primary row action ("Phát lệnh"
                 // for plated-not-issued rows) rides the PINNED Thao tác column
                 // stacked ABOVE the ⋯ menu; "Hoàn thành" for external live
@@ -1052,8 +1054,14 @@ export function DetailedPlanGrid({
                 // sub line; an LCL lot renders nothing (no container owned).
                 const demandLine = detailedDemandLine(row);
                 const differentTransportDate = row.time.runAt && row.time.deliveryDate && formatISODate(row.time.runAt) !== formatISODate(row.time.deliveryDate) ? formatISODate(row.time.deliveryDate) : null;
+                const lclGroupKey = lclMergeGroupKey(row);
                 return (
-                <tr key={detailRowKey(row)} className={`detailed-plan-grid__row${row.lotFullyPlated ? ' detailed-plan-grid__row--plated' : ''}${bulkBlocked ? ' detailed-plan-grid__row--bulk-blocked' : ''}`}>
+                <tr
+                  key={detailRowKey(row)}
+                  className={`detailed-plan-grid__row${row.lotFullyPlated ? ' detailed-plan-grid__row--plated' : ''}${bulkBlocked ? ' detailed-plan-grid__row--bulk-blocked' : ''}${lclGroupKey ? ' detailed-plan-grid__row--lcl-grouped' : ''}`}
+                  data-lcl-group-id={lclGroupKey ?? undefined}
+                  style={lclMergeGroupRowStyle(lclGroupKey)}
+                >
                   {onToggleQuickAssignSelection ? (() => {
                     const rowKey = detailRowKey(row);
                     const assignable = row.taskStatus !== 'COMPLETED'

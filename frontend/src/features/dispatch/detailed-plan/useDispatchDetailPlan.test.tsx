@@ -966,6 +966,56 @@ describe('useDispatchDetailPlan run-time sorting (QA-001)', () => {
     // Ascending delivery-point order: An Phú before Bình Dương (vi collation).
     expect(result.current.items.map((item) => item.fulfillmentId)).toEqual([202, 201]);
   });
+
+  it('keeps merged LCL group members contiguous in both default and column-sorted views', async () => {
+    const grp = {
+      dimension: 'COST' as const,
+      groupId: 'grp-sort-keep',
+      memberCount: 2,
+      actualTruckNo: '15C-888.88',
+      billingTruckNo: null,
+      vehicleClassCode: '3.5T',
+      vehicleClassName: 'Xe 3.5 tấn',
+    };
+    const lot1 = row({
+      fulfillmentId: 301,
+      shipmentId: 301,
+      cargoMode: 'LCL',
+      fulfillmentType: 'LCL_SHIPMENT',
+      customerRoute: { customerName: 'An Phát', factoryName: null, deliveryPoint: 'Kho A' },
+      lcl: { packageCount: 2, packageType: 'PALLET', cargoVolumeCbm: '1.0', group: { ...grp, order: 1 } },
+    });
+    const mid = row({
+      fulfillmentId: 302,
+      shipmentId: 302,
+      cargoMode: 'LCL',
+      fulfillmentType: 'LCL_SHIPMENT',
+      customerRoute: { customerName: 'Bình Minh', factoryName: null, deliveryPoint: 'Kho B' },
+      lcl: { packageCount: 1, packageType: 'CARTON', cargoVolumeCbm: '0.5', group: null },
+    });
+    const lot2 = row({
+      fulfillmentId: 303,
+      shipmentId: 303,
+      cargoMode: 'LCL',
+      fulfillmentType: 'LCL_SHIPMENT',
+      customerRoute: { customerName: 'Zeta Logistics', factoryName: null, deliveryPoint: 'Kho Z' },
+      lcl: { packageCount: 3, packageType: 'PALLET', cargoVolumeCbm: '2.0', group: { ...grp, order: 2 } },
+    });
+    listDispatchDetailPlanRowsMock.mockResolvedValue(page([lot2, mid, lot1]));
+
+    const { result } = renderPlanHook();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    // Default order clusters the group contiguously in 1 -> 2 order.
+    expect(result.current.items.map((item) => item.fulfillmentId)).toEqual([301, 303, 302]);
+
+    // Sorting by customer ascending anchors at An Phát and pulls Zeta right below it.
+    act(() => result.current.toggleSort('customer'));
+    expect(result.current.items.map((item) => item.fulfillmentId)).toEqual([301, 303, 302]);
+
+    // Sorting descending anchors at Zeta and keeps the group contiguous (1 -> 2) ahead of Bình Minh.
+    act(() => result.current.toggleSort('customer'));
+    expect(result.current.items.map((item) => item.fulfillmentId)).toEqual([301, 303, 302]);
+  });
 });
 
 describe('card 20260922_32 — topbar month scope actually filters', () => {

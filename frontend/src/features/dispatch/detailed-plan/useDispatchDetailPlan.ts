@@ -1,5 +1,6 @@
 import { createDefaultDetailedPlanFilters, detailPlanQuery, detailPlanViewSignature, type DetailedPlanFilterState, type DetailPlanSortKey, type DetailPlanSortDirection } from './detailPlanFilters';
 import { compareDetailPlanRows, nextDetailPlanSortState } from './detailedPlanSort';
+import { clusterLclMergeGroups } from './lclMergeGroupVisual';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
@@ -244,9 +245,10 @@ export function useDispatchDetailPlan() {
   // timestamp — minutes decide within the hour. Time-less rows sort LAST in
   // both directions (an unknown time is never "before" a known one); runHour
   // only breaks ties between two time-less rows.
-  const sortedItems = sortKey == null
+  const baseSorted = sortKey == null
     ? items
     : [...items].sort((a, b) => compareDetailPlanRows(a, b, sortKey, sortDirection));
+  const sortedItems = clusterLclMergeGroups(baseSorted);
 
   const assignPlate = useCallback(async (
     row: DispatchDetailPlanRow,

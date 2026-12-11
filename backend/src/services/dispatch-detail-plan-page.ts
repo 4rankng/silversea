@@ -30,6 +30,11 @@ export async function listDetailPlanPageKeys(
     transportDate: dispatchDetailTransportDateSql().as('transport_date'),
     sourceRank: sql<number>`0`.as('source_rank'),
     rowId: sql<number>`${s.shipmentFulfillments.id}`.as('row_id'),
+    lclGroupKey: sql<string | null>`case when ${s.shipmentFulfillments.fulfillmentType} = 'LCL_SHIPMENT'
+      then coalesce(${s.shipments.costGroupId}, ${s.shipments.revGroupId}) else null end`.as('lcl_group_key'),
+    lclGroupOrder: sql<number | null>`case when ${s.shipmentFulfillments.fulfillmentType} = 'LCL_SHIPMENT'
+      then (case when ${s.shipments.costGroupId} is not null then ${s.shipments.costGroupOrder} else ${s.shipments.revGroupOrder} end)
+      else null end`.as('lcl_group_order'),
   }).from(s.shipmentFulfillments)
     .innerJoin(s.shipments, eq(s.shipmentFulfillments.shipmentId, s.shipments.id))
     .innerJoin(s.customers, eq(s.shipments.customerId, s.customers.id))
@@ -46,6 +51,8 @@ export async function listDetailPlanPageKeys(
       at time zone 'Asia/Ho_Chi_Minh'), ${s.shipments.expectedDeliveryDate})`.as('transport_date'),
     sourceRank: sql<number>`1`.as('source_rank'),
     rowId: sql<number>`${s.shipmentContainers.id}`.as('row_id'),
+    lclGroupKey: sql<string | null>`null::text`.as('lcl_group_key'),
+    lclGroupOrder: sql<number | null>`null::integer`.as('lcl_group_order'),
   }).from(s.shipments)
     .innerJoin(s.shipmentContainers, eq(s.shipmentContainers.shipmentId, s.shipments.id))
     .innerJoin(s.customers, eq(s.shipments.customerId, s.customers.id))
@@ -60,10 +67,34 @@ export async function listDetailPlanPageKeys(
     ));
 
   const combined = fulfilled.unionAll(undecomposed).as('detail_plan_keys');
+  // Merged LCL lots sharing one group anchor at the earliest member's canonical
+  // position (direction → transportDate → sourceRank → rowId) so groupmates stay
+  // adjacent across dates/directions and never split across pagination boundaries.
+  const groupDirectionRank = sql`case when ${combined.lclGroupKey} is not null
+    then min(${combined.directionRank}) over (partition by ${combined.lclGroupKey})
+    else ${combined.directionRank} end asc`;
+  const groupTransportDate = sql`case when ${combined.lclGroupKey} is not null
+    then min(coalesce(${combined.transportDate}, '9999-12-31')) over (partition by ${combined.lclGroupKey})
+    else coalesce(${combined.transportDate}, '9999-12-31') end asc`;
+  const groupSourceRank = sql`case when ${combined.lclGroupKey} is not null
+    then min(${combined.sourceRank}) over (partition by ${combined.lclGroupKey})
+    else ${combined.sourceRank} end asc`;
+  const groupFirstRowId = sql`case when ${combined.lclGroupKey} is not null
+    then min(${combined.rowId}) over (partition by ${combined.lclGroupKey})
+    else ${combined.rowId} end asc`;
   return tx.select({ fulfillmentId: combined.fulfillmentId, containerId: combined.containerId })
     .from(combined)
-    .orderBy(combined.cargoRank, combined.directionRank,
-      sql`coalesce(${combined.transportDate}, '9999-12-31') asc`, combined.sourceRank, combined.rowId)
+    .orderBy(
+      combined.cargoRank,
+      groupDirectionRank,
+      groupTransportDate,
+      groupSourceRank,
+      groupFirstRowId,
+      sql`coalesce(${combined.lclGroupKey}, '') asc`,
+      sql`coalesce(${combined.lclGroupOrder}, 2147483647) asc`,
+      combined.sourceRank,
+      combined.rowId,
+    )
     .limit(limit).offset(offset);
 }
 

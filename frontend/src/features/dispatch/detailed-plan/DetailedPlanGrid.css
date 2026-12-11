@@ -651,6 +651,24 @@
   background: var(--surface);
 }
 
+/* Merged-LCL group bar: a full-height 4px color strip on the row's outermost
+   left edge, so lots sharing one truck read as one block at a glance. It rides
+   a positioned ::before of the FIRST cell — never a column, a title or a
+   border — so it costs zero horizontal width and stays at the outer edge in
+   both the default and the selection-rail layout. Solid background, not an
+   inset box-shadow: the product-wide flat-surface reset zeroes box-shadow. */
+.detailed-plan-grid__row--lcl-grouped > td:first-child {
+  position: relative;
+}
+
+.detailed-plan-grid__row--lcl-grouped > td:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--lcl-group-bar-color);
+}
+
 .detailed-plan-grid td {
   /* FB-043: spacing-scale padding — the row contract's vertical rhythm comes
      from the shared --space-* scale, not raw pixels. K4.65 (SIL-1033):
@@ -1388,6 +1406,21 @@ button.detailed-plan-grid__classification:focus-visible {
 
 .dpcard--plated {
   background: var(--surface);
+}
+
+/* The phone card carries the same bar on its own left edge, following the
+   card's rounded corners. */
+.dpcard--lcl-grouped {
+  position: relative;
+}
+
+.dpcard--lcl-grouped::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  border-radius: 10px 0 0 10px;
+  background: var(--lcl-group-bar-color);
 }
 
 /* Header: identity + Loại badge + status chip + the single 44px ⋯ menu. */

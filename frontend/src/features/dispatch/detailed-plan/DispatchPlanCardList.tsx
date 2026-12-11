@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DISPATCH_CLASSIFICATION_LABELS } from '@tingting/shared';
 import type { DispatchClassification } from '@tingting/shared';
 import { costGroupOf, type DispatchDetailPlanRow } from '../../../api/dispatchPlanningClient';
@@ -21,6 +21,7 @@ import {
   lclMeasureLine,
 } from './DispatchPlanCellValues';
 import { formatWeight } from '../../../lib/format';
+import { clusterLclMergeGroups, lclMergeGroupKey, lclMergeGroupRowStyle } from './lclMergeGroupVisual';
 
 /** Owner redesign 23/10 — spec A. The phone card's expanded note payload. */
 export interface DispatchCardNoteRequest {
@@ -249,9 +250,10 @@ export function DispatchPlanCardList({
     }
     : undefined;
 
+  const orderedItems = useMemo(() => clusterLclMergeGroups(items), [items]);
   return (
     <ul className="dpcard-list" role="list">
-      {items.map((row) => {
+      {orderedItems.map((row) => {
         const issueStatus = deriveDispatchIssueStatus({
           vehicleAssigned: row.dispatch.assignedPlate != null,
           carrierAssigned: row.dispatch.externalCarrierId != null,
@@ -382,8 +384,14 @@ export function DispatchPlanCardList({
             </span>
           </>
         );
+        const lclGroupKey = lclMergeGroupKey(row);
         return (
-          <li key={rowKey} className={`dpcard${row.lotFullyPlated ? ' dpcard--plated' : ''}${completed ? ' dpcard--completed' : ''}`}>
+          <li
+            key={rowKey}
+            className={`dpcard${row.lotFullyPlated ? ' dpcard--plated' : ''}${completed ? ' dpcard--completed' : ''}${lclGroupKey ? ' dpcard--lcl-grouped' : ''}`}
+            data-lcl-group-id={lclGroupKey ?? undefined}
+            style={lclMergeGroupRowStyle(lclGroupKey)}
+          >
             <div className="dpcard__head">
               {!onToggleLclSelection && onToggleBulkSelection && (() => {
                 const { eligible, reason } = bulkIssueEligibility(row);

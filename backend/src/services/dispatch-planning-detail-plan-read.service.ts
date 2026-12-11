@@ -512,7 +512,19 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
       listFulfillmentLessReadyRows(tx, unionFilters, accountantCustomerIds, limit, 0, branchContainerIds),
       countFulfillmentLessReadyRows(tx, { ...unionFilters, assignmentStatus: 'UNASSIGNED' }, accountantCustomerIds),
     ]);
-    const pageRows = [...rows, ...unionRows].sort(compareDetailPlanRows);
+    // Preserve the global SQL page order from listDetailPlanPageKeys so merged
+    // LCL groupmates stay adjacent across dates, directions, and page boundaries.
+    const pageKeyRank = new Map(
+      pageKeys.map((key, index) => [
+        key.fulfillmentId != null ? `f:${key.fulfillmentId}` : `c:${key.containerId}`,
+        index,
+      ]),
+    );
+    const pageRows = [...rows, ...unionRows].sort((a, b) => {
+      const rankA = pageKeyRank.get(a.fulfillmentId != null ? `f:${a.fulfillmentId}` : `c:${a.shipmentContainerId}`) ?? Number.MAX_SAFE_INTEGER;
+      const rankB = pageKeyRank.get(b.fulfillmentId != null ? `f:${b.fulfillmentId}` : `c:${b.shipmentContainerId}`) ?? Number.MAX_SAFE_INTEGER;
+      return rankA - rankB || compareDetailPlanRows(a, b);
+    });
     const shipmentIds = pageRows.map((row) => row.shipmentId);
     // Card 20260928_162 criterion 3. Kế toán reads this board too: the route
     // admits ACCOUNTANT (dispatch-planning.routes.ts:165) and
