@@ -427,6 +427,12 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
       containerTypeId: s.shipmentContainers.containerTypeId,
       containerTypeName: s.containerTypes.name,
       containerTypeCode: s.containerTypes.code,
+      // SIL-1538 — the container's frozen factory label rides both row
+      // families; the shared mapper reads it on fulfillment-less rows only
+      // (they own no siteSnapshot), decomposed rows keep the fulfillment
+      // snapshot source.
+      containerFactoryNameSnapshot: s.shipmentContainers.factoryNameSnapshot,
+      containerFactorySiteName: sql<null>`null`,
       pickupPortId: s.shipmentContainers.pickupPortId,
       dropoffPortId: s.shipmentContainers.dropoffPortId,
       pickupPortNameSnapshot: s.shipmentContainers.pickupPortNameSnapshot,
@@ -776,7 +782,14 @@ export async function listDispatchDetailPlanRows(input: ListDispatchDetailPlanRo
           },
           customerRoute: {
             customerName: row.customerName,
-            factoryName: deliverySite.name,
+            // SIL-1538 — a fulfillment-less row owns no siteSnapshot, so its
+            // nhà máy rides the container's frozen factory label, then the
+            // live site catalog name (the same snapshot→site law the CUS
+            // workspace renders). Decomposed rows keep the fulfillment
+            // snapshot source unchanged.
+            factoryName: row.fulfillmentId == null
+              ? (row.containerFactoryNameSnapshot?.trim() || null) ?? row.containerFactorySiteName
+              : deliverySite.name,
             deliveryPoint: deliverySite.address,
             routeName: row.routeName,
           },

@@ -21,6 +21,7 @@
  */
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { operationalName } from '../db/master-data-name';
 import type { Tx } from './dispatch-planning-utils.service';
 import {
   CUSTOMER_OPERATIONAL_NAME,
@@ -38,6 +39,11 @@ import { runInTx } from '../lib/tx';
 // SIL-939 — the lot's OWN vehicle class (rev side), the sourcing-gate signal
 // an ungrouped LCL lot carries (same alias const as the main rows query).
 const revVehicleSizeClassTable = alias(s.vehicleSizeClasses, 'rev_vehicle_size_class');
+
+// SIL-1538 — the branch row's factory site resolves through the container's
+// own operational_site_id (distinct from the shipment-level delivery-site
+// join), aliased so the live catalog name never collides with the base join.
+const containerFactorySite = alias(s.operationalSites, 'container_factory_site');
 
 export interface FulfillmentLessFilters {
   q?: string;
@@ -165,6 +171,12 @@ export async function listFulfillmentLessReadyRows(
       classification: sql<string>`'SINGLE'`,
       shipmentContainerId: s.shipmentContainers.id,
       siteSnapshot: sql<null>`null`,
+      // SIL-1538 — the branch's nhà máy: the container's frozen factory
+      // label, then the live site catalog name when the snapshot is missing
+      // (the mapper reads them only on branch rows — fulfillment-owned rows
+      // keep the fulfillment snapshot source).
+      containerFactoryNameSnapshot: s.shipmentContainers.factoryNameSnapshot,
+      containerFactorySiteName: operationalName(containerFactorySite.shortName, containerFactorySite.name),
       shipmentId: s.shipments.id,
       shipmentVersion: s.shipments.version,
       shipmentCode: s.shipments.shipmentCode,
@@ -250,6 +262,10 @@ export async function listFulfillmentLessReadyRows(
     .innerJoin(s.customers, eq(s.shipments.customerId, s.customers.id))
     .leftJoin(s.containerTypes, eq(s.shipmentContainers.containerTypeId, s.containerTypes.id))
     .leftJoin(s.operationalSites, eq(s.shipments.operationalSiteId, s.operationalSites.id))
+    // SIL-1538 — the container's OWN factory site: the join above is the
+    // shipment's delivery site (a different site), so the live-name fallback
+    // resolves through this one.
+    .leftJoin(containerFactorySite, eq(containerFactorySite.id, s.shipmentContainers.operationalSiteId))
     // Same container → shipment FCL fallback as the fulfillment-owned rows
     // query (QA-045): a route-less container on a routed lot shows the lot's
     // route here too. Local — the shared util feeds the master plan's INNER
