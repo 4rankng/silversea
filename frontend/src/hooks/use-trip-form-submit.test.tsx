@@ -674,3 +674,62 @@ describe('SIL-2142: completed-trip revenue override reason', () => {
     expect((putMock.mock.calls[0][1] as Record<string, unknown>).governanceReason).toBeUndefined();
   });
 });
+
+// SIL-2146: the reason typed INSIDE the completed-trip confirm modal mirrors
+// into the dialog's shared draft ref (useConfirm's textareaDraftRef). The
+// submit reads that ref BEFORE the parent-state mirror, so a modal-typed
+// reason reaches the gate and the payload with real effect — and an empty
+// modal draft still costs 0 API calls.
+describe('SIL-2146: confirm-dialog reason draft reaches the submit', () => {
+  beforeEach(() => { vi.clearAllMocks(); upsertTripInstructionsMock.mockResolvedValue(undefined); });
+
+  const completedTrip = () => makeExistingTrip({
+    status: TripStatus.COMPLETED,
+    revenue: '3800000',
+    revenueEmptyReturn: '3800000',
+    revenueCombine: null,
+    version: 4,
+  });
+
+  function renderModalEdit(dialogReason: string | null, formReason?: string, state = makeState({ revenueEmptyReturn: '4200000' })) {
+    const confirmDialogReasonRef = { current: dialogReason };
+    const { result } = renderHook(
+      () => useTripFormSubmit({
+        state,
+        isEditMode: true,
+        existingTrip: completedTrip(),
+        legs: [], requiredFieldsFilled: 99, hasOptionalData: true,
+        photoUrls: [], flushPendingPhotos: vi.fn(async () => []),
+        flushPendingContainerPhotos: vi.fn(async () => new Map()),
+        governanceReason: formReason,
+        confirmDialogReasonRef,
+      }),
+      { wrapper: createWrapper() },
+    );
+    return { result, confirmDialogReasonRef, state };
+  }
+
+  it('sends the reason typed inside the modal even when the parent mirror has not landed', async () => {
+    putMock.mockResolvedValue(completedTrip());
+    const { result } = renderModalEdit('QA gõ trong modal');
+    await act(async () => { await result.current(); });
+    expect(putMock).toHaveBeenCalled();
+    expect((putMock.mock.calls[0][1] as Record<string, unknown>).governanceReason).toBe('QA gõ trong modal');
+  });
+
+  it('falls back to the form reason when the active confirm carries no textarea', async () => {
+    putMock.mockResolvedValue(completedTrip());
+    const { result } = renderModalEdit(null, 'Lý do trên form');
+    await act(async () => { await result.current(); });
+    expect(putMock).toHaveBeenCalled();
+    expect((putMock.mock.calls[0][1] as Record<string, unknown>).governanceReason).toBe('Lý do trên form');
+  });
+
+  it('refuses with 0 API calls when the modal draft was cleared back to empty', async () => {
+    const { result, state } = renderModalEdit('', 'Lý do trên form');
+    await act(async () => { await result.current(); });
+    expect(putMock).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
+    expect(state.setError).toHaveBeenCalledWith('Vui lòng nhập lý do cho các chuyến đã hoàn thành.');
+  });
+});

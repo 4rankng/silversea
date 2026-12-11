@@ -40,7 +40,7 @@ function isRigOverlapWarn(err: unknown): err is ApiError {
 import type { SubmitOptions, TripFormSubmitParams as Params } from './tripSubmitTypes';
 export type { SubmitOptions } from './tripSubmitTypes';
 
-export function useTripFormSubmit({ state: s, isEditMode, existingTrip, legs, requiredFieldsFilled, hasOptionalData, photoUrls, flushPendingPhotos, flushPendingContainerPhotos, governanceReason, onCreditLimitBlocked, confirmRigOverlap }: Params): (e?: React.FormEvent, options?: SubmitOptions) => Promise<number | undefined> {
+export function useTripFormSubmit({ state: s, isEditMode, existingTrip, legs, requiredFieldsFilled, hasOptionalData, photoUrls, flushPendingPhotos, flushPendingContainerPhotos, governanceReason, confirmDialogReasonRef, onCreditLimitBlocked, confirmRigOverlap }: Params): (e?: React.FormEvent, options?: SubmitOptions) => Promise<number | undefined> {
 const queryClient = useQueryClient();
 const { toast: showToast } = useToast();
 // One key and, once confirmed, one trip ID per form session. Retrying failed
@@ -61,6 +61,15 @@ const conflictRef = useRef<{ latest: TripDetail; merged: Record<string, unknown>
 // actually typed, not what was current when the closure was created.
 const governanceReasonRef = useRef(governanceReason);
 governanceReasonRef.current = governanceReason;
+// SIL-2146: the reason typed INSIDE the completed-trip confirm modal lands
+// here synchronously (the dialog mirrors every keystroke) — read it before
+// the form-state mirror so the gate and the payload carry the modal reason
+// regardless of the parent re-render round trip. Null (no textarea on the
+// active confirm) falls back to the form's reason field.
+const resolveGovernanceReason = useCallback(
+  () => confirmDialogReasonRef?.current ?? governanceReasonRef.current,
+  [confirmDialogReasonRef],
+);
 const handleSubmit = useCallback(
   async (e?: React.FormEvent, options?: SubmitOptions): Promise<number | undefined> => {
     e?.preventDefault();
@@ -183,7 +192,7 @@ const handleSubmit = useCallback(
           storedRevenueEmptyReturn: existingTrip.revenueEmptyReturn,
           storedRevenueCombine: existingTrip.revenueCombine,
         })
-        && !governanceReasonRef.current?.trim()
+        && !resolveGovernanceReason()?.trim()
       ) {
         const msg = 'Vui lòng nhập lý do cho các chuyến đã hoàn thành.';
         s.setError(msg);
@@ -478,7 +487,7 @@ const handleSubmit = useCallback(
           // ref (SIL-2142): the reason may have been typed inside the confirm
           // dialog after this closure was created.
           governanceReason: existingTrip.status === TripStatus.COMPLETED
-            ? (governanceReasonRef.current?.trim() || null)
+            ? (resolveGovernanceReason()?.trim() || null)
             : undefined,
         };
 
@@ -761,6 +770,7 @@ const handleSubmit = useCallback(
     s.contactName, s.contactPhone, s.instructionsNotes,
     flushPendingPhotos,
     flushPendingContainerPhotos,
+    resolveGovernanceReason,
     onCreditLimitBlocked,
     s.carrierType, s.vatRate, s.externalCarrierId, s.externalFreightCost,
     s.externalPlateNumber, s.externalDriverName, s.externalDriverPhone,

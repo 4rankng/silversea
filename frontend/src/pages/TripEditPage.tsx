@@ -37,7 +37,7 @@ export default function TripEditPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { confirm, dialog: confirmDialog } = useConfirm();
+  const { confirm, dialog: confirmDialog, textareaDraftRef } = useConfirm();
   const { data: trip, isLoading: loading, error: tripError, refetch: refetchTrip } = useTripDetail(id);
   const { data: catalogData } = useCatalogs();
   const { rootRef } = usePageAnimations({ ready: !loading });
@@ -75,6 +75,11 @@ export default function TripEditPage() {
     // Ticket 111026105630: the rig-overlap warn-once rides this page's own
     // confirm dialog ({confirmDialog} below already renders it).
     confirmRigOverlap: confirm,
+    // SIL-2146: the completed-trip confirm modal mirrors its reason draft
+    // here; the submit reads it directly, so a reason typed inside the
+    // dialog reaches the gate and the payload even without the parent-state
+    // mirror round trip.
+    confirmDialogReasonRef: textareaDraftRef,
   });
   const searchableRoutes = useMemo(
     () => editOptions.routes.map((route) => ({

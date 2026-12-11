@@ -1,5 +1,6 @@
 import type { TripDetail, TripStatus } from '@tingting/shared';
 import type { FuelMode } from '@tingting/shared';
+import type { RefObject } from 'react';
 
 import type { TripOptions } from './useTripOptions';
 import type { RouteOption } from './useTripOptions';
@@ -25,6 +26,10 @@ export interface UseTripFormParams {
    *  rig-overlap warn-once refusal. The page's own useConfirm dialog backs
    *  it — the form return stays serializable (useDirtyGuard stringifies it). */
   confirmRigOverlap?: (message: string) => Promise<boolean>;
+  /** SIL-2146: useConfirm's textareaDraftRef — the completed-trip confirm
+   *  dialog mirrors its reason draft here so the submit reads what the user
+   *  typed inside the modal directly. */
+  confirmDialogReasonRef?: RefObject<string | null>;
 }
 
 export interface UseTripFormReturn {
@@ -174,7 +179,7 @@ function isParamsObject(arg: TripOptions | UseTripFormParams): arg is UseTripFor
 
 export function useTripForm(arg: TripOptions | UseTripFormParams): UseTripFormReturn {
   const params = isParamsObject(arg) ? arg : { options: arg, mode: 'create' as const };
-  const { options, mode = 'create', existingTrip, onCreditLimitBlocked, confirmRigOverlap } = params;
+  const { options, mode = 'create', existingTrip, onCreditLimitBlocked, confirmRigOverlap, confirmDialogReasonRef } = params;
   const isEditMode = mode === 'edit';
 
   const s = useTripFormState({ isEditMode, existingTrip });
@@ -188,6 +193,9 @@ export function useTripForm(arg: TripOptions | UseTripFormParams): UseTripFormRe
     // rig-overlap warn — the form return stays plain data (useDirtyGuard
     // JSON.stringifies it; a React element there crashes the page).
     confirmRigOverlap,
+    // SIL-2146: the dialog's live reason draft reaches the submit hook as a
+    // plain ref (never a React element), keeping the params serializable.
+    confirmDialogReasonRef,
   });
 
   return {

@@ -7,6 +7,7 @@
  * pricing, driver salary), and exposes the submit handler.
  */
 import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { FuelMode, LoadingType, computeTripDriverSalary } from '@tingting/shared';
@@ -55,6 +56,10 @@ export interface UseTripFormDispatchParams {
   isEditMode: boolean;
   existingTrip: TripDetail | undefined;
   onCreditLimitBlocked?: (details: { message: string; customerId: number; proposedAmount: number }) => void;
+  /** SIL-2146: useConfirm's textareaDraftRef — forwarded to the submit hook
+   *  so the completed-trip gate and payload read the modal-typed reason
+   *  directly. */
+  confirmDialogReasonRef?: RefObject<string | null>;
   /** Ticket 111026105630 (FB-038 family): the confirm behind the
    *  rig-overlap warn-once refusal. The page's own useConfirm dialog backs
    *  it — the form return stays serializable (useDirtyGuard stringifies it). */
@@ -99,7 +104,7 @@ export interface UseTripFormDispatchReturn {
 }
 
 export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripFormDispatchReturn {
-  const { state: s, options, isEditMode, existingTrip, onCreditLimitBlocked, confirmRigOverlap } = params;
+  const { state: s, options, isEditMode, existingTrip, onCreditLimitBlocked, confirmDialogReasonRef, confirmRigOverlap } = params;
   const { data: fuelConfig } = useFuelConfig();
   const lastPopulatedTripId = useRef<number | undefined>(undefined);
 
@@ -496,6 +501,7 @@ export function useTripFormDispatch(params: UseTripFormDispatchParams): UseTripF
     flushPendingPhotos,
     flushPendingContainerPhotos,
     governanceReason: s.revenueOverrideReason,
+    confirmDialogReasonRef,
     onCreditLimitBlocked: onCreditLimitBlocked
       ? ({ message, customerId }) =>
           onCreditLimitBlocked({

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, HelpCircle } from 'lucide-react';
 import { animate, spring, utils } from 'animejs';
@@ -28,12 +29,16 @@ const exit: ExitFn = (overlay, content, onDone) => {
  *  from `value` on open and mirrors every keystroke back through
  *  `onValueChange` — because the confirm options are a snapshot taken at
  *  open time and would otherwise freeze a controlled input. The confirm
- *  button stays disabled while the trimmed draft is empty. */
+ *  button stays disabled while the trimmed draft is empty.
+ *  SIL-2146: when `draftRef` is present the dialog ALSO mirrors the live
+ *  draft into it, so the submit path reads the reason typed inside the
+ *  modal directly instead of depending on the parent-state round trip. */
 export interface ConfirmTextarea {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
+  draftRef?: RefObject<string | null>;
 }
 
 interface ConfirmDialogProps {
@@ -98,6 +103,7 @@ export function ConfirmDialog({ isOpen, message, confirmLabel = 'Xác nhận', c
               value={reasonDraft}
               onChange={(event) => {
                 setReasonDraft(event.target.value);
+                if (textarea.draftRef) textarea.draftRef.current = event.target.value;
                 textarea.onValueChange(event.target.value);
               }}
             />
@@ -135,7 +141,18 @@ interface ConfirmState extends ConfirmOptions {
 
 export function useConfirm() {
   const [state, setState] = useState<ConfirmState | null>(null);
-  const confirm = (message: string, options?: ConfirmOptions): Promise<boolean> => new Promise((resolve) => setState({ message, resolve, ...options, isOpen: true }));
+  // SIL-2146: the live reason draft of the ACTIVE textarea confirm. Seeded at
+  // confirm() time (null when the prompt carries no textarea) and mirrored by
+  // the dialog on every keystroke, so callers can read what the user typed in
+  // the modal straight from this ref — one source with the dialog's own draft,
+  // independent of the parent-state mirror round trip.
+  const textareaDraftRef = useRef<string | null>(null);
+  const confirm = (message: string, options?: ConfirmOptions): Promise<boolean> => {
+    textareaDraftRef.current = options?.textarea ? (options.textarea.value ?? '') : null;
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    setState({ message, resolve, ...options, isOpen: true });
+    return promise;
+  };
   const settle = (value: boolean) => {
     if (!state?.isOpen) return;
     state.resolve(value);
@@ -143,6 +160,6 @@ export function useConfirm() {
   };
   // Let the shared overlay finish closing and restore its trigger's focus.
   // Retain the message/options so they do not disappear during the exit.
-  const dialog = state ? <ConfirmDialog isOpen={state.isOpen} message={state.message} confirmLabel={state.confirmLabel} cancelLabel={state.cancelLabel} variant={state.variant} textarea={state.textarea} onConfirm={() => settle(true)} onCancel={() => settle(false)} /> : null;
-  return { confirm, dialog };
+  const dialog = state ? <ConfirmDialog isOpen={state.isOpen} message={state.message} confirmLabel={state.confirmLabel} cancelLabel={state.cancelLabel} variant={state.variant} textarea={state.textarea ? { ...state.textarea, draftRef: textareaDraftRef } : undefined} onConfirm={() => settle(true)} onCancel={() => settle(false)} /> : null;
+  return { confirm, dialog, textareaDraftRef };
 }

@@ -149,3 +149,76 @@ describe('SIL-2142: required reason textarea in the confirm flow', () => {
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
   });
 });
+
+// SIL-2146: the dialog's reason draft mirrors into useConfirm's shared ref
+// (textareaDraftRef) on every keystroke, and each confirm() re-seeds it —
+// so the submit path reads the modal-typed reason as ONE source with the
+// dialog, with no stale draft leaking between sessions.
+describe('SIL-2146: confirm-dialog draft mirrors into the shared ref', () => {
+  let sharedRef: { current: string | null } | undefined;
+
+  function RefHarness({ onResult, value }: { onResult: (value: boolean) => void; value: string }) {
+    const { confirm, dialog, textareaDraftRef } = useConfirm();
+    sharedRef = textareaDraftRef;
+    return (
+      <>
+        <button onClick={async () => onResult(await confirm(
+          'Chuyến đã hoàn thành — cập nhật sẽ được áp dụng ngay. Lưu?',
+          {
+            confirmLabel: 'Áp dụng',
+            variant: 'warning',
+            textarea: { label: 'Lý do ghi đè giá', value, onValueChange: vi.fn(), placeholder: 'Nêu căn cứ điều chỉnh doanh thu' },
+          },
+        ))}>Mở xác nhận</button>
+        {dialog}
+      </>
+    );
+  }
+
+  function PlainHarness({ onResult }: { onResult: (value: boolean) => void }) {
+    const { confirm, dialog, textareaDraftRef } = useConfirm();
+    sharedRef = textareaDraftRef;
+    return (
+      <>
+        <button onClick={async () => onResult(await confirm('Lưu chính sách?', { confirmLabel: 'Lưu' }))}>Mở xác nhận</button>
+        {dialog}
+      </>
+    );
+  }
+
+  it('mirrors every keystroke into the shared ref synchronously', async () => {
+    const onResult = vi.fn();
+    render(<RefHarness onResult={onResult} value="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở xác nhận' }));
+    await screen.findByRole('dialog');
+    expect(sharedRef?.current).toBe('');
+
+    fireEvent.change(screen.getByLabelText('Lý do ghi đè giá'), { target: { value: 'QA đối soát' } });
+    expect(sharedRef?.current).toBe('QA đối soát');
+  });
+
+  it('re-seeds the ref on every confirm — a cancelled session never leaks', async () => {
+    const onResult = vi.fn();
+    const { rerender } = render(<RefHarness onResult={onResult} value="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở xác nhận' }));
+    await screen.findByRole('dialog');
+    fireEvent.change(screen.getByLabelText('Lý do ghi đè giá'), { target: { value: 'Bản nháp cũ' } });
+    expect(sharedRef?.current).toBe('Bản nháp cũ');
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+
+    rerender(<RefHarness onResult={onResult} value="Đã nhập sẵn trên form" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở xác nhận' }));
+    await screen.findByRole('dialog');
+    expect(screen.getByLabelText('Lý do ghi đè giá')).toHaveValue('Đã nhập sẵn trên form');
+    expect(sharedRef?.current).toBe('Đã nhập sẵn trên form');
+  });
+
+  it('resets the ref to null when the confirm carries no textarea', async () => {
+    const onResult = vi.fn();
+    render(<PlainHarness onResult={onResult} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở xác nhận' }));
+    await screen.findByRole('dialog');
+    expect(sharedRef?.current).toBeNull();
+  });
+});
