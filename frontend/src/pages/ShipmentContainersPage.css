@@ -969,6 +969,25 @@
   .shipment-container-ledger tbody > tr > td[data-label='Trạng thái'] { min-width: var(--led-w-status); }
 }
 
+/* Desktop table mode: position inline cell editors against viewport coordinates
+   while keeping them inside their cell DOM subtree, so horizontal-scroll
+   overflow on .shipment-container-ledger or the viewport bottom fold on the
+   last row never clips fields or Lưu/Hủy actions. Card layouts (<=1118px) stay
+   in-flow static and phones (<=640px) keep their portaled bottom sheet. */
+@container shipments-detail (min-width: 1119px) {
+  .shipment-container-ledger__cell-editor > .shipment-container-ledger__inline-editor.shipment-container-ledger__inline-editor--floating,
+  .shipment-container-ledger__cell-editor[data-mode] > .shipment-container-ledger__inline-editor.shipment-container-ledger__inline-editor--floating {
+    position: fixed;
+    z-index: var(--z-popover, 400);
+    top: var(--led-editor-top);
+    left: var(--led-editor-left);
+    right: auto;
+    bottom: auto;
+    max-height: var(--led-editor-max-h, calc(100dvh - 24px));
+    overflow-y: auto;
+  }
+}
+
 /* The page chrome is comfortable at tablet width, but a three-column ledger
    is not: document identifiers and route values need a two-column reading
    measure before the viewport reaches phone size. */

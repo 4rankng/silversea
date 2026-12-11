@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button as AriaButton } from 'react-aria-components';
 import { CalendarOff, ChevronDown } from 'lucide-react';
@@ -9,6 +9,7 @@ import type {
 } from '@tingting/shared';
 import { useClickOutside } from '../../../hooks/useClickOutside';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
+import { usePopoverPosition } from '../../../hooks/usePopoverPosition';
 import { canCompleteExternalTrip, canUpdateExternalTripPlate, displayNote } from '../cus/cusUtils';
 import { checkContainerNumber } from '../../../components/trip/container-instance-helpers';
 import { StatusStrip } from '../../../components/shared/StatusStrip';
@@ -454,6 +455,19 @@ function InlineEditor({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    anchorRef.current = variant === 'sheet' ? null : editorRef.current?.parentElement ?? null;
+  }, [variant]);
+  const floatingAlign: 'start' | 'end' = mode === 'vehicle' || mode === 'notes' || mode === 'schedule' ? 'end' : 'start';
+  const floatingCoords = usePopoverPosition(editorRef, anchorRef, variant !== 'sheet', 420, 320, floatingAlign);
+  const floatingStyle: CSSProperties | undefined = floatingCoords
+    ? ({
+      '--led-editor-top': `${floatingCoords.top}px`,
+      '--led-editor-left': `${floatingCoords.left}px`,
+      ...(floatingCoords.maxHeight != null ? { '--led-editor-max-h': `${floatingCoords.maxHeight}px` } : {}),
+    } as CSSProperties)
+    : undefined;
   // Outside pointerdown / global Escape dismisses the editor, matching the CUS
   // appointment popover; paused while a portaled select popover (SearchableSelect
   // / UuiSelectField) is open so picking an option never cancels the draft.
@@ -696,7 +710,8 @@ function InlineEditor({
     <div
       id={id}
       ref={editorRef}
-      className={`shipment-container-ledger__inline-editor${variant === 'sheet' ? ' shipment-container-ledger__inline-editor--sheet' : ''}`}
+      className={`shipment-container-ledger__inline-editor${variant === 'sheet' ? ' shipment-container-ledger__inline-editor--sheet' : ''}${floatingCoords ? ' shipment-container-ledger__inline-editor--floating' : ''}`}
+      style={floatingStyle}
       data-mode={mode}
       tabIndex={-1}
       onKeyDown={(event) => {
